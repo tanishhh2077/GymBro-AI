@@ -124,7 +124,22 @@ def load_predictions(path: Path | str) -> RepPredictions:
     return parse_predictions(load_json(path), str(path))
 
 
-def _evidence_note(synthetic: bool, incomplete: bool, unvalidated: bool, aggregate: dict[str, Any]) -> str:
+def parameter_statuses(params: Any) -> list[dict[str, str]]:
+    """Every string `status` at the top level of params or one level down
+    (for example params.decoderConfig.status), sorted by path. Deeper
+    nesting is not searched."""
+    found = []
+    if isinstance(params, dict):
+        if isinstance(params.get("status"), str):
+            found.append({"path": "params.status", "status": params["status"]})
+        for key, value in params.items():
+            if isinstance(value, dict) and isinstance(value.get("status"), str):
+                found.append({"path": f"params.{key}.status", "status": value["status"]})
+    return sorted(found, key=lambda f: f["path"])
+
+
+def _evidence_note(synthetic: bool, incomplete: bool, statuses: list[dict[str, str]] | None,
+                   separation: Any, aggregate: dict[str, Any]) -> str:
     parts = [
         "Results are only as valid as the reference annotations, the data split and the stated tolerance; "
         "they are not by themselves a feasibility gate pass or a measure of bench technique."
@@ -132,8 +147,18 @@ def _evidence_note(synthetic: bool, incomplete: bool, unvalidated: bool, aggrega
     if synthetic:
         parts.append("References are synthetic: these numbers check evaluator and baseline mechanics only "
                      "and must not be reported as accuracy on real people or footage.")
-    if unvalidated:
-        parts.append("Method parameters are unvalidated defaults (engineering placeholders).")
+    if separation != "participant":
+        parts.append(f"Participant separation was not established (participantSeparation: "
+                     f"{separation if separation is not None else 'not stated'}); the same person may appear in "
+                     "more than one partition, so results may overstate performance on new people.")
+    if statuses is not None:
+        flagged = [f for f in statuses if "unvalidated" in f["status"]]
+        if flagged:
+            listed = ", ".join(f"{f['path']} = {f['status']}" for f in flagged)
+            parts.append(f"Method parameters are unvalidated ({listed}): engineering placeholders or "
+                         "development-tuned values, not validated thresholds.")
+        elif not statuses:
+            parts.append("Method parameters carry no validation status; treat them as unvalidated.")
     if incomplete:
         parts.append("The report is incomplete: some recordings lack predictions or references and are "
                      "excluded from the aggregate.")
@@ -209,7 +234,7 @@ def build_evaluation_report(
         provenance[a.provenance.kind] = provenance.get(a.provenance.kind, 0) + 1
     synthetic = dataset.get("synthetic") is True or "synthetic" in provenance
     params = first.params if first else None
-    unvalidated = isinstance(params, dict) and params.get("status") == "unvalidated-defaults"
+    statuses = parameter_statuses(params) if first else None
     incomplete = bool(missing_pred or missing_ref)
     aggregate = aggregate_results(results)
 
@@ -220,6 +245,7 @@ def build_evaluation_report(
             "method": first.method if first else None,
             "methodVersion": first.method_version if first else None,
             "params": params,
+            "parameterStatus": statuses,
             "toleranceSeconds": tolerance_s,
             "anchor": anchor,
         },
@@ -230,5 +256,6 @@ def build_evaluation_report(
         "missingReferences": missing_ref,
         "perRecording": per_recording,
         "aggregate": aggregate,
-        "evidenceNote": _evidence_note(synthetic, incomplete, unvalidated, aggregate),
+        "evidenceNote": _evidence_note(synthetic, incomplete, statuses, dataset.get("participantSeparation"),
+                                       aggregate),
     }

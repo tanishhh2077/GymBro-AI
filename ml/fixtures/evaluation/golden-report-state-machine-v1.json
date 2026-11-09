@@ -61,6 +61,12 @@
     "anchor": "end",
     "method": "hysteresis-state-machine",
     "methodVersion": "1",
+    "parameterStatus": [
+      {
+        "path": "params.status",
+        "status": "unvalidated-defaults"
+      }
+    ],
     "params": {
       "method": "hysteresis-state-machine",
       "methodVersion": "1",
@@ -86,7 +92,7 @@
     "split": "none",
     "synthetic": true
   },
-  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Method parameters are unvalidated defaults (engineering placeholders).",
+  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Participant separation was not established (participantSeparation: not-applicable (single synthetic trace)); the same person may appear in more than one partition, so results may overstate performance on new people. Method parameters are unvalidated (params.status = unvalidated-defaults): engineering placeholders or development-tuned values, not validated thresholds.",
   "format": "gymbro.evaluation-report",
   "missingPredictions": [],
   "missingReferences": [],

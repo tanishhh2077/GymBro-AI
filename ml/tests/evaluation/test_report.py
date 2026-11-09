@@ -70,6 +70,7 @@ def test_report_structure_and_configuration_echo():
     assert r["configuration"] == {
         "method": "test-method", "methodVersion": "1",
         "params": {"channel": "elbow_angle_deg", "status": "unvalidated-defaults"},
+        "parameterStatus": [{"path": "params.status", "status": "unvalidated-defaults"}],
         "toleranceSeconds": 0.25, "anchor": "end",
     }
     assert r["dataset"] == SYN
@@ -147,3 +148,58 @@ def test_report_is_byte_identical_regardless_of_input_order(tmp_path):
     # No wall-clock time inside the body.
     assert "generatedAt" not in text and "timestamp" not in text.lower()
     assert [e["recordingId"] for e in json.loads(text)["perRecording"]] == ["rec-1", "rec-2"]
+
+
+# ---- evidence-note rules: parameter status and participant separation ----
+
+TCN_PARAMS = {
+    "min_run_frames": 3, "min_rep_seconds": 0.4, "max_rep_seconds": 8.0, "max_gap_seconds": 0.25,
+    "decoderConfig": {"name": "decoder-v1", "status": "unvalidated-defaults"},
+    "model": {"config": "tiny-v1.json", "trainRecordings": ["a"]},
+}
+
+
+def _note_for(params, dataset=SYN):
+    r = build_evaluation_report({"rec-1": annotation(REF)}, {"rec-1": predictions(REF, params=params)},
+                                0.25, "end", dataset)
+    return r
+
+
+def test_nested_unvalidated_status_is_flagged_tcn_shaped_params():
+    r = _note_for(TCN_PARAMS)
+    assert r["configuration"]["parameterStatus"] == [
+        {"path": "params.decoderConfig.status", "status": "unvalidated-defaults"}]
+    assert "unvalidated" in r["evidenceNote"]
+    assert "params.decoderConfig.status" in r["evidenceNote"]
+
+
+def test_top_level_and_tuned_statuses_are_flagged():
+    r = _note_for({"status": "tuned-on-dev-unvalidated", "params": {"k": 1}})
+    assert r["configuration"]["parameterStatus"] == [{"path": "params.status", "status": "tuned-on-dev-unvalidated"}]
+    assert "tuned-on-dev-unvalidated" in r["evidenceNote"]
+
+
+def test_status_deeper_than_one_level_is_not_searched():
+    r = _note_for({"a": {"b": {"status": "unvalidated-defaults"}}})
+    assert r["configuration"]["parameterStatus"] == []
+    assert "no validation status" in r["evidenceNote"]
+
+
+def test_a_status_without_unvalidated_is_reported_but_not_flagged():
+    r = _note_for({"status": "accepted-d-099"})
+    assert r["configuration"]["parameterStatus"] == [{"path": "params.status", "status": "accepted-d-099"}]
+    assert "unvalidated" not in r["evidenceNote"] and "no validation status" not in r["evidenceNote"]
+
+
+@pytest.mark.parametrize("sep", ["recording-only", None, "not-applicable"])
+def test_note_says_when_participant_separation_was_not_established(sep):
+    info = {k: v for k, v in SYN.items() if k != "participantSeparation"}
+    if sep is not None:
+        info["participantSeparation"] = sep
+    note = _note_for({"status": "unvalidated-defaults"}, info)["evidenceNote"]
+    assert "Participant separation was not established" in note
+    assert (sep or "not stated") in note
+
+
+def test_participant_separation_sentence_absent_when_established():
+    assert "Participant separation" not in _note_for({"status": "unvalidated-defaults"})["evidenceNote"]
