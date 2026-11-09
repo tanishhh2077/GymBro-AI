@@ -186,3 +186,98 @@ def test_report_shape_note_and_determinism(tmp_path):
     assert "not a test result" in r1["note"]
     assert r1["baseConfig"] == PEAK
     assert "generatedAt" not in json.dumps(r1)
+
+
+# ---- unobserved input and split validation --------------------------------
+
+from gymbro_ml.contracts import DatasetManifest, Provenance, RecordingEntry  # noqa: E402
+from gymbro_ml.evaluation.observation import unobserved_intervals  # noqa: E402
+
+
+def _gapped(ids):
+    # Frames in [1.2, 1.6) are absent: observations jump from 1.15 (111.5
+    # degrees, descending) to 1.6 (89, already below the 105 bottom threshold),
+    # a 0.45 s gap. With max_gap_s 0.25 the state machine aborts rep 0 (miss)
+    # and counts rep 1: TP 1, FN 1 per recording, F1 2/3. With max_gap_s 0.5
+    # it joins across the gap and also counts rep 0: F1 1.0, but that match
+    # is through unobserved time [1.15, 1.6).
+    t, v = TRACE
+    keep = [i for i, x in enumerate(t) if not (1.2 <= x < 1.6)]
+    feats, refs, hidden = {}, {}, {}
+    for rid in ids:
+        s = dataclasses.replace(seq([t[i] for i in keep], [v[i] for i in keep]), recording_id=rid)
+        feats[rid] = s
+        refs[rid] = annotation(REF_REPS, coverage=(0.0, 5.5), recording_id=rid)
+        hidden[rid] = unobserved_intervals(s, "elbow_angle_deg", 0.25)
+    return feats, refs, hidden
+
+
+def test_without_unobserved_input_tuning_prefers_bridging():
+    feats, refs, _ = _gapped(["dev-1", "dev-2"])
+    r = tune_baseline(state_machine_baseline, SM, {"max_gap_s": [0.25, 0.5]}, feats, refs, SPLIT, 0.25)
+    assert r["chosen"]["config"]["params"]["max_gap_s"] == 0.5
+    assert r["unobservedInput"] == "not-provided"
+    assert all(c["matchedThroughUnobservedTime"] is None for c in r["candidates"])
+
+
+def test_with_unobserved_input_bridged_matches_count_as_misses():
+    # Objective with unobserved input: TP' = TP - bridged, FN' = FN + bridged.
+    # max_gap 0.5: TP 4, bridged 2 -> TP' 2, FN' 2 -> F1 = 4/(4+2) = 2/3.
+    # max_gap 0.25: TP 2, FN 2, bridged 0 -> 2/3. Tie, so fewer bridged
+    # matches wins: 0.25. The raw F1 is still reported for each candidate.
+    feats, refs, hidden = _gapped(["dev-1", "dev-2"])
+    r = tune_baseline(state_machine_baseline, SM, {"max_gap_s": [0.25, 0.5]}, feats, refs, SPLIT, 0.25,
+                      unobserved=hidden)
+    by = {c["gridValues"]["max_gap_s"]: c for c in r["candidates"]}
+    assert by[0.5]["rawF1"] == 1.0 and by[0.5]["matchedThroughUnobservedTime"] == 2
+    assert by[0.5]["objective"] == pytest.approx(2 / 3)
+    assert by[0.25]["objective"] == pytest.approx(2 / 3) and by[0.25]["matchedThroughUnobservedTime"] == 0
+    assert r["chosen"]["config"]["params"]["max_gap_s"] == 0.25
+    assert r["unobservedInput"] == "provided"
+    assert "bridged" in r["objectiveDefinition"]
+
+
+def test_unobserved_input_must_cover_every_dev_recording_and_never_test():
+    feats, refs, hidden = _gapped(["dev-1", "dev-2"])
+    partial = {"dev-1": hidden["dev-1"]}
+    with pytest.raises(ContractError, match="dev-2"):
+        tune_baseline(state_machine_baseline, SM, {"max_gap_s": [0.25]}, feats, refs, SPLIT, 0.25, unobserved=partial)
+    from gymbro_ml.contracts import Interval
+
+    with pytest.raises(ContractError, match="dev-1"):
+        tune_baseline(state_machine_baseline, SM, {"max_gap_s": [0.25]}, feats, refs, SPLIT, 0.25,
+                      unobserved={**hidden, "dev-1": [Interval(2.0, 1.0)]})
+    leaked = {**hidden, "te-1": []}
+    with pytest.raises(ContractError, match="te-1"):
+        tune_baseline(state_machine_baseline, SM, {"max_gap_s": [0.25]}, feats, refs, SPLIT, 0.25, unobserved=leaked)
+
+
+def _manifest(participants):
+    prov = Provenance(kind="synthetic", source="test")
+    recs = tuple(RecordingEntry(recording_id=rid, participant_id=pid, session_id=f"{pid}-s{i}", exercise="bench-press",
+                                view="side", pose_trace=f"{rid}.json", annotations=(), provenance=prov)
+                 for i, (rid, pid) in enumerate(participants.items()))
+    return DatasetManifest(dataset_id="synthetic-test", synthetic=True, recordings=recs, base_dir=Path("."))
+
+
+FULL_SPLIT = {**SPLIT, "fractions": {"train": 0.25, "dev": 0.5, "test": 0.25}}
+
+
+def test_manifest_given_runs_split_validation():
+    feats, refs = _data(["dev-1", "dev-2"])
+    ok = _manifest({"tr-1": "p1", "dev-1": "p2", "dev-2": "p3", "te-1": "p4"})
+    r = tune_baseline(state_machine_baseline, SM, {"top_threshold": [155.0]}, feats, refs, FULL_SPLIT, 0.25,
+                      manifest=ok)
+    assert r["splitValidatedAgainstManifest"] is True
+    # dev-2 and te-1 belong to the same person: participant leakage.
+    leaky = _manifest({"tr-1": "p1", "dev-1": "p2", "dev-2": "p3", "te-1": "p3"})
+    with pytest.raises(ContractError, match="p3"):
+        tune_baseline(state_machine_baseline, SM, {"top_threshold": [155.0]}, feats, refs, FULL_SPLIT, 0.25,
+                      manifest=leaky)
+
+
+def test_without_manifest_the_report_says_split_was_not_validated():
+    feats, refs = _data(["dev-1", "dev-2"])
+    r = tune_baseline(state_machine_baseline, SM, {"top_threshold": [155.0]}, feats, refs, SPLIT, 0.25)
+    assert r["splitValidatedAgainstManifest"] is False
+    assert "validate_split" in r["splitValidationNote"]
