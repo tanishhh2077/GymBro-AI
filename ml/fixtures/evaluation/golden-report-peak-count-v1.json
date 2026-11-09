@@ -1,0 +1,164 @@
+{
+  "aggregate": {
+    "coverage": {
+      "availableSeconds": 8.0,
+      "fraction": 1.0,
+      "knownSeconds": 8.0
+    },
+    "falseNegatives": 0,
+    "falsePositives": 0,
+    "meanAbsCountError": 0.0,
+    "missedInUnavailable": 0,
+    "predictedCount": 3,
+    "predictedUnmatchable": 0,
+    "predictionsInUnknown": 0,
+    "predictionsOutsideCoverage": 0,
+    "rates": {
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "undefinedReasons": {}
+    },
+    "recordings": 1,
+    "recordingsWithExactCount": 1,
+    "referenceCount": 3,
+    "referenceInUnavailable": 0,
+    "referenceUnmatchable": 0,
+    "sumAbsCountError": 0,
+    "sumCountError": 0,
+    "timing": {
+      "bottom": {
+        "maxAbs": 0.30000000000000004,
+        "mean": 0.10000000000000002,
+        "meanAbs": 0.10000000000000002,
+        "median": 0.0,
+        "n": 3,
+        "skippedMissingBottom": 0
+      },
+      "end": {
+        "maxAbs": 0.0,
+        "mean": 0.0,
+        "meanAbs": 0.0,
+        "median": 0.0,
+        "n": 3
+      },
+      "start": {
+        "maxAbs": 0.5,
+        "mean": -0.5,
+        "meanAbs": 0.5,
+        "median": -0.5,
+        "n": 3
+      }
+    },
+    "truePositives": 3
+  },
+  "complete": true,
+  "configuration": {
+    "anchor": "end",
+    "method": "peak-count",
+    "methodVersion": "1",
+    "params": {
+      "method": "peak-count",
+      "methodVersion": "1",
+      "note": "Raw reference baseline. Thresholds are engineering placeholders chosen for synthetic elbow-angle traces, not scientific standards or validated bench criteria. Tune only on development data. This method connects observations across masked gaps, so it can invent or merge repetitions through hidden motion.",
+      "params": {
+        "bottom_is": "min",
+        "channel": "elbow_angle_deg",
+        "min_prominence": 30.0,
+        "min_separation_s": 0.5
+      },
+      "status": "unvalidated-defaults"
+    },
+    "toleranceSeconds": 0.25
+  },
+  "dataset": {
+    "datasetId": "evaluation-golden-synthetic-v1",
+    "participantSeparation": "not-applicable (single synthetic trace)",
+    "split": "none",
+    "synthetic": true
+  },
+  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Method parameters are unvalidated defaults (engineering placeholders).",
+  "format": "gymbro.evaluation-report",
+  "missingPredictions": [],
+  "missingReferences": [],
+  "perRecording": [
+    {
+      "absCountError": 0,
+      "anchor": "end",
+      "countError": 0,
+      "coverage": {
+        "availableSeconds": 8.0,
+        "fraction": 1.0,
+        "knownSeconds": 8.0
+      },
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "matches": [
+        {
+          "anchorError": 0.0,
+          "predictedIndex": 0,
+          "referenceIndex": 0
+        },
+        {
+          "anchorError": 0.0,
+          "predictedIndex": 1,
+          "referenceIndex": 1
+        },
+        {
+          "anchorError": 0.0,
+          "predictedIndex": 2,
+          "referenceIndex": 2
+        }
+      ],
+      "missedInUnavailable": 0,
+      "predictedCount": 3,
+      "predictedUnmatchable": 0,
+      "predictionsInUnknown": 0,
+      "predictionsOutsideCoverage": 0,
+      "rates": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "undefinedReasons": {}
+      },
+      "recordingId": "rec-1",
+      "referenceCount": 3,
+      "referenceInUnavailable": 0,
+      "referenceUnmatchable": 0,
+      "status": "ok",
+      "timing": {
+        "bottom": {
+          "maxAbs": 0.30000000000000004,
+          "mean": 0.10000000000000002,
+          "meanAbs": 0.10000000000000002,
+          "median": 0.0,
+          "n": 3,
+          "skippedMissingBottom": 0
+        },
+        "end": {
+          "maxAbs": 0.0,
+          "mean": 0.0,
+          "meanAbs": 0.0,
+          "median": 0.0,
+          "n": 3
+        },
+        "start": {
+          "maxAbs": 0.5,
+          "mean": -0.5,
+          "meanAbs": 0.5,
+          "median": -0.5,
+          "n": 3
+        }
+      },
+      "toleranceSeconds": 0.25,
+      "truePositives": 3,
+      "unavailableReason": null,
+      "unmatchedPredicted": [],
+      "unmatchedReference": []
+    }
+  ],
+  "referenceProvenance": {
+    "synthetic": 1
+  },
+  "version": 1
+}

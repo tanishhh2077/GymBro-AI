@@ -1,0 +1,166 @@
+{
+  "aggregate": {
+    "coverage": {
+      "availableSeconds": 6.800000000000001,
+      "fraction": 0.8500000000000001,
+      "knownSeconds": 8.0
+    },
+    "falseNegatives": 1,
+    "falsePositives": 0,
+    "meanAbsCountError": 1.0,
+    "missedInUnavailable": 1,
+    "predictedCount": 2,
+    "predictedUnmatchable": 0,
+    "predictionsInUnknown": 0,
+    "predictionsOutsideCoverage": 0,
+    "rates": {
+      "f1": 0.8,
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "undefinedReasons": {}
+    },
+    "recordings": 1,
+    "recordingsWithExactCount": 0,
+    "referenceCount": 3,
+    "referenceInUnavailable": 1,
+    "referenceUnmatchable": 0,
+    "sumAbsCountError": 1,
+    "sumCountError": -1,
+    "timing": {
+      "bottom": {
+        "maxAbs": 0.0,
+        "mean": 0.0,
+        "meanAbs": 0.0,
+        "median": 0.0,
+        "n": 2,
+        "skippedMissingBottom": 0
+      },
+      "end": {
+        "maxAbs": 0.15000000000000036,
+        "mean": -0.15000000000000036,
+        "meanAbs": 0.15000000000000036,
+        "median": -0.15000000000000036,
+        "n": 2
+      },
+      "start": {
+        "maxAbs": 0.15000000000000036,
+        "mean": 0.15000000000000013,
+        "meanAbs": 0.15000000000000013,
+        "median": 0.15000000000000013,
+        "n": 2
+      }
+    },
+    "truePositives": 2
+  },
+  "complete": true,
+  "configuration": {
+    "anchor": "end",
+    "method": "hysteresis-state-machine",
+    "methodVersion": "1",
+    "params": {
+      "method": "hysteresis-state-machine",
+      "methodVersion": "1",
+      "note": "Validity-aware baseline. Thresholds and durations are engineering placeholders chosen for synthetic elbow-angle traces (about 170 degrees at lockout, 70-90 at the bottom), not scientific standards or validated bench criteria. Tune only on development data. Any masked sample or an observation gap longer than max_gap_s aborts the cycle in progress and is reported as unavailable time.",
+      "params": {
+        "ascend_threshold": 115.0,
+        "bottom_is": "min",
+        "bottom_threshold": 105.0,
+        "channel": "elbow_angle_deg",
+        "descend_threshold": 145.0,
+        "max_gap_s": 0.25,
+        "max_rep_duration_s": 10.0,
+        "min_rep_duration_s": 0.5,
+        "top_threshold": 155.0
+      },
+      "status": "unvalidated-defaults"
+    },
+    "toleranceSeconds": 0.25
+  },
+  "dataset": {
+    "datasetId": "evaluation-golden-synthetic-v1",
+    "participantSeparation": "not-applicable (single synthetic trace)",
+    "split": "none",
+    "synthetic": true
+  },
+  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Method parameters are unvalidated defaults (engineering placeholders).",
+  "format": "gymbro.evaluation-report",
+  "missingPredictions": [],
+  "missingReferences": [],
+  "perRecording": [
+    {
+      "absCountError": 1,
+      "anchor": "end",
+      "countError": -1,
+      "coverage": {
+        "availableSeconds": 6.800000000000001,
+        "fraction": 0.8500000000000001,
+        "knownSeconds": 8.0
+      },
+      "falseNegatives": 1,
+      "falsePositives": 0,
+      "matches": [
+        {
+          "anchorError": -0.15000000000000036,
+          "predictedIndex": 0,
+          "referenceIndex": 1
+        },
+        {
+          "anchorError": -0.15000000000000036,
+          "predictedIndex": 1,
+          "referenceIndex": 2
+        }
+      ],
+      "missedInUnavailable": 1,
+      "predictedCount": 2,
+      "predictedUnmatchable": 0,
+      "predictionsInUnknown": 0,
+      "predictionsOutsideCoverage": 0,
+      "rates": {
+        "f1": 0.8,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "undefinedReasons": {}
+      },
+      "recordingId": "rec-1",
+      "referenceCount": 3,
+      "referenceInUnavailable": 1,
+      "referenceUnmatchable": 0,
+      "status": "ok",
+      "timing": {
+        "bottom": {
+          "maxAbs": 0.0,
+          "mean": 0.0,
+          "meanAbs": 0.0,
+          "median": 0.0,
+          "n": 2,
+          "skippedMissingBottom": 0
+        },
+        "end": {
+          "maxAbs": 0.15000000000000036,
+          "mean": -0.15000000000000036,
+          "meanAbs": 0.15000000000000036,
+          "median": -0.15000000000000036,
+          "n": 2
+        },
+        "start": {
+          "maxAbs": 0.15000000000000036,
+          "mean": 0.15000000000000013,
+          "meanAbs": 0.15000000000000013,
+          "median": 0.15000000000000013,
+          "n": 2
+        }
+      },
+      "toleranceSeconds": 0.25,
+      "truePositives": 2,
+      "unavailableReason": null,
+      "unmatchedPredicted": [],
+      "unmatchedReference": [
+        0
+      ]
+    }
+  ],
+  "referenceProvenance": {
+    "synthetic": 1
+  },
+  "version": 1
+}
