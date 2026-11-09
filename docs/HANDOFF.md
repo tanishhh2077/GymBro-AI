@@ -39,9 +39,11 @@ unverified. No human footage was used or uploaded.
 The vision feature should cover six exercises next: bench press, machine chest
 press, seated cable row, biceps curl, triceps pushdown and shoulder press. The
 proposed [design](superpowers/specs/2026-11-08-multi-exercise-analysis-design.md) and
-[plan](superpowers/plans/2026-11-08-multi-exercise-analysis.md) (D-061) await user approval and
-answers to three open questions before code. Search results on datasets,
-models and licences: [vision data and models](research/2026-11-08-vision-data-and-models.md).
+[plan](superpowers/plans/2026-11-08-multi-exercise-analysis.md) (D-061) are historical
+proposals requiring feasibility-led revision before approval; their original
+three questions are not a complete approval gate. The
+[old search notes](research/2026-11-08-vision-data-and-models.md) are retained with
+correction notices; use the safeguard's dated evidence for new decisions.
 
 ## Next work and boundaries
 
@@ -52,6 +54,10 @@ run data, label and pose checks with early coordinated phone feasibility before
 model expansion. Document authoring is approved; ML implementation, new media
 collection/transmission, spending and deployment are not approved by this file.
 Teaching: explain and proceed under D-024 within the separately approved step.
+
+Current root/local READMEs, architecture, workflow, decision clarification and
+planning indexes now reflect these findings. Old drafts are explicitly historical;
+no TCN, rep detector, analysis server or new media flow is implemented or approved.
 
 The mandatory screens/import/account-fix work is complete. Task C muscle diagram
 is optional and deferred. Verify MuscleMap and dataset licences before any asset

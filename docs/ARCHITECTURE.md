@@ -1,7 +1,35 @@
 # System architecture
 
-Updated 2026-11-06 through Task26 workout flow. This map distinguishes
-observed implementation and accepted future direction.
+Updated 2026-11-08. This map distinguishes observed implementation, historical
+task-specific behavior and proposed future analysis.
+
+## Current contracts and proposed ML direction
+
+The current workout library writes schema6 and strictly reads versions 1–6.
+Routines, goals, workout notes, RPE, supersets, bodyweight load semantics, body
+entries and exact-name exercise notes remain structured manual records, separate
+from session-only video/pose data. See [workouts.ts](../src/core/workouts.ts),
+[workout types](../src/types/workout.ts) and the current
+[Supabase setup/migration sequence](../supabase/README.md). The Task16/Task26
+sections below describe their historical schema introductions, not current writes.
+
+Implemented vision remains local pose extraction, projected 2D elbow observations
+and playback. No repetition detector, trained temporal model, calibrated feedback,
+ONNX inference or analysis server is implemented. D-061's six exercises are a
+planning direction; the earlier design/plan require revision before approval.
+
+The proposed next ML experiment freezes MediaPipe, establishes independent phase/
+event labels and simple baselines, then compares a compact temporal convolutional
+network (TCN). A TCN learns patterns across time; it must earn adoption on unseen
+participants. ST-GCN, alternative runtimes, quantization and remote/GPU serving
+remain conditional experiments. GPU training does not require GPU serving.
+
+Read [engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md)
+before major analysis work: data/label/visibility checks and early physical-phone
+feasibility precede model expansion. Versioned observations, features, predictions
+and evidence are proposed boundaries, not implemented contracts. Pose transmission
+and result persistence need separate decisions; existing account sync grants
+neither. Numerical acceptance criteria remain pending, not scientific standards.
 
 Task 13's `tests/browser/` exercises the existing development-server application
 with actual media decoding and local MediaPipe, reading the existing dev store
@@ -224,6 +252,8 @@ Saving measurements and retaining/uploading raw videos remain separate decisions
 
 ## Saved routines and library schema2 (Task16)
 
+Historical Task16 introduction; current schema6 behavior is summarized above.
+
 The same local IndexedDB document/revision now includes optional routines.
 Database version remains1; document schema is2. Strict v1 records normalize in
 memory by replacing only the version digit, without writing or adding an empty
@@ -298,8 +328,9 @@ sessions. Guest uses `gymbro-workouts`; an account uses
 the video session, links and timer. Guest copying uses the existing additive,
 revision-bound backup merge and leaves the guest source available.
 
-`core/workoutSync` compares whole workout/routine records against the previous
-shared snapshot. Independent changes merge, unchanged-side deletions propagate,
+`core/workoutSync` compares workout/routine/goal/body-entry/exercise-note records
+against the previous shared snapshot. Independent changes merge; unchanged-side
+deletions propagate,
 and concurrent edits/deletes require a device/cloud choice. Active-to-finished
 transitions retain the workout ID. Two distinct active workouts block merging.
 `previewSync` captures local/cloud revisions. `confirmSync` owns the store busy
@@ -312,15 +343,16 @@ the server again against the previous local baseline, preserving explicit confli
 snapshots. Every database request pins the checked session's bearer token, then
 checks identity again before accepting its result. Fetch has a 20-second abort
 deadline. SDK authentication owns its persisted session/refresh lifecycle.
-The backend migration restricts reads to `auth.uid()`, revokes direct writes and
-exposes one owner-bound, validated, revision-checked RPC with a fixed search path.
+The backend migrations restrict reads to `auth.uid()`, revoke direct writes and
+expose one owner-bound, validated, revision-checked RPC with a fixed search path.
 `supabase/README.md` owns setup and verification boundaries. Cloud configuration,
 hosted email/API behavior and physical-device sync still require observation.
 
 ## Workout summaries, set kinds and rest defaults (Task26)
 
-Current manual documents use schema3. Strict v1/v2 validation reads only their
-original fields, then changes the version digit without writes or added defaults.
+Task26 introduced schema3; current writes use schema6. At that stage, strict
+v1/v2 validation read only the original fields, then changed the version digit
+without writes or added defaults.
 An optional `kind` marks Regular/Warm-up sets, with missing kind interpreted as
 Regular. Regular writes omit the field. Backup record identity and canonical sync
 include kinds. The second Supabase migration extends the owner-only validator to

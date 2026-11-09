@@ -53,6 +53,7 @@ task. They must not interfere with one another:
 - [Accepted decisions](docs/DECISIONS.md) records later clarifications and identifies proposals separately.
 - [Current status and next task](docs/STATUS.md) describes observed implementation and verification limits.
 - [Architecture](docs/ARCHITECTURE.md) distinguishes existing behavior from intended boundaries.
+- [Engineering feasibility and risks](docs/engineering/FEASIBILITY_AND_RISKS.md) owns AI risk/gate checks. Read it before major analysis, model, data or inference work; unresolved Critical dependencies block dependent investment, not authorized experiments that resolve them.
 - [Workflow and reusable review prompts](docs/WORKFLOW.md) defines Elephant, Goldfish, and implementation review.
 - [Current milestone specification](spec.md) is a reviewable design, not permission to implement it.
 - [Implementation plan](docs/superpowers/plans/2026-11-02-video-landmarks.md) defines the approved execution boundaries and initial guardrails. [D-014](docs/DECISIONS.md#d-014-first-supported-exercise-is-bench-press) changes the initial exercise to bench press.

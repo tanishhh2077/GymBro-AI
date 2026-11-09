@@ -46,7 +46,7 @@ These are source observations as of the baseline, not newly executed tests.
 | Playback has bounded display interpolation; raw measurements remain distinct | [poseDisplay.ts](../../src/components/poseDisplay.ts), [SkeletonOverlay.tsx](../../src/components/SkeletonOverlay.tsx) | A smooth overlay does not establish accurate observations or precise temporal alignment. |
 | Session tokens, cancellation and media leases prevent stale callbacks and premature URL release | [useSessionStore.ts](../../src/store/useSessionStore.ts) | Future workers/native/server jobs must preserve those guarantees explicitly. |
 | Native background handling pauses video and resets unfinished analysis; completed clips remain in memory | [nativeLifecycle.ts](../../src/mobile/nativeLifecycle.ts) | No background processing continuation or restart recovery is implemented. |
-| Manual workout document is schema 6; transactional revisions and shared sync baseline are separate from media | [workouts.ts](../../src/core/workouts.ts), [workoutRepository.ts](../../src/store/workoutRepository.ts), [workoutSync.ts](../../src/core/workoutSync.ts) | Older schema-3 architecture text is not the current storage contract. Do not add AI payloads implicitly. |
+| Manual workout document is schema 6; transactional revisions and shared sync baseline are separate from media | [workouts.ts](../../src/core/workouts.ts), [workoutRepository.ts](../../src/store/workoutRepository.ts), [workoutSync.ts](../../src/core/workoutSync.ts) | Task-specific schema2/schema3 introductions are historical, not the current write format. Do not add AI payloads implicitly. |
 | Historical evidence: 1,842 passing tests, three skips/130 files; build/lint/native-copy checks and 51 browser cases across full/affected runs | [STATUS.md](../STATUS.md), [HANDOFF.md](../HANDOFF.md) | These are prior results, not rerun here. Synthetic/no-person inference and simulator startup do not validate human analysis or physical phones. |
 
 The current handoff reports an iPhone 12 Pro Max, no Android test phone, no owned Mac and no paid Apple Developer membership. Device/OS details must be re-confirmed at testing. Real-bench accuracy, physical native behavior and live account/device sync remain unverified. Use the existing [phone acceptance plan](../superpowers/plans/2026-11-04-phone-video-acceptance.md); it does not authorize unattended phone, firewall, VPN or router actions.
@@ -325,7 +325,7 @@ Each table includes the requested fields; experiment IDs resolve to Section 10. 
 | --- | --- |
 | Risk ID | R15 |
 | Category / failure scenario | A/C/I: elbow angle and one side view are assumed sufficient for every movement; shared pooled accuracy hides failures by exercise/equipment. |
-| Evidence | Verified: proposed six-exercise design uses elbow-primary/side-view assumptions; target variants and public labels differ. |
+| Evidence | Verified: original six-exercise draft used elbow-primary/side-view assumptions; it now requires revision. Target variants and public labels differ. |
 | Likelihood / impact / priority / current status | Unknown / High / P1 / Open. |
 | Early warnings | Trunk sway counted as cable pull, machine geometry changes range, shoulder-press symmetry inferred from side view. |
 | Cheapest validation / objective pass-fail | E9: add one materially different exercise with its own feature/view/label contract; pass per-exercise criteria without breaking existing results or changing raw observation semantics. |

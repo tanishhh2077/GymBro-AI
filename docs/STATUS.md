@@ -10,6 +10,23 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-08 — Align current guidance with feasibility findings
+
+Codex aligned root/source/planning READMEs, architecture, workflow and instruction
+links with the [feasibility safeguard](engineering/FEASIBILITY_AND_RISKS.md).
+Current schema6 and structured-record sync are distinguished from historical
+schema introductions. Original research/design/plan content remains historical
+with explicit corrections and revision requirements; D-061 clarification does not
+approve a TCN, remote inference or the old execution sequence. Handoff now points
+to data/label/pose checks and early coordinated phone feasibility.
+
+Self-review, 244 local links, 24 anchors and diff checks passed across 21 Markdown
+files. Root/docs CLAUDE imports still point to shared AGENTS guidance. No source
+code, dependencies, schemas or infrastructure changed; application tests, lint,
+build and physical-device checks were not rerun. Existing verification remains
+historical. Next: agree the bounded pilot/protocol and user-owned criteria before
+implementing the proposed ML experiment. Model identifier was not exposed.
+
 ### 2026-11-08 — Engineering feasibility safeguard
 
 Codex authored [FEASIBILITY_AND_RISKS.md](engineering/FEASIBILITY_AND_RISKS.md)

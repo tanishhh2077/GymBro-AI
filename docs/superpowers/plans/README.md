@@ -1,5 +1,19 @@
 # Implementation plans
 
+## Current AI planning status — 2026-11-08
+
+The [multi-exercise draft](2026-11-08-multi-exercise-analysis.md) is historical,
+unapproved and requires feasibility-led revision. Follow the
+[risk gates](../../engineering/FEASIBILITY_AND_RISKS.md) and
+[handoff](../../HANDOFF.md): data/labels/visibility and early phone checks before
+baselines, a proposed bounded TCN experiment and exercise expansion. No trained
+model, network flow or deployment is authorized by an index entry.
+
+## Historical task completion records
+
+Counts and "latest" descriptions below apply to their original task dates.
+Use HANDOFF/STATUS for current verification and prerequisites.
+
 Completed [Task19 set-linked analysis](2026-11-05-set-linked-analysis.md) under
 D-039: 597 tests, 23 browser cases, fresh design and code reviews (all findings
 adopted) and hosted checks on final source `e50b144`.

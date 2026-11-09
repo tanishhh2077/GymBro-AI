@@ -1,9 +1,26 @@
 # Multi-exercise analysis: implementation plan (proposed)
 
-Status: **proposed; not authorised until the user approves the design and answers
-its open questions.** Design: [multi-exercise analysis design](../specs/2026-11-08-multi-exercise-analysis-design.md).
+Status: **historical proposal; do not execute as written. Requires a revised
+design, feasibility evidence and approval.** Design: [multi-exercise analysis design](../specs/2026-11-08-multi-exercise-analysis-design.md).
 Branch: `feat/multi-exercise-analysis` from current `master`. One step per commit;
 write the test first and watch it fail.
+
+## Required reordering — 2026-11-08
+
+The [feasibility safeguard](../../engineering/FEASIBILITY_AND_RISKS.md) now records
+the evidence dependencies: data access/rights, annotation agreement and critical
+pose visibility with early phone feasibility; then an independent evaluator and
+simple baselines; then a bounded TCN experiment; then justified optimization,
+credible feedback and one-at-a-time exercise expansion. No experiments ran merely
+because this documentation was updated.
+
+Do not implement all six analyzers before evaluating real footage, use the same
+recordings for tuning and final evaluation, or treat hidden cycles as known reps.
+Runtime/model/network choices remain proposed. Replace this execution sequence
+only after the narrow task, protocol, user-owned criteria and relevant gate
+decisions are recorded. The steps below preserve the original proposal's history.
+
+## Original sequence (historical, not an approved execution plan)
 
 ## Phase 1 (bench press, biceps curl, triceps pushdown)
 

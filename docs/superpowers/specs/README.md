@@ -1,5 +1,17 @@
 # Feature designs
 
+## Current AI design status — 2026-11-08
+
+The [six-exercise draft](2026-11-08-multi-exercise-analysis-design.md) requires
+revision before approval. Its original model, view and evaluation assumptions are
+not accepted requirements. The [feasibility reference](../../engineering/FEASIBILITY_AND_RISKS.md)
+owns the evidence gates; the [handoff](../../HANDOFF.md) owns the next approved step.
+
+## Historical feature designs
+
+Schema numbers and verification results below describe their original slices,
+not current schema6 writes or newly executed checks.
+
 [Set-linked analysis](2026-11-05-set-linked-analysis-design.md) defines Task19
 under D-039: bench-set identification, session-only three-ID links, deleted-set
 detachment and wrong-link protection. Its design and code reviews sit alongside.

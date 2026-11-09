@@ -1,5 +1,17 @@
 # Media and pose processing
 
+Current manual records use schema6, with strict version-specific reads of v1–v6.
+Goals, body entries and exact-name notes join the workout/routine library; video,
+landmarks and analysis results remain session-only. The schema2/schema3 references
+below identify when features were introduced, not the current write format.
+
+There is no active repetition/phase detector or trained temporal model. Before
+new analysis, follow the [feasibility gates](../../docs/engineering/FEASIBILITY_AND_RISKS.md):
+independent labels, pose visibility and a reproducible baseline precede a proposed
+TCN experiment. Do not reuse inactive smoothing/gap-filling helpers as validated
+temporal analysis. Model/runtime changes require feature compatibility and
+task-level evaluation; server inference is not approved by this proposal.
+
 Task26's `workoutSummary` derives elapsed wall time, counts and entered-load volume
 from a validated finished workout. Regular-only progress and type-matched previous
 values use optional schema3 set kinds. Backup and sync retain these manual labels.
@@ -18,7 +30,8 @@ abort/timeout cleanup and the 4 MiB file limit. Both reuse workout validation.
 
 `workouts.ts` separately validates Task 14's manual workout schema, units, bounds,
 IDs and media-free storage shape. It does not derive anything from pose data.
-`workouts.test.ts` has 29 boundary cases; see D-030 and the tracking design.
+See D-030 and the later decisions for the evolving tracking contract; current
+test evidence belongs in [STATUS](../../docs/STATUS.md).
 Task16 extends strict validation to schema2 routines/target snapshots and accepts
 strict legacy v1 with size-preserving/no-write normalization. `routines.test.ts`
 adds target/count/unknown-data/legacy boundaries; storage remains media-free.

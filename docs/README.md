@@ -7,7 +7,7 @@ Read only the relevant sections of the longer records after that.
 | --- | --- |
 | [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) | Original user brief; preserve unchanged |
 | [DECISIONS.md](DECISIONS.md) | Accepted amendments, including identity and bench scope |
-| [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) | The user's product Q&A answers (Q1–Q9) and the remaining roadmap; not a claim that features exist |
+| [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) | Accepted product Q&A and remaining roadmap; not proof that features exist |
 | [spec.md](../spec.md) | Current milestone contract and acceptance |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Existing system and intended boundaries |
 | [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md) | Evidence gates, stop conditions, fallback paths and validation experiments before major AI investments |

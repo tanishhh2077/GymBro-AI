@@ -1,5 +1,13 @@
 # Session state and media ownership
 
+Current manual writes use schema6; strict v1–v6 reads preserve version-specific
+validation and normalize without writing or adding optional fields. Goals, body
+entries and exercise notes share the manual library/sync boundary; media and AI
+results do not. Task16/Task26 schema descriptions below are historical.
+Future inference jobs must preserve the ownership/account rules below; see the
+[feasibility safeguards](../../docs/engineering/FEASIBILITY_AND_RISKS.md) before
+adding workers, native adapters or network jobs.
+
 Task26/D-045 stores optional set kinds in schema3. Strict v1/v2 reads change only
 the version digit, with no write or defaults. Missing kind means Regular.
 `useExerciseRest` keeps bounded exact-name durations in guest/account-scoped device

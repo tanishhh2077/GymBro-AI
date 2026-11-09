@@ -1,8 +1,33 @@
 # Multi-exercise video analysis: design (proposed)
 
-Status: **proposed, not approved for code.** Author: Claude Code (Opus 5.5),
+Status: **historical proposal; requires feasibility-led revision before approval.
+Do not implement this draft as written.** Original author: Claude Code (Opus 5.5),
 2026-11-08. Source of scope: the user's choice of six exercises (HANDOFF, D-061).
 Research input: [vision data and models](../../research/2026-11-08-vision-data-and-models.md).
+
+## Revision requirements — 2026-11-08
+
+Use the [feasibility safeguard](../../engineering/FEASIBILITY_AND_RISKS.md) for
+the next bounded design. The original draft below is preserved, not accepted:
+
+- Verify data rights/access, independent label agreement and pose observability
+  for bench first; run early coordinated phone feasibility before expansion.
+- Compare deterministic and small supervised baselines before a proposed TCN
+  phase/event model. A learned model, ST-GCN and remote inference are not approved.
+- Universal side-view/elbow rules are hypotheses. Views, features and labels need
+  exercise-specific evidence; wrist motion is not bar tracking, trunk inclination
+  does not establish back-pad contact, and projected arm position is not lockout.
+- Four of five clips is at most a smoke test, not a generalization standard.
+  Agree metrics/criteria before a participant-separated locked evaluation; do not
+  tune on final-test results or claim every missed rep can be recognized as missing.
+- An unobservable interval cannot reveal how many repetitions occurred. Report
+  unavailable intervals and supported events without inventing unmeasured counts.
+- Claims that no relevant models exist, that video models cannot run on phones,
+  or that a dataset license is cleared are not established by the original search.
+- The original three questions are insufficient for implementation approval; the
+  revised task, evaluation protocol and applicable gates need explicit resolution.
+
+## Original draft (historical, not implementation guidance)
 
 ## Goal
 

@@ -1,5 +1,26 @@
 # Vision data and model search (2026-11-08)
 
+## Evidence correction — 2026-11-08
+
+**Historical search notes follow; do not use their unverified claims as current
+architecture or licensing guidance.** The dated
+[feasibility audit](../engineering/FEASIBILITY_AND_RISKS.md#32-public-data-access-is-not-permission-and-labels-are-not-interchangeable)
+records primary-source checks and access failures. In particular:
+
+- The search does not establish that no trained exercise models exist or that
+  whole model families cannot run on phones. GymBro-specific fit remains unproven.
+- GymBro currently has pose/elbow observations, not an implemented rep state machine.
+- InfiniteRep's original license/archive remain unverified. InfiniteForm's
+  CC BY 4.0 declaration concerns synthetic still images, not phase sequences.
+- Dataset code, annotation, video and model rights are distinct. A paper or
+  reachable download page does not establish usable access or deployment rights.
+
+D-061 now records the six-exercise planning direction. Data/label/pose checks and
+early phone feasibility come before expansion; the original implementation order
+below is not current guidance. Original statements are retained for provenance.
+
+## Original search record (not independently validated)
+
 Claude Code (Opus 5.5) web search, summaries only. **No dataset or model below was
 downloaded, read in full or tested.** Licence lines are as reported by search
 results; read each LICENSE file before any use. This is input to a design, not an

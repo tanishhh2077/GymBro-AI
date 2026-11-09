@@ -7,8 +7,8 @@ filters. Progress offers All time and rolling calendar-month ranges. The active
 workout includes an optional inventory-aware plate calculator with editable bar
 weight and plate-pair counts. Calculator inputs stay in the current screen.
 
-GymBro AI is being developed as an evidence-backed strength-training video
-analysis product, now expanding into personal workout tracking under D-030.
+GymBro AI combines workout tracking with on-device pose visualization while
+evidence-backed movement analysis is developed.
 The Home screen gives equal entry to a manual workout log and **one uploaded
 side-view barbell bench-press video** for analysis.
 
@@ -77,6 +77,21 @@ saved for offline use. Updates arrive on the next online launch of the app. To
 remove it, back up, delete the icon, then clear the site's data in the browser
 settings. The native Capacitor apps do not use the service worker.
 
+## AI engineering direction
+
+Implemented analysis is local pose extraction, projected 2D elbow measurements
+and synchronized playback. There is no trained temporal model, rep/phase detector,
+calibrated technique assessment, ONNX runtime or analysis server today.
+
+The proposed ML path is independently annotated bench footage, reproducible
+deterministic/small learned baselines, then a compact temporal convolutional network
+(TCN) for phases/events. A TCN learns patterns over time; it must show useful gains
+on unseen participants. Six-exercise coverage is a planning goal, not current AI
+support. GPU serving, pose uploads and saved AI results remain separate decisions.
+Start with the [feasibility gates, stop conditions and experiments](docs/engineering/FEASIBILITY_AND_RISKS.md).
+Data/label/visibility checks and early phone feasibility precede expansion; prior
+chat targets are not validated standards or approved release thresholds.
+
 ## Project context and development
 
 - [Current handoff](docs/HANDOFF.md): start here in Claude Code or Codex; includes the exact test baseline and next task.
@@ -85,6 +100,7 @@ settings. The native Capacitor apps do not use the service worker.
 - [Accepted decisions](docs/DECISIONS.md): later clarifications and deferred work.
 - [Current status](docs/STATUS.md): implementation facts, verification limits, and next task.
 - [Architecture](docs/ARCHITECTURE.md): existing data flow and intended boundaries.
+- [Engineering feasibility and risks](docs/engineering/FEASIBILITY_AND_RISKS.md): evidence gates, safeguards and fallbacks before major AI investments.
 - [Workflow](docs/WORKFLOW.md): Elephant-Goldfish specification review and critical code review.
 - [First-milestone specification](spec.md): proposed scope and acceptance criteria; not implementation approval.
 - [Implementation plan](docs/superpowers/plans/2026-11-02-video-landmarks.md): four proposed deliverables, file/interface boundaries, tests, and the real-video acceptance prerequisite.
@@ -303,24 +319,28 @@ Markdown; its rules are in [AGENTS.md](AGENTS.md#static-files-in-public).
 
 The inspected processing path keeps selected videos on the device. When configured,
 optional Supabase accounts send email authentication requests. Confirm sync
-transfers validated manual workout records and routines to that account's database
-row. Guest logging works without configuration. Sessions use the SDK's browser
+transfers validated workout-library records, including routines, goals, body entries
+and exercise notes, to that account's database row. No video or pose is included.
+Guest logging works without configuration. Sessions use the SDK's browser
 storage, and account libraries remain cached locally after sign-out. Fonts, the
 pose model and its runtime load locally. Hosted email delivery and physical-device
 sync require separate verification. See [account setup](supabase/README.md).
 
 ## Build status
 
-The first milestone is partly implemented in the prototype and has not yet
-passed real-video acceptance. Documentation and specification review come first.
+The first video milestone has not passed real-bench or physical-phone acceptance.
+The historical software checks in [STATUS](docs/STATUS.md) do not establish those.
+The next proposed analysis work follows the [feasibility reference](docs/engineering/FEASIBILITY_AND_RISKS.md):
 
-1. Establish a reproducible environment and verify one real bench-press clip with an
-   aligned overlay, bounded failures, input validation, and appropriate tests.
-2. Evaluate that workflow on a real phone using a small mobile prototype.
-3. Build reliable bench-press repetition detection and evidence-backed measurements
-   in separately specified, evaluated increments.
-4. Add saved sessions and comparisons when their requirements are established.
+1. Verify a permitted data path, independently labelable task and visible movement
+   evidence; check the existing phone pipeline early with the user present.
+2. Establish a participant-separated evaluator and reproducible simple baselines.
+3. Run a bounded TCN experiment; adopt learned results only if they earn useful
+   improvement under predeclared criteria, then optimize the measured bottlenecks.
+4. Validate feedback and expand one exercise at a time. Revisit storage or remote
+   processing only through separate decisions.
 
-Other lifts, additional views, and multi-camera fusion remain outside the initial
-scope. No accuracy scores, benchmark results, or production-readiness claims have
-been established.
+D-061 selects six exercises for planning; D-035's broader views remain a future
+direction. The existing multi-exercise draft needs revision before approval.
+This roadmap is not implementation, collection, spending or deployment permission.
+No generalized accuracy or physical-phone performance claim is established.

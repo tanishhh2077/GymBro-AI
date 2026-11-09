@@ -818,10 +818,18 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 - Proposed, not accepted: the [design](superpowers/specs/2026-11-08-multi-exercise-analysis-design.md)
   and [plan](superpowers/plans/2026-11-08-multi-exercise-analysis.md). These cover
   per-repetition 2D observations, with the exercise picked by the user, no form
-  score, and session-only results. Code waits for the user to approve them and
-  answer their three open questions.
-- No downloaded model fits; MediaPipe stays the pose model. Non-commercial
-  datasets may be used only privately for evaluation, never committed or shipped.
+  score, and session-only results. The drafts remain unapproved and now require
+  feasibility-led revision; answering their original three questions alone is
+  insufficient for implementation approval.
+- Evidence correction, 2026-11-08: the original search assertion "No downloaded
+  model fits" did not establish that no relevant learned models exist. MediaPipe
+  remains the implemented pose extractor; alternative/temporal models require
+  task-specific evaluation. Follow the [feasibility reference](engineering/FEASIBILITY_AND_RISKS.md)
+  for data access/rights, independent labels, early phone checks and model value.
+- The project restriction on non-commercial datasets remains private authorized
+  evaluation only, never committed or shipped; verify the actual source terms
+  before even that use. No pose transmission, paid inference or trained-model
+  implementation is approved by this correction.
 
 ## Specification-author defaults and later acceptance
 

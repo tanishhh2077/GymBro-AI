@@ -1,5 +1,12 @@
 # Product direction: Q&A in progress
 
+Current clarification (2026-11-08): D-061 broadens the earlier Q6 bench-only answer
+to six exercises for planning; it does not implement or approve their analyzers.
+The [feasibility safeguard](engineering/FEASIBILITY_AND_RISKS.md) records the
+proposed learned-model investigation and evidence-first ordering. Original Q&A
+answers below remain historical user choices; TCN, model serving, new media flows
+and numerical acceptance criteria still need their own scoped decisions.
+
 2026-11-04. This records the user's answers, not a claim that these features
 exist. Original PRODUCT_BRIEF remains unchanged; D-030 authorizes the next slice.
 Hevy is a reference for familiar workout flows, with GymBro's own visual design

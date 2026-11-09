@@ -9,6 +9,7 @@ checks and review depth. The user requested this faster cadence on 2026-11-05.
 2. Inspect actual repository state, including uncommitted work. Resolve stale documentation by recording the discrepancy; do not overwrite the work to make it match a plan.
 3. Explain the next meaningful step, its purpose, and its obvious alternative, then proceed; do not ask "Is this clear?" routinely ([D-024](DECISIONS.md#d-024-explain-and-proceed-without-routine-is-this-clear-checkpoints)). Stop only for the user's decisions, device/account actions, spending, publishing, or settings changes.
 4. Before feature code, establish a working development environment and relevant baseline checks. Use a short chat outline for ordinary work. Write a separate design/plan only for consequential decisions requiring a durable contract.
+5. Before major AI/data/model/inference work, consult [feasibility risks and gates](engineering/FEASIBILITY_AND_RISKS.md). Identify dependent unresolved risks, the smallest authorized experiment, independent evaluation and fallback. Do not execute historical six-exercise drafts or treat proposed thresholds/model choices as accepted decisions; cheap evidence-gathering does not authorize spending or new media flows.
 
 ## Independent judgment: always applicable
 
