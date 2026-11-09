@@ -14,10 +14,24 @@ import os
 from pathlib import Path
 from typing import Any
 
-from ..contracts import ContractError, DatasetManifest
+from ..contracts import ContractError, DatasetManifest, Provenance, RecordingEntry
 from .manifest import resolve_path
 
 PRIVATE_DIR = ("ml", "private")
+
+
+def check_file_provenance(entry: RecordingEntry, provenance: Provenance, where: str) -> None:
+    """Refuse a trace or annotation whose own provenance kind differs from its
+    manifest entry. The location guard trusts the manifest's kind, so a file
+    labeled human data under a "synthetic" entry would otherwise be processed
+    inside the repository and reported as synthetic. Only the kind is compared;
+    the free-text source may legitimately differ."""
+    if provenance.kind != entry.provenance.kind:
+        raise ContractError(
+            where,
+            f"provenance.kind {provenance.kind!r} does not match {entry.provenance.kind!r} in the manifest entry "
+            f"for recording {entry.recording_id!r}; fix whichever label is wrong before using this file",
+        )
 
 
 def is_within(child: Path, parent: Path) -> bool:

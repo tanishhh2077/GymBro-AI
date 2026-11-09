@@ -151,3 +151,41 @@ def test_is_within_does_not_match_a_sibling_prefix():
     base = Path("/r/ml/private")
     assert not privacy.is_within(Path("/r/ml/private-copy/x"), base)
     assert privacy.is_within(base, base)
+
+
+def _entry(kind):
+    from gymbro_ml.contracts import Provenance, RecordingEntry
+
+    return RecordingEntry(
+        recording_id="r1", participant_id="p1", session_id=None, exercise="bench-press", view="side",
+        pose_trace="traces/r1.json", annotations=(), provenance=Provenance(kind, "s", "c1" if kind == "consented-private" else None),
+    )
+
+
+def test_file_claiming_human_provenance_under_a_synthetic_entry_is_rejected():
+    # Review repro: a manifest says synthetic (so the location guard allows it
+    # inside the repository) but the trace itself says it is consented human data.
+    from gymbro_ml.contracts import Provenance
+    from gymbro_ml.data.privacy import check_file_provenance
+
+    with pytest.raises(ContractError, match=r"traces/r1.json: provenance.kind 'consented-private'.*'synthetic'"):
+        check_file_provenance(_entry("synthetic"), Provenance("consented-private", "study", "c1"), "traces/r1.json")
+
+
+def test_file_provenance_weaker_than_its_entry_is_also_rejected():
+    # The reverse mismatch is not a leak, but it means the manifest and the file
+    # disagree about what the data is, so neither can be trusted for reports.
+    from gymbro_ml.contracts import Provenance
+    from gymbro_ml.data.privacy import check_file_provenance
+
+    with pytest.raises(ContractError, match="provenance.kind 'synthetic'"):
+        check_file_provenance(_entry("consented-private"), Provenance("synthetic", "gen"), "a.json")
+
+
+@pytest.mark.parametrize("kind", ["synthetic", "consented-private", "public-licensed"])
+def test_matching_file_provenance_passes(kind):
+    from gymbro_ml.contracts import Provenance
+    from gymbro_ml.data.privacy import check_file_provenance
+
+    # Source text may differ between manifest and file; only the kind is compared.
+    check_file_provenance(_entry(kind), Provenance(kind, "a different source", "c1"), "f.json")
