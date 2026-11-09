@@ -1,0 +1,13 @@
+{
+  "format": "gymbro.tcn-decoder-config",
+  "version": 1,
+  "name": "decoder-v1",
+  "status": "unvalidated-defaults",
+  "note": "Working decoder settings for turning per-frame phases into repetitions. They are not tuned on real footage and are not a repetition standard; any tuning must use the same budget and splits as the baselines.",
+  "params": {
+    "min_run_frames": 3,
+    "min_rep_seconds": 0.4,
+    "max_rep_seconds": 8.0,
+    "max_gap_seconds": 0.25
+  }
+}

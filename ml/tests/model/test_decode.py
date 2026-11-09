@@ -1,0 +1,112 @@
+from pathlib import Path
+
+import pytest
+
+from gymbro_ml.contracts import ContractError, Repetition
+from gymbro_ml.model.decode import (
+    METHOD,
+    REASON_GAP,
+    REASON_INCOMPLETE,
+    REASON_UNOBSERVED,
+    load_decoder_params,
+    phases_to_repetitions,
+)
+
+O, E, C, N = 0, 1, 2, None
+PARAMS = {"min_run_frames": 2, "min_rep_seconds": 0.2, "max_rep_seconds": 5.0, "max_gap_seconds": 0.25}
+DECODER_V1 = Path(__file__).resolve().parents[2] / "configs" / "tcn" / "decoder-v1.json"
+
+
+def _times(n):
+    return [round(i * 0.1, 6) for i in range(n)]
+
+
+def _decode(phases, times=None, params=PARAMS):
+    return phases_to_repetitions("syn-r", times or _times(len(phases)), phases, params)
+
+
+def _spans(pred):
+    return [(pytest.approx(iv.start), pytest.approx(iv.end), iv.reason) for iv in pred.unavailable]
+
+
+def test_clean_two_rep_sequence():
+    #        0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
+    pred = _decode([O, O, E, E, E, C, C, O, O, E, E, C, C, C, O, O])
+    assert pred.status == "ok" and pred.method == METHOD and pred.unavailable == ()
+    assert pred.repetitions == (Repetition(0.2, 0.7, 0.5), Repetition(0.9, 1.4, 1.1))
+    assert pred.params == PARAMS and pred.params is not PARAMS
+
+
+def test_flicker_frame_inside_eccentric_does_not_split_rep():
+    pred = _decode([O, O, E, E, O, E, E, C, C, C, O, O])
+    assert pred.repetitions == (Repetition(0.2, 1.0, 0.7),)
+
+
+def test_unavailable_frames_mid_rep_abort_cycle_and_are_reported():
+    #              0  1  2  3  4  5  6  7  8  9 10
+    pred = _decode([O, O, E, E, E, N, N, C, C, O, O])
+    # The aborted cycle [0.2, 0.5) and the hidden frames [0.5, 0.7) merge; the
+    # concentric run after the hidden time has no eccentric run, so no rep.
+    assert pred.repetitions == ()
+    assert _spans(pred) == [(0.2, 0.7, f"{REASON_INCOMPLETE}; {REASON_UNOBSERVED}")]
+
+
+def test_time_gap_aborts_cycle_and_is_reported():
+    times = [0.0, 0.1, 0.2, 0.3, 0.4, 1.0, 1.1, 1.2, 1.3]
+    pred = _decode([O, O, E, E, E, C, C, O, O], times=times)
+    assert pred.repetitions == ()
+    assert _spans(pred) == [(0.2, 1.0, f"{REASON_INCOMPLETE}; {REASON_GAP}")]
+
+
+def test_gap_between_complete_reps_only_marks_the_gap():
+    times = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1.5, 1.6]
+    pred = _decode([O, O, E, E, C, C, O, O, O, O], times=times)
+    assert pred.repetitions == (Repetition(0.2, 0.6, 0.4),)
+    assert _spans(pred) == [(0.7, 1.5, REASON_GAP)]
+
+
+def test_concentric_without_eccentric_is_not_a_rep():
+    pred = _decode([O, O, C, C, C, O, O])
+    assert pred.status == "ok" and pred.repetitions == () and pred.unavailable == ()
+
+
+def test_cycle_truncated_at_end_of_recording_is_incomplete_not_a_rep():
+    pred = _decode([O, O, E, E, E, C, C])
+    assert pred.repetitions == ()
+    assert _spans(pred) == [(0.2, 0.7, REASON_INCOMPLETE)]
+
+
+def test_rep_duration_limits_drop_implausible_cycles():
+    short = dict(PARAMS, max_rep_seconds=0.3)
+    assert _decode([O, O, E, E, E, C, C, O, O], params=short).repetitions == ()
+
+
+def test_all_unavailable_frames_give_unavailable_status():
+    pred = _decode([N, N, N])
+    assert pred.status == "unavailable" and pred.unavailable_reason
+    assert pred.repetitions == ()
+    assert _spans(pred) == [(0.0, 0.3, REASON_UNOBSERVED)]
+
+
+@pytest.mark.parametrize(
+    "times, phases, params, message",
+    [
+        ([0.0, 0.1], [O], PARAMS, "equal non-zero lengths"),
+        ([], [], PARAMS, "equal non-zero lengths"),
+        ([0.0, 0.1, 0.1], [O, O, O], PARAMS, "strictly increasing"),
+        ([0.0, 0.1], [O, 3], PARAMS, "expected None or 0..2"),
+        ([0.0, 0.1], [O, True], PARAMS, "expected None or 0..2"),
+        ([0.0, 0.1], [O, O], {"min_run_frames": 1}, "missing field"),
+        ([0.0, 0.1], [O, O], dict(PARAMS, min_run_frames=0), "integer >= 1"),
+        ([0.0, 0.1], [O, O], dict(PARAMS, max_rep_seconds=0.1), "min_rep_seconds < max_rep_seconds"),
+    ],
+)
+def test_rejects_invalid_input(times, phases, params, message):
+    with pytest.raises(ContractError, match=message):
+        phases_to_repetitions("syn-r", times, phases, params)
+
+
+def test_committed_decoder_config_is_labeled_unvalidated():
+    params = load_decoder_params(str(DECODER_V1))
+    assert params["decoderConfig"] == {"name": "decoder-v1", "status": "unvalidated-defaults"}
+    assert params["min_run_frames"] >= 1
