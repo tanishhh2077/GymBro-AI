@@ -184,10 +184,26 @@ def test_rerun_into_a_used_output_folder_is_refused(dataset, tmp_path):
 def test_cli_compare_reports_a_pending_decision(dataset, tmp_path, capsys):
     pytest.importorskip("torch")
     _run(dataset, tmp_path / "run")
-    config = load_json(Path(__file__).resolve().parent.parent / "configs" / "experiments" / "model-comparison-v1.json")
+    config = load_json(Path(__file__).resolve().parent.parent / "configs" / "experiments" / "model-comparison-v2.json")
     config.update(seeds=[1], tcnOverrides={"training": {"epochs": 3}})
     write_json(tmp_path / "cfg.json", config)
     assert main(["compare", "--manifest", str(dataset), "--split", str(tmp_path / "run" / "split.json"),
                  "--out", str(tmp_path / "cmp"), "--config", str(tmp_path / "cfg.json")]) == 0
     report = load_json(tmp_path / "cmp" / "model-comparison.json")
     assert report["decision"]["status"] == "pending" and report["usefulImprovementCriterion"] is None
+
+
+def test_reports_count_matches_credited_through_unobserved_input(dataset, tmp_path):
+    # syn-p02-s1-r1 has no pose for 8.5-8.967 s inside reference repetition 3.
+    # The peak counter joins across that gap and is credited with the match;
+    # the evaluator must say so. The state machine abstains, so it has none.
+    _run(dataset, tmp_path / "run")
+    def rec(method):
+        report = load_json(tmp_path / "run" / "evaluation" / f"{method}-dev.json")
+        return next(r for r in report["perRecording"] if r["recordingId"] == "syn-p02-s1-r1"), report
+    peak, peak_report = rec("peak-count")
+    sm, _ = rec("state-machine")
+    assert peak_report["configuration"]["methodVersion"] == "2"
+    assert peak["unobservedInput"] == "provided" and peak["referenceInUnobserved"] == 1
+    assert peak["matchedThroughUnobservedTime"] == 1 and sm["matchedThroughUnobservedTime"] == 0
+    assert "hidden" in peak_report["evidenceNote"]

@@ -21,6 +21,7 @@ from .data.privacy import check_dataset_location
 from .data.splits import load_split, make_split, validate_split, write_split
 from .data.summary import summarize_dataset
 from .evaluation.agreement import annotation_agreement
+from .evaluation.observation import unobserved_intervals
 from .evaluation.baselines import load_baseline_config, peak_count_baseline, state_machine_baseline
 from .evaluation.report import build_evaluation_report, predictions_to_json
 from .features.extract import extract_features
@@ -30,9 +31,15 @@ from .features.summary import feature_mask_summary
 
 ML_ROOT = Path(__file__).resolve().parent.parent
 BASELINES = {
-    "peak-count": (peak_count_baseline, ML_ROOT / "configs" / "baselines" / "peak-count-v1.json"),
+    "peak-count": (peak_count_baseline, ML_ROOT / "configs" / "baselines" / "peak-count-v2.json"),
     "state-machine": (state_machine_baseline, ML_ROOT / "configs" / "baselines" / "state-machine-v1.json"),
 }
+# Every method's report is told where the shared elbow-angle input was
+# unobserved (masked, or a gap longer than this), so a match credited through
+# hidden motion is counted beside TP/FP/FN instead of passing unnoticed. One
+# value for all methods keeps the comparison like for like.
+UNOBSERVED_CHANNEL = "elbow_angle_deg"
+UNOBSERVED_MAX_GAP_S = 0.25
 TCN_CONFIG = ML_ROOT / "configs" / "tcn" / "tiny-v1.json"
 TCN_DECODER = ML_ROOT / "configs" / "tcn" / "decoder-v1.json"
 
@@ -93,11 +100,13 @@ def _load_recordings(manifest, reference_annotator: str):
     return features, references, others
 
 
-def _evaluate(name: str, preds: dict, ids: list[str], references, opts, dataset_info, out: Path, partition: str):
+def _evaluate(name: str, preds: dict, ids: list[str], references, features, opts, dataset_info, out: Path,
+              partition: str):
     for rid, p in preds.items():
         write_json(out / "predictions" / name / f"{rid}.json", predictions_to_json(p))
+    unobserved = {rid: unobserved_intervals(features[rid], UNOBSERVED_CHANNEL, UNOBSERVED_MAX_GAP_S) for rid in ids}
     report = build_evaluation_report({rid: references[rid] for rid in ids}, preds, opts.tolerance_s, opts.anchor,
-                                     {**dataset_info, "partition": partition})
+                                     {**dataset_info, "partition": partition}, unobserved)
     write_json(out / "evaluation" / f"{name}-{partition}.json", report)
     return report["aggregate"]
 
@@ -136,7 +145,7 @@ def run_pipeline(opts: PipelineOptions) -> dict[str, Any]:
         for partition in partitions:
             ids = split["partitions"][partition]
             preds = {rid: fn(features[rid], config) for rid in ids}
-            evaluation[f"{name}/{partition}"] = _evaluate(name, preds, ids, references, opts, dataset_info, out, partition)
+            evaluation[f"{name}/{partition}"] = _evaluate(name, preds, ids, references, features, opts, dataset_info, out, partition)
 
     tcn_summary = None
     if opts.train_tcn:
@@ -154,7 +163,7 @@ def run_pipeline(opts: PipelineOptions) -> dict[str, Any]:
         decoder = load_decoder_params(str(TCN_DECODER))
         identity = {"config": TCN_CONFIG.name, "trainRecordings": sorted(split["partitions"]["train"])}
         preds = {rid: predict_repetitions(model, spec, features[rid], decoder, identity) for rid in dev_ids}
-        evaluation["tcn/dev"] = _evaluate("tcn", preds, dev_ids, references, opts, dataset_info, out, "dev")
+        evaluation["tcn/dev"] = _evaluate("tcn", preds, dev_ids, references, features, opts, dataset_info, out, "dev")
 
     agreements = {}
     for rid in sorted(others):
@@ -172,6 +181,7 @@ def run_pipeline(opts: PipelineOptions) -> dict[str, Any]:
         "split": {k: sorted(v) for k, v in split["partitions"].items()},
         "evaluatedPartitions": partitions,
         "toleranceSeconds": opts.tolerance_s,
+        "unobservedInput": {"channel": UNOBSERVED_CHANNEL, "maxGapSeconds": UNOBSERVED_MAX_GAP_S},
         "anchor": opts.anchor,
         "featureCoverage": {rid: feature_mask_summary(fs) for rid, fs in sorted(features.items())},
         "evaluation": evaluation,

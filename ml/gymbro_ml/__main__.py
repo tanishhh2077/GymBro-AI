@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--manifest", required=True)
     p.add_argument("--split", required=True, help="split file, for example OUT/split.json from a pipeline run")
     p.add_argument("--out", required=True)
-    p.add_argument("--config", default=str(Path(__file__).resolve().parent.parent / "configs" / "experiments" / "model-comparison-v1.json"))
+    p.add_argument("--config", default=str(Path(__file__).resolve().parent.parent / "configs" / "experiments" / "model-comparison-v2.json"))
     p.set_defaults(func=_cmd_compare)
 
     args = parser.parse_args(argv)
