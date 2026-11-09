@@ -48,12 +48,15 @@ cd ml
 `pipeline` does, in order:
 
 1. Loads the manifest and refuses a non-synthetic dataset stored anywhere Git
-   could commit it (inside the repository but outside `ml/private/`).
+   could commit it: inside any checkout of this repository (the main folder or
+   any worktree) but outside that checkout's `ml/private/`. Outputs from human
+   data must go outside every checkout or under `ml/private/` or `ml/runs/`.
 2. Builds a split that keeps every participant's recordings in one partition
    (train, dev or test), then validates it. Unknown participants are refused
    unless `--allow-unknown-participants`, and then the split is labeled
    `recording-only` so no report can claim participant separation.
-3. Validates every pose trace and annotation, then extracts features.
+3. Validates every pose trace and annotation, requires each file's own
+   provenance kind to match its manifest entry, then extracts features.
 4. Runs the raw peak counter and the validity-aware state machine, and with
    `--tcn` trains the TCN on train only and decodes its phases into
    repetitions.
@@ -117,7 +120,9 @@ Shared conventions:
   unannotated time are explicit (`null`, masks, unknown intervals). Nothing is
   zero-filled or interpolated before a consumer decides how to handle it.
 - **Provenance** is `{"kind", "source", "consentRef"?, "notes"?}` with kind
-  `synthetic`, `consented-private` or `public-licensed`. Identifiers are
+  `synthetic`, `consented-private` or `public-licensed`. `consented-private`
+  requires a non-empty `consentRef`, so consent is never claimed without a
+  record. Identifiers are
   pseudonymous strings. `participantId: null` means the identity is unknown;
   tooling never invents one.
 
@@ -217,8 +222,10 @@ so the evaluator can score duplicates.
 
 The evaluation report matches each reference repetition to at most one
 prediction (most matches, then smallest total time error) within the stated
-tolerance, on the `end` (default) or `bottom` event. Undefined
-precision/recall/F1 are `null` with a reason, never silently 0 or 1.
+tolerance, on the `end` (default) or `bottom` event. Precision or recall
+with a zero denominator is `null` with a reason, never silently 0 or 1. F1 is
+2TP/(2TP+FP+FN): it is 0 when a method predicts nothing although repetitions
+exist, and `null` only when there are neither references nor predictions.
 Predictions in reference unknown time are excused and counted separately; a
 reference repetition in time the method declared unavailable still counts as
 missed, because abstaining is not success. When the caller supplies where the
@@ -226,7 +233,11 @@ method's input was unobserved, each recording also reports
 `referenceInUnobserved` and `matchedThroughUnobservedTime` (`null` when not
 supplied, never 0). `configuration.parameterStatus` lists every validation
 status found in the method's parameters, and the evidence note flags
-unvalidated parameters and any split without participant separation.
+unvalidated parameters and any split without participant separation. Frame
+phase metrics leave out frames with unobserved input for every method alike
+(`excludedUnobservedFrames`). Given the same intervals, `tune_baseline` counts
+each match through unobserved time as a miss, so tuning cannot reward
+bridging hidden motion; pass `manifest` so it also validates the split.
 
 ### Configs
 
@@ -251,6 +262,7 @@ test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
 
 Real recordings, pose traces, manifests and annotations stay outside Git under
 `ml/private/` (ignored) or another approved private location; the pipeline
-refuses human data elsewhere in the repository. Committed fixtures are
+refuses human data or its outputs anywhere else in any checkout of the
+repository, and refuses files whose provenance contradicts the manifest. Committed fixtures are
 synthetic and say so in their provenance. Generated outputs go to `ml/runs/`
 (ignored). Pose sequences are personal data even without video.
