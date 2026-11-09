@@ -20,16 +20,17 @@ def _cmd_synth(args: argparse.Namespace) -> int:
 def _cmd_validate(args: argparse.Namespace) -> int:
     from .data.annotations import load_annotation
     from .data.manifest import load_manifest, resolve_path
-    from .data.privacy import check_dataset_location
+    from .data.privacy import check_dataset_location, check_file_provenance
     from .data.splits import load_split, validate_split
     from .features.pose_trace import load_pose_trace
 
     manifest = load_manifest(Path(args.manifest), check_files=True)
     check_dataset_location(manifest, Path(args.manifest))
     for rec in manifest.recordings:
-        load_pose_trace(resolve_path(manifest, rec.pose_trace))
+        trace = load_pose_trace(resolve_path(manifest, rec.pose_trace))
+        check_file_provenance(rec, trace.provenance, rec.pose_trace)
         for rel in rec.annotations:
-            load_annotation(resolve_path(manifest, rel))
+            check_file_provenance(rec, load_annotation(resolve_path(manifest, rel)).provenance, rel)
     if args.split:
         validate_split(load_split(args.split), manifest)
     print(f"valid: {len(manifest.recordings)} recordings in {manifest.dataset_id}"
@@ -84,7 +85,9 @@ def _cmd_annotation_csv(args: argparse.Namespace) -> int:
     from .contracts import Provenance
     from .data.annotation_csv import load_annotation_csv
     from .data.annotations import annotation_to_json
+    from .data.privacy import check_output_location
 
+    check_output_location(Path(args.out), args.provenance_kind == "synthetic")
     annotation = load_annotation_csv(
         args.csv, recording_id=args.recording_id, annotator_id=args.annotator_id,
         rubric_version=args.rubric_version,
@@ -164,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rubric-version", required=True)
     p.add_argument("--provenance-kind", required=True, choices=("synthetic", "consented-private", "public-licensed"))
     p.add_argument("--source", required=True)
-    p.add_argument("--consent-ref")
+    p.add_argument("--consent-ref", help="required for consented-private: the consent record identifier")
     p.add_argument("--blind", action=argparse.BooleanOptionalAction, required=True)
     p.add_argument("--model-assisted", action=argparse.BooleanOptionalAction, required=True)
     p.set_defaults(func=_cmd_annotation_csv)

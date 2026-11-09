@@ -243,3 +243,41 @@ def test_cli_digest_shows_matches_credited_through_unobserved_input(dataset, tmp
     out = capsys.readouterr().out
     digest = json.loads(out[:out.rindex("}") + 1])
     assert digest["evaluation"]["peak-count/dev"]["matchedThroughUnobservedTime"] == 1
+
+
+def _relabel_as_human(manifest_path: Path, relabel_manifest: bool) -> None:
+    root = manifest_path.parent
+    human = {"kind": "consented-private", "source": "test", "consentRef": "test-consent"}
+    for p in list((root / "traces").glob("*.json")) + list((root / "annotations").rglob("*.json")):
+        obj = load_json(p)
+        obj["provenance"] = human
+        write_json(p, obj)
+    if relabel_manifest:
+        obj = load_json(manifest_path)
+        obj["synthetic"] = False
+        for rec in obj["recordings"]:
+            rec["provenance"] = human
+        write_json(manifest_path, obj)
+
+
+def test_human_files_under_a_synthetic_manifest_are_refused(tmp_path):
+    # Review repro: a synthetic manifest pointing at files labeled as human data
+    # was processed and reported as synthetic.
+    manifest = Path(generate_dataset(tmp_path / "ds", seed=2))
+    _relabel_as_human(manifest, relabel_manifest=False)
+    with pytest.raises(ContractError, match="does not match"):
+        _run(manifest, tmp_path / "out")
+
+
+def test_human_outputs_must_stay_in_ignored_or_outside_folders(tmp_path):
+    # Review repro: a consented dataset correctly kept in ml/private could still
+    # write derived pose features into a folder Git tracks.
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    manifest = Path(generate_dataset(repo / "ml" / "private" / "ds", seed=3))
+    _relabel_as_human(manifest, relabel_manifest=True)
+    with pytest.raises(ContractError, match="ml"):
+        _run(manifest, repo / "results" / "x", repo_root=repo)
+    summary = _run(manifest, repo / "ml" / "runs" / "x", repo_root=repo)
+    assert summary["outputLocation"]["location"] == "runs-dir"
+    assert summary["dataset"]["synthetic"] is False

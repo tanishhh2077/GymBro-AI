@@ -17,7 +17,7 @@ from typing import Any
 from .contracts import Annotation, ContractError, FeatureSequence, write_json
 from .data.annotations import check_against_duration, load_annotation
 from .data.manifest import load_manifest, resolve_path
-from .data.privacy import check_dataset_location
+from .data.privacy import check_dataset_location, check_file_provenance, check_output_location
 from .data.splits import load_split, make_split, validate_split, write_split
 from .data.summary import summarize_dataset
 from .evaluation.agreement import annotation_agreement
@@ -81,11 +81,13 @@ def _load_recordings(manifest, reference_annotator: str):
     others: dict[str, list[Annotation]] = {}
     for rec in manifest.recordings:
         trace = load_pose_trace(resolve_path(manifest, rec.pose_trace))
+        check_file_provenance(rec, trace.provenance, rec.pose_trace)
         if trace.recording_id != rec.recording_id:
             raise ContractError(rec.pose_trace, f"trace recordingId {trace.recording_id!r} != manifest {rec.recording_id!r}")
         features[rec.recording_id] = extract_features(trace)
         for rel in rec.annotations:
             ann = load_annotation(resolve_path(manifest, rel))
+            check_file_provenance(rec, ann.provenance, rel)
             if ann.recording_id != rec.recording_id:
                 raise ContractError(rel, f"annotation recordingId {ann.recording_id!r} != manifest {rec.recording_id!r}")
             check_against_duration(ann, trace.duration, where=rel)
@@ -116,6 +118,7 @@ def run_pipeline(opts: PipelineOptions) -> dict[str, Any]:
     _require_fresh_outputs(out)
     manifest = load_manifest(opts.manifest, check_files=True)
     location = check_dataset_location(manifest, opts.manifest, opts.repo_root)
+    output_location = check_output_location(out, location["synthetic"], opts.repo_root)
 
     if opts.split_file is not None:
         split = load_split(opts.split_file)
@@ -177,6 +180,7 @@ def run_pipeline(opts: PipelineOptions) -> dict[str, Any]:
         "version": 1,
         "dataset": dataset_info,
         "datasetLocation": location,
+        "outputLocation": output_location,
         "datasetSummary": summarize_dataset(manifest),
         "split": {k: sorted(v) for k, v in split["partitions"].items()},
         "evaluatedPartitions": partitions,

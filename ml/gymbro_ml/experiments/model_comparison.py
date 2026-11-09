@@ -58,7 +58,7 @@ from ..contracts import (
 )
 from ..data.annotations import check_against_duration, load_annotation
 from ..data.manifest import DatasetManifest, load_manifest, resolve_path
-from ..data.privacy import check_dataset_location
+from ..data.privacy import check_dataset_location, check_file_provenance, check_output_location
 from ..data.splits import load_split, parse_split, validate_split
 from ..evaluation.baselines import load_baseline_config, peak_count_baseline, state_machine_baseline
 from ..evaluation.metrics import ANCHORS, aggregate_results, evaluate_recording
@@ -174,11 +174,13 @@ def _load_items(manifest: DatasetManifest, ids: Sequence[str], reference_annotat
     for rid in ids:
         rec = by_id[rid]
         trace = load_pose_trace(resolve_path(manifest, rec.pose_trace))
+        check_file_provenance(rec, trace.provenance, rec.pose_trace)
         if trace.recording_id != rid:
             raise ContractError(rec.pose_trace, f"trace recordingId {trace.recording_id!r} != manifest {rid!r}")
         reference = None
         for rel in rec.annotations:
             ann = load_annotation(resolve_path(manifest, rel))
+            check_file_provenance(rec, ann.provenance, rel)
             if ann.recording_id != rid:
                 raise ContractError(rel, f"annotation recordingId {ann.recording_id!r} != manifest {rid!r}")
             if ann.annotator_id == reference_annotator:
@@ -304,6 +306,7 @@ def run_model_comparison(manifest_path: Path | str, split: Path | str | dict[str
     cfg = load_comparison_config(config)
     manifest = load_manifest(manifest_path, check_files=True)
     location = check_dataset_location(manifest, Path(manifest_path), repo_root)
+    check_output_location(Path(out_dir), location["synthetic"], repo_root)
     sp = _checked_split(split, manifest)
     train_ids, dev_ids = list(sp["partitions"]["train"]), list(sp["partitions"]["dev"])
     items = _load_items(manifest, [*train_ids, *dev_ids], cfg["referenceAnnotator"])

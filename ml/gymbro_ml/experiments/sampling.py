@@ -36,7 +36,7 @@ from typing import Any
 from ..contracts import Annotation, ContractError, PoseTrace, RepPredictions, finite, write_json
 from ..data.annotations import check_against_duration, load_annotation
 from ..data.manifest import load_manifest, resolve_path
-from ..data.privacy import check_dataset_location
+from ..data.privacy import check_dataset_location, check_file_provenance, check_output_location
 from ..data.splits import load_split, validate_split
 from ..evaluation.baselines import (
     PEAK_COUNT_METHOD,
@@ -165,7 +165,8 @@ def run_sampling_sensitivity(
     into `out_dir` and return the summary report."""
     checked_rates = _check_rates(rates)
     manifest = load_manifest(manifest_path, check_files=True)
-    check_dataset_location(manifest, Path(manifest_path), repo_root)
+    location = check_dataset_location(manifest, Path(manifest_path), repo_root)
+    check_output_location(Path(out_dir), location["synthetic"], repo_root)
     by_id = {r.recording_id: r for r in manifest.recordings}
     ids, used_partition, split_seed = _select_ids(manifest, list(by_id), partition_ids, split_path, partition)
 
@@ -174,11 +175,13 @@ def run_sampling_sensitivity(
     for rid in ids:
         rec = by_id[rid]
         trace = load_pose_trace(resolve_path(manifest, rec.pose_trace))
+        check_file_provenance(rec, trace.provenance, rec.pose_trace)
         if trace.recording_id != rid:
             raise ContractError(rec.pose_trace, f"trace recordingId {trace.recording_id!r} != manifest {rid!r}")
         traces[rid] = trace
         for rel in rec.annotations:
             ann = load_annotation(resolve_path(manifest, rel))
+            check_file_provenance(rec, ann.provenance, rel)
             if ann.annotator_id != reference_annotator:
                 continue
             if ann.recording_id != rid:
