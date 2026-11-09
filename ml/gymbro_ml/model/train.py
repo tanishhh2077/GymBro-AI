@@ -15,7 +15,7 @@ import random
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 import torch
@@ -49,6 +49,10 @@ EVIDENCE_NOTE = (
 )
 
 Item = tuple[FeatureSequence, Annotation]
+# Applied to one encoded input [in_channels, T] after encode_sequence and
+# before the model, identically in training and prediction (for example an
+# ablation). It must return a tensor of the same shape and dtype.
+InputTransform = Callable[[torch.Tensor], torch.Tensor]
 
 
 @dataclass(frozen=True)
@@ -139,8 +143,25 @@ class RunResult:
     elapsed_seconds: float
 
 
-def _encode_items(items: Sequence[Item], spec: ModelInputSpec) -> list[tuple[torch.Tensor, torch.Tensor]]:
-    return [(encode_sequence(fs, spec)[0], targets_for(ann, fs)) for fs, ann in items]
+def _check_transform_name(transform: InputTransform | None, name: str | None) -> None:
+    if (transform is None) != (name is None):
+        raise ContractError("input transform", "pass input_transform and input_transform_name together, or neither")
+    if name is not None and (not isinstance(name, str) or not name):
+        raise ContractError("input transform", "input_transform_name must be a non-empty string")
+
+
+def _transformed(x: torch.Tensor, transform: InputTransform | None) -> torch.Tensor:
+    if transform is None:
+        return x
+    y = transform(x)
+    if not isinstance(y, torch.Tensor) or y.shape != x.shape or y.dtype != x.dtype:
+        raise ContractError("input transform", f"must return a {x.dtype} tensor of shape {list(x.shape)}")
+    return y
+
+
+def _encode_items(items: Sequence[Item], spec: ModelInputSpec,
+                  transform: InputTransform | None = None) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    return [(_transformed(encode_sequence(fs, spec)[0], transform), targets_for(ann, fs)) for fs, ann in items]
 
 
 def _data_summary(items: Sequence[Item], encoded: list[tuple[torch.Tensor, torch.Tensor]]) -> dict[str, Any]:
@@ -187,8 +208,15 @@ def evaluate(model: CompactTCN, encoded: list[tuple[torch.Tensor, torch.Tensor]]
     }
 
 
-def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Sequence[Item], out_dir: Path | str) -> RunResult:
-    """Train on CPU with the config's seed and write metadata.json and checkpoint.pt."""
+def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Sequence[Item], out_dir: Path | str,
+                input_transform: InputTransform | None = None, input_transform_name: str | None = None) -> RunResult:
+    """Train on CPU with the config's seed and write metadata.json and checkpoint.pt.
+
+    `input_transform` (with its caller-chosen `input_transform_name`, recorded
+    in metadata and the checkpoint) is applied to every encoded input, train
+    and dev, before the model sees it.
+    """
+    _check_transform_name(input_transform, input_transform_name)
     out = Path(out_dir)
     if not train_items:
         raise ContractError("train", "no training items")
@@ -197,8 +225,8 @@ def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Seque
     if shared:
         raise ContractError("train", f"recordings appear in both train and dev: {shared}")
     spec = config.spec
-    train_enc = _encode_items(train_items, spec)
-    dev_enc = _encode_items(dev_items, spec)
+    train_enc = _encode_items(train_items, spec, input_transform)
+    dev_enc = _encode_items(dev_items, spec, input_transform)
     weights = class_weight_tensor(config.class_weights, len(PHASE_LABELS))
     if sum(int((y != IGNORE_INDEX).sum()) for _, y in train_enc) == 0:
         raise ContractError("train", "training items carry no labeled frames")
@@ -249,6 +277,7 @@ def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Seque
         "featureVersion": spec.feature_version,
         "channels": list(spec.channels),
         "inputChannels": spec.in_channels,
+        "inputTransform": input_transform_name,
         "phaseLabels": list(PHASE_LABELS),
         "ignoreIndex": IGNORE_INDEX,
         "parameterCount": model.parameter_count(),
@@ -264,7 +293,7 @@ def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Seque
     out.mkdir(parents=True, exist_ok=True)
     metadata_path, checkpoint_path = out / "metadata.json", out / "checkpoint.pt"
     write_json(metadata_path, metadata)
-    torch.save(_checkpoint_payload(model, config), checkpoint_path)
+    torch.save(_checkpoint_payload(model, config, input_transform_name), checkpoint_path)
     model.eval()
     return RunResult(model, spec, metadata, metadata_path, checkpoint_path, elapsed)
 
@@ -282,13 +311,14 @@ def _optimizer_settings(optimizer: torch.optim.Adam) -> dict[str, Any]:
     }
 
 
-def _checkpoint_payload(model: CompactTCN, config: TCNConfig) -> dict[str, Any]:
+def _checkpoint_payload(model: CompactTCN, config: TCNConfig, input_transform_name: str | None) -> dict[str, Any]:
     return {
         "format": CHECKPOINT_FORMAT,
         "version": CHECKPOINT_VERSION,
         "stateDict": model.state_dict(),
         "config": config.raw,
         "inputSpec": config.spec.to_dict(),
+        "inputTransform": input_transform_name,
         "contract": {
             "featuresFormat": FEATURES_FORMAT,
             "formatVersion": FORMAT_VERSION,
@@ -298,12 +328,15 @@ def _checkpoint_payload(model: CompactTCN, config: TCNConfig) -> dict[str, Any]:
     }
 
 
-def load_checkpoint(path: Path | str, expected_spec: ModelInputSpec | None = None) -> tuple[CompactTCN, ModelInputSpec, TCNConfig]:
+def load_checkpoint(path: Path | str, expected_spec: ModelInputSpec | None = None,
+                    expected_input_transform: str | None = None) -> tuple[CompactTCN, ModelInputSpec, TCNConfig]:
     """Rebuild a model in eval mode, rejecting incompatible checkpoints with ContractError.
 
     `expected_spec` is the input contract the caller's features follow; when
     given, the checkpoint's feature set, version, channels and constants must
-    match it exactly.
+    match it exactly. `expected_input_transform` is the transform name the
+    caller will apply when predicting; it must equal the name recorded at
+    training (None for no transform), because a transform cannot be stored.
     """
     where = str(path)
     try:
@@ -334,6 +367,12 @@ def load_checkpoint(path: Path | str, expected_spec: ModelInputSpec | None = Non
             f"with its own constants; caller has {expected_spec.feature_set!r} v{expected_spec.feature_version} "
             f"channels {list(expected_spec.channels)}",
         )
+    if payload.get("inputTransform") != expected_input_transform:
+        raise ContractError(
+            where,
+            f"checkpoint was trained with input transform {payload.get('inputTransform')!r}; "
+            f"caller expects {expected_input_transform!r}",
+        )
     model = config.build_model()
     try:
         model.load_state_dict(payload["stateDict"], strict=True)
@@ -343,11 +382,14 @@ def load_checkpoint(path: Path | str, expected_spec: ModelInputSpec | None = Non
     return model, spec, config
 
 
-def predict_phases(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequence) -> list[int | None]:
+def predict_phases(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequence,
+                   input_transform: InputTransform | None = None) -> list[int | None]:
     """Per-frame phase index into PHASE_LABELS, or None for frames with no
     observed feature (a prediction there would come only from placeholders
-    and context, so it is reported as unavailable)."""
+    and context, so it is reported as unavailable). Availability comes from
+    the FeatureSequence mask, never from the transformed tensor."""
     x, valid = encode_sequence(fs, spec)
+    x = _transformed(x, input_transform)
     model.eval()
     with torch.no_grad():
         pred = model(x[None])[0].argmax(0)
@@ -355,10 +397,13 @@ def predict_phases(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequence)
 
 
 def predict_repetitions(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequence, decoder_params: dict[str, Any],
-                        model_identity: dict[str, Any] | None = None) -> RepPredictions:
+                        model_identity: dict[str, Any] | None = None, input_transform: InputTransform | None = None,
+                        input_transform_name: str | None = None) -> RepPredictions:
     """predict_phases followed by the phase decoder. The echoed params gain a
-    `model` entry with the input contract plus caller-supplied identity (for
-    example checkpoint path and config name) so predictions stay traceable."""
+    `model` entry with the input contract, the input transform name and
+    caller-supplied identity (for example checkpoint path and config name) so
+    predictions stay traceable."""
+    _check_transform_name(input_transform, input_transform_name)
     if "model" in decoder_params:
         raise ContractError("decoder params", "the 'model' key is reserved for model identity")
     params = dict(decoder_params)
@@ -366,6 +411,7 @@ def predict_repetitions(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequ
         "featureSet": spec.feature_set,
         "featureVersion": spec.feature_version,
         "channels": list(spec.channels),
+        "inputTransform": input_transform_name,
         **(model_identity or {}),
     }
-    return phases_to_repetitions(fs.recording_id, fs.times, predict_phases(model, spec, fs), params)
+    return phases_to_repetitions(fs.recording_id, fs.times, predict_phases(model, spec, fs, input_transform), params)

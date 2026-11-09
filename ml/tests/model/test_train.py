@@ -184,3 +184,60 @@ def test_predict_repetitions_on_tiny_trained_model(data, tmp_path):
         assert abs(got.start - want.start) < 0.15 and abs(got.end - want.end) < 0.15
     with pytest.raises(ContractError, match="reserved"):
         predict_repetitions(result.model, result.spec, fs, {**params, "model": {}})
+
+
+def _zero_masks(x):
+    y = x.clone()
+    y[3:6] = 0.0
+    return y
+
+
+def test_input_transform_is_applied_in_training_and_prediction_and_recorded(data, tmp_path):
+    train, dev = data
+    calls = []
+
+    def counted(x):
+        calls.append(x.shape[1])
+        return _zero_masks(x)
+
+    plain = train_model(_config(), train, dev, tmp_path / "plain")
+    assert plain.metadata["inputTransform"] is None
+    result = train_model(_config(), train, dev, tmp_path / "t", counted, "no-mask-channels-v1")
+    assert calls == [len(fs.times) for fs, _ in [*train, *dev]]
+    assert result.metadata["inputTransform"] == "no-mask-channels-v1"
+    assert result.metadata["history"] != plain.metadata["history"]
+
+    fs = dev[0][0]
+    x, valid = encode_sequence(fs, result.spec)
+    with torch.no_grad():
+        manual = result.model(_zero_masks(x)[None])[0].argmax(0).tolist()
+    preds = predict_phases(result.model, result.spec, fs, _zero_masks)
+    assert preds == [p if ok else None for p, ok in zip(manual, valid.tolist())]
+    params = load_decoder_params(str(DECODER_V1))
+    reps = predict_repetitions(result.model, result.spec, fs, params, None, _zero_masks, "no-mask-channels-v1")
+    assert reps.params["model"]["inputTransform"] == "no-mask-channels-v1"
+    assert predict_repetitions(plain.model, plain.spec, fs, params).params["model"]["inputTransform"] is None
+
+
+def test_checkpoint_requires_the_training_transform_name(data, tmp_path):
+    train, dev = data
+    t = train_model(_config(), train, dev, tmp_path / "t", _zero_masks, "no-mask-channels-v1")
+    with pytest.raises(ContractError, match="input transform 'no-mask-channels-v1'"):
+        load_checkpoint(t.checkpoint_path)
+    model, _, _ = load_checkpoint(t.checkpoint_path, expected_input_transform="no-mask-channels-v1")
+    x = _zero_masks(encode_sequence(dev[0][0], t.spec)[0])[None]
+    with torch.no_grad():
+        assert torch.equal(model(x), t.model(x))
+    plain = train_model(_config(), train, dev, tmp_path / "plain")
+    with pytest.raises(ContractError, match="caller expects 'no-mask-channels-v1'"):
+        load_checkpoint(plain.checkpoint_path, expected_input_transform="no-mask-channels-v1")
+
+
+def test_rejects_unnamed_or_shape_changing_transforms(data, tmp_path):
+    train, dev = data
+    with pytest.raises(ContractError, match="together"):
+        train_model(_config(), train, dev, tmp_path, _zero_masks)
+    with pytest.raises(ContractError, match="together"):
+        train_model(_config(), train, dev, tmp_path, None, "named-but-missing")
+    with pytest.raises(ContractError, match="shape"):
+        train_model(_config(), train, dev, tmp_path, lambda x: x[:3], "drops-channels")
