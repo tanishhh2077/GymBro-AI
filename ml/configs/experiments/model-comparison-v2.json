@@ -3,7 +3,7 @@
   "version": 1,
   "name": "model-comparison-v2",
   "status": "unvalidated-protocol",
-  "note": "Protocol shape for E7: every method sees the same participant-separated split, trains on train only and is scored on dev only with one evaluator. The useful-improvement criterion is deliberately unset, so no run of this config can make an adoption decision. v2 differs from v1 only by using peak-count-v2, whose band rule times rep boundaries at arrival in the top band.",
+  "note": "Protocol shape for E7: every method sees the same participant-separated split, trains on train only and is scored on dev only with one evaluator. The useful-improvement criterion is deliberately unset, so no run of this config can make an adoption decision. v2 differs from v1 by using peak-count-v2 (boundaries timed at arrival in the top band) and decoder-v2 (a decoded cycle needs an observed top before it).",
   "referenceAnnotator": "syn-annotator-a",
   "seeds": [
     1,
@@ -12,7 +12,7 @@
   ],
   "tcnConfig": "tcn/tiny-v1.json",
   "tcnOverrides": {},
-  "decoderConfig": "tcn/decoder-v1.json",
+  "decoderConfig": "tcn/decoder-v2.json",
   "baselines": {
     "peak-count": "baselines/peak-count-v2.json",
     "state-machine": "baselines/state-machine-v1.json"

@@ -41,7 +41,7 @@ BASELINES = {
 UNOBSERVED_CHANNEL = "elbow_angle_deg"
 UNOBSERVED_MAX_GAP_S = 0.25
 TCN_CONFIG = ML_ROOT / "configs" / "tcn" / "tiny-v1.json"
-TCN_DECODER = ML_ROOT / "configs" / "tcn" / "decoder-v1.json"
+TCN_DECODER = ML_ROOT / "configs" / "tcn" / "decoder-v2.json"
 
 
 @dataclass(frozen=True)

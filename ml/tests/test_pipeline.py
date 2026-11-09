@@ -207,3 +207,15 @@ def test_reports_count_matches_credited_through_unobserved_input(dataset, tmp_pa
     assert peak["unobservedInput"] == "provided" and peak["referenceInUnobserved"] == 1
     assert peak["matchedThroughUnobservedTime"] == 1 and sm["matchedThroughUnobservedTime"] == 0
     assert "hidden" in peak_report["evidenceNote"]
+
+
+def test_tcn_decoder_does_not_count_a_cycle_whose_start_was_hidden(dataset, tmp_path):
+    # decoder-v1 counted a repetition starting at the first frame after the
+    # 8.5-8.967 s pose gap in syn-p02-s1-r1, though its top was never observed.
+    # decoder-v2 needs an observed top, so that time is unavailable instead.
+    pytest.importorskip("torch")
+    _run(dataset, tmp_path / "run", train_tcn=True)
+    report = load_json(tmp_path / "run" / "evaluation" / "tcn-dev.json")
+    assert report["configuration"]["methodVersion"] == "2"
+    rec = next(r for r in report["perRecording"] if r["recordingId"] == "syn-p02-s1-r1")
+    assert rec["matchedThroughUnobservedTime"] == 0 and rec["missedInUnavailable"] == 1
