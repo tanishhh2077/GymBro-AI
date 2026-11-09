@@ -1,0 +1,128 @@
+"""Command line: run from the ml/ folder as `python -m gymbro_ml <command>`."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .contracts import ContractError, write_json
+
+
+def _cmd_synth(args: argparse.Namespace) -> int:
+    from .data.synthetic import generate_dataset
+
+    manifest = generate_dataset(Path(args.out), seed=args.seed)
+    print(f"synthetic dataset written: {manifest}")
+    return 0
+
+
+def _cmd_validate(args: argparse.Namespace) -> int:
+    from .data.annotations import load_annotation
+    from .data.manifest import load_manifest, resolve_path
+    from .data.privacy import check_dataset_location
+    from .data.splits import load_split, validate_split
+    from .features.pose_trace import load_pose_trace
+
+    manifest = load_manifest(Path(args.manifest), check_files=True)
+    check_dataset_location(manifest, Path(args.manifest))
+    for rec in manifest.recordings:
+        load_pose_trace(resolve_path(manifest, rec.pose_trace))
+        for rel in rec.annotations:
+            load_annotation(resolve_path(manifest, rel))
+    if args.split:
+        validate_split(load_split(args.split), manifest)
+    print(f"valid: {len(manifest.recordings)} recordings in {manifest.dataset_id}"
+          + (" with a separated split" if args.split else ""))
+    return 0
+
+
+def _cmd_pipeline(args: argparse.Namespace) -> int:
+    from .pipeline import PipelineOptions, run_pipeline
+
+    out = Path(args.out)
+    if args.synthetic:
+        from .data.synthetic import generate_dataset
+
+        manifest = generate_dataset(out / "dataset", seed=args.seed)
+    elif args.manifest:
+        manifest = Path(args.manifest)
+    else:
+        raise ContractError("arguments", "give --manifest PATH or --synthetic")
+    summary = run_pipeline(PipelineOptions(
+        manifest=manifest, out_dir=out, reference_annotator=args.reference_annotator,
+        split_seed=args.seed, tolerance_s=args.tolerance, anchor=args.anchor,
+        allow_unknown_participants=args.allow_unknown_participants,
+        split_file=Path(args.split) if args.split else None,
+        evaluate_test=args.evaluate_test, train_tcn=args.tcn,
+    ))
+    digest = {
+        "evaluation": {k: {key: v.get(key) for key in ("referenceCount", "predictedCount", "truePositives", "falsePositives",
+                                         "falseNegatives", "sumAbsCountError", "rates")}
+                       for k, v in summary["evaluation"].items()},
+        "split": {k: len(v) for k, v in summary["split"].items()},
+        "evidenceNote": summary["evidenceNote"],
+    }
+    print(json.dumps(digest, indent=2, sort_keys=True))
+    print(f"full reports written under {out}")
+    return 0
+
+
+def _cmd_agreement(args: argparse.Namespace) -> int:
+    from .data.annotations import load_annotation
+    from .evaluation.agreement import annotation_agreement
+
+    report = annotation_agreement(load_annotation(args.a), load_annotation(args.b), args.tolerance, anchor=args.anchor)
+    if args.out:
+        write_json(args.out, report)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="gymbro_ml", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("synth", help="write a deterministic synthetic dataset")
+    p.add_argument("--out", required=True)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=_cmd_synth)
+
+    p = sub.add_parser("validate", help="validate a manifest, its traces/annotations and optional split")
+    p.add_argument("--manifest", required=True)
+    p.add_argument("--split")
+    p.set_defaults(func=_cmd_validate)
+
+    p = sub.add_parser("pipeline", help="validate, split, extract features, run baselines and write reports")
+    p.add_argument("--out", required=True)
+    p.add_argument("--manifest")
+    p.add_argument("--synthetic", action="store_true", help="generate the synthetic dataset into OUT/dataset first")
+    p.add_argument("--split", help="use this split file instead of creating one")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--reference-annotator", default="syn-annotator-a")
+    p.add_argument("--tolerance", type=float, default=0.25, help="event matching tolerance in seconds")
+    p.add_argument("--anchor", choices=("end", "bottom"), default="end")
+    p.add_argument("--allow-unknown-participants", action="store_true")
+    p.add_argument("--evaluate-test", action="store_true",
+                   help="also score the locked test partition (do not use while tuning)")
+    p.add_argument("--tcn", action="store_true", help="train the compact TCN on train and score it on dev (needs PyTorch)")
+    p.set_defaults(func=_cmd_pipeline)
+
+    p = sub.add_parser("agreement", help="compare two independently supplied annotation files")
+    p.add_argument("a")
+    p.add_argument("b")
+    p.add_argument("--tolerance", type=float, default=0.25)
+    p.add_argument("--anchor", choices=("end", "bottom"), default="end")
+    p.add_argument("--out")
+    p.set_defaults(func=_cmd_agreement)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except ContractError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

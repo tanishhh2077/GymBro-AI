@@ -1,0 +1,133 @@
+"""End-to-end checks of the integrated offline workflow on the synthetic dataset.
+
+These verify that the modules fit together and that the run is reproducible
+and leakage-guarded. The synthetic numbers are mechanics checks, not accuracy.
+"""
+import json
+from pathlib import Path
+
+import pytest
+
+from gymbro_ml.__main__ import main
+from gymbro_ml.contracts import ContractError, load_json, write_json
+from gymbro_ml.data.manifest import load_manifest
+from gymbro_ml.data.synthetic import generate_dataset
+from gymbro_ml.pipeline import PipelineOptions, run_pipeline
+
+
+@pytest.fixture(scope="module")
+def dataset(tmp_path_factory) -> Path:
+    return generate_dataset(tmp_path_factory.mktemp("ds") / "dataset", seed=0)
+
+
+def _run(manifest: Path, out: Path, **kw) -> dict:
+    return run_pipeline(PipelineOptions(manifest=manifest, out_dir=out, reference_annotator="syn-annotator-a", **kw))
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_split_keeps_each_participant_in_one_partition(dataset, tmp_path):
+    summary = _run(dataset, tmp_path / "run")
+    manifest = load_manifest(dataset)
+    owner = {r.recording_id: r.participant_id for r in manifest.recordings}
+    seen: dict[str, str] = {}
+    for partition, ids in summary["split"].items():
+        for rid in ids:
+            assert seen.setdefault(owner[rid], partition) == partition
+    assert summary["dataset"]["participantSeparation"] == "participant"
+    assert sorted(sum(summary["split"].values(), [])) == sorted(owner)
+
+
+def test_test_partition_is_scored_only_on_request(dataset, tmp_path):
+    default = _run(dataset, tmp_path / "default")
+    assert default["evaluatedPartitions"] == ["dev"]
+    assert not list((tmp_path / "default" / "evaluation").glob("*-test.json"))
+    explicit = _run(dataset, tmp_path / "explicit", evaluate_test=True)
+    assert explicit["evaluatedPartitions"] == ["dev", "test"]
+    assert (tmp_path / "explicit" / "evaluation" / "state-machine-test.json").exists()
+
+
+def test_reports_are_byte_identical_across_runs(dataset, tmp_path):
+    _run(dataset, tmp_path / "a")
+    _run(dataset, tmp_path / "b")
+    a, b = _tree(tmp_path / "a"), _tree(tmp_path / "b")
+    assert a.keys() == b.keys() and a == b
+
+
+def test_reports_label_synthetic_evidence_and_unvalidated_configs(dataset, tmp_path):
+    summary = _run(dataset, tmp_path / "run")
+    assert "not real-lifter accuracy" in summary["evidenceNote"]
+    report = load_json(tmp_path / "run" / "evaluation" / "state-machine-dev.json")
+    assert report["configuration"]["params"]["status"] == "unvalidated-defaults"
+    assert report["dataset"]["synthetic"] is True and report["complete"] is True
+
+
+def test_partial_cycle_separates_raw_peaks_from_state_machine(dataset, tmp_path):
+    # syn-p02-s1-r1 contains a lowered-then-returned partial cycle that is not a
+    # repetition. The raw peak counter counts it; the state machine must not.
+    _run(dataset, tmp_path / "run", evaluate_test=True)
+    rid = "syn-p02-s1-r1"
+    found = {}
+    for method in ("peak-count", "state-machine"):
+        for partition in ("dev", "test"):
+            report = load_json(tmp_path / "run" / "evaluation" / f"{method}-{partition}.json")
+            for rec in report["perRecording"]:
+                if rec["recordingId"] == rid:
+                    found[method] = rec
+    assert found["peak-count"]["predictedCount"] == found["peak-count"]["referenceCount"] + 1
+    assert found["state-machine"]["predictedCount"] == found["state-machine"]["referenceCount"]
+
+
+def test_agreement_reports_the_known_annotator_b_omission(dataset, tmp_path):
+    _run(dataset, tmp_path / "run")
+    agreement = load_json(tmp_path / "run" / "agreement.json")["recordings"]
+    assert len(agreement) == 8
+    report = agreement["syn-p02-s1-r2/syn-annotator-b"]
+    # The generator omits annotator-a's repetition index 2 from annotator-b and
+    # shifts B's times by +0.04 s (start), -0.03 s (bottom), +0.02 s (end).
+    assert report["criteria"] is None
+    assert (report["counts"], report["matched"], report["onlyInA"], report["onlyInB"]) == ({"a": 6, "b": 5}, 5, 1, 0)
+    assert 2 not in [m["aIndex"] for m in report["matches"]]
+    for event, offset in (("start", 0.04), ("bottom", -0.03), ("end", 0.02)):
+        assert report["timing"][event]["median"] == pytest.approx(offset, abs=1e-9)
+
+
+def test_a_non_synthetic_dataset_inside_the_repository_is_refused(tmp_path):
+    manifest_path = Path(generate_dataset(tmp_path / "ds", seed=1))
+    obj = load_json(manifest_path)
+    obj["synthetic"] = False
+    for rec in obj["recordings"]:
+        rec["provenance"] = {"kind": "consented-private", "source": "test", "consentRef": "c-1"}
+    write_json(manifest_path, obj)
+    with pytest.raises(ContractError, match="ml/private"):
+        _run(manifest_path, tmp_path / "out", repo_root=tmp_path)
+
+
+def test_missing_reference_annotator_is_an_error(dataset, tmp_path):
+    with pytest.raises(ContractError, match="reference annotator"):
+        run_pipeline(PipelineOptions(manifest=dataset, out_dir=tmp_path / "x", reference_annotator="nobody"))
+
+
+def test_cli_reports_contract_errors_with_exit_code_2(tmp_path, capsys):
+    assert main(["validate", "--manifest", str(tmp_path / "absent.json")]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_cli_validate_accepts_the_synthetic_dataset_and_its_split(dataset, tmp_path, capsys):
+    _run(dataset, tmp_path / "run")
+    assert main(["validate", "--manifest", str(dataset), "--split", str(tmp_path / "run" / "split.json")]) == 0
+    assert "valid: 8 recordings" in capsys.readouterr().out
+
+
+def test_tcn_is_trained_on_train_and_scored_on_dev_only(dataset, tmp_path):
+    pytest.importorskip("torch")
+    summary = _run(dataset, tmp_path / "run", train_tcn=True)
+    assert "tcn/dev" in summary["evaluation"] and "tcn/test" not in summary["evaluation"]
+    meta = load_json(tmp_path / "run" / "tcn" / "metadata.json")
+    report = load_json(tmp_path / "run" / "evaluation" / "tcn-dev.json")
+    trained_on = set(report["configuration"]["params"]["model"]["trainRecordings"])
+    assert trained_on == set(summary["split"]["train"])
+    assert trained_on.isdisjoint(summary["split"]["dev"]) and trained_on.isdisjoint(summary["split"]["test"])
+    assert "synthetic" in json.dumps(meta).lower()
