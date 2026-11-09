@@ -16,6 +16,9 @@ from gymbro_ml.data.privacy import check_dataset_location, find_repo_root
 def fake_repo(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+    # The branch carrying this tooling ignores its private and run folders.
+    (root / "ml").mkdir(exist_ok=True)
+    (root / "ml" / ".gitignore").write_text("private/\nruns/\n", encoding="utf-8")
     return root
 
 

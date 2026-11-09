@@ -32,6 +32,10 @@ def layout(tmp_path: Path) -> tuple[Path, Path]:
     stale.mkdir()
     (stale / "gitdir").write_text(str(tmp_path / "gone" / ".git") + "\n", encoding="utf-8")
     (main / ".git" / "worktrees" / "broken").mkdir()
+    # Like the real setup: the worktree's branch has the ML ignore file and the
+    # main checkout's branch does not.
+    (wt / "ml").mkdir()
+    (wt / "ml" / ".gitignore").write_text("private/\nruns/\n", encoding="utf-8")
     return main.resolve(), wt.resolve()
 
 
@@ -99,18 +103,19 @@ def test_human_data_in_a_sibling_worktree_is_refused(tmp_path):
         check_dataset_location(load_manifest(p), p, main)
 
 
-def test_human_data_in_another_checkouts_private_folder_is_allowed(tmp_path):
+def test_human_data_in_another_checkouts_private_folder_is_refused(tmp_path):
+    # That checkout's branch may not ignore ml/private (this layout's main does not).
     main, wt = layout(tmp_path)
     p = dataset(main / "ml" / "private" / "study")
-    assert check_dataset_location(load_manifest(p), p, wt)["location"] == "private-dir"
+    with pytest.raises(ContractError):
+        check_dataset_location(load_manifest(p), p, wt)
 
 
 @pytest.mark.parametrize(
     "where,synthetic,expected",
     [
-        ("main/ml/runs/r1", False, "runs-dir"),
         ("wt/ml/runs/r1", False, "runs-dir"),
-        ("main/ml/private/out", False, "private-dir"),
+        ("wt/ml/private/out", False, "private-dir"),
         ("outside/out", False, "outside-repo"),
         ("main/ml/out", True, "inside-repo"),  # synthetic outputs may go anywhere
         ("wt/ml/runs-old", True, "inside-repo"),
@@ -121,15 +126,16 @@ def test_allowed_output_locations(tmp_path, where, synthetic, expected):
     assert check_output_location(tmp_path / where, synthetic, wt) == {"synthetic": synthetic, "location": expected}
 
 
-@pytest.mark.parametrize("where", ["main/ml/out", "wt/reports", "wt/ml/runs-old", "main"])
+@pytest.mark.parametrize("where", ["main/ml/out", "wt/reports", "wt/ml/runs-old", "main", "main/ml/runs/r1",
+                                   "main/ml/private/out"])
 def test_human_outputs_in_tracked_folders_are_refused_with_allowed_places(tmp_path, where):
     main, wt = layout(tmp_path)
     with pytest.raises(ContractError) as exc:
         check_output_location(tmp_path / where, False, wt)
     msg = str(exc.value)
-    for root in (main, wt):
-        assert str(root / "ml" / "private") in msg and str(root / "ml" / "runs") in msg
-    assert "outside" in msg
+    assert str(wt / "ml" / "private") in msg and str(wt / "ml" / "runs") in msg
+    # Only the running checkout's folders are offered as safe places.
+    assert f"{main / 'ml' / 'private'} or" not in msg and "outside" in msg
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows paths are case-insensitive; POSIX paths are not")

@@ -274,6 +274,8 @@ def test_human_outputs_must_stay_in_ignored_or_outside_folders(tmp_path):
     # write derived pose features into a folder Git tracks.
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
+    (repo / "ml").mkdir()
+    (repo / "ml" / ".gitignore").write_text("private/\nruns/\n", encoding="utf-8")
     manifest = Path(generate_dataset(repo / "ml" / "private" / "ds", seed=3))
     _relabel_as_human(manifest, relabel_manifest=True)
     with pytest.raises(ContractError, match="ml"):

@@ -8,9 +8,11 @@ outputs derived from them also under `ml/runs/` (both ignored by
 `ml/.gitignore`). Each file a loader reads must also carry the same
 provenance kind as its manifest entry, so a manifest cannot relabel human
 data as synthetic. The check uses path containment after
-resolving links, with case-insensitive comparison on Windows; it does not ask
-Git, so it also holds before anything is staged and does not depend on a
-particular ignore file being present.
+resolving links, with case-insensitive comparison on Windows; it does not run
+Git. `ml/private/` and `ml/runs/` count as safe only in the checkout this code
+runs from, and only while that checkout's `ml/.gitignore` lists them: another
+checkout's branch may lack the ignore file, so `git add -A` there would commit
+the data.
 """
 from __future__ import annotations
 
@@ -129,15 +131,29 @@ def _roots_or_error(repo_root: Path | None, where: str) -> list[Path]:
     return roots
 
 
+def _ignore_file_lists(root: Path, folder: str) -> bool:
+    """True when `<root>/ml/.gitignore` has a plain entry for `folder`
+    (`folder`, `folder/`, `/folder` or `/folder/`). Patterns are not expanded."""
+    try:
+        lines = (root / "ml" / ".gitignore").read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return any(line.strip().strip("/") == folder for line in lines if not line.lstrip().startswith("#"))
+
+
 def _classify(path: Path, roots: list[Path], ignored: tuple[tuple[str, tuple[str, ...]], ...]) -> str:
     """Location of `path` relative to the innermost repository root containing
-    it: one of the `ignored` labels, "inside-repo" or "outside-repo"."""
+    it: one of the `ignored` labels, "inside-repo" or "outside-repo". An ignored
+    label applies only in roots[0], the running checkout, and only while its
+    ml/.gitignore lists that folder."""
     containing = [r for r in roots if is_within(path, r)]
     if not containing:
         return "outside-repo"
     root = max(containing, key=lambda r: len(str(r)))
+    if os.path.normcase(str(root)) != os.path.normcase(str(roots[0])):
+        return "inside-repo"
     for label, parts in ignored:
-        if is_within(path, root.joinpath(*parts)):
+        if is_within(path, root.joinpath(*parts)) and _ignore_file_lists(root, parts[-1]):
             return label
     return "inside-repo"
 
@@ -168,7 +184,7 @@ def check_dataset_location(
         tracked = [(label, path) for label, path in files if _classify(path, roots, _DATA_PLACES) == "inside-repo"]
         if tracked:
             listing = "; ".join(f"{label} {path}" for label, path in tracked)
-            places = ", ".join(str(r.joinpath(*PRIVATE_DIR)) for r in roots)
+            places = str(roots[0].joinpath(*PRIVATE_DIR)) + " (only while ml/.gitignore lists private/)"
             raise ContractError(
                 str(manifest_path),
                 f"non-synthetic data inside a Git repository where it could be committed: {listing}. "
@@ -189,7 +205,8 @@ def check_output_location(out_dir: Path, synthetic: bool, repo_root: Path | None
     roots = _roots_or_error(repo_root, str(out_dir))
     location = _classify(Path(out_dir).resolve(), roots, _OUTPUT_PLACES)
     if not synthetic and location == "inside-repo":
-        places = "; ".join(f"{r.joinpath(*PRIVATE_DIR)} or {r.joinpath(*RUNS_DIR)}" for r in roots)
+        places = (f"{roots[0].joinpath(*PRIVATE_DIR)} or {roots[0].joinpath(*RUNS_DIR)} "
+                  "(only while ml/.gitignore lists them)")
         raise ContractError(
             str(out_dir),
             "outputs from non-synthetic data would be inside a Git repository where they could be committed. "
