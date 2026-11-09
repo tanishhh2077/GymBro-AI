@@ -7,6 +7,7 @@ from gymbro_ml.model.decode import (
     METHOD,
     REASON_GAP,
     REASON_INCOMPLETE,
+    REASON_START_UNOBSERVED,
     REASON_UNOBSERVED,
     load_decoder_params,
     phases_to_repetitions,
@@ -110,3 +111,73 @@ def test_committed_decoder_config_is_labeled_unvalidated():
     params = load_decoder_params(str(DECODER_V1))
     assert params["decoderConfig"] == {"name": "decoder-v1", "status": "unvalidated-defaults"}
     assert params["min_run_frames"] >= 1
+
+
+# ---- method version 2: a cycle needs an observed top before it ---------------
+
+V2 = dict(PARAMS, require_observed_top=True)
+DECODER_V2 = DECODER_V1.with_name("decoder-v2.json")
+
+
+def test_v2_normal_case_is_unchanged():
+    phases = [O, O, E, E, E, C, C, O, O, E, E, C, C, C, O, O]
+    v1, v2 = _decode(phases), _decode(phases, params=V2)
+    assert v1.method_version == "1" and v2.method_version == "2"
+    assert v2.repetitions == v1.repetitions == (Repetition(0.2, 0.7, 0.5), Repetition(0.9, 1.4, 1.1))
+    assert v2.unavailable == ()
+
+
+def test_v2_eccentric_at_recording_start_is_not_a_rep():
+    #         0  1  2  3  4  5  6  7  8  9 10 11 12
+    phases = [E, E, E, C, C, O, O, E, E, C, C, O, O]
+    assert len(_decode(phases).repetitions) == 2  # v1 counts the unobserved start
+    pred = _decode(phases, params=V2)
+    assert pred.repetitions == (Repetition(0.7, 1.1, 0.9),)
+    assert _spans(pred) == [(0.0, 0.5, REASON_START_UNOBSERVED)]
+
+
+def test_v2_eccentric_after_unavailable_frames_is_not_a_rep():
+    #         0  1  2  3  4  5  6  7  8  9 10 11
+    phases = [O, O, E, E, N, N, E, E, C, C, O, O]
+    assert _decode(phases).repetitions == (Repetition(0.6, 1.0, 0.8),)  # the v1 defect
+    pred = _decode(phases, params=V2)
+    assert pred.repetitions == ()
+    assert _spans(pred) == [(0.2, 1.0, f"{REASON_INCOMPLETE}; {REASON_UNOBSERVED}; {REASON_START_UNOBSERVED}")]
+
+
+def test_v2_eccentric_after_time_gap_is_not_a_rep():
+    times = [0.0, 0.1, 0.2, 0.3, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+    phases = [O, O, O, O, E, E, C, C, O, O]
+    assert _decode(phases, times=times).repetitions == (Repetition(1.0, 1.4, 1.2),)
+    pred = _decode(phases, times=times, params=V2)
+    assert pred.repetitions == ()
+    assert _spans(pred) == [(0.3, 1.4, f"{REASON_GAP}; {REASON_START_UNOBSERVED}")]
+
+
+def test_v2_back_to_back_cycle_without_top_is_not_a_rep():
+    #         0  1  2  3  4  5  6  7  8  9 10 11
+    phases = [O, O, E, E, C, C, E, E, C, C, O, O]
+    pred = _decode(phases, params=V2)
+    assert pred.repetitions == (Repetition(0.2, 0.6, 0.4),)
+    assert _spans(pred) == [(0.6, 1.0, REASON_START_UNOBSERVED)]
+
+
+def test_v2_unconfirmed_lowering_then_top_allows_next_cycle():
+    #         0  1  2  3  4  5  6  7  8  9
+    phases = [E, E, O, O, E, E, C, C, O, O]
+    pred = _decode(phases, params=V2)
+    assert pred.repetitions == (Repetition(0.4, 0.8, 0.6),)
+    assert _spans(pred) == [(0.0, 0.2, REASON_START_UNOBSERVED)]
+
+
+def test_committed_configs_keep_v1_and_enable_v2():
+    v1, v2 = load_decoder_params(str(DECODER_V1)), load_decoder_params(str(DECODER_V2))
+    assert "require_observed_top" not in v1 and v2["require_observed_top"] is True
+    assert v2["decoderConfig"] == {"name": "decoder-v2", "status": "unvalidated-defaults"}
+    assert {k: v for k, v in v2.items() if k not in ("require_observed_top", "decoderConfig")} == {
+        k: v for k, v in v1.items() if k != "decoderConfig"}
+
+
+def test_rejects_non_boolean_observed_top_flag():
+    with pytest.raises(ContractError, match="true or false"):
+        _decode([O, O], params=dict(PARAMS, require_observed_top="yes"))

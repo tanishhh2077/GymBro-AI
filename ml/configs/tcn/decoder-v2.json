@@ -1,0 +1,14 @@
+{
+  "format": "gymbro.tcn-decoder-config",
+  "version": 1,
+  "name": "decoder-v2",
+  "status": "unvalidated-defaults",
+  "note": "Decoder method version 2: same settings as decoder-v1 plus require_observed_top, so a cycle counts only after an observed top ('other') run of at least min_run_frames in the same stretch. Eccentric runs at the recording start, after unavailable frames or after a gap are reported as 'cycle start not observed' instead of repetitions. Not tuned on real footage and not a repetition standard.",
+  "params": {
+    "min_run_frames": 3,
+    "min_rep_seconds": 0.4,
+    "max_rep_seconds": 8.0,
+    "max_gap_seconds": 0.25,
+    "require_observed_top": true
+  }
+}

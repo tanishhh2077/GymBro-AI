@@ -25,6 +25,19 @@ repetition definition.
    because the model cannot say whether it finished. A concentric run with no
    eccentric run before it is not a repetition and is not reported.
 5. Touching or overlapping unavailable intervals are merged; reasons are kept.
+6. Method version 2 (`require_observed_top: true`, decoder-v2): an eccentric
+   run starts a cycle only when the run directly before it, in the same
+   segment, is an observed "other" (top) run of at least `min_run_frames`
+   frames. An eccentric run at the start of a segment (the start of the
+   recording, after unavailable frames or after a time gap) or straight after
+   a concentric run has no confirmed top, so its cycle is not a repetition:
+   the span from that eccentric run to the first frame after the cycle (the
+   end of an immediately following concentric run), or to the segment end, is
+   reported as unavailable ("cycle start not observed"). The recording start
+   is treated like any other segment start, as the state-machine baseline
+   does: motion already under way when observation begins has no observed
+   top. Version 1 (flag absent or false) keeps the original behavior so
+   earlier runs stay reproducible.
 """
 from __future__ import annotations
 
@@ -34,7 +47,8 @@ from typing import Any, Sequence
 from ..contracts import PHASE_LABELS, ContractError, Interval, Repetition, RepPredictions, check_header, finite, load_json
 
 METHOD = "tcn-phase-decoder"
-METHOD_VERSION = "1"
+METHOD_VERSION = "1"  # without require_observed_top
+METHOD_VERSION_OBSERVED_TOP = "2"
 DECODER_CONFIG_FORMAT = "gymbro.tcn-decoder-config"
 
 OTHER, ECCENTRIC, CONCENTRIC = (PHASE_LABELS.index(n) for n in ("other", "eccentric", "concentric"))
@@ -42,6 +56,7 @@ OTHER, ECCENTRIC, CONCENTRIC = (PHASE_LABELS.index(n) for n in ("other", "eccent
 REASON_UNOBSERVED = "no observed feature"
 REASON_GAP = "time gap exceeds max_gap_seconds"
 REASON_INCOMPLETE = "cycle incomplete before unavailable time or end of recording"
+REASON_START_UNOBSERVED = "cycle start not observed (no confirmed top before the eccentric run)"
 
 
 def check_params(params: Any) -> dict[str, Any]:
@@ -59,7 +74,13 @@ def check_params(params: Any) -> dict[str, Any]:
         raise ContractError("decoder params", "need 0 <= min_rep_seconds < max_rep_seconds (finite)")
     if not (finite(max_gap) and max_gap > 0):
         raise ContractError("decoder params.max_gap_seconds", "expected a positive number of seconds")
+    if not isinstance(params.get("require_observed_top", False), bool):
+        raise ContractError("decoder params.require_observed_top", "expected true or false")
     return params
+
+
+def method_version(params: dict[str, Any]) -> str:
+    return METHOD_VERSION_OBSERVED_TOP if params.get("require_observed_top", False) else METHOD_VERSION
 
 
 def load_decoder_params(path: str) -> dict[str, Any]:
@@ -80,6 +101,8 @@ def phases_to_repetitions(
     and config identity next to the decoder settings.
     """
     check_params(params)
+    version = method_version(params)
+    require_top = params.get("require_observed_top", False)
     n = len(times)
     if n == 0 or len(phases) != n:
         raise ContractError("decoder input", f"need equal non-zero lengths; times {n}, phases {len(phases)}")
@@ -115,7 +138,7 @@ def phases_to_repetitions(
 
     if not segments:
         return RepPredictions(
-            recording_id, METHOD, METHOD_VERSION, copy.deepcopy(params), (), tuple(_merge(unavailable)),
+            recording_id, METHOD, version, copy.deepcopy(params), (), tuple(_merge(unavailable)),
             "unavailable", "no frame has an observed feature",
         )
 
@@ -130,6 +153,12 @@ def phases_to_repetitions(
                 k += 1
                 continue
             start = times[seg[first]]
+            if require_top and not (k > 0 and runs[k - 1][0] == OTHER and runs[k - 1][2] >= params["min_run_frames"]):
+                after = k + 2 if k + 1 < len(runs) and runs[k + 1][0] == CONCENTRIC else k + 1
+                stop = times[seg[runs[after][1]]] if after < len(runs) else frame_end(seg[-1])
+                unavailable.append(Interval(start, stop, REASON_START_UNOBSERVED))
+                k = after
+                continue
             if k + 1 == len(runs):
                 unavailable.append(Interval(start, frame_end(seg[-1]), REASON_INCOMPLETE))
                 break
@@ -143,7 +172,7 @@ def phases_to_repetitions(
             if params["min_rep_seconds"] <= end - start <= params["max_rep_seconds"]:
                 reps.append(Repetition(start=start, bottom=bottom, end=end))
             k += 2
-    return RepPredictions(recording_id, METHOD, METHOD_VERSION, copy.deepcopy(params), tuple(reps),
+    return RepPredictions(recording_id, METHOD, version, copy.deepcopy(params), tuple(reps),
                           tuple(_merge(unavailable)), "ok")
 
 
