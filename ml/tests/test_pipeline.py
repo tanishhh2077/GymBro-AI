@@ -77,7 +77,25 @@ def test_partial_cycle_separates_raw_peaks_from_state_machine(dataset, tmp_path)
                 if rec["recordingId"] == rid:
                     found[method] = rec
     assert found["peak-count"]["predictedCount"] == found["peak-count"]["referenceCount"] + 1
-    assert found["state-machine"]["predictedCount"] == found["state-machine"]["referenceCount"]
+    # The state machine invents nothing; its only shortfall is the repetition it
+    # abstained on during the missing-pose interval (see the next test).
+    sm = found["state-machine"]
+    assert sm["falsePositives"] == 0
+    assert sm["predictedCount"] == sm["referenceCount"] - sm["missedInUnavailable"]
+
+
+def test_state_machine_abstains_through_the_dev_pose_gap(dataset, tmp_path):
+    # syn-p02-s1-r1 (dev for split seed 0) has no pose for frames 255-269
+    # (8.5-8.967 s) inside reference repetition index 3. The validity-aware
+    # baseline must not bridge that hidden motion: it reports the time as
+    # unavailable and the repetition as missed there, not as a guess.
+    _run(dataset, tmp_path / "run")
+    report = load_json(tmp_path / "run" / "evaluation" / "state-machine-dev.json")
+    rec = next(r for r in report["perRecording"] if r["recordingId"] == "syn-p02-s1-r1")
+    assert (rec["truePositives"], rec["falseNegatives"], rec["missedInUnavailable"]) == (4, 1, 1)
+    assert rec["unmatchedReference"] == [3]
+    preds = load_json(tmp_path / "run" / "predictions" / "state-machine" / "syn-p02-s1-r1.json")
+    assert any(u["start"] <= 8.5 and u["end"] >= 8.966 for u in preds["unavailable"])
 
 
 def test_agreement_reports_the_known_annotator_b_omission(dataset, tmp_path):

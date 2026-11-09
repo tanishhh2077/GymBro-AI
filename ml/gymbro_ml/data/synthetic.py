@@ -81,7 +81,7 @@ class RecordingConfig:
 DEFAULT_RECORDINGS: tuple[RecordingConfig, ...] = (
     RecordingConfig("syn-p01-s1-r1", "syn-p01", "syn-p01-s1", 5),
     RecordingConfig("syn-p01-s2-r1", "syn-p01", "syn-p01-s2", 6, missing_pose_in_rep=2),
-    RecordingConfig("syn-p02-s1-r1", "syn-p02", "syn-p02-s1", 5, partial_after_rep=1),
+    RecordingConfig("syn-p02-s1-r1", "syn-p02", "syn-p02-s1", 5, missing_pose_in_rep=3, partial_after_rep=1),
     RecordingConfig("syn-p02-s1-r2", "syn-p02", "syn-p02-s1", 6, b_omits_rep=2),
     RecordingConfig("syn-p03-s1-r1", "syn-p03", "syn-p03-s1", 4, dropped_frames=3),
     RecordingConfig("syn-p03-s1-r2", "syn-p03", "syn-p03-s1", 5),

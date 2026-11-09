@@ -25,7 +25,7 @@ from gymbro_ml.data.synthetic import (
 EXPECTED_REPS = {
     "syn-p01-s1-r1": 5,
     "syn-p01-s2-r1": 6,  # missing-pose interval inside repetition index 2
-    "syn-p02-s1-r1": 5,  # partial cycle after repetition index 1
+    "syn-p02-s1-r1": 5,  # partial cycle after repetition index 1; missing pose inside index 3
     "syn-p02-s1-r2": 6,  # annotator-b omits repetition index 2
     "syn-p03-s1-r1": 4,  # 3 dropped frames inside repetition index 1
     "syn-p03-s1-r2": 5,
@@ -183,16 +183,24 @@ def test_only_the_partial_recording_moves_outside_labeled_repetitions(dataset):
 def test_missing_pose_interval_is_null_and_still_labeled(dataset):
     m, ts = traces(dataset)
     a = annotations(m, "annotator-a")
+    # recording -> (repetition index, first null frame). With seed 0, the interval
+    # starts at the first frame at or after rep.start + 0.3 s and lasts 0.5 s,
+    # which is 15 frames at 30 fps:
+    #   syn-p01-s2-r1 rep 2 starts 4.83065 -> ceil(5.13065 * 30) = 154 -> frames 154-168
+    #   syn-p02-s1-r1 rep 3 starts 8.18031 -> ceil(8.48031 * 30) = 255 -> frames 255-269
+    # The second one is in the participant that seed-0 splits put in dev, and it
+    # lies after the partial cycle (between reps 1 and 2), not inside it.
+    expected = {"syn-p01-s2-r1": (2, 154), "syn-p02-s1-r1": (3, 255)}
     for rid, t in ts.items():
         missing = [f for f in t["frames"] if f["landmarks"] is None]
-        if rid != "syn-p01-s2-r1":
+        if rid not in expected:
             assert missing == [], rid
             continue
-        # 0.5 s at 30 fps = 15 consecutive frames.
-        assert len(missing) == 15
-        assert [f["index"] for f in missing] == list(range(missing[0]["index"], missing[0]["index"] + 15))
-        rep = a[rid].repetitions[2]
+        rep_index, first = expected[rid]
+        assert [f["index"] for f in missing] == list(range(first, first + 15)), rid
+        rep = a[rid].repetitions[rep_index]
         assert rep.start <= missing[0]["time"] and missing[-1]["time"] < rep.end
+        assert a[rid].unknown == ()  # a pose failure, not a label gap
 
 
 def test_dropped_frames_leave_index_gaps(dataset):
