@@ -1,0 +1,17 @@
+{
+  "method": "hysteresis-state-machine",
+  "methodVersion": "1",
+  "status": "unvalidated-defaults",
+  "note": "Validity-aware baseline. Thresholds and durations are engineering placeholders chosen for synthetic elbow-angle traces (about 170 degrees at lockout, 70-90 at the bottom), not scientific standards or validated bench criteria. Tune only on development data. Any masked sample or an observation gap longer than max_gap_s aborts the cycle in progress and is reported as unavailable time.",
+  "params": {
+    "channel": "elbow_angle_deg",
+    "bottom_is": "min",
+    "top_threshold": 155.0,
+    "descend_threshold": 145.0,
+    "bottom_threshold": 105.0,
+    "ascend_threshold": 115.0,
+    "max_gap_s": 0.25,
+    "min_rep_duration_s": 0.5,
+    "max_rep_duration_s": 10.0
+  }
+}

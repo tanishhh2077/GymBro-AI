@@ -1,0 +1,12 @@
+{
+  "method": "peak-count",
+  "methodVersion": "1",
+  "status": "unvalidated-defaults",
+  "note": "Raw reference baseline. Thresholds are engineering placeholders chosen for synthetic elbow-angle traces, not scientific standards or validated bench criteria. Tune only on development data. This method connects observations across masked gaps, so it can invent or merge repetitions through hidden motion.",
+  "params": {
+    "channel": "elbow_angle_deg",
+    "bottom_is": "min",
+    "min_prominence": 30.0,
+    "min_separation_s": 0.5
+  }
+}
