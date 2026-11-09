@@ -152,6 +152,18 @@ def test_deeper_second_dip_moves_the_bottom():
     assert len(p.repetitions) == 1 and p.repetitions[0].bottom == pytest.approx(2.5)
 
 
+def test_peak_counter_merges_bottoms_closer_than_min_separation():
+    # Bottom 80 at 1.5, bump to 115 at 1.65 (rise 35 >= 30 prominence), second
+    # bottom 75 at 1.8 (drop 40). The bottoms are 0.3 s apart (< 0.5 s), so the
+    # shallower one (80) and the lower surrounding top (115) are removed: one
+    # rep with its bottom at the deeper 1.8. With separation 0 it splits in two.
+    tr = keyframes([(0, 170), (0.5, 170), (1.5, 80), (1.65, 115), (1.8, 75), (2.8, 170), (3.2, 170)])
+    approx_reps(peak_count_baseline(seq(*tr), PEAK), [(0.0, 1.8, 2.8)])
+    cfg = copy.deepcopy(PEAK)
+    cfg["params"]["min_separation_s"] = 0.0
+    approx_reps(peak_count_baseline(seq(*tr), cfg), [(0.0, 1.5, 1.65), (1.65, 1.8, 2.8)])
+
+
 ONE_REP = keyframes([(0, 170), (0.5, 170), (1.5, 80), (2.5, 170), (3.0, 170), (4.0, 80), (5.0, 170), (5.5, 170)])
 
 
