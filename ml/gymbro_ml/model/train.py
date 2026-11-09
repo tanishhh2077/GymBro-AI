@@ -244,6 +244,7 @@ def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Seque
         "torchVersion": torch.__version__,
         "pythonVersion": platform.python_version(),
         "device": "cpu",
+        "optimizer": _optimizer_settings(optimizer),
         "featureSet": spec.feature_set,
         "featureVersion": spec.feature_version,
         "channels": list(spec.channels),
@@ -266,6 +267,19 @@ def train_model(config: TCNConfig, train_items: Sequence[Item], dev_items: Seque
     torch.save(_checkpoint_payload(model, config), checkpoint_path)
     model.eval()
     return RunResult(model, spec, metadata, metadata_path, checkpoint_path, elapsed)
+
+
+def _optimizer_settings(optimizer: torch.optim.Adam) -> dict[str, Any]:
+    """The values Adam actually used, including PyTorch defaults the config does not set."""
+    group = optimizer.param_groups[0]
+    return {
+        "name": "adam",
+        "learningRate": float(group["lr"]),
+        "betas": [float(b) for b in group["betas"]],
+        "eps": float(group["eps"]),
+        "weightDecay": float(group["weight_decay"]),
+        "amsgrad": bool(group["amsgrad"]),
+    }
 
 
 def _checkpoint_payload(model: CompactTCN, config: TCNConfig) -> dict[str, Any]:

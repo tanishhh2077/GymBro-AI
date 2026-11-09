@@ -109,6 +109,8 @@ def test_metadata_records_provenance_versions_and_evidence_note(data, tmp_path):
     assert meta["data"]["train"]["provenanceKinds"] == ["synthetic"]
     assert meta["featureSet"] == "bench-side-2d" and meta["featureVersion"] == 1
     assert meta["phaseLabels"] == list(PHASE_LABELS)
+    assert meta["optimizer"] == {"name": "adam", "learningRate": 0.01, "betas": [0.9, 0.999], "eps": 1e-08,
+                                 "weightDecay": 0.0, "amsgrad": False}
     assert len(meta["history"]) == 3 and meta["history"][0]["devFrameAccuracy"] is not None
     assert "elapsed" not in json.dumps(meta)
 
