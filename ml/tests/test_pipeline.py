@@ -283,3 +283,17 @@ def test_human_outputs_must_stay_in_ignored_or_outside_folders(tmp_path):
     summary = _run(manifest, repo / "ml" / "runs" / "x", repo_root=repo)
     assert summary["outputLocation"]["location"] == "runs-dir"
     assert summary["dataset"]["synthetic"] is False
+
+
+def test_cli_agreement_refuses_human_report_in_a_tracked_folder(tmp_path, capsys):
+    # The output check runs from this real checkout: a tracked folder such as
+    # ml/gymbro_ml must not receive annotator timings from human recordings.
+    ann = {"format": "gymbro.annotation", "version": 1, "recordingId": "r", "rubricVersion": "draft-0",
+           "provenance": {"kind": "consented-private", "source": "t", "consentRef": "c"},
+           "blind": True, "modelAssisted": False, "coverage": {"start": 0.0, "end": 5.0},
+           "repetitions": [{"start": 1.0, "bottom": 1.5, "end": 2.0}]}
+    for name in ("a", "b"):
+        write_json(tmp_path / f"{name}.json", {**ann, "annotatorId": f"ann-{name}"})
+    tracked = Path(__file__).resolve().parent.parent / "gymbro_ml" / "agreement-should-not-exist.json"
+    assert main(["agreement", str(tmp_path / "a.json"), str(tmp_path / "b.json"), "--out", str(tracked)]) == 2
+    assert not tracked.exists() and "error:" in capsys.readouterr().err

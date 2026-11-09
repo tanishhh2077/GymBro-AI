@@ -72,10 +72,15 @@ def _cmd_pipeline(args: argparse.Namespace) -> int:
 
 def _cmd_agreement(args: argparse.Namespace) -> int:
     from .data.annotations import load_annotation
+    from .data.privacy import check_output_location
     from .evaluation.agreement import annotation_agreement
 
-    report = annotation_agreement(load_annotation(args.a), load_annotation(args.b), args.tolerance, anchor=args.anchor)
+    a, b = load_annotation(args.a), load_annotation(args.b)
+    report = annotation_agreement(a, b, args.tolerance, anchor=args.anchor)
     if args.out:
+        # Annotator timings of human recordings are personal data too.
+        synthetic = a.provenance.kind == "synthetic" and b.provenance.kind == "synthetic"
+        check_output_location(Path(args.out), synthetic)
         write_json(args.out, report)
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0
