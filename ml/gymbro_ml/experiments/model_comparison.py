@@ -254,6 +254,7 @@ def scalars(block: dict[str, Any]) -> dict[str, Any]:
         "coverageFraction": ev["coverage"]["fraction"],
         "matchedThroughUnobservedTime": ev["matchedThroughUnobservedTime"],
         "phaseAccuracyFromRepetitions": block["phaseFromRepetitions"]["accuracy"],
+        "phaseExcludedUnobservedFrames": block["phaseFromRepetitions"]["excludedUnobservedFrames"],
         "framePhaseAccuracy": block["framePhase"]["accuracy"] if block["framePhase"] else None,
     }
 
@@ -279,9 +280,13 @@ def _score(preds: dict[str, RepPredictions], frame: dict[str, list[int | None]] 
     # through hidden motion is visible here too, not just ranked higher.
     unobserved = {r: unobserved_intervals(items[r][0], UNOBSERVED_CHANNEL, UNOBSERVED_MAX_GAP_S) for r in dev_ids}
     results = {r: evaluate_recording(items[r][1], preds[r], tol, anchor, unobserved[r]) for r in dev_ids}
-    rep_phases = {r: phase_frame_metrics(items[r][1], items[r][0].times, predicted_phase_labels(preds[r], items[r][0].times))
+    # Frames with unobserved input are excluded from phase scoring for every
+    # method alike, so labels inferred across a gap neither gain nor lose.
+    rep_phases = {r: phase_frame_metrics(items[r][1], items[r][0].times,
+                                         predicted_phase_labels(preds[r], items[r][0].times), unobserved[r])
                   for r in dev_ids}
-    frame_phases = {r: phase_frame_metrics(items[r][1], items[r][0].times, frame[r]) for r in dev_ids} if frame else None
+    frame_phases = ({r: phase_frame_metrics(items[r][1], items[r][0].times, frame[r], unobserved[r]) for r in dev_ids}
+                    if frame else None)
     overall = _block(dev_ids, results, rep_phases, frame_phases)
     return {
         "overall": overall,

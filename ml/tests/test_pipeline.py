@@ -195,6 +195,10 @@ def test_cli_compare_reports_a_pending_decision(dataset, tmp_path, capsys):
     # (peak counting bridges it), not merely rank the bridging method higher.
     text = json.dumps(report)
     assert '"matchedThroughUnobservedTime": 1' in text and '"matchedThroughUnobservedTime": 0' in text
+    # Phase scoring leaves out syn-p02-s1-r1's unobserved interval, which runs
+    # from the last observation before the gap (frame 254) to the first after
+    # it: frames 254-269, 16 frames, for every method alike.
+    assert '"phaseExcludedUnobservedFrames": 16' in text
 
 
 def test_reports_count_matches_credited_through_unobserved_input(dataset, tmp_path):
