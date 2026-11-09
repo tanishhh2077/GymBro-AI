@@ -62,6 +62,8 @@ from ..data.privacy import check_dataset_location
 from ..data.splits import load_split, parse_split, validate_split
 from ..evaluation.baselines import load_baseline_config, peak_count_baseline, state_machine_baseline
 from ..evaluation.metrics import ANCHORS, aggregate_results, evaluate_recording
+from ..evaluation.observation import unobserved_intervals
+from ..pipeline import UNOBSERVED_CHANNEL, UNOBSERVED_MAX_GAP_S
 from ..evaluation.phase_metrics import aggregate_phase_metrics, phase_frame_metrics, predicted_phase_labels
 from ..features.extract import extract_features
 from ..features.pose_trace import load_pose_trace
@@ -250,6 +252,7 @@ def scalars(block: dict[str, Any]) -> dict[str, Any]:
         "meanAbsCountError": ev["meanAbsCountError"],
         "endTimingMeanAbs": ev["timing"]["end"]["meanAbs"],
         "coverageFraction": ev["coverage"]["fraction"],
+        "matchedThroughUnobservedTime": ev["matchedThroughUnobservedTime"],
         "phaseAccuracyFromRepetitions": block["phaseFromRepetitions"]["accuracy"],
         "framePhaseAccuracy": block["framePhase"]["accuracy"] if block["framePhase"] else None,
     }
@@ -272,7 +275,10 @@ def across(values: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 def _score(preds: dict[str, RepPredictions], frame: dict[str, list[int | None]] | None, items: dict[str, Item],
            dev_ids: Sequence[str], groups: dict[str, dict[str, Any]], tol: float, anchor: str) -> dict[str, Any]:
-    results = {r: evaluate_recording(items[r][1], preds[r], tol, anchor) for r in dev_ids}
+    # Same unobserved-input definition as the pipeline, so a method credited
+    # through hidden motion is visible here too, not just ranked higher.
+    unobserved = {r: unobserved_intervals(items[r][0], UNOBSERVED_CHANNEL, UNOBSERVED_MAX_GAP_S) for r in dev_ids}
+    results = {r: evaluate_recording(items[r][1], preds[r], tol, anchor, unobserved[r]) for r in dev_ids}
     rep_phases = {r: phase_frame_metrics(items[r][1], items[r][0].times, predicted_phase_labels(preds[r], items[r][0].times))
                   for r in dev_ids}
     frame_phases = {r: phase_frame_metrics(items[r][1], items[r][0].times, frame[r]) for r in dev_ids} if frame else None

@@ -191,6 +191,10 @@ def test_cli_compare_reports_a_pending_decision(dataset, tmp_path, capsys):
                  "--out", str(tmp_path / "cmp"), "--config", str(tmp_path / "cfg.json")]) == 0
     report = load_json(tmp_path / "cmp" / "model-comparison.json")
     assert report["decision"]["status"] == "pending" and report["usefulImprovementCriterion"] is None
+    # The comparison must expose matches credited through the dev pose gap
+    # (peak counting bridges it), not merely rank the bridging method higher.
+    text = json.dumps(report)
+    assert '"matchedThroughUnobservedTime": 1' in text and '"matchedThroughUnobservedTime": 0' in text
 
 
 def test_reports_count_matches_credited_through_unobserved_input(dataset, tmp_path):
