@@ -88,3 +88,13 @@ def test_manifest_file_that_is_not_an_object_is_rejected(tmp_path):
     p.write_text("[]", encoding="utf-8")
     with pytest.raises(ContractError, match="manifest.json.*object"):
         load_manifest(p)
+
+
+def test_annotation_count_keys_are_in_numeric_order():
+    # Text order would put "10" before "2"; reports must read 0, 2, 10.
+    recs = [rec("r0", "p0", None, n_ann=0), rec("r2", "p2", None, n_ann=2), rec("r10", "p10", None, n_ann=10)]
+    m = parse_manifest({"format": "gymbro.dataset-manifest", "version": 1, "datasetId": "ds",
+                        "synthetic": False, "recordings": recs}, Path("."), "m")
+    counts = summarize_dataset(m)["recordingsByAnnotationCount"]
+    assert list(counts) == ["0", "2", "10"]
+    assert list(json.loads(json.dumps(counts))) == ["0", "2", "10"]

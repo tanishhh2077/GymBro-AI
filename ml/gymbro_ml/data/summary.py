@@ -35,6 +35,8 @@ def summarize_dataset(manifest: DatasetManifest) -> dict[str, Any]:
         "recordingsByExercise": _sorted_counts(Counter(r.exercise for r in recs)),
         "recordingsByView": _sorted_counts(Counter(r.view for r in recs)),
         "recordingsByProvenance": _sorted_counts(Counter(r.provenance.kind for r in recs)),
-        # String keys so the summary is valid JSON object keys as-is.
-        "recordingsByAnnotationCount": _sorted_counts(Counter(str(len(r.annotations)) for r in recs)),
+        # String keys (valid JSON object keys) in numeric order: 0, 2, 10, not 0, 10, 2.
+        "recordingsByAnnotationCount": {
+            str(n): c for n, c in sorted(Counter(len(r.annotations) for r in recs).items())
+        },
     }
