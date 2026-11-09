@@ -22,6 +22,13 @@ Definitions (all times in seconds on the media timeline):
   divided by known annotated time. A reference repetition overlapping
   method-unavailable time still counts as a miss when unmatched (abstaining is
   not success) and is also reported separately.
+- Optional unobserved input time (see observation.py) is where the method's
+  input channel was masked or had a long gap. A reference repetition
+  overlapping it is counted in `referenceInUnobserved`, and a TP whose
+  reference repetition overlaps it in `matchedThroughUnobservedTime`: the
+  method was credited for motion it could not see (bridged or guessed). These
+  are reported beside TP/FP/FN and do not change them. Without that input the
+  fields are None and `unobservedInput` is "not-provided", never 0.
 - Aggregates sum TP/FP/FN across recordings (micro-averaging), so a recording
   with many repetitions weighs more than one with few.
 """
@@ -31,7 +38,7 @@ import statistics
 from dataclasses import dataclass, field
 from typing import Any, Sequence
 
-from ..contracts import Annotation, ContractError, RepPredictions, Repetition, finite
+from ..contracts import Annotation, ContractError, Interval, RepPredictions, Repetition, finite
 from .matching import match_events
 
 ANCHORS = ("end", "bottom")
@@ -172,13 +179,27 @@ def _coverage_json(known: float, available: float) -> dict[str, Any]:
     return {"knownSeconds": known, "availableSeconds": available, "fraction": available / known}
 
 
+def _check_unobserved(intervals: Sequence[Interval]) -> list[tuple[float, float]]:
+    out = []
+    for k, iv in enumerate(intervals):
+        if not isinstance(iv, Interval) or not finite(iv.start) or not finite(iv.end) or not iv.start < iv.end:
+            raise ContractError(f"unobserved[{k}]", f"must be an Interval with finite start < end, got {iv!r}")
+        out.append((float(iv.start), float(iv.end)))
+    return _union(out)
+
+
 def evaluate_recording(
     reference: Annotation,
     predictions: RepPredictions,
     tolerance_s: float,
     anchor: str = "end",
+    unobserved: Sequence[Interval] | None = None,
 ) -> RecordingResult:
-    """Compare one recording's predicted repetitions with its reference."""
+    """Compare one recording's predicted repetitions with its reference.
+
+    `unobserved` (optional) lists half-open intervals where the method's input
+    was unobserved, for example from observation.unobserved_intervals.
+    """
     if anchor not in ANCHORS:
         raise ContractError("anchor", f"must be one of {ANCHORS}, got {anchor!r}")
     if not finite(tolerance_s) or tolerance_s < 0:
@@ -190,6 +211,7 @@ def evaluate_recording(
         )
     _check_reps(reference.repetitions, "reference.repetitions")
     _check_reps(predictions.repetitions, "predictions.repetitions")
+    hidden = None if unobserved is None else _check_unobserved(unobserved)
 
     refs = reference.repetitions
     preds = predictions.repetitions
@@ -260,6 +282,16 @@ def evaluate_recording(
         "referenceInUnavailable": len(ref_in_unavailable),
         "missedInUnavailable": len(missed_in_unavailable),
     }
+    if hidden is None:
+        details.update(unobservedInput="not-provided", unobservedKnownSeconds=None,
+                       referenceInUnobserved=None, matchedThroughUnobservedTime=None)
+    else:
+        details.update(
+            unobservedInput="provided",
+            unobservedKnownSeconds=_length(_subtract(known, _subtract(known, hidden))),
+            referenceInUnobserved=sum(1 for r in refs if _overlaps(r.start, r.end, hidden)),
+            matchedThroughUnobservedTime=sum(1 for i, _ in pairs if _overlaps(refs[i].start, refs[i].end, hidden)),
+        )
     return RecordingResult(
         recording_id=reference.recording_id,
         tp=len(pairs),
@@ -309,4 +341,14 @@ def aggregate_results(results: Sequence[RecordingResult]) -> dict[str, Any]:
         "predictionsOutsideCoverage": total("predictionsOutsideCoverage"),
         "referenceInUnavailable": total("referenceInUnavailable"),
         "missedInUnavailable": total("missedInUnavailable"),
+        **_unobserved_totals(results),
     }
+
+
+def _unobserved_totals(results: Sequence[RecordingResult]) -> dict[str, Any]:
+    provided = [r for r in results if r.details.get("unobservedInput") == "provided"]
+    keys = ("unobservedKnownSeconds", "referenceInUnobserved", "matchedThroughUnobservedTime")
+    out: dict[str, Any] = {"recordingsWithUnobservedInput": len(provided)}
+    for key in keys:
+        out[key] = sum(r.details[key] for r in provided) if provided else None
+    return out

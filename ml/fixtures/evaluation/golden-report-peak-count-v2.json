@@ -1,0 +1,173 @@
+{
+  "aggregate": {
+    "coverage": {
+      "availableSeconds": 8.0,
+      "fraction": 1.0,
+      "knownSeconds": 8.0
+    },
+    "falseNegatives": 0,
+    "falsePositives": 0,
+    "matchedThroughUnobservedTime": 1,
+    "meanAbsCountError": 0.0,
+    "missedInUnavailable": 0,
+    "predictedCount": 3,
+    "predictedUnmatchable": 0,
+    "predictionsInUnknown": 0,
+    "predictionsOutsideCoverage": 0,
+    "rates": {
+      "f1": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "undefinedReasons": {}
+    },
+    "recordings": 1,
+    "recordingsWithExactCount": 1,
+    "recordingsWithUnobservedInput": 1,
+    "referenceCount": 3,
+    "referenceInUnavailable": 0,
+    "referenceInUnobserved": 1,
+    "referenceUnmatchable": 0,
+    "sumAbsCountError": 0,
+    "sumCountError": 0,
+    "timing": {
+      "bottom": {
+        "maxAbs": 0.30000000000000004,
+        "mean": 0.10000000000000002,
+        "meanAbs": 0.10000000000000002,
+        "median": 0.0,
+        "n": 3,
+        "skippedMissingBottom": 0
+      },
+      "end": {
+        "maxAbs": 0.09999999999999964,
+        "mean": -0.08333333333333304,
+        "meanAbs": 0.08333333333333304,
+        "median": -0.09999999999999964,
+        "n": 3
+      },
+      "start": {
+        "maxAbs": 0.10000000000000009,
+        "mean": 0.08333333333333326,
+        "meanAbs": 0.08333333333333326,
+        "median": 0.09999999999999964,
+        "n": 3
+      }
+    },
+    "truePositives": 3,
+    "unobservedKnownSeconds": 0.6500000000000001
+  },
+  "complete": true,
+  "configuration": {
+    "anchor": "end",
+    "method": "peak-count",
+    "methodVersion": "2",
+    "params": {
+      "method": "peak-count",
+      "methodVersion": "2",
+      "note": "Raw reference baseline, version 2. Turnarounds are found as in version 1, but each repetition's end is the first sample after the bottom that comes within top_band_fraction of the bottom-to-top range of the following top, and its start is the last sample before the bottom within that band of the preceding top. Version 1 used the noisiest sample of a top pause instead, which made timing depend on jitter. Thresholds are engineering placeholders chosen for synthetic elbow-angle traces, not scientific standards or validated bench criteria. Tune only on development data. This method still connects observations across masked gaps, so it can invent or merge repetitions through hidden motion.",
+      "params": {
+        "bottom_is": "min",
+        "channel": "elbow_angle_deg",
+        "min_prominence": 30.0,
+        "min_separation_s": 0.5,
+        "top_band_fraction": 0.1
+      },
+      "status": "unvalidated-defaults"
+    },
+    "toleranceSeconds": 0.25
+  },
+  "dataset": {
+    "datasetId": "evaluation-golden-synthetic-v1",
+    "participantSeparation": "not-applicable (single synthetic trace)",
+    "split": "none",
+    "synthetic": true
+  },
+  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Method parameters are unvalidated defaults (engineering placeholders). 1 matched repetition overlaps time when the method's input was unobserved; those matches were credited although the motion was hidden from the method (bridged or guessed).",
+  "format": "gymbro.evaluation-report",
+  "missingPredictions": [],
+  "missingReferences": [],
+  "perRecording": [
+    {
+      "absCountError": 0,
+      "anchor": "end",
+      "countError": 0,
+      "coverage": {
+        "availableSeconds": 8.0,
+        "fraction": 1.0,
+        "knownSeconds": 8.0
+      },
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "matchedThroughUnobservedTime": 1,
+      "matches": [
+        {
+          "anchorError": -0.04999999999999982,
+          "predictedIndex": 0,
+          "referenceIndex": 0
+        },
+        {
+          "anchorError": -0.09999999999999964,
+          "predictedIndex": 1,
+          "referenceIndex": 1
+        },
+        {
+          "anchorError": -0.09999999999999964,
+          "predictedIndex": 2,
+          "referenceIndex": 2
+        }
+      ],
+      "missedInUnavailable": 0,
+      "predictedCount": 3,
+      "predictedUnmatchable": 0,
+      "predictionsInUnknown": 0,
+      "predictionsOutsideCoverage": 0,
+      "rates": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "undefinedReasons": {}
+      },
+      "recordingId": "rec-1",
+      "referenceCount": 3,
+      "referenceInUnavailable": 0,
+      "referenceInUnobserved": 1,
+      "referenceUnmatchable": 0,
+      "status": "ok",
+      "timing": {
+        "bottom": {
+          "maxAbs": 0.30000000000000004,
+          "mean": 0.10000000000000002,
+          "meanAbs": 0.10000000000000002,
+          "median": 0.0,
+          "n": 3,
+          "skippedMissingBottom": 0
+        },
+        "end": {
+          "maxAbs": 0.09999999999999964,
+          "mean": -0.08333333333333304,
+          "meanAbs": 0.08333333333333304,
+          "median": -0.09999999999999964,
+          "n": 3
+        },
+        "start": {
+          "maxAbs": 0.10000000000000009,
+          "mean": 0.08333333333333326,
+          "meanAbs": 0.08333333333333326,
+          "median": 0.09999999999999964,
+          "n": 3
+        }
+      },
+      "toleranceSeconds": 0.25,
+      "truePositives": 3,
+      "unavailableReason": null,
+      "unmatchedPredicted": [],
+      "unmatchedReference": [],
+      "unobservedInput": "provided",
+      "unobservedKnownSeconds": 0.6500000000000001
+    }
+  ],
+  "referenceProvenance": {
+    "synthetic": 1
+  },
+  "version": 1
+}

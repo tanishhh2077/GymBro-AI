@@ -7,6 +7,7 @@
     },
     "falseNegatives": 0,
     "falsePositives": 0,
+    "matchedThroughUnobservedTime": 1,
     "meanAbsCountError": 0.0,
     "missedInUnavailable": 0,
     "predictedCount": 3,
@@ -21,8 +22,10 @@
     },
     "recordings": 1,
     "recordingsWithExactCount": 1,
+    "recordingsWithUnobservedInput": 1,
     "referenceCount": 3,
     "referenceInUnavailable": 0,
+    "referenceInUnobserved": 1,
     "referenceUnmatchable": 0,
     "sumAbsCountError": 0,
     "sumCountError": 0,
@@ -50,7 +53,8 @@
         "n": 3
       }
     },
-    "truePositives": 3
+    "truePositives": 3,
+    "unobservedKnownSeconds": 0.6500000000000001
   },
   "complete": true,
   "configuration": {
@@ -77,7 +81,7 @@
     "split": "none",
     "synthetic": true
   },
-  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Method parameters are unvalidated defaults (engineering placeholders).",
+  "evidenceNote": "Results are only as valid as the reference annotations, the data split and the stated tolerance; they are not by themselves a feasibility gate pass or a measure of bench technique. References are synthetic: these numbers check evaluator and baseline mechanics only and must not be reported as accuracy on real people or footage. Method parameters are unvalidated defaults (engineering placeholders). 1 matched repetition overlaps time when the method's input was unobserved; those matches were credited although the motion was hidden from the method (bridged or guessed).",
   "format": "gymbro.evaluation-report",
   "missingPredictions": [],
   "missingReferences": [],
@@ -93,6 +97,7 @@
       },
       "falseNegatives": 0,
       "falsePositives": 0,
+      "matchedThroughUnobservedTime": 1,
       "matches": [
         {
           "anchorError": 0.0,
@@ -124,6 +129,7 @@
       "recordingId": "rec-1",
       "referenceCount": 3,
       "referenceInUnavailable": 0,
+      "referenceInUnobserved": 1,
       "referenceUnmatchable": 0,
       "status": "ok",
       "timing": {
@@ -154,7 +160,9 @@
       "truePositives": 3,
       "unavailableReason": null,
       "unmatchedPredicted": [],
-      "unmatchedReference": []
+      "unmatchedReference": [],
+      "unobservedInput": "provided",
+      "unobservedKnownSeconds": 0.6500000000000001
     }
   ],
   "referenceProvenance": {

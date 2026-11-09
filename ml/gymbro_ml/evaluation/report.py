@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from ..contracts import (
     EVALUATION_REPORT_FORMAT,
@@ -124,7 +124,7 @@ def load_predictions(path: Path | str) -> RepPredictions:
     return parse_predictions(load_json(path), str(path))
 
 
-def _evidence_note(synthetic: bool, incomplete: bool, unvalidated: bool) -> str:
+def _evidence_note(synthetic: bool, incomplete: bool, unvalidated: bool, aggregate: dict[str, Any]) -> str:
     parts = [
         "Results are only as valid as the reference annotations, the data split and the stated tolerance; "
         "they are not by themselves a feasibility gate pass or a measure of bench technique."
@@ -137,6 +137,17 @@ def _evidence_note(synthetic: bool, incomplete: bool, unvalidated: bool) -> str:
     if incomplete:
         parts.append("The report is incomplete: some recordings lack predictions or references and are "
                      "excluded from the aggregate.")
+    if aggregate["recordings"]:
+        bridged = aggregate["matchedThroughUnobservedTime"]
+        if bridged is None:
+            parts.append("Unobserved input time was not provided, so matches credited for motion the method "
+                         "could not see are not identified.")
+        elif bridged:
+            noun = "repetition overlaps" if bridged == 1 else "repetitions overlap"
+            parts.append(f"{bridged} matched {noun} time when the method's input was unobserved; those matches "
+                         "were credited although the motion was hidden from the method (bridged or guessed).")
+        if aggregate["recordingsWithUnobservedInput"] not in (0, aggregate["recordings"]):
+            parts.append("Unobserved input time was provided for only some recordings.")
     return " ".join(parts)
 
 
@@ -146,7 +157,10 @@ def build_evaluation_report(
     tolerance_s: float,
     anchor: str,
     dataset_info: dict[str, Any],
+    unobserved: Mapping[str, Sequence[Interval]] | None = None,
 ) -> dict[str, Any]:
+    """`unobserved` optionally maps recording IDs to intervals where the
+    method's input was unobserved (see observation.unobserved_intervals)."""
     if anchor not in ANCHORS:
         raise ContractError("anchor", f"must be one of {ANCHORS}, got {anchor!r}")
     if not finite(tolerance_s) or tolerance_s < 0:
@@ -171,6 +185,10 @@ def build_evaluation_report(
     first = next(iter(predictions.values()), None)
 
     ids = sorted(set(references) | set(predictions))
+    unobserved = unobserved or {}
+    stray = sorted(set(unobserved) - set(ids))
+    if stray:
+        raise ContractError("unobserved", f"intervals given for recordings not in this report: {stray}")
     per_recording = []
     results = []
     missing_pred, missing_ref = [], []
@@ -182,7 +200,7 @@ def build_evaluation_report(
             missing_ref.append(rid)
             per_recording.append({"recordingId": rid, "error": "missing-reference"})
         else:
-            res = evaluate_recording(references[rid], predictions[rid], tolerance_s, anchor)
+            res = evaluate_recording(references[rid], predictions[rid], tolerance_s, anchor, unobserved.get(rid))
             results.append(res)
             per_recording.append(res.to_json())
 
@@ -193,6 +211,7 @@ def build_evaluation_report(
     params = first.params if first else None
     unvalidated = isinstance(params, dict) and params.get("status") == "unvalidated-defaults"
     incomplete = bool(missing_pred or missing_ref)
+    aggregate = aggregate_results(results)
 
     return {
         "format": EVALUATION_REPORT_FORMAT,
@@ -210,6 +229,6 @@ def build_evaluation_report(
         "missingPredictions": missing_pred,
         "missingReferences": missing_ref,
         "perRecording": per_recording,
-        "aggregate": aggregate_results(results),
-        "evidenceNote": _evidence_note(synthetic, incomplete, unvalidated),
+        "aggregate": aggregate,
+        "evidenceNote": _evidence_note(synthetic, incomplete, unvalidated, aggregate),
     }
