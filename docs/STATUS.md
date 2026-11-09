@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-08 (America/Chicago).
+Updated: 2026-11-09 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,44 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-09 — Offline ML foundation tooling (D-062)
+
+Claude Code (Opus 5.5) coordinated four Claude subagents in separate worktrees,
+integrated their branches one at a time onto `feat/ml-foundation`, and obtained
+a fresh read-only Claude review plus two focused re-reviews. Work ran
+2026-11-08 22:09–22:56 and 2026-11-09 16:21–17:00 after a usage-limit pause (about 86 minutes of
+active elapsed time; agent minutes overlapped and are not summed).
+
+Delivered in `ml/` (standard-library Python; PyTorch 2.15.0+cpu optional):
+versioned contracts; annotation/manifest/split validation with participant
+separation; synthetic generator; annotator CSV import; privacy guard (file
+provenance must match manifest, `consentRef` required, human data/outputs only
+outside checkouts or in ignored `ml/private`/`ml/runs` of the running checkout);
+features with Python/TS elbow parity golden; evaluator (exact one-to-one
+matching, F1/count/timing/coverage, unobserved-input credit); peak-count v2 and
+state-machine baselines; dev-only tuning; agreement reports without verdicts;
+TCN scaffold with decoder v2; sampling and seeded comparison experiments; the
+`python -m gymbro_ml` CLI.
+
+Checks: 651 pytest cases pass, 1 skipped (symbolic-link test; this Windows
+account cannot create links). Two synthetic pipeline runs are byte-identical,
+checkpoints included. npm test 1849 passed/3 skipped/132 files, lint and build
+pass under Node 22.23.2 at 1bc78b0; later commits changed only `ml/` Python. Browser suite not run: no app source
+changed beyond a new Vitest file. Synthetic dev run: peak-count v2 F1 0.957 with
+1 match credited through a pose gap; state machine 0.952 (abstained); TCN 0.909.
+These are mechanics checks, not accuracy; G1–G8 remain NOT RUN.
+
+Review: six findings accepted and fixed (manifest relabelling, unchecked
+outputs/other checkouts, bridging rewarded in compare/tuning/phase scores, F1
+empty rule, sampling scope, consent record). Re-review found that other
+checkouts' `ml/private`/`ml/runs` were trusted without an ignore file; fixed
+and verified by a final re-review with no significant findings remaining; its
+two Low ignore-file cases (negation, leading spaces) were also fixed. Backlog: unobserved intervals include one observed boundary
+frame; library-level sampling default scores all recordings; touch-and-go reps
+with top pauses under 0.1 s are not decoded by TCN decoder v2; features
+normalization scheme is not pinned in `parse_features`. Next: user-owned E1/E2
+pilot decisions (see HANDOFF).
 
 ### 2026-11-08 — Align current guidance with feasibility findings
 

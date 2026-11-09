@@ -673,6 +673,11 @@ For each future gate decision record: date, owner, scope, protocol/version, exac
 | G7 expansion | NOT RUN | Independently evaluated second exercise and regression evidence. |
 | G8 feedback | NOT RUN | Traceability, calibration where used, abstention and user-value/comprehension study. |
 
+Tooling note (D-062, 2026-11-09): offline `ml/` tooling now provides the
+mechanics for E2 agreement reports, E5 evaluator/baselines, E6 elbow parity and
+sampling checks, and E7 seeded TCN-versus-baseline comparison. It is tested
+only on synthetic data, so every gate above remains NOT RUN.
+
 ## 13. Evidence references and research limits
 
 Repository authority/source links are inline in Sections 1–2; detailed historical verification remains in [STATUS.md](../STATUS.md). Dataset checks and their failures are inline in Section 3. No archives, model weights, private clips or pose traces were downloaded/uploaded for this document. No application/dependency/schema/deployment changes or new performance tests were made. Source inspection is not real-device or scientific validation.

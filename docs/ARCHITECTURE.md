@@ -13,9 +13,12 @@ from session-only video/pose data. See [workouts.ts](../src/core/workouts.ts),
 [Supabase setup/migration sequence](../supabase/README.md). The Task16/Task26
 sections below describe their historical schema introductions, not current writes.
 
-Implemented vision remains local pose extraction, projected 2D elbow observations
-and playback. No repetition detector, trained temporal model, calibrated feedback,
-ONNX inference or analysis server is implemented. D-061's six exercises are a
+Implemented app vision remains local pose extraction, projected 2D elbow
+observations and playback. The app has no repetition detector, trained temporal
+model, calibrated feedback, ONNX inference or analysis server. Separately, the
+offline [`ml/`](../ml/README.md) tooling (D-062) holds dataset/split validation,
+an evaluator, deterministic baselines, features with app elbow parity and a TCN
+scaffold; the app never imports it and it is tested only on synthetic data. D-061's six exercises are a
 planning direction; the earlier design/plan require revision before approval.
 
 The proposed next ML experiment freezes MediaPipe, establishes independent phase/

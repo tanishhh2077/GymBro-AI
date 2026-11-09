@@ -831,6 +831,26 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   before even that use. No pose transmission, paid inference or trained-model
   implementation is approved by this correction.
 
+### D-062 Offline synthetic-tested ML foundation tooling
+
+- On 2026-11-08 the user authorized a bounded, local, data-independent ML
+  foundation: dataset/annotation validation and participant-separated splits,
+  an offline evaluator with deterministic baselines, versioned features with
+  app parity checks, and a compact PyTorch TCN scaffold. It lives in
+  [`ml/`](../ml/README.md), is never imported by the app and is tested only on
+  synthetic data. These are controlled experiments toward E2/E5/E6/E7; they
+  pass no feasibility gate.
+- Accepted rules: versioned JSON contracts that reject unknown versions and
+  keys; human data and its outputs stay outside every checkout or under
+  ignored `ml/private/`/`ml/runs/`; file provenance must match the manifest and
+  `consented-private` needs a `consentRef`; methods are scored on dev, the test
+  partition only on explicit request; matches through unobserved input are
+  reported, and tuning counts them as misses. Behavior changes get a new config
+  version. Every threshold is an unvalidated placeholder.
+- Not approved by this decision: collecting or transmitting human footage or
+  pose traces, real-data training, accepting agreement/improvement criteria,
+  adding the model to the app, GPU/remote inference or spending.
+
 ## Specification-author defaults and later acceptance
 
 The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md](../spec.md) were specification-author proposals, accepted as initial configurable guardrails with D-013. They remain engineering choices, not performance measurements or validated confidence thresholds.

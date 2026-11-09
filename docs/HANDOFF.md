@@ -1,9 +1,23 @@
 # GymBro AI current handoff
 
-Updated 2026-11-08, America/Chicago. Read root/scoped AGENTS.md first.
+Updated 2026-11-09, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
 ## Completed current work
+
+ML foundation (D-062) is integrated as offline tooling in [`ml/`](../ml/README.md);
+the app never imports it. One command, `python -m gymbro_ml pipeline --synthetic
+--out runs/demo` from `ml/`, generates a synthetic dataset, refuses human data or
+outputs in Git-tracked folders, builds a participant-separated split, validates
+contracts, extracts versioned features (elbow angle parity-tested against the app),
+runs peak-count v2 and a validity-aware state machine (and with `--tcn` a compact
+TCN), and writes deterministic dev-only reports with event F1, count/timing error,
+coverage and matches credited through unobserved input. Also: annotator CSV
+import, agreement reports without verdicts, dev-only tuning, sampling-rate and
+seeded TCN-versus-baseline experiments. Everything is synthetic-tested; no gate
+passed. Fresh review findings (privacy guard gaps, bridging rewarded in compare/
+tuning/phase scores, F1 empty rule, sampling scope, consent record) were fixed
+and re-reviewed.
 
 Task A is integrated. Home opens Body Log, active exercises expose exercise
 notes, sync includes body/note choosers with hasSyncConflicts gating, restore
@@ -49,22 +63,28 @@ correction notices; use the safeguard's dated evidence for new decisions.
 
 The [engineering safeguard](engineering/FEASIBILITY_AND_RISKS.md) records 19 open
 risks, eight unresolved gates and ten proposed feasibility experiments. Read it
-before major AI work. Next: agree the bounded data/annotation pilot and criteria;
-run data, label and pose checks with early coordinated phone feasibility before
-model expansion. Document authoring is approved; ML implementation, new media
-collection/transmission, spending and deployment are not approved by this file.
-Teaching: explain and proceed under D-024 within the separately approved step.
+before major AI work. Next: the user decides the E1/E2 pilot (who records,
+consent wording, two blind annotators, a matching tolerance and agreement
+criterion). The tooling is ready for it: annotators export `time_s,event,note`
+CSV marks, private data lives in ignored `ml/private/`, and `agreement` reports
+timing differences. Run E4 phone timing in parallel when the user is present.
+Real-data training, criteria acceptance, app integration, media transmission,
+spending and deployment are not approved. Teaching: explain and proceed under
+D-024 within the separately approved step.
 
 Current root/local READMEs, architecture, workflow, decision clarification and
-planning indexes now reflect these findings. Old drafts are explicitly historical;
-no TCN, rep detector, analysis server or new media flow is implemented or approved.
+planning indexes now reflect these findings. Old drafts are explicitly historical.
+The app has no TCN, rep detector, analysis server or new media flow; the offline
+`ml/` baselines and TCN scaffold are not validated on human data.
 
 The mandatory screens/import/account-fix work is complete. Task C muscle diagram
 is optional and deferred. Verify MuscleMap and dataset licences before any asset
 integration, then add the required NOTICE credit. No openGym code was copied or
 adapted and no Gym visual media was used. Preserve Task4 and worker branches.
 
-Use current origin/master for subsequent work. One browser suite owns4179.
+Local master is ahead of origin/master (feasibility docs and D-062 are not
+pushed; the user decides when). Branch new work from local master until pushed.
+One browser suite owns4179.
 Supabase still needs user dashboard setup, all five migrations in order and email
 configuration in [the guide](../supabase/README.md). No paid service, signing or
 network/settings changes were made. Phone/media work requires user presence.

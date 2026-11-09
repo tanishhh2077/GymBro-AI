@@ -116,6 +116,11 @@ task. They must not interfere with one another:
 
 ## Independent judgment
 
+- D-062 adds offline ML tooling in `ml/` (read `ml/AGENTS.md`). It is
+  synthetic-tested only, never imported by the app, and passes no feasibility
+  gate. Keep human data and its outputs out of every checkout except ignored
+  `ml/private/`/`ml/runs/`; score on dev; version any behavior change.
+
 - D-045 authorizes Q14–Q16's workout summary, Regular/Warm-up set kinds and
   exact-name exercise rest defaults. Schema3 preserves strict v1/v2 reads without
   writes or size growth. Carry kinds through backup/sync and apply both Supabase
@@ -239,3 +244,6 @@ Vite copies every file in `public/` into the built site unchanged, where anyone 
   for actual hosted/device evidence.
 - Task21 workout convenience (D-040) passes 613 tests in 37 files and 24 local
   browser cases. Auto-rest is opt-in and session-only. See HANDOFF for next work.
+- Offline ML tooling: from `ml/`, `.venv/Scripts/python -m pytest` and
+  `.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo`
+  (setup in `ml/README.md`; Python 3.12, PyTorch optional and CPU-only).
