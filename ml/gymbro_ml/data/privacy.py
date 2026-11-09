@@ -133,12 +133,16 @@ def _roots_or_error(repo_root: Path | None, where: str) -> list[Path]:
 
 def _ignore_file_lists(root: Path, folder: str) -> bool:
     """True when `<root>/ml/.gitignore` has a plain entry for `folder`
-    (`folder`, `folder/`, `/folder` or `/folder/`). Patterns are not expanded."""
+    (`folder`, `folder/`, `/folder` or `/folder/`) and no negation line (`!...`)
+    mentions it. Patterns are not expanded. Only trailing whitespace is removed,
+    because Git keeps leading spaces as part of a pattern."""
     try:
-        lines = (root / "ml" / ".gitignore").read_text(encoding="utf-8").splitlines()
+        lines = [line.rstrip() for line in (root / "ml" / ".gitignore").read_text(encoding="utf-8").splitlines()]
     except (OSError, UnicodeDecodeError):
         return False
-    return any(line.strip().strip("/") == folder for line in lines if not line.lstrip().startswith("#"))
+    if any(line.startswith("!") and folder in line for line in lines):
+        return False
+    return any(line.strip("/") == folder for line in lines if not line.startswith("#"))
 
 
 def _classify(path: Path, roots: list[Path], ignored: tuple[tuple[str, tuple[str, ...]], ...]) -> str:

@@ -50,3 +50,21 @@ def test_synthetic_data_is_still_allowed_anywhere(tmp_path):
     main, wt = layout(tmp_path)
     manifest = dataset(main / "ml" / "private" / "ds", kind="synthetic")
     assert check_dataset_location(load_manifest(manifest), manifest, repo_root=wt / "ml")["synthetic"] is True
+
+
+@pytest.mark.parametrize("content, trusted", [
+    ("private/\r\n", True),
+    ("private/\n!private/\n", False),   # a later negation makes Git track it again
+    ("  private/\n", False),            # Git keeps leading spaces in the pattern
+    ("# private/\n", False),
+    ("sub/private/\n", False),
+])
+def test_ignore_file_reader_trusts_only_plain_unnegated_entries(tmp_path, content, trusted):
+    main, wt = layout(tmp_path)
+    (wt / "ml" / ".gitignore").write_bytes(content.encode("utf-8"))
+    manifest = dataset(wt / "ml" / "private" / "ds")
+    if trusted:
+        assert check_dataset_location(load_manifest(manifest), manifest, repo_root=wt / "ml")["location"] == "private-dir"
+    else:
+        with pytest.raises(ContractError):
+            check_dataset_location(load_manifest(manifest), manifest, repo_root=wt / "ml")
