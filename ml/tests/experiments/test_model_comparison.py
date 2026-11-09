@@ -1,7 +1,6 @@
 """Mechanics checks for the E7 comparison protocol on synthetic data only.
 Nothing here measures accuracy or makes an adoption decision."""
 import copy
-import dataclasses
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,16 +16,16 @@ from gymbro_ml.evaluation.baselines import load_baseline_config, state_machine_b
 from gymbro_ml.evaluation.metrics import aggregate_results, evaluate_recording  # noqa: E402
 from gymbro_ml.experiments.model_comparison import (  # noqa: E402
     REPORT_FILE,
-    _apply_ablation,
-    _encode,
+    _deep_merge,
     _load_items,
+    ablation_transform,
+    arm_dir,
     load_comparison_config,
     participant_groups,
     run_model_comparison,
-    train_tcn,
+    tcn_seed_config,
 )
-from gymbro_ml.model.synthetic import make_synthetic_items  # noqa: E402
-from gymbro_ml.model.train import load_config, parse_config, train_model  # noqa: E402
+from gymbro_ml.model.train import load_config, train_model  # noqa: E402
 
 ML = Path(__file__).resolve().parents[2]
 CONFIG = ML / "configs" / "experiments" / "model-comparison-v1.json"
@@ -89,6 +88,10 @@ def test_report_labels_and_protocol_fields(report):
     assert full["ablation"] is None and ablated["ablation"]["id"] == "no-mask-channels"
     assert ablated["ablation"]["version"] == 1 and "rows C..2C-1" in ablated["ablation"]["description"]
     assert full["inputSpec"] == ablated["inputSpec"] and full["parameterCount"] == ablated["parameterCount"]
+    assert full["inputTransform"] is None and ablated["inputTransform"] == "no-mask-channels-v1"
+    assert full["optimizer"] == ablated["optimizer"] == {
+        "name": "adam", "learningRate": 0.01, "betas": [0.9, 0.999], "eps": 1e-08, "weightDecay": 0.0, "amsgrad": False}
+    assert full["perSeed"]["1"]["run"] == "tcn/full/seed-1"
     assert set(full["perSeed"]) == {"1", "2"} and full["seeds"] == ablated["seeds"] == [1, 2]
     stats = full["acrossSeeds"]["framePhaseAccuracy"]
     values = [full["perSeed"][s]["scalars"]["framePhaseAccuracy"] for s in ("1", "2")]
@@ -145,26 +148,33 @@ def test_each_seed_is_reproducible_and_seeds_differ(report):
     assert seeds["1"]["finalTrainLoss"] != seeds["2"]["finalTrainLoss"]
 
 
-def test_comparison_training_matches_train_model_for_each_seed(tmp_path):
-    items = make_synthetic_items(3, seed=5, prefix="syn-eq")
-    raw = copy.deepcopy(load_config(ML / "configs" / "tcn" / "tiny-v1.json").raw)
-    raw["model"].update({"hiddenChannels": 8, "levels": 2})
-    raw["training"].update({"epochs": 3, "batchSize": 2})
-    cfg = parse_config(raw)
-    x = _encode(items[:1], cfg.spec, None)[0][0][None]
-    for seed in (1, 2):
-        ours, _ = train_tcn(cfg, _encode(items, cfg.spec, None), seed)
-        reference = train_model(dataclasses.replace(cfg, seed=seed), items, [], tmp_path / str(seed)).model
-        with torch.no_grad():
-            assert torch.equal(ours(x), reference(x))
+def test_each_arm_equals_a_direct_train_model_run(report, dataset, tmp_path):
+    _, out = report
+    cfg = _config()
+    tcn_raw = _deep_merge(load_json(ML / "configs" / cfg["tcnConfig"]), cfg["tcnOverrides"])
+    items = _load_items(load_manifest(dataset), SPLIT["partitions"]["train"], "syn-annotator-a")
+    train = [items[r] for r in SPLIT["partitions"]["train"]]
+    for ablation in (None, "no-mask-channels"):
+        for seed in cfg["seeds"]:
+            tcn_cfg = tcn_seed_config(tcn_raw, seed, "test")
+            transform, name = ablation_transform(ablation, tcn_cfg.spec)
+            direct = train_model(tcn_cfg, train, [], tmp_path / f"{ablation}-{seed}", transform, name)
+            saved = arm_dir(out, ablation, seed) / "metadata.json"
+            assert direct.metadata_path.read_bytes() == saved.read_bytes()
+            assert direct.metadata["seed"] == direct.metadata["config"]["training"]["seed"] == seed
 
 
-def test_ablation_zeroes_exactly_the_mask_channels():
+def test_ablation_transform_zeroes_exactly_the_mask_channels():
     spec = load_config(ML / "configs" / "tcn" / "tiny-v1.json").spec
     x = torch.arange(7 * 4, dtype=torch.float32).reshape(7, 4) + 1
-    y = _apply_ablation(x, spec, "no-mask-channels")
+    transform, name = ablation_transform("no-mask-channels", spec)
+    y = transform(x)
+    assert name == "no-mask-channels-v1"
     assert torch.all(y[3:6] == 0) and torch.equal(y[:3], x[:3]) and torch.equal(y[6], x[6])
-    assert torch.equal(_apply_ablation(x, spec, None), x)
+    assert torch.all(x[3:6] != 0)  # the input itself is not modified
+    assert ablation_transform(None, spec) == (None, None)
+    with pytest.raises(ContractError, match="unknown ablation"):
+        ablation_transform("no-dt", spec)
 
 
 def test_test_partition_files_are_never_read(dataset, tmp_path):

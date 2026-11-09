@@ -31,13 +31,15 @@ There is no useful-improvement criterion (`usefulImprovementCriterion: null`):
 no run of this tool can adopt or reject the TCN. On synthetic data the numbers
 check mechanics only. This is the shape of the G4 protocol, not a G4 result.
 
-The training loop here mirrors `model.train.train_model` exactly (same seed
-handling, batch order and loss) so the ablation can transform encoded inputs;
-a test checks that the unablated arm reproduces `train_model`'s model.
+Each seed's model is trained by `model.train.train_model` (the ablation is
+passed as its named `input_transform`) and written under
+`<out>/tcn/<arm>/seed-<n>/` as metadata.json and checkpoint.pt, so every arm
+can be replayed and audited on its own.
 """
 from __future__ import annotations
 
 import copy
+import functools
 import hashlib
 from pathlib import Path
 from typing import Any, Callable, Sequence
@@ -45,7 +47,6 @@ from typing import Any, Callable, Sequence
 import torch
 
 from ..contracts import (
-    PHASE_LABELS,
     Annotation,
     ContractError,
     FeatureSequence,
@@ -64,10 +65,9 @@ from ..evaluation.metrics import ANCHORS, aggregate_results, evaluate_recording
 from ..evaluation.phase_metrics import aggregate_phase_metrics, phase_frame_metrics, predicted_phase_labels
 from ..features.extract import extract_features
 from ..features.pose_trace import load_pose_trace
-from ..model.decode import load_decoder_params, phases_to_repetitions
-from ..model.inputs import ModelInputSpec, collate, encode_sequence, targets_for
-from ..model.loss import class_weight_tensor, masked_cross_entropy
-from ..model.train import TCNConfig, evaluate, parse_config, set_seed
+from ..model.decode import load_decoder_params
+from ..model.inputs import ModelInputSpec
+from ..model.train import InputTransform, TCNConfig, parse_config, predict_phases, predict_repetitions, train_model
 
 ML_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_ROOT = ML_ROOT / "configs"
@@ -82,6 +82,7 @@ BASELINE_METHODS: dict[str, Callable[[FeatureSequence, dict[str, Any]], RepPredi
 ABLATIONS: dict[str, dict[str, Any]] = {
     "no-mask-channels": {
         "version": 1,
+        "transformName": "no-mask-channels-v1",
         "description": (
             "After encode_sequence, the C mask channels (rows C..2C-1) are set to 0.0 for every frame in "
             "training and prediction. Architecture, parameter count, input spec, seeds and decoder are "
@@ -104,7 +105,6 @@ REAL_NOTE = (
 )
 
 Item = tuple[FeatureSequence, Annotation]
-Encoded = list[tuple[torch.Tensor, torch.Tensor]]
 
 
 # ---- configuration ---------------------------------------------------------
@@ -205,49 +205,30 @@ def participant_groups(manifest: DatasetManifest, ids: Sequence[str]) -> dict[st
 
 # ---- TCN training and prediction --------------------------------------------
 
-def _apply_ablation(x: torch.Tensor, spec: ModelInputSpec, ablation: str | None) -> torch.Tensor:
+def _zero_mask_channels(x: torch.Tensor, channels: int) -> torch.Tensor:
+    y = x.clone()
+    y[channels : 2 * channels] = 0.0
+    return y
+
+
+def ablation_transform(ablation: str | None, spec: ModelInputSpec) -> tuple[InputTransform | None, str | None]:
+    """(input_transform, recorded name) for an ablation id; (None, None) for the full model."""
     if ablation is None:
-        return x
+        return None, None
     if ablation == "no-mask-channels":
-        c = len(spec.channels)
-        x = x.clone()
-        x[c : 2 * c] = 0.0
-        return x
+        return functools.partial(_zero_mask_channels, channels=len(spec.channels)), ABLATIONS[ablation]["transformName"]
     raise ContractError("ablation", f"unknown ablation {ablation!r}")
 
 
-def _encode(items: Sequence[Item], spec: ModelInputSpec, ablation: str | None) -> Encoded:
-    return [(_apply_ablation(encode_sequence(fs, spec)[0], spec, ablation), targets_for(ann, fs)) for fs, ann in items]
+def tcn_seed_config(tcn_raw: dict[str, Any], seed: int, where: str) -> TCNConfig:
+    """The TCN config with training.seed replaced, so metadata echoes the seed actually used."""
+    raw = copy.deepcopy(tcn_raw)
+    raw["training"]["seed"] = seed
+    return parse_config(raw, where)
 
 
-def train_tcn(cfg: TCNConfig, train_enc: Encoded, seed: int) -> tuple[torch.nn.Module, dict[str, Any]]:
-    """Same steps as model.train.train_model for `seed`, on pre-encoded inputs."""
-    weights = class_weight_tensor(cfg.class_weights, len(PHASE_LABELS))
-    set_seed(seed)
-    model = cfg.build_model()
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg.learning_rate)
-    order_rng = torch.Generator().manual_seed(seed)
-    initial = evaluate(model, train_enc, weights)["loss"]
-    for _ in range(cfg.epochs):
-        model.train()
-        order = torch.randperm(len(train_enc), generator=order_rng).tolist()
-        for i in range(0, len(order), cfg.batch_size):
-            x, y, lengths = collate([train_enc[j] for j in order[i : i + cfg.batch_size]])
-            loss, _ = masked_cross_entropy(model(x, lengths), y, weights)
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-    final = evaluate(model, train_enc, weights)["loss"]
-    model.eval()
-    return model, {"initialTrainLoss": initial, "finalTrainLoss": final}
-
-
-def tcn_frame_phases(model: torch.nn.Module, spec: ModelInputSpec, fs: FeatureSequence, ablation: str | None) -> list[int | None]:
-    x, valid = encode_sequence(fs, spec)
-    x = _apply_ablation(x, spec, ablation)
-    with torch.no_grad():
-        pred = model(x[None])[0].argmax(0)
-    return [int(p) if ok else None for p, ok in zip(pred.tolist(), valid.tolist())]
+def arm_dir(out_dir: Path | str, ablation: str | None, seed: int) -> Path:
+    return Path(out_dir) / "tcn" / ("full" if ablation is None else ablation) / f"seed-{seed}"
 
 
 # ---- scoring -----------------------------------------------------------------
@@ -332,18 +313,27 @@ def run_model_comparison(manifest_path: Path | str, split: Path | str | dict[str
     train_items = [items[r] for r in train_ids]
     for ablation in (None, *cfg["ablations"]):
         key = "tcn" if ablation is None else f"tcn/{ablation}"
-        train_enc = _encode(train_items, spec, ablation)
+        transform, transform_name = ablation_transform(ablation, spec)
         per_seed: dict[str, Any] = {}
-        param_count = rf = None
+        param_count = rf = optimizer = None
         for seed in cfg["seeds"]:
-            model, losses = train_tcn(tcn_cfg, train_enc, seed)
-            param_count, rf = model.parameter_count(), model.receptive_field()
+            run_dir = arm_dir(out_dir, ablation, seed)
+            # Dev items are deliberately not passed: training sees train only.
+            run = train_model(tcn_seed_config(tcn_raw, seed, cfg["tcnConfig"]), train_items, [], run_dir,
+                              transform, transform_name)
+            model, meta = run.model, run.metadata
+            param_count, rf, optimizer = meta["parameterCount"], meta["receptiveFieldFrames"], meta["optimizer"]
             identity = {"config": cfg["tcnConfig"], "overrides": cfg["tcnOverrides"], "seed": seed,
-                        "ablation": ablation, "trainRecordings": sorted(train_ids)}
-            frame = {r: tcn_frame_phases(model, spec, items[r][0], ablation) for r in dev_ids}
-            preds = {r: phases_to_repetitions(r, items[r][0].times, frame[r], {**decoder, "model": identity})
+                        "trainRecordings": sorted(train_ids)}
+            frame = {r: predict_phases(model, spec, items[r][0], transform) for r in dev_ids}
+            preds = {r: predict_repetitions(model, spec, items[r][0], decoder, identity, transform, transform_name)
                      for r in dev_ids}
-            per_seed[str(seed)] = {**losses, **_score(preds, frame, items, dev_ids, groups, tol, anchor)}
+            per_seed[str(seed)] = {
+                "run": run_dir.relative_to(Path(out_dir)).as_posix(),
+                "initialTrainLoss": meta["initialTrainLoss"],
+                "finalTrainLoss": meta["finalTrain"]["loss"],
+                **_score(preds, frame, items, dev_ids, groups, tol, anchor),
+            }
         methods[key] = {
             "kind": "tcn",
             "ablation": None if ablation is None else {"id": ablation, **ABLATIONS[ablation]},
@@ -352,6 +342,8 @@ def run_model_comparison(manifest_path: Path | str, split: Path | str | dict[str
             "tcnOverrides": cfg["tcnOverrides"],
             "decoderConfig": cfg["decoderConfig"],
             "inputSpec": spec.to_dict(),
+            "inputTransform": transform_name,
+            "optimizer": optimizer,
             "parameterCount": param_count,
             "receptiveFieldFrames": rf,
             "seedDependent": True,
