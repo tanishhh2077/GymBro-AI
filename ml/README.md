@@ -38,6 +38,10 @@ cd ml
 .venv/Scripts/python -m gymbro_ml synth --out runs/dataset       # only write the synthetic dataset
 .venv/Scripts/python -m gymbro_ml validate --manifest runs/dataset/manifest.json [--split runs/demo/split.json]
 .venv/Scripts/python -m gymbro_ml agreement A.json B.json --tolerance 0.25
+.venv/Scripts/python -m gymbro_ml annotation-from-csv marks.csv --out a.json --recording-id R --annotator-id A `
+    --rubric-version draft-x --provenance-kind consented-private --source S --blind --no-model-assisted
+.venv/Scripts/python -m gymbro_ml sampling --manifest M --split runs/demo/split.json --out runs/sampling
+.venv/Scripts/python -m gymbro_ml compare --manifest M --split runs/demo/split.json --out runs/compare
 .venv/Scripts/python -m gymbro_ml.model.experiment --config configs/tcn/tiny-v1.json --out runs/tcn
 ```
 
@@ -57,9 +61,22 @@ cd ml
    partition is scored only with `--evaluate-test`; do not use that while
    tuning anything.
 6. Compares each second annotator with the reference annotator.
-7. Writes `split.json`, `features/`, `predictions/`, `evaluation/`,
+7. Tells every report where the shared elbow-angle input was unobserved
+   (masked, or a gap over 0.25 s), so a match credited through hidden motion
+   is counted as `matchedThroughUnobservedTime` beside TP/FP/FN.
+8. Writes `split.json`, `features/`, `predictions/`, `evaluation/`,
    `agreement.json` and `summary.json`. The same inputs give byte-identical
-   files.
+   files. A rerun into a folder that already holds these outputs is refused,
+   so reports from an earlier split cannot sit beside new ones.
+
+`annotation-from-csv` turns an annotator's `time_s,event[,note]` marks into a
+validated annotation; `annotation_template_csv()` explains the events. All
+metadata comes from the command line, never from file names. `sampling`
+re-runs the state machine on traces reduced to 15 or 10 observations per
+second by selecting existing frames (risk R07). `compare` trains the TCN for
+several seeds and a no-mask-channels ablation on train and compares it with
+both baselines on dev, per seed and per participant; its adoption decision is
+always `pending` because no useful-improvement criterion has been accepted.
 
 ## Module map
 
@@ -69,7 +86,8 @@ cd ml
 | `data/` | Annotation/manifest/split parsing and validation, synthetic generator, dataset summary, privacy location guard |
 | `features/` | Pose-trace validation, the app-identical elbow measurement, `bench-side-2d` features, serialization, observation subsampling, coverage summary |
 | `evaluation/` | One-to-one event matching, count/F1/timing/coverage metrics, baselines, reports, annotator agreement, frame phase metrics, dev-only tuning |
-| `model/` | PyTorch input encoding, compact TCN, masked loss, seeded training/checkpoints, phase-to-repetition decoder |
+| `model/` | PyTorch input encoding, compact TCN, masked loss, seeded training/checkpoints with a named optional input transform, phase-to-repetition decoder |
+| `experiments/` | Sampling-rate sensitivity and TCN-versus-baseline comparison |
 | `pipeline.py`, `__main__.py` | The end-to-end command |
 
 `src/core/elbowAngles.parity.test.ts` runs the app's `measureElbows` on
@@ -203,17 +221,30 @@ tolerance, on the `end` (default) or `bottom` event. Undefined
 precision/recall/F1 are `null` with a reason, never silently 0 or 1.
 Predictions in reference unknown time are excused and counted separately; a
 reference repetition in time the method declared unavailable still counts as
-missed, because abstaining is not success.
+missed, because abstaining is not success. When the caller supplies where the
+method's input was unobserved, each recording also reports
+`referenceInUnobserved` and `matchedThroughUnobservedTime` (`null` when not
+supplied, never 0). `configuration.parameterStatus` lists every validation
+status found in the method's parameters, and the evidence note flags
+unvalidated parameters and any split without participant separation.
 
 ### Configs
 
 Baseline configs (`configs/baselines/*.json`) are `{method, methodVersion,
-status, note, params}`. TCN files use `gymbro.tcn-config`,
+status, note, params}`. The pipeline uses `peak-count-v2` (boundaries timed
+at arrival in a top band, `top_band_fraction`) and `state-machine-v1`;
+`peak-count-v1` stays to reproduce older reports. Changing a config's
+behavior means a new file and version, never an edit in place. TCN files use `gymbro.tcn-config`,
 `gymbro.tcn-decoder-config`, `gymbro.tcn-run`, `gymbro.tcn-checkpoint` and
 `gymbro.tcn-experiment-summary`. Status values: `unvalidated-defaults`
 (placeholder), `tuned-on-dev-unvalidated` (output of
 `evaluation.tuning.tune_baseline`, which refuses test recordings), and
-`synthetic-mechanics-only`. Golden files under `fixtures/golden/` use
+`synthetic-mechanics-only`. TCN run metadata and checkpoints record
+`inputTransform` (for example `no-mask-channels-v1`, or `null`), and
+`load_checkpoint` refuses a checkpoint whose transform name does not match.
+Experiment reports use `gymbro.sampling-sensitivity`,
+`gymbro.model-comparison` (config `gymbro.model-comparison-config`) and
+`gymbro.baseline-tuning`. Golden files under `fixtures/golden/` use
 test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
 
 ## Privacy
