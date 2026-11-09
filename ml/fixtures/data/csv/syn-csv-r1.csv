@@ -1,0 +1,18 @@
+# Hand-written synthetic fixture: not a real recording or a real annotator.
+# Two touching repetitions (the second with an unobservable bottom), an
+# unknown interval, then a third repetition.
+time_s,event
+0.0,coverage_start
+0.8,rep_start
+1.6,bottom
+2.4,rep_end
+2.4,rep_start
+3.1,bottom_unobservable
+
+3.9,rep_end
+4.5,unknown_start
+5.0,unknown_end
+5.2,rep_start
+6.0,bottom
+6.7,rep_end
+8.0,coverage_end

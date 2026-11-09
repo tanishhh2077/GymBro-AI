@@ -1,0 +1,17 @@
+{
+  "format": "gymbro.annotation",
+  "version": 1,
+  "recordingId": "syn-csv-r1",
+  "annotatorId": "syn-annotator-csv",
+  "rubricVersion": "draft-synthetic-0",
+  "provenance": {"kind": "synthetic", "source": "hand-written fixture"},
+  "blind": true,
+  "modelAssisted": false,
+  "coverage": {"start": 0.0, "end": 8.0},
+  "repetitions": [
+    {"start": 0.8, "bottom": 1.6, "end": 2.4},
+    {"start": 2.4, "bottom": null, "end": 3.9},
+    {"start": 5.2, "bottom": 6.0, "end": 6.7}
+  ],
+  "unknown": [{"start": 4.5, "end": 5.0}]
+}
