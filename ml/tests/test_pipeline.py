@@ -161,3 +161,15 @@ def test_rerun_into_a_used_output_folder_is_refused(dataset, tmp_path):
     with pytest.raises(ContractError, match="already contains"):
         _run(dataset, tmp_path / "run", split_seed=1)
     assert load_json(tmp_path / "run" / "split.json")["seed"] == 0
+
+
+def test_cli_compare_reports_a_pending_decision(dataset, tmp_path, capsys):
+    pytest.importorskip("torch")
+    _run(dataset, tmp_path / "run")
+    config = load_json(Path(__file__).resolve().parent.parent / "configs" / "experiments" / "model-comparison-v1.json")
+    config.update(seeds=[1], tcnOverrides={"training": {"epochs": 3}})
+    write_json(tmp_path / "cfg.json", config)
+    assert main(["compare", "--manifest", str(dataset), "--split", str(tmp_path / "run" / "split.json"),
+                 "--out", str(tmp_path / "cmp"), "--config", str(tmp_path / "cfg.json")]) == 0
+    report = load_json(tmp_path / "cmp" / "model-comparison.json")
+    assert report["decision"]["status"] == "pending" and report["usefulImprovementCriterion"] is None

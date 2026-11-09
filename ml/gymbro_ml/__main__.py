@@ -109,6 +109,15 @@ def _cmd_sampling(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_compare(args: argparse.Namespace) -> int:
+    from .experiments.model_comparison import run_model_comparison
+
+    report = run_model_comparison(Path(args.manifest), Path(args.split), Path(args.out), Path(args.config))
+    print(json.dumps({"decision": report["decision"], "status": report["status"]}, indent=2, sort_keys=True))
+    print(f"report written: {Path(args.out) / 'model-comparison.json'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gymbro_ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -168,6 +177,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tolerance", type=float, default=0.25)
     p.add_argument("--anchor", choices=("end", "bottom"), default="end")
     p.set_defaults(func=_cmd_sampling)
+
+    p = sub.add_parser("compare", help="train the TCN over several seeds and compare it with baselines on dev (needs PyTorch)")
+    p.add_argument("--manifest", required=True)
+    p.add_argument("--split", required=True, help="split file, for example OUT/split.json from a pipeline run")
+    p.add_argument("--out", required=True)
+    p.add_argument("--config", default=str(Path(__file__).resolve().parent.parent / "configs" / "experiments" / "model-comparison-v1.json"))
+    p.set_defaults(func=_cmd_compare)
 
     args = parser.parse_args(argv)
     try:
