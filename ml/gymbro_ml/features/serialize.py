@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ..contracts import FEATURES_FORMAT, ContractError, FeatureSequence, check_header, finite, load_json
+from ..contracts import FEATURES_FORMAT, ContractError, FeatureSequence, check_header, check_keys, finite, load_json
 from .feature_sets import feature_set_spec
 
 # dt is stored rounded the same way it was computed, so only representation
@@ -45,6 +45,8 @@ def _list(obj: dict[str, Any], key: str, where: str) -> list[Any]:
 
 def parse_features(obj: Any, where: str) -> FeatureSequence:
     check_header(obj, FEATURES_FORMAT, where)
+    check_keys(obj, {"format", "version", "recordingId", "featureSet", "featureVersion", "side", "sideSelection",
+                     "channels", "units", "times", "dt", "values", "mask", "normalization"}, where)
     recording_id = obj.get("recordingId")
     if not isinstance(recording_id, str) or not recording_id:
         raise ContractError(where, "recordingId must be a non-empty string")

@@ -204,6 +204,13 @@ def check_header(obj: Any, expected_format: str, where: str) -> dict[str, Any]:
     return obj
 
 
+def check_keys(obj: dict[str, Any], allowed: "set[str] | frozenset[str]", where: str) -> None:
+    """Reject keys outside the documented set so a misspelt field is an error."""
+    unknown = sorted(set(obj) - set(allowed))
+    if unknown:
+        raise ContractError(where, f"unknown keys {unknown}; allowed keys are {sorted(allowed)}")
+
+
 def write_json(path: Path | str, obj: Any) -> None:
     """Deterministic JSON output so identical inputs give byte-identical reports."""
     p = Path(path)

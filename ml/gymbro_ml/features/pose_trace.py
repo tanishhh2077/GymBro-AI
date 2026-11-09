@@ -22,6 +22,7 @@ from ..contracts import (
     Provenance,
     ProvenanceKind,
     check_header,
+    check_keys,
     finite,
     load_json,
 )
@@ -41,6 +42,7 @@ def _non_empty_str(value: Any) -> bool:
 def parse_provenance(obj: Any, where: str) -> Provenance:
     if not isinstance(obj, dict):
         raise ContractError(where, "provenance must be an object")
+    check_keys(obj, {"kind", "source", "consentRef", "notes"}, f"{where}: provenance")
     if obj.get("kind") not in _PROVENANCE_KINDS:
         raise ContractError(where, f"provenance.kind must be one of {list(_PROVENANCE_KINDS)}, got {obj.get('kind')!r}")
     if not _non_empty_str(obj.get("source")):
@@ -66,6 +68,7 @@ def _parse_landmark(entry: Any, where: str) -> tuple[float, float, float, float 
 def _parse_frame(obj: Any, where: str, duration: float) -> PoseFrame:
     if not isinstance(obj, dict):
         raise ContractError(where, "expected an object with index, time and landmarks")
+    check_keys(obj, {"index", "time", "landmarks"}, where)
     index, time, raw = obj.get("index"), obj.get("time"), obj.get("landmarks")
     if not isinstance(index, int) or isinstance(index, bool) or index < 0:
         raise ContractError(f"{where}.index", f"must be a non-negative integer, got {index!r}")
@@ -84,6 +87,8 @@ def _parse_frame(obj: Any, where: str, duration: float) -> PoseFrame:
 def parse_pose_trace(obj: Any, where: str) -> PoseTrace:
     """Validate a decoded pose-trace object. `where` names the source for errors."""
     check_header(obj, POSE_TRACE_FORMAT, where)
+    check_keys(obj, {"format", "version", "recordingId", "landmarkLayout", "width", "height",
+                     "duration", "targetFps", "provenance", "frames"}, where)
     if obj.get("landmarkLayout") != LANDMARK_LAYOUT:
         raise ContractError(where, f"landmarkLayout must be {LANDMARK_LAYOUT!r}, got {obj.get('landmarkLayout')!r}")
     if not _non_empty_str(obj.get("recordingId")):
