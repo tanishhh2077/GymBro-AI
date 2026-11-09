@@ -9,7 +9,8 @@ here changes app behavior, workout data or media handling.
 **Evidence status.** Everything committed here runs on synthetic data. Passing
 these tests checks that the tooling computes what it claims on hand-checkable
 inputs. It does not pass any feasibility gate (G1–G8), and it says nothing
-about accuracy on real people, real phones or real bench footage.
+about accuracy on real people, real phones or real bench footage. Every
+threshold in `configs/` is an unvalidated engineering placeholder.
 
 ## Set up
 
@@ -24,30 +25,83 @@ ml/.venv/Scripts/python -m pip install -r ml/requirements-torch.txt --extra-inde
 ```
 
 Run commands from the `ml/` folder so Python finds the `gymbro_ml` package.
+The data, evaluation and feature code uses only the Python standard library;
+PyTorch is needed only for `gymbro_ml/model` and `--tcn`.
+
+## Commands
+
+```powershell
+cd ml
+.venv/Scripts/python -m pytest                                   # all tooling tests
+.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo         # end to end
+.venv/Scripts/python -m gymbro_ml pipeline --synthetic --tcn --out runs/demo   # plus the TCN
+.venv/Scripts/python -m gymbro_ml synth --out runs/dataset       # only write the synthetic dataset
+.venv/Scripts/python -m gymbro_ml validate --manifest runs/dataset/manifest.json [--split runs/demo/split.json]
+.venv/Scripts/python -m gymbro_ml agreement A.json B.json --tolerance 0.25
+.venv/Scripts/python -m gymbro_ml.model.experiment --config configs/tcn/tiny-v1.json --out runs/tcn
+```
+
+`pipeline` does, in order:
+
+1. Loads the manifest and refuses a non-synthetic dataset stored anywhere Git
+   could commit it (inside the repository but outside `ml/private/`).
+2. Builds a split that keeps every participant's recordings in one partition
+   (train, dev or test), then validates it. Unknown participants are refused
+   unless `--allow-unknown-participants`, and then the split is labeled
+   `recording-only` so no report can claim participant separation.
+3. Validates every pose trace and annotation, then extracts features.
+4. Runs the raw peak counter and the validity-aware state machine, and with
+   `--tcn` trains the TCN on train only and decodes its phases into
+   repetitions.
+5. Scores every method on **dev** with one evaluator. The locked **test**
+   partition is scored only with `--evaluate-test`; do not use that while
+   tuning anything.
+6. Compares each second annotator with the reference annotator.
+7. Writes `split.json`, `features/`, `predictions/`, `evaluation/`,
+   `agreement.json` and `summary.json`. The same inputs give byte-identical
+   files.
+
+## Module map
+
+| Module | Owns |
+| --- | --- |
+| `contracts.py` | Shared records, format names, bounded JSON loading, deterministic writing, `phase_targets` |
+| `data/` | Annotation/manifest/split parsing and validation, synthetic generator, dataset summary, privacy location guard |
+| `features/` | Pose-trace validation, the app-identical elbow measurement, `bench-side-2d` features, serialization, observation subsampling, coverage summary |
+| `evaluation/` | One-to-one event matching, count/F1/timing/coverage metrics, baselines, reports, annotator agreement, frame phase metrics, dev-only tuning |
+| `model/` | PyTorch input encoding, compact TCN, masked loss, seeded training/checkpoints, phase-to-repetition decoder |
+| `pipeline.py`, `__main__.py` | The end-to-end command |
+
+`src/core/elbowAngles.parity.test.ts` runs the app's `measureElbows` on
+`fixtures/golden/elbow-parity-v1.json`; the Python tests read the same file.
+That is the training-serving parity check for the elbow angle.
 
 ## Data contracts (format version 1)
 
 All files are UTF-8 JSON objects with `"format"` and `"version": 1`. Readers
-reject unknown formats or versions. Python records are in
+reject unknown formats or versions and, for input files, unknown keys (a typo
+such as `repetitons` is an error, not an ignored field). Python records are in
 [`gymbro_ml/contracts.py`](gymbro_ml/contracts.py).
 
 Shared conventions:
 
 - **Time** is seconds on the video's media timeline, the time the app asked the
   browser to show (`currentTime`), not a decoded-frame timestamp. Intervals are
-  half-open `[start, end)`.
+  half-open `[start, end)`, so two intervals that only touch do not overlap.
 - **Image coordinates** follow MediaPipe: `x` and `y` are fractions of the image
   width and height (0–1), `y` grows downward. Angles and distances are computed
   after multiplying by the pixel width and height so a non-square image does
   not distort them. `z` is MediaPipe's estimated relative depth; it is not a
   measurement and current features do not use it.
+- **Body side** follows MediaPipe: `left` is the lifter's own left arm
+  (landmarks 11/13/15), not the left of the image.
 - **Missing data stays missing.** No pose, missing joints, low visibility and
   unannotated time are explicit (`null`, masks, unknown intervals). Nothing is
   zero-filled or interpolated before a consumer decides how to handle it.
-- **Provenance** is one of `synthetic`, `consented-private` or
-  `public-licensed`, with a free-text `source`. Identifiers are pseudonymous
-  strings. `participantId: null` means the identity is unknown; tooling never
-  invents one.
+- **Provenance** is `{"kind", "source", "consentRef"?, "notes"?}` with kind
+  `synthetic`, `consented-private` or `public-licensed`. Identifiers are
+  pseudonymous strings. `participantId: null` means the identity is unknown;
+  tooling never invents one.
 
 ### `gymbro.pose-trace` — pose observations for one recording
 
@@ -64,6 +118,7 @@ Mirrors the app's `PoseResult` (`src/types/index.ts`) without world landmarks.
 
 Frame `index` and `time` strictly increase; `time` lies in `[0, duration]`.
 Each landmark is `[x, y, z, visibility]`; visibility may be `null` (unknown).
+Other landmark layouts (for example 17-keypoint COCO) are rejected.
 
 ### `gymbro.annotation` — one annotator's labels for one recording
 
@@ -77,11 +132,13 @@ Each landmark is `[x, y, z, visibility]`; visibility may be `null` (unknown).
  "unknown": [{"start": 6.0, "end": 7.0, "reason": "bar occludes elbow"}]}
 ```
 
-A repetition runs from the top (`start`) through the turnaround (`bottom`,
-`null` when not observable) back to the top (`end`), with
-`start < bottom < end`, inside `coverage`, not overlapping each other or an
-unknown interval. `draft-*` rubric versions are working drafts, not an
-accepted product labeling standard.
+A repetition runs from the top (`start`) through the turnaround (`bottom`)
+back to the top (`end`), with `start < bottom < end`, inside `coverage`,
+sorted, and not overlapping each other or an unknown interval. Every
+repetition must contain `bottom`: a number, or `null` when the annotator
+judged it unobservable. A missing key is an error so a forgotten label cannot
+pass as "unobservable". `unknown` may be omitted. `draft-*` rubric versions
+are working drafts, not an accepted product labeling standard.
 
 Per-frame phase targets come from repetitions: `eccentric` from start to
 bottom, `concentric` from bottom to end, `other` elsewhere inside coverage.
@@ -100,30 +157,69 @@ an unobservable bottom get the ignore index `-1`.
    "provenance": {"kind": "synthetic", "source": "gymbro_ml.data.synthetic v1"}}]}
 ```
 
+Paths are relative POSIX paths that stay inside the manifest's folder.
+Recording IDs and trace files are unique, a session belongs to one
+participant, and `synthetic: true` requires every recording to be synthetic
+(mixing is refused).
+
 ### `gymbro.split` — participant-separated partitions
 
-Lists recording IDs per partition (`train`, `dev`, `test`), the grouping key
-and the seed. Validation rejects any participant, session or recording found
-in more than one partition.
+`{format, version, datasetId, groupBy: "participant", seed, fractions,
+participantSeparation: "participant" | "recording-only", partitions: {train,
+dev, test}}`. Validation rejects any participant, session or recording found
+in more than one partition and any recording missing from all of them.
 
 ### `gymbro.features` — model/baseline input for one recording
 
-Feature set `bench-side-2d` version 1. One body side is used per recording;
-the selected side and how it was chosen are recorded. Channels, units and
-normalization are listed in the file; `values` holds `null` where `mask` is
-false, and `dt` is the actual time since the previous observation.
+Keys: `recordingId`, `featureSet` (`bench-side-2d`), `featureVersion` (1),
+`side`, `sideSelection` (`auto:max-median-visibility` or `explicit`),
+`channels`, `units`, `times`, `dt`, `values`, `mask`, `normalization`.
+
+Channels, in fixed order:
+
+| Channel | Unit | Meaning |
+| --- | --- | --- |
+| `elbow_angle_deg` | degrees | The app's projected image-pixel elbow angle; not anatomical range of motion |
+| `wrist_height` | arm lengths | (shoulder y − wrist y) / arm length; positive = wrist above shoulder in the image |
+| `elbow_height` | arm lengths | (shoulder y − elbow y) / arm length |
+
+`values[t][c]` is `null` exactly where `mask[t][c]` is false. `dt[0]` is
+`null` and every later `dt` is the positive actual gap to the previous
+observation, which can differ from `1/targetFps`. Arm length is one
+per-recording median over fully observed frames, so features need the whole
+clip (not streaming-compatible); it removes overall scale, not perspective.
 
 ### `gymbro.rep-predictions` and `gymbro.evaluation-report`
 
-Predictions list repetitions plus unavailable intervals and a status. The
-evaluation report holds per-recording count error, one-to-one event matches
-under a stated tolerance, precision/recall/F1 with explicit empty-input
-rules, boundary timing errors and coverage. Reports are deterministic: the
-same inputs produce byte-identical files.
+Predictions hold `method`, `methodVersion`, the full `params` (the whole
+config, so a report can be rerun), `repetitions`, half-open `unavailable`
+intervals that may touch a repetition's start or end, and `status` (`ok` or
+`unavailable` with a reason). Overlapping predicted repetitions are accepted
+so the evaluator can score duplicates.
+
+The evaluation report matches each reference repetition to at most one
+prediction (most matches, then smallest total time error) within the stated
+tolerance, on the `end` (default) or `bottom` event. Undefined
+precision/recall/F1 are `null` with a reason, never silently 0 or 1.
+Predictions in reference unknown time are excused and counted separately; a
+reference repetition in time the method declared unavailable still counts as
+missed, because abstaining is not success.
+
+### Configs
+
+Baseline configs (`configs/baselines/*.json`) are `{method, methodVersion,
+status, note, params}`. TCN files use `gymbro.tcn-config`,
+`gymbro.tcn-decoder-config`, `gymbro.tcn-run`, `gymbro.tcn-checkpoint` and
+`gymbro.tcn-experiment-summary`. Status values: `unvalidated-defaults`
+(placeholder), `tuned-on-dev-unvalidated` (output of
+`evaluation.tuning.tune_baseline`, which refuses test recordings), and
+`synthetic-mechanics-only`. Golden files under `fixtures/golden/` use
+test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
 
 ## Privacy
 
 Real recordings, pose traces, manifests and annotations stay outside Git under
-`ml/private/` (ignored) or another approved private location. Committed
-fixtures are synthetic and say so in their provenance. Generated outputs go to
-`ml/runs/` (ignored).
+`ml/private/` (ignored) or another approved private location; the pipeline
+refuses human data elsewhere in the repository. Committed fixtures are
+synthetic and say so in their provenance. Generated outputs go to `ml/runs/`
+(ignored). Pose sequences are personal data even without video.
