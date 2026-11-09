@@ -26,6 +26,16 @@ export async function saveRoutineFile(text: string): Promise<'download' | 'share
   return saveWorkoutFile(text, Date.now(), 'json', { filename: routineShareFilename(routine.name), title: 'GymBro AI routine', dialogTitle: 'Save your routine' });
 }
 
+/** Saves one rep-labeling study file the user chose to export. Same local
+ * download/share path as backups; nothing is uploaded. */
+export async function saveStudyFile(text: string, filename: string, format: 'json' | 'csv'): Promise<'download' | 'share'> {
+  // The native path strips the extension by length, so it must match.
+  if (!/^[A-Za-z0-9._-]{1,120}$/.test(filename) || !filename.endsWith(`.${format}`)) {
+    throw new WorkoutError('validation', 'The study file name is not valid.');
+  }
+  return saveWorkoutFile(text, Date.now(), format, { filename, title: 'GymBro AI study file', dialogTitle: 'Save your study file' });
+}
+
 async function saveWorkoutFile(text: string, exportedAt: number, format: 'json' | 'csv', options?: { filename: string; title: string; dialogTitle: string }): Promise<'download' | 'share'> {
   if (exporting) throw new WorkoutError('validation', 'A workout export is already open. Finish it before exporting again.');
   exporting = true;

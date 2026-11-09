@@ -4,7 +4,7 @@ import { Share } from '@capacitor/share';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutBackup } from '@/core/workoutBackup';
 import { emptyWorkoutData } from '@/core/workouts';
-import { saveRoutineFile, saveWorkoutBackup, saveWorkoutCsv } from './workoutBackupExport';
+import { saveRoutineFile, saveStudyFile, saveWorkoutBackup, saveWorkoutCsv } from './workoutBackupExport';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encoding: { UTF8: 'utf8' },
   Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
@@ -215,4 +215,24 @@ it('shares a validated routine through native cache without any workout records'
   expect(await saveRoutineFile(routine)).toBe('share');
   expect(Filesystem.writeFile).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringMatching(/^gymbro-routine-synthetic-upper-.*\.json$/), data: routine }));
   expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'GymBro AI routine', files: ['file:///app/cache/backup.json'] }));
+});
+
+it('downloads a study file under its own validated name and type', async () => {
+  expect(await saveStudyFile('time_s,event,note\n', 'p01-bench-1.marks.csv', 'csv')).toBe('download');
+  expect((vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).type).toContain('text/csv');
+  expect(vi.mocked(HTMLAnchorElement.prototype.click).mock.contexts[0]).toMatchObject({ download: 'p01-bench-1.marks.csv' });
+});
+
+it('refuses study file names that could escape or mismatch their type before exporting', async () => {
+  for (const name of ['../x.json', 'a/b.json', 'x.csv', 'x.json.exe', '']) {
+    await expect(saveStudyFile('{}', name, 'json')).rejects.toThrow('not valid');
+  }
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+it('shares a study file natively with the original extension', async () => {
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+  expect(await saveStudyFile('{}', 'p01.pose-trace.json', 'json')).toBe('share');
+  const path = vi.mocked(Filesystem.writeFile).mock.calls[0][0].path;
+  expect(path).toMatch(/^p01\.pose-trace-[0-9a-f]{32}\.json$/);
 });
