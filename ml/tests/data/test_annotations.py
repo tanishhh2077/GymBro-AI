@@ -59,7 +59,7 @@ def test_valid_annotation_parses_to_expected_record():
         blind=True,
         model_assisted=False,
         coverage=Interval(0.0, 12.0),
-        repetitions=(Repetition(1.0, 2.8, 1.9), Repetition(2.8, 4.0, None)),
+        repetitions=(Repetition(start=1.0, end=2.8, bottom=1.9), Repetition(start=2.8, end=4.0, bottom=None)),
         unknown=(Interval(6.0, 7.0, "bar occludes elbow"),),
     )
 

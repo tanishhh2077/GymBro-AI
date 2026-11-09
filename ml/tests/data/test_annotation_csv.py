@@ -42,7 +42,7 @@ def test_fixture_matches_hand_written_expected_json():
 
 def test_simple_rep_and_round_trip_through_strict_parser():
     a = parse(wrap((1.0, "rep_start"), (1.5, "bottom"), (2.0, "rep_end"), (3.0, "unknown_start"), (4.0, "unknown_end")))
-    assert a.repetitions == (Repetition(1.0, 2.0, 1.5),)
+    assert a.repetitions == (Repetition(start=1.0, end=2.0, bottom=1.5),)
     assert a.unknown == (Interval(3.0, 4.0),)
     assert a.coverage == Interval(0.0, 10.0)
     assert parse_annotation(annotation_to_json(a), "rt") == a
@@ -69,7 +69,7 @@ def test_bom_comments_blank_lines_and_crlf_are_accepted(tmp_path):
     text = "﻿# note\r\n\r\n time_s , event \r\n# inside\r\n0,coverage_start\r\n 1.0 , rep_start \r\n1.5,bottom\r\n2,rep_end\r\n\r\n10,coverage_end\r\n"
     p.write_bytes(text.encode("utf-8"))
     a = load_annotation_csv(p, **META)
-    assert a.repetitions == (Repetition(1.0, 2.0, 1.5),)
+    assert a.repetitions == (Repetition(start=1.0, end=2.0, bottom=1.5),)
 
 
 @pytest.mark.parametrize(

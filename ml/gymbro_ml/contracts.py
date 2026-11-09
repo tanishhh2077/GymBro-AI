@@ -74,7 +74,7 @@ class Interval:
     reason: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Repetition:
     """One repetition. `start` and `end` are the top (lockout) boundaries;
     `bottom` is the turnaround, or None when an annotator marked it unobservable.

@@ -59,7 +59,7 @@ def _annotation(reps, unknown=(), coverage=(0.0, 10.0)):
 def test_phase_targets_hand_checked():
     from gymbro_ml.contracts import Interval, Repetition
 
-    ann = _annotation([Repetition(1.0, 3.0, 2.0), Repetition(4.0, 6.0, None)],
+    ann = _annotation([Repetition(start=1.0, end=3.0, bottom=2.0), Repetition(start=4.0, end=6.0, bottom=None)],
                       unknown=[Interval(7.0, 8.0, "occluded")], coverage=(0.5, 9.0))
     times = [0.0, 0.5, 1.0, 1.9, 2.0, 2.9, 3.0, 4.5, 7.5, 8.0, 9.0]
     # outside, other, ecc, ecc, conc, conc, other(end exclusive), unobservable bottom,
@@ -71,3 +71,13 @@ def test_phase_targets_rejects_nan_time():
     ann = _annotation([])
     with pytest.raises(ContractError, match="non-finite"):
         phase_targets(ann, [float("nan")])
+
+
+def test_repetition_fields_must_be_named():
+    # Fields are stored as (start, end, bottom) but every report reads
+    # start, bottom, end; positional construction would silently swap them.
+    from gymbro_ml.contracts import Repetition
+
+    with pytest.raises(TypeError):
+        Repetition(1.0, 1.5, 2.0)
+    assert Repetition(start=1.0, bottom=1.5, end=2.0).end == 2.0

@@ -87,7 +87,7 @@ def test_targets_follow_phase_targets_and_require_matching_recording():
     ann = Annotation(
         recording_id="syn-a", annotator_id="a", rubric_version="draft-0", provenance=Provenance("synthetic", "test"),
         blind=True, model_assisted=False, coverage=Interval(0.0, 1.0),
-        repetitions=(Repetition(0.05, 0.5, 0.3),), unknown=(),
+        repetitions=(Repetition(start=0.05, end=0.5, bottom=0.3),), unknown=(),
     )
     # times 0.0 (other), 0.1 (eccentric before bottom 0.3), 1.2 (outside coverage)
     assert targets_for(ann, HAND).tolist() == [0, 1, IGNORE_INDEX]

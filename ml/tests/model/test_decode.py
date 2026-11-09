@@ -34,13 +34,13 @@ def test_clean_two_rep_sequence():
     #        0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
     pred = _decode([O, O, E, E, E, C, C, O, O, E, E, C, C, C, O, O])
     assert pred.status == "ok" and pred.method == METHOD and pred.unavailable == ()
-    assert pred.repetitions == (Repetition(0.2, 0.7, 0.5), Repetition(0.9, 1.4, 1.1))
+    assert pred.repetitions == (Repetition(start=0.2, end=0.7, bottom=0.5), Repetition(start=0.9, end=1.4, bottom=1.1))
     assert pred.params == PARAMS and pred.params is not PARAMS
 
 
 def test_flicker_frame_inside_eccentric_does_not_split_rep():
     pred = _decode([O, O, E, E, O, E, E, C, C, C, O, O])
-    assert pred.repetitions == (Repetition(0.2, 1.0, 0.7),)
+    assert pred.repetitions == (Repetition(start=0.2, end=1.0, bottom=0.7),)
 
 
 def test_unavailable_frames_mid_rep_abort_cycle_and_are_reported():
@@ -62,7 +62,7 @@ def test_time_gap_aborts_cycle_and_is_reported():
 def test_gap_between_complete_reps_only_marks_the_gap():
     times = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1.5, 1.6]
     pred = _decode([O, O, E, E, C, C, O, O, O, O], times=times)
-    assert pred.repetitions == (Repetition(0.2, 0.6, 0.4),)
+    assert pred.repetitions == (Repetition(start=0.2, end=0.6, bottom=0.4),)
     assert _spans(pred) == [(0.7, 1.5, REASON_GAP)]
 
 
@@ -123,7 +123,7 @@ def test_v2_normal_case_is_unchanged():
     phases = [O, O, E, E, E, C, C, O, O, E, E, C, C, C, O, O]
     v1, v2 = _decode(phases), _decode(phases, params=V2)
     assert v1.method_version == "1" and v2.method_version == "2"
-    assert v2.repetitions == v1.repetitions == (Repetition(0.2, 0.7, 0.5), Repetition(0.9, 1.4, 1.1))
+    assert v2.repetitions == v1.repetitions == (Repetition(start=0.2, end=0.7, bottom=0.5), Repetition(start=0.9, end=1.4, bottom=1.1))
     assert v2.unavailable == ()
 
 
@@ -132,14 +132,14 @@ def test_v2_eccentric_at_recording_start_is_not_a_rep():
     phases = [E, E, E, C, C, O, O, E, E, C, C, O, O]
     assert len(_decode(phases).repetitions) == 2  # v1 counts the unobserved start
     pred = _decode(phases, params=V2)
-    assert pred.repetitions == (Repetition(0.7, 1.1, 0.9),)
+    assert pred.repetitions == (Repetition(start=0.7, end=1.1, bottom=0.9),)
     assert _spans(pred) == [(0.0, 0.5, REASON_START_UNOBSERVED)]
 
 
 def test_v2_eccentric_after_unavailable_frames_is_not_a_rep():
     #         0  1  2  3  4  5  6  7  8  9 10 11
     phases = [O, O, E, E, N, N, E, E, C, C, O, O]
-    assert _decode(phases).repetitions == (Repetition(0.6, 1.0, 0.8),)  # the v1 defect
+    assert _decode(phases).repetitions == (Repetition(start=0.6, end=1.0, bottom=0.8),)  # the v1 defect
     pred = _decode(phases, params=V2)
     assert pred.repetitions == ()
     assert _spans(pred) == [(0.2, 1.0, f"{REASON_INCOMPLETE}; {REASON_UNOBSERVED}; {REASON_START_UNOBSERVED}")]
@@ -148,7 +148,7 @@ def test_v2_eccentric_after_unavailable_frames_is_not_a_rep():
 def test_v2_eccentric_after_time_gap_is_not_a_rep():
     times = [0.0, 0.1, 0.2, 0.3, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
     phases = [O, O, O, O, E, E, C, C, O, O]
-    assert _decode(phases, times=times).repetitions == (Repetition(1.0, 1.4, 1.2),)
+    assert _decode(phases, times=times).repetitions == (Repetition(start=1.0, end=1.4, bottom=1.2),)
     pred = _decode(phases, times=times, params=V2)
     assert pred.repetitions == ()
     assert _spans(pred) == [(0.3, 1.4, f"{REASON_GAP}; {REASON_START_UNOBSERVED}")]
@@ -158,7 +158,7 @@ def test_v2_back_to_back_cycle_without_top_is_not_a_rep():
     #         0  1  2  3  4  5  6  7  8  9 10 11
     phases = [O, O, E, E, C, C, E, E, C, C, O, O]
     pred = _decode(phases, params=V2)
-    assert pred.repetitions == (Repetition(0.2, 0.6, 0.4),)
+    assert pred.repetitions == (Repetition(start=0.2, end=0.6, bottom=0.4),)
     assert _spans(pred) == [(0.6, 1.0, REASON_START_UNOBSERVED)]
 
 
@@ -166,7 +166,7 @@ def test_v2_unconfirmed_lowering_then_top_allows_next_cycle():
     #         0  1  2  3  4  5  6  7  8  9
     phases = [E, E, O, O, E, E, C, C, O, O]
     pred = _decode(phases, params=V2)
-    assert pred.repetitions == (Repetition(0.4, 0.8, 0.6),)
+    assert pred.repetitions == (Repetition(start=0.4, end=0.8, bottom=0.6),)
     assert _spans(pred) == [(0.0, 0.2, REASON_START_UNOBSERVED)]
 
 
