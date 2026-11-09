@@ -209,3 +209,26 @@ def write_json(path: Path | str, obj: Any) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(obj, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+
+
+def phase_targets(annotation: Annotation, times: "list[float] | tuple[float, ...]") -> list[int]:
+    """Per-observation phase indices into PHASE_LABELS, or IGNORE_INDEX where the
+    annotation does not say what happened (outside coverage, unknown interval,
+    or a repetition whose bottom was not observable)."""
+    targets: list[int] = []
+    for t in times:
+        if not finite(t):
+            raise ContractError("times", f"non-finite time {t!r}")
+        if not (annotation.coverage.start <= t < annotation.coverage.end) or any(
+            u.start <= t < u.end for u in annotation.unknown
+        ):
+            targets.append(IGNORE_INDEX)
+            continue
+        rep = next((r for r in annotation.repetitions if r.start <= t < r.end), None)
+        if rep is None:
+            targets.append(PHASE_LABELS.index("other"))
+        elif rep.bottom is None:
+            targets.append(IGNORE_INDEX)
+        else:
+            targets.append(PHASE_LABELS.index("eccentric" if t < rep.bottom else "concentric"))
+    return targets

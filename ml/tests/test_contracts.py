@@ -5,6 +5,7 @@ from gymbro_ml.contracts import (
     ContractError,
     check_header,
     load_json,
+    phase_targets,
     write_json,
 )
 
@@ -43,3 +44,30 @@ def test_write_json_is_deterministic(tmp_path):
     write_json(a, {"b": 1, "a": [1.5, None]})
     write_json(b, {"a": [1.5, None], "b": 1})
     assert a.read_bytes() == b.read_bytes()
+
+
+def _annotation(reps, unknown=(), coverage=(0.0, 10.0)):
+    from gymbro_ml.contracts import Annotation, Interval, Provenance
+
+    return Annotation(
+        recording_id="r", annotator_id="a", rubric_version="draft-0",
+        provenance=Provenance("synthetic", "test"), blind=True, model_assisted=False,
+        coverage=Interval(*coverage), repetitions=tuple(reps), unknown=tuple(unknown),
+    )
+
+
+def test_phase_targets_hand_checked():
+    from gymbro_ml.contracts import Interval, Repetition
+
+    ann = _annotation([Repetition(1.0, 3.0, 2.0), Repetition(4.0, 6.0, None)],
+                      unknown=[Interval(7.0, 8.0, "occluded")], coverage=(0.5, 9.0))
+    times = [0.0, 0.5, 1.0, 1.9, 2.0, 2.9, 3.0, 4.5, 7.5, 8.0, 9.0]
+    # outside, other, ecc, ecc, conc, conc, other(end exclusive), unobservable bottom,
+    # unknown, other, outside(coverage end exclusive)
+    assert phase_targets(ann, times) == [-1, 0, 1, 1, 2, 2, 0, -1, -1, 0, -1]
+
+
+def test_phase_targets_rejects_nan_time():
+    ann = _annotation([])
+    with pytest.raises(ContractError, match="non-finite"):
+        phase_targets(ann, [float("nan")])
