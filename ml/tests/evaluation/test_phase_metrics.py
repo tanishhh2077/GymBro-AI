@@ -92,3 +92,61 @@ def test_rejects_bad_inputs():
         phase_frame_metrics(REF, TIMES, [3] + TARGETS[1:])
     with pytest.raises(ContractError):
         phase_frame_metrics(REF, [float("nan")] + TIMES[1:], TARGETS)
+
+
+# ---- unobserved input frames ----------------------------------------------
+
+def test_bridged_labels_no_longer_gain_accuracy_over_abstention():
+    # Input unobserved in [0.3, 0.5): frames 0.3 and 0.4 (true eccentric).
+    # A bridging method labels them eccentric anyway; an abstaining method
+    # gives None. Without the unobserved input the bridger scores 10/10 and
+    # the abstainer 8/10 = 0.8, rewarding a guess about hidden motion.
+    from gymbro_ml.contracts import Interval
+
+    bridged = list(TARGETS)
+    abstain = TARGETS[:3] + [None, None] + TARGETS[5:]
+    assert phase_frame_metrics(REF, TIMES, bridged).to_json()["accuracy"] == 1.0
+    assert phase_frame_metrics(REF, TIMES, abstain).to_json()["accuracy"] == pytest.approx(0.8)
+    hidden = [Interval(0.3, 0.5)]
+    b = phase_frame_metrics(REF, TIMES, bridged, unobserved=hidden).to_json()
+    a = phase_frame_metrics(REF, TIMES, abstain, unobserved=hidden).to_json()
+    # Both frames are excluded for both methods: 8 scored, all correct.
+    for m in (a, b):
+        assert m["unobservedInput"] == "provided"
+        assert m["excludedUnobservedFrames"] == 2 and m["scoredFrames"] == 8
+        assert m["accuracy"] == 1.0 and m["abstainedFrames"] == 0
+    assert a["perClass"] == b["perClass"]
+
+
+def test_unobserved_not_provided_keeps_old_numbers_and_says_so():
+    m = phase_frame_metrics(REF, TIMES, TARGETS).to_json()
+    assert m["unobservedInput"] == "not-provided" and m["excludedUnobservedFrames"] is None
+    assert m["scoredFrames"] == 10
+
+
+def test_ignored_frames_are_not_double_counted_as_unobserved():
+    # Frames 0 and 1 are reference-unknown (ignored) and also unobserved: they
+    # count once, as ignored. Frame 0.2 is unobserved only -> 1 excluded.
+    from gymbro_ml.contracts import Interval
+
+    a = annotation(reps((0.2, 0.45, 0.7)), coverage=(0.0, 1.0), unknown=((0.0, 0.2),))
+    m = phase_frame_metrics(a, TIMES, TARGETS, unobserved=[Interval(0.0, 0.25)]).to_json()
+    assert m["ignoredFrames"] == 2 and m["excludedUnobservedFrames"] == 1 and m["scoredFrames"] == 7
+
+
+def test_aggregate_reports_unobserved_exclusions():
+    from gymbro_ml.contracts import Interval
+
+    one = phase_frame_metrics(REF, TIMES, TARGETS, unobserved=[Interval(0.3, 0.5)])
+    two = phase_frame_metrics(REF, TIMES, TARGETS)
+    agg = aggregate_phase_metrics([one, two])
+    assert agg["recordingsWithUnobservedInput"] == 1 and agg["excludedUnobservedFrames"] == 2
+    assert agg["scoredFrames"] == 18
+    assert aggregate_phase_metrics([two])["excludedUnobservedFrames"] is None
+
+
+def test_rejects_invalid_unobserved_intervals():
+    from gymbro_ml.contracts import Interval
+
+    with pytest.raises(ContractError, match="unobserved"):
+        phase_frame_metrics(REF, TIMES, TARGETS, unobserved=[Interval(0.5, 0.3)])
