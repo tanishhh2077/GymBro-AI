@@ -257,6 +257,21 @@ def test_bottom_is_max_mirrors_the_signal():
     approx_reps(peak_count_baseline(seq(t, [-x for x in v], channel="neg"), pcfg), [(0.0, 1.5, 2.5), (2.5, 4.0, 5.0)])
 
 
+def test_wrist_height_config_on_hand_built_wrist_trace():
+    # Wrist height 1.0 at the top, 0.6 at the bottom, moving 0.4 per second
+    # (0.02 per sample). Rep 1: last sample >= 0.93 on the way down is 0.65
+    # (0.94; 0.70 gives 0.92); bottom 0.6 at 1.5; first sample >= 0.93 on the
+    # way up is 2.35 (0.6 + 0.85*0.4 = 0.94). Rep 2 is shifted by 2.5 s.
+    cfg = load_baseline_config(CONFIG_DIR / "state-machine-wrist-v1.json")
+    assert cfg["status"] == "unvalidated-defaults" and cfg["params"]["channel"] == "wrist_height"
+    tr = keyframes([(0, 1.0), (0.5, 1.0), (1.5, 0.6), (2.5, 1.0), (3.0, 1.0), (4.0, 0.6), (5.0, 1.0), (5.5, 1.0)])
+    p = state_machine_baseline(seq(*tr, channel="wrist_height"), cfg)
+    approx_reps(p, [(0.65, 1.5, 2.35), (3.15, 4.0, 4.85)])
+    # A shallow dip to 0.8 (above the 0.70 bottom threshold) is not a rep.
+    partial = keyframes([(0, 1.0), (0.5, 1.0), (1.0, 0.8), (1.5, 1.0), (2.0, 1.0)])
+    assert state_machine_baseline(seq(*partial, channel="wrist_height"), cfg).repetitions == ()
+
+
 def test_channel_is_a_parameter():
     cfg = copy.deepcopy(SM)
     cfg["params"]["channel"] = "wrist_height"

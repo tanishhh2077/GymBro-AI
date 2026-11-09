@@ -1,0 +1,17 @@
+{
+  "method": "hysteresis-state-machine",
+  "methodVersion": "wrist-1",
+  "status": "unvalidated-defaults",
+  "note": "Validity-aware baseline on normalized wrist height (wrist above shoulder in arm-length units; larger is higher). Thresholds are engineering placeholders chosen for the synthetic generator's range (about 1.0 at lockout, 0.6 at the bottom), not scientific standards or validated bench criteria. Tune only on development data. Any masked sample or an observation gap longer than max_gap_s aborts the cycle in progress and is reported as unavailable time.",
+  "params": {
+    "channel": "wrist_height",
+    "bottom_is": "min",
+    "top_threshold": 0.93,
+    "descend_threshold": 0.88,
+    "bottom_threshold": 0.7,
+    "ascend_threshold": 0.75,
+    "max_gap_s": 0.25,
+    "min_rep_duration_s": 0.5,
+    "max_rep_duration_s": 10.0
+  }
+}
