@@ -28,10 +28,12 @@ from ..contracts import (
     Annotation,
     ContractError,
     FeatureSequence,
+    RepPredictions,
     check_header,
     load_json,
     write_json,
 )
+from .decode import phases_to_repetitions
 from .inputs import ModelInputSpec, collate, encode_sequence, targets_for
 from .loss import class_weight_tensor, masked_cross_entropy
 from .tcn import CompactTCN
@@ -336,3 +338,20 @@ def predict_phases(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequence)
     with torch.no_grad():
         pred = model(x[None])[0].argmax(0)
     return [int(p) if ok else None for p, ok in zip(pred.tolist(), valid.tolist())]
+
+
+def predict_repetitions(model: CompactTCN, spec: ModelInputSpec, fs: FeatureSequence, decoder_params: dict[str, Any],
+                        model_identity: dict[str, Any] | None = None) -> RepPredictions:
+    """predict_phases followed by the phase decoder. The echoed params gain a
+    `model` entry with the input contract plus caller-supplied identity (for
+    example checkpoint path and config name) so predictions stay traceable."""
+    if "model" in decoder_params:
+        raise ContractError("decoder params", "the 'model' key is reserved for model identity")
+    params = dict(decoder_params)
+    params["model"] = {
+        "featureSet": spec.feature_set,
+        "featureVersion": spec.feature_version,
+        "channels": list(spec.channels),
+        **(model_identity or {}),
+    }
+    return phases_to_repetitions(fs.recording_id, fs.times, predict_phases(model, spec, fs), params)

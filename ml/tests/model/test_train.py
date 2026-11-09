@@ -10,6 +10,7 @@ torch = pytest.importorskip("torch")
 
 from gymbro_ml.contracts import PHASE_LABELS, ContractError  # noqa: E402
 from gymbro_ml.model.inputs import collate, encode_sequence, targets_for  # noqa: E402
+from gymbro_ml.model.decode import load_decoder_params  # noqa: E402
 from gymbro_ml.model.loss import masked_cross_entropy  # noqa: E402
 from gymbro_ml.model.synthetic import SyntheticSpec, make_synthetic_items  # noqa: E402
 from gymbro_ml.model.train import (  # noqa: E402
@@ -17,11 +18,13 @@ from gymbro_ml.model.train import (  # noqa: E402
     load_config,
     parse_config,
     predict_phases,
+    predict_repetitions,
     set_seed,
     train_model,
 )
 
 TINY = Path(__file__).resolve().parents[2] / "configs" / "tcn" / "tiny-v1.json"
+DECODER_V1 = TINY.with_name("decoder-v1.json")
 SHORT = SyntheticSpec(reps=2, lead_seconds=0.4, rest_seconds=0.4, eccentric_seconds=0.6, concentric_seconds=0.4,
                       missing_frame_rate=0.05)
 
@@ -160,3 +163,22 @@ def test_incompatible_checkpoint_and_features_are_rejected(data, tmp_path):
         load_checkpoint(tmp_path / "junk.pt")
     with pytest.raises(ContractError, match="not found"):
         load_checkpoint(tmp_path / "absent.pt")
+
+
+def test_predict_repetitions_on_tiny_trained_model(data, tmp_path):
+    train, _ = data
+    clean_dev = make_synthetic_items(1, seed=13, prefix="syn-dev-clean", spec=dataclasses.replace(SHORT, missing_frame_rate=0.0))
+    result = train_model(_config(epochs=40), train, clean_dev, tmp_path)
+    fs, ann = clean_dev[0]
+    params = load_decoder_params(str(DECODER_V1))
+    pred = predict_repetitions(result.model, result.spec, fs, params, {"checkpoint": "checkpoint.pt", "config": "tiny-v1"})
+    assert pred.status == "ok" and pred.method == "tcn-phase-decoder"
+    assert pred.params["model"]["config"] == "tiny-v1" and pred.params["model"]["featureSet"] == "bench-side-2d"
+    assert pred.params["decoderConfig"]["status"] == "unvalidated-defaults"
+    # Mechanics check on generator data: the decoded cycles line up with the
+    # generator's boundaries within a few frames. Not an accuracy result.
+    assert len(pred.repetitions) == len(ann.repetitions)
+    for got, want in zip(pred.repetitions, ann.repetitions):
+        assert abs(got.start - want.start) < 0.15 and abs(got.end - want.end) < 0.15
+    with pytest.raises(ContractError, match="reserved"):
+        predict_repetitions(result.model, result.spec, fs, {**params, "model": {}})
