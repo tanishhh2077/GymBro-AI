@@ -1,0 +1,46 @@
+{
+  "format": "gymbro.annotation",
+  "version": 1,
+  "recordingId": "syn-app-r1",
+  "annotatorId": "syn-app-annotator",
+  "rubricVersion": "draft-synthetic-0",
+  "provenance": {
+    "kind": "consented-private",
+    "source": "GymBro AI app labeling v1",
+    "consentRef": "fixture-consent-not-real"
+  },
+  "blind": true,
+  "modelAssisted": false,
+  "coverage": {
+    "start": 0,
+    "end": 12.5
+  },
+  "repetitions": [
+    {
+      "start": 0.8,
+      "bottom": 1.6,
+      "end": 2.4
+    },
+    {
+      "start": 2.4,
+      "bottom": null,
+      "end": 3.9
+    },
+    {
+      "start": 6,
+      "bottom": 6.75,
+      "end": 7.333333333333333
+    }
+  ],
+  "unknown": [
+    {
+      "start": 4.5,
+      "end": 5,
+      "reason": "bar hides the elbow, \"briefly\""
+    },
+    {
+      "start": 5.2,
+      "end": 5.6
+    }
+  ]
+}
