@@ -45,6 +45,14 @@ models and licences: [vision data and models](research/2026-11-08-vision-data-an
 
 ## Next work and boundaries
 
+The [engineering safeguard](engineering/FEASIBILITY_AND_RISKS.md) records 19 open
+risks, eight unresolved gates and ten proposed feasibility experiments. Read it
+before major AI work. Next: agree the bounded data/annotation pilot and criteria;
+run data, label and pose checks with early coordinated phone feasibility before
+model expansion. Document authoring is approved; ML implementation, new media
+collection/transmission, spending and deployment are not approved by this file.
+Teaching: explain and proceed under D-024 within the separately approved step.
+
 The mandatory screens/import/account-fix work is complete. Task C muscle diagram
 is optional and deferred. Verify MuscleMap and dataset licences before any asset
 integration, then add the required NOTICE credit. No openGym code was copied or

@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-06 (America/Chicago).
+Updated: 2026-11-08 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,22 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-08 — Engineering feasibility safeguard
+
+Codex authored [FEASIBILITY_AND_RISKS.md](engineering/FEASIBILITY_AND_RISKS.md)
+with 19 risks, eight unresolved gates, ten proposed experiments, stop conditions,
+fallbacks and decision policy. Primary-source checks distinguish reachable pages
+from unverified archives/rights; no data or deployment was acquired. A fresh
+read-only Codex reviewer found no material issues; model identifiers were not
+exposed. Review covered documentation and source, not runtime accuracy.
+
+Validation passed 62 local links (three anchors), required sections/IDs and diff
+checks. Application tests, lint, build and device checks were not rerun for this
+Markdown-only change. No architecture, application, dependency, schema or
+infrastructure changed. Next: agree the bounded data/label pilot and criteria,
+with early coordinated phone feasibility; no ML implementation or new media flow
+is approved by this documentation task.
 
 ### 2026-11-08 — Task B imports and reverted account accessibility completion
 

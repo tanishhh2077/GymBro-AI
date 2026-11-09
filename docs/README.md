@@ -10,6 +10,7 @@ Read only the relevant sections of the longer records after that.
 | [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) | The user's product Q&A answers (Q1–Q9) and the remaining roadmap; not a claim that features exist |
 | [spec.md](../spec.md) | Current milestone contract and acceptance |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Existing system and intended boundaries |
+| [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md) | Evidence gates, stop conditions, fallback paths and validation experiments before major AI investments |
 | [WORKFLOW.md](WORKFLOW.md) | Teaching, independent review, and tool handoffs |
 | [STATUS.md](STATUS.md) | Detailed verification history and limits |
 | [GOLDFISH_BENCH_REVIEW.md](GOLDFISH_BENCH_REVIEW.md) | Completed bench-specification review |
