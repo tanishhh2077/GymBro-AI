@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PoseResult } from "@/types";
+import {
+  MARK_EVENTS,
+  checkMarks,
+  marksToCsv,
+  sortMarks,
+  type AnnotationMeta,
+  type Mark,
+  type MarkEvent,
+} from "@/core/annotationMarks";
+import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
+import { saveStudyFile } from "@/mobile/workoutBackupExport";
+
+/** Labels for the accuracy study (D-063). Marks live only in this component, so
+ * they end with the clip or a reload; files leave the device only when the user
+ * saves them. The panel never shows or computes analysis results. */
+interface AnnotationPanelProps {
+  /** Hidden but kept (with its marks) while closed; shortcuts work only when open. */
+  open: boolean;
+  time: number;
+  duration: number;
+  /** Present when pose processing finished; needed only to save the pose data. */
+  pose?: PoseResult;
+  onSeek: (time: number) => void;
+  /** Whether the pose overlay and elbow chart are currently shown. */
+  modelVisible: boolean;
+  onShowModel: () => void;
+  onHideModel: () => void;
+  save?: typeof saveStudyFile;
+}
+
+const RECORDING_ID = /^[A-Za-z0-9._-]{1,80}$/;
+const SHORTCUTS: Record<string, MarkEvent | "hidden"> = { s: "rep_start", b: "bottom", n: "bottom_unobservable", e: "rep_end", h: "hidden" };
+const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }> = [
+  { key: "S", event: "rep_start", label: MARK_EVENTS.rep_start.label },
+  { key: "B", event: "bottom", label: MARK_EVENTS.bottom.label },
+  { key: "N", event: "bottom_unobservable", label: MARK_EVENTS.bottom_unobservable.label },
+  { key: "E", event: "rep_end", label: MARK_EVENTS.rep_end.label },
+  { key: "H", event: "hidden", label: "" },
+];
+// Placeholder details let the marks be checked live before the details are typed.
+const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
+
+export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [recordingId, setRecordingId] = useState("");
+  const [annotatorId, setAnnotatorId] = useState("");
+  const [rubricVersion, setRubricVersion] = useState("draft-bench-reps-0");
+  const [consentRef, setConsentRef] = useState("");
+  const [independent, setIndependent] = useState(false);
+  const [sawOverlayBefore, setSawOverlayBefore] = useState<"" | "yes" | "no">("");
+  const [revealedDuringLabeling, setRevealedDuringLabeling] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const nextId = useRef(1);
+
+  // Seeing the model's pose output while labeling makes the label model-assisted.
+  // Adjusted during render (guarded) so it is never missed between renders.
+  if (modelVisible && !revealedDuringLabeling) setRevealedDuringLabeling(true);
+
+  const sorted = useMemo(() => sortMarks(marks), [marks]);
+  const openHidden = useMemo(() => {
+    let open = false;
+    for (const m of sorted) {
+      if (m.event === "unknown_start") open = true;
+      else if (m.event === "unknown_end") open = false;
+    }
+    return open;
+  }, [sorted]);
+  const markCheck = useMemo(() => (duration > 0 ? checkMarks(sorted, duration, DRAFT_META) : null), [sorted, duration]);
+  const markIssues = markCheck && !markCheck.ok ? markCheck.issues : [];
+
+  const addMark = useCallback((choice: MarkEvent | "hidden") => {
+    const event: MarkEvent = choice === "hidden" ? (openHidden ? "unknown_end" : "unknown_start") : choice;
+    const at = Math.round(Math.min(Math.max(time, 0), duration) * 1000) / 1000;
+    const mark: Mark = { id: `m${nextId.current++}`, time: at, event };
+    setMarks((list) => [...list, mark]);
+    setStatus(`${MARK_EVENTS[event].label} marked at ${fmt(at)}.`);
+    setError("");
+  }, [time, duration, openHidden]);
+
+  // Re-subscribes when the mark handler changes so a key always uses the current time.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "SELECT" ||
+        (target.tagName === "INPUT" && (target as HTMLInputElement).type !== "range"))) return;
+      const choice = SHORTCUTS[e.key.toLowerCase()];
+      if (!choice) return;
+      e.preventDefault();
+      addMark(choice);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, addMark]);
+
+  const removeMark = (id: string) => {
+    setMarks((list) => list.filter((m) => m.id !== id));
+    setStatus("Mark removed.");
+  };
+  const undo = () => {
+    setMarks((list) => list.slice(0, -1));
+    setStatus("Last mark removed.");
+  };
+
+  const detailIssues: string[] = [];
+  if (!RECORDING_ID.test(recordingId)) detailIssues.push("Recording ID: use 1–80 letters, digits, dots, dashes or underscores.");
+  if (!RECORDING_ID.test(annotatorId)) detailIssues.push("Annotator nickname: use 1–80 letters, digits, dots, dashes or underscores; no real names.");
+  if (!rubricVersion.trim()) detailIssues.push("Rubric version is required.");
+  if (!consentRef.trim()) detailIssues.push("Consent reference is required (for example \"self\" for your own video).");
+  if (!sawOverlayBefore) detailIssues.push("Say whether you watched the pose overlay before labeling.");
+  const modelAssisted = revealedDuringLabeling || sawOverlayBefore === "yes";
+
+  const run = async (what: string, task: () => Promise<"download" | "share">) => {
+    if (busy) return;
+    setBusy(true); setError(""); setStatus("");
+    try {
+      const how = await task();
+      setStatus(how === "share" ? `${what} handed to the share sheet.` : `${what} saved to your downloads.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : `${what} could not be saved.`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const labelsReady = () => {
+    if (detailIssues.length) { setError(detailIssues.join(" ")); return null; }
+    const meta: AnnotationMeta = { recordingId, annotatorId, rubricVersion: rubricVersion.trim(), consentRef: consentRef.trim(), blind: independent, modelAssisted };
+    const result = checkMarks(sorted, duration, meta);
+    if (!result.ok) { setError(`Fix the marks first: ${result.issues.map((i) => i.message).join(" ")}`); return null; }
+    return result.annotation;
+  };
+
+  const saveLabels = () => {
+    const annotation = labelsReady();
+    if (annotation) void run("Labels", () => save(`${JSON.stringify(annotation, null, 2)}\n`, `${recordingId}.annotation.json`, "json"));
+  };
+  const saveCsv = () => {
+    if (labelsReady()) void run("Marks CSV", () => save(marksToCsv(sorted, duration), `${recordingId}.marks.csv`, "csv"));
+  };
+  const savePose = () => {
+    if (!pose) return;
+    if (!RECORDING_ID.test(recordingId) || !consentRef.trim()) { setError(detailIssues.join(" ")); return; }
+    void run("Pose data", async () => save(traceToText(poseResultToTrace(pose, { recordingId, consentRef: consentRef.trim() })), `${recordingId}.pose-trace.json`, "json"));
+  };
+
+  return (
+    <section hidden={!open} aria-labelledby="label-reps-heading" className="border-t border-white/5 px-4 py-4 text-sm text-slate-300">
+      <h3 id="label-reps-heading" className="font-semibold text-white">Label reps for the accuracy study</h3>
+      <p className="mt-1 text-slate-400">
+        Mark when each rep starts at the top, reaches the bottom and ends at the top again. These are your labels,
+        not an analysis by GymBro AI. They stay on this screen until you save them and are lost on reload.
+      </p>
+
+      <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
+        {modelVisible ? (
+          <p>The pose overlay and elbow chart are visible, so these labels will be saved as model-assisted.{" "}
+            <button type="button" className="underline underline-offset-4" onClick={onHideModel}>Hide them</button></p>
+        ) : (
+          <p>The pose overlay and elbow chart are hidden so your labels come from the video alone.{" "}
+            <button type="button" className="underline underline-offset-4" onClick={onShowModel}>Show them (marks the labels as model-assisted)</button></p>
+        )}
+        {revealedDuringLabeling && !modelVisible && <p className="mt-1 text-warn">The overlay was shown while labeling, so these labels are saved as model-assisted.</p>}
+        <p className="mt-1 text-xs text-slate-500">Closing this panel keeps your marks but shows the overlay again, which also counts as model-assisted.</p>
+      </div>
+
+      <div role="group" aria-label="Add a mark at the current video time" className="mt-3 flex flex-wrap gap-2">
+        {BUTTONS.map((b) => (
+          <button key={b.key} type="button" className="btn-ghost" aria-keyshortcuts={b.key} disabled={!(duration > 0)}
+            onClick={() => addMark(b.event)}>
+            {b.event === "hidden" ? MARK_EVENTS[openHidden ? "unknown_end" : "unknown_start"].label : b.label} <kbd className="ml-1 text-xs text-slate-500">{b.key}</kbd>
+          </button>
+        ))}
+        <button type="button" className="btn-ghost" onClick={undo} disabled={marks.length === 0}>Undo last mark</button>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">Pause on the exact moment, then press the button or its key. Use H (“Can’t label from here”, then “Can label again”) for stretches where the elbow cannot be seen.</p>
+
+      <p role="status" aria-live="polite" className="mt-2 min-h-[1.25rem] text-slate-300">{status}</p>
+
+      {sorted.length > 0 && (
+        <ol aria-label="Marks in time order" className="mt-2 space-y-1">
+          {sorted.map((m) => {
+            const issue = markIssues.find((i) => i.markId === m.id);
+            return (
+              <li key={m.id} className="flex flex-wrap items-center gap-2">
+                <button type="button" className="font-mono tabular-nums underline underline-offset-4" onClick={() => onSeek(m.time)}
+                  aria-label={`Go to ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>{fmt(m.time)}</button>
+                <span>{MARK_EVENTS[m.event].label}</span>
+                {issue && <span className="text-warn">Problem: {issue.message}</span>}
+                <button type="button" className="text-xs text-slate-400 underline underline-offset-4" onClick={() => removeMark(m.id)}
+                  aria-label={`Remove ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Remove</button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {markIssues.filter((i) => i.markId === null).map((i) => <p key={i.message} className="mt-1 text-warn">Problem: {i.message}</p>)}
+
+      <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
+        <legend className="mb-1 font-semibold text-white">Details saved with the labels</legend>
+        <Field label="Recording ID" value={recordingId} onChange={setRecordingId} hint="For example p01-bench-1. No names." />
+        <Field label="Annotator nickname" value={annotatorId} onChange={setAnnotatorId} hint="Pseudonym only, for example annotator-a." />
+        <Field label="Rubric version" value={rubricVersion} onChange={setRubricVersion} hint="The labeling guide you followed." />
+        <Field label="Consent reference" value={consentRef} onChange={setConsentRef} hint="Where the filmed person's consent is recorded, or self." />
+        <label className="flex items-start gap-2 sm:col-span-2">
+          <input type="checkbox" checked={independent} onChange={(e) => setIndependent(e.target.checked)} className="mt-1" />
+          <span>I have not seen anyone else's labels for this video.</span>
+        </label>
+        <div role="radiogroup" aria-label="Did you watch the pose overlay or elbow chart for this video before labeling?" className="sm:col-span-2">
+          <p>Did you watch the pose overlay or elbow chart for this video before labeling?</p>
+          <label className="mr-4"><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "yes"} onChange={() => setSawOverlayBefore("yes")} /> Yes</label>
+          <label><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "no"} onChange={() => setSawOverlayBefore("no")} /> No</label>
+        </div>
+      </fieldset>
+
+      <p className="mt-3 text-xs text-slate-500">
+        Pose data describes how a person's body moves. Save it only for someone who agreed, keep it private (for the
+        study, in the ignored ml/private folder) and do not post it. Saving is a download or share on this device;
+        nothing is uploaded.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="btn-ghost" disabled={busy} onClick={saveLabels}>Save labels (JSON)</button>
+        <button type="button" className="btn-ghost" disabled={busy} onClick={saveCsv}>Save marks (CSV)</button>
+        {pose && <button type="button" className="btn-ghost" disabled={busy} onClick={savePose}>Save pose data (JSON)</button>}
+      </div>
+      {error && <p role="alert" className="mt-2 text-warn">{error}</p>}
+    </section>
+  );
+}
+
+function Field({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint: string }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span>{label}</span>
+      <input type="text" value={value} onChange={(e) => onChange(e.target.value)} maxLength={120}
+        className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-white" autoComplete="off" spellCheck={false} />
+      <span className="text-xs text-slate-500">{hint}</span>
+    </label>
+  );
+}
+
+function fmt(s: number): string {
+  return `${s.toFixed(2)} s`;
+}

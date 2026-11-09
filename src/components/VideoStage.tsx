@@ -4,6 +4,7 @@ import type { Clip, ProcessingFailureKind } from "@/types";
 import { EXERCISES } from "@/core/exercises";
 import { SkeletonOverlay } from "./SkeletonOverlay";
 import { ElbowTimeline } from "./ElbowTimeline";
+import { AnnotationPanel } from "./AnnotationPanel";
 import {
   AlertIcon,
   CpuIcon,
@@ -36,6 +37,11 @@ function VideoStagePlayer({
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [labeling, setLabeling] = useState(false);
+  // Once opened, the panel stays mounted (hidden when closed) so closing it never discards marks.
+  const [labelingStarted, setLabelingStarted] = useState(false);
+  // While labeling, model output stays hidden unless the annotator chooses to see it.
+  const [modelShownWhileLabeling, setModelShownWhileLabeling] = useState(false);
   const attached = useRef(false);
   const playAttempt = useRef(0);
   const fallbackDuration = finiteDuration(clip.pose?.duration ?? 0);
@@ -46,6 +52,7 @@ function VideoStagePlayer({
   const ready = clip.status === "ready" && !!clip.pose;
   const playable = ready || clip.status === "no-pose";
   const frames = clip.pose?.frames ?? [];
+  const showModel = !labeling || modelShownWhileLabeling;
 
   // The source is set here rather than as a JSX prop so a StrictMode remount
   // re-attaches it after cleanup detached it.
@@ -146,7 +153,7 @@ function VideoStagePlayer({
             className={`block max-h-[70vh] max-w-full ${playable ? "cursor-pointer" : ""}`}
             onClick={playable ? togglePlay : undefined}
           />
-          {ready && (
+          {ready && showModel && (
             <SkeletonOverlay
               videoRef={videoRef}
               frames={frames}
@@ -250,10 +257,34 @@ function VideoStagePlayer({
             ))}
           </div>
 
-          {clip.pose && <CoverageBadges clip={clip} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {clip.pose && showModel && <CoverageBadges clip={clip} />}
+            {playable && (
+              <button
+                type="button"
+                aria-expanded={labeling}
+                onClick={() => { setLabeling((v) => !v); setLabelingStarted(true); setModelShownWhileLabeling(false); }}
+                className="rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {labeling ? "Close rep labeling" : "Label reps"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
-      {playable && clip.pose && <ElbowTimeline pose={clip.pose} time={time} onSeek={scrub} />}
+      {playable && clip.pose && showModel && <ElbowTimeline pose={clip.pose} time={time} onSeek={scrub} />}
+      {playable && labelingStarted && (
+        <AnnotationPanel
+          open={labeling}
+          time={time}
+          duration={displayDuration}
+          pose={ready ? clip.pose : undefined}
+          onSeek={scrub}
+          modelVisible={showModel}
+          onShowModel={() => setModelShownWhileLabeling(true)}
+          onHideModel={() => setModelShownWhileLabeling(false)}
+        />
+      )}
     </div>
   );
 }
