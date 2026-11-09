@@ -106,6 +106,62 @@ def test_peak_count_clean_reps():
     approx_reps(p, [(0.0, 1.5, 2.5), (2.5, 4.0, 5.0)])
 
 
+PEAK2 = load_baseline_config(CONFIG_DIR / "peak-count-v2.json")
+# Top pause 2.5-3.5 with a single +3 jitter spike at 3.3 (173 degrees).
+SPIKED = keyframes([(0, 170), (0.5, 170), (1.5, 80), (2.5, 170), (3.5, 170), (4.5, 80), (5.5, 170), (6.0, 170)],
+                   lambda i, t: 3 if abs(t - 3.3) < 1e-9 else 0)
+
+
+def test_peak_count_v1_timing_follows_the_jitter_spike():
+    # v1 uses the turnaround sample itself: the top of the pause is the spike
+    # at 3.3, so rep 1 "ends" 0.8 s after the arm reached the top at 2.5.
+    approx_reps(peak_count_baseline(seq(*SPIKED), PEAK), [(0.0, 1.5, 3.3), (3.3, 4.5, 5.5)])
+
+
+def test_peak_count_v2_band_timing_ignores_the_jitter_spike():
+    # With band 0.12 (exact in this hand check; the shipped default is 0.1):
+    # rep 1 start: preceding top 170 at 0.0, bottom 80 -> threshold
+    #   170 - 0.12*90 = 159.2; last sample >= 159.2 before 1.5 is 0.6 (161.0).
+    # rep 1 end: following top is the 173 spike -> 173 - 0.12*93 = 161.84;
+    #   first sample >= 161.84 after 1.5 is 2.45 (165.5; 2.40 gives 161.0).
+    # rep 2 start: preceding top 173 -> 161.84; last sample >= it before 4.5
+    #   is 3.55 (165.5; 3.60 gives 161.0).
+    # rep 2 end: following top 170 at 5.5 -> 159.2; rising 90 deg/s from 80
+    #   at 4.5, the first sample >= 159.2 is 5.4 (161.0; 5.35 gives 156.5).
+    cfg = copy.deepcopy(PEAK2)
+    cfg["params"]["top_band_fraction"] = 0.12
+    p = peak_count_baseline(seq(*SPIKED), cfg)
+    approx_reps(p, [(0.6, 1.5, 2.45), (3.55, 4.5, 5.4)])
+    assert p.method_version == "2" and p.params == cfg
+
+
+def test_peak_count_v2_shipped_config_and_counts_match_v1():
+    assert PEAK2["status"] == "unvalidated-defaults" and PEAK2["params"]["top_band_fraction"] == 0.1
+    # The band rule moves boundaries only; turnarounds, and so counts, are v1's.
+    for tr in (TWO_REPS, SPIKED, PARTIAL):
+        v1 = peak_count_baseline(seq(*tr), PEAK).repetitions
+        v2 = peak_count_baseline(seq(*tr), PEAK2).repetitions
+        assert [r.bottom for r in v1] == [r.bottom for r in v2]
+        assert all(a.start <= b.start and b.end <= a.end for a, b in zip(v1, v2))
+
+
+def test_peak_count_v2_still_bridges_masked_gaps():
+    # Same masked gap as the v1 test below: v2 still reports rep 1 with the
+    # bottom at 1.8 (the first sample after the gap); only boundaries move.
+    hidden = lambda t: 1.2 <= t < 1.8
+    p = peak_count_baseline(seq(*TWO_REPS, hidden=hidden), PEAK2)
+    assert [round(r.bottom, 6) for r in p.repetitions] == [1.8, 4.0]
+    assert p.unavailable == ()
+
+
+@pytest.mark.parametrize("bad", [0, 1, -0.1, 1.5, "0.1", None])
+def test_peak_count_v2_rejects_bad_band(bad):
+    cfg = copy.deepcopy(PEAK2)
+    cfg["params"]["top_band_fraction"] = bad
+    with pytest.raises(ContractError, match="top_band_fraction"):
+        peak_count_baseline(seq(*TWO_REPS), cfg)
+
+
 PARTIAL = keyframes([(0, 170), (0.5, 170), (1.0, 125), (1.5, 170), (2.0, 170)])
 
 

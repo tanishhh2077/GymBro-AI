@@ -8,6 +8,9 @@ Internally the signal is flipped for `"max"` so one code path serves both.
 - `peak_count_baseline` is the raw reference. It joins observed samples
   across masked gaps without interpolating values, so it can invent, merge or
   mistime repetitions through hidden motion. It declares nothing unavailable.
+  Version 1 configs time each boundary at the turnaround sample; version 2
+  (`top_band_fraction`) times it where the signal enters or leaves a band
+  near the top, so jitter during a pause at the top does not move it.
 - `state_machine_baseline` is validity-aware. A masked sample or a time gap
   between observations longer than `max_gap_s` aborts the cycle in progress,
   and counting resumes only after a confirmed top. That lost time is reported
@@ -122,6 +125,13 @@ def peak_count_baseline(seq: FeatureSequence, config: dict[str, Any]) -> RepPred
     sign = _direction(params)
     prominence = _number(params, "min_prominence", positive=True)
     min_sep = _number(params, "min_separation_s", non_negative=True)
+    # Version 2 adds top_band_fraction; without it the version 1 boundaries
+    # are kept so committed v1 results stay reproducible.
+    band = None
+    if "top_band_fraction" in params:
+        band = _number(params, "top_band_fraction", positive=True)
+        if band >= 1:
+            raise ContractError("params.top_band_fraction", f"must be < 1, got {band!r}")
     samples = _channel_samples(seq, params)
     obs = [(t, sign * v) for t, v in samples if v is not None]
     if not obs:
@@ -179,15 +189,25 @@ def peak_count_baseline(seq: FeatureSequence, config: dict[str, Any]) -> RepPred
         ext = [e for k, e in enumerate(ext) if k not in remove]
 
     repetitions = []
-    for k, (t, _, kind) in enumerate(ext):
+    for k, (t, x_bottom, kind) in enumerate(ext):
         if kind != "bottom":
             continue
-        start = ext[k - 1][0] if k > 0 else obs[0][0]
-        end = ext[k + 1][0] if k + 1 < len(ext) else obs[-1][0]
+        start, x_start = ext[k - 1][:2] if k > 0 else obs[0]
+        end, x_end = ext[k + 1][:2] if k + 1 < len(ext) else obs[-1]
         # A turnaround at the very first or last observation has no observed
         # descent or ascent, so it is not reported as a repetition.
-        if start < t < end:
-            repetitions.append(Repetition(start=start, bottom=t, end=end))
+        if not start < t < end:
+            continue
+        if band is not None:
+            # v1 used the turnaround sample, which in a jittery top pause is
+            # wherever the noise peaked. v2 takes the last sample still near
+            # the preceding top and the first sample back near the next top.
+            # The turnaround samples themselves always qualify, so both exist.
+            near_start = x_start - band * (x_start - x_bottom)
+            near_end = x_end - band * (x_end - x_bottom)
+            start = max(ts for ts, xs in obs if start <= ts < t and xs >= near_start)
+            end = min(te for te, xe in obs if t < te <= end and xe >= near_end)
+        repetitions.append(Repetition(start=start, bottom=t, end=end))
     return RepPredictions(
         recording_id=seq.recording_id, method=PEAK_COUNT_METHOD, method_version=config["methodVersion"],
         params=copy.deepcopy(config), repetitions=tuple(repetitions), unavailable=(), status="ok",

@@ -1,0 +1,13 @@
+{
+  "method": "peak-count",
+  "methodVersion": "2",
+  "status": "unvalidated-defaults",
+  "note": "Raw reference baseline, version 2. Turnarounds are found as in version 1, but each repetition's end is the first sample after the bottom that comes within top_band_fraction of the bottom-to-top range of the following top, and its start is the last sample before the bottom within that band of the preceding top. Version 1 used the noisiest sample of a top pause instead, which made timing depend on jitter. Thresholds are engineering placeholders chosen for synthetic elbow-angle traces, not scientific standards or validated bench criteria. Tune only on development data. This method still connects observations across masked gaps, so it can invent or merge repetitions through hidden motion.",
+  "params": {
+    "channel": "elbow_angle_deg",
+    "bottom_is": "min",
+    "min_prominence": 30.0,
+    "min_separation_s": 0.5,
+    "top_band_fraction": 0.1
+  }
+}
