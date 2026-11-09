@@ -53,6 +53,17 @@ class PipelineOptions:
     repo_root: Path | None = None
 
 
+# Everything run_pipeline writes. A rerun into a folder holding any of these is
+# refused so reports from an earlier split or partition cannot sit beside new ones.
+OUTPUT_NAMES = ("split.json", "features", "predictions", "evaluation", "tcn", "agreement.json", "summary.json")
+
+
+def _require_fresh_outputs(out: Path) -> None:
+    used = sorted(name for name in OUTPUT_NAMES if (out / name).exists())
+    if used:
+        raise ContractError(str(out), f"already contains pipeline outputs {used}; choose a new --out folder")
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -93,6 +104,7 @@ def _evaluate(name: str, preds: dict, ids: list[str], references, opts, dataset_
 
 def run_pipeline(opts: PipelineOptions) -> dict[str, Any]:
     out = opts.out_dir
+    _require_fresh_outputs(out)
     manifest = load_manifest(opts.manifest, check_files=True)
     location = check_dataset_location(manifest, opts.manifest, opts.repo_root)
 

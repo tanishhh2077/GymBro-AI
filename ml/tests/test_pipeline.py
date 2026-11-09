@@ -152,3 +152,12 @@ def test_cli_sampling_runs_on_the_dev_split(dataset, tmp_path):
                  "--split", str(tmp_path / "run" / "split.json")]) == 0
     report = load_json(tmp_path / "s" / "sampling-sensitivity.json")
     assert sorted(report["dataset"]["recordingIds"]) == sorted(load_json(tmp_path / "run" / "split.json")["partitions"]["dev"])
+
+
+def test_rerun_into_a_used_output_folder_is_refused(dataset, tmp_path):
+    # Stale reports from an earlier split could otherwise sit beside new ones,
+    # for example old *-test.json files after a run that only scored dev.
+    _run(dataset, tmp_path / "run", evaluate_test=True)
+    with pytest.raises(ContractError, match="already contains"):
+        _run(dataset, tmp_path / "run", split_seed=1)
+    assert load_json(tmp_path / "run" / "split.json")["seed"] == 0
