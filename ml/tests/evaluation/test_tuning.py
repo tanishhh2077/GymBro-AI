@@ -108,7 +108,7 @@ def test_rejects_unknown_objective_and_bad_tolerance():
 
 def test_bad_default_is_improved_on_dev():
     # Deliberately bad default: bottom threshold 60 is below the trace's
-    # bottom of 80, so no rep is ever counted -> F1 undefined (no predictions).
+    # bottom of 80, so no rep is ever counted -> F1 0/(0+0+4) = 0.0.
     # Grid value 105 restores both reps; their ends (4.85 vs 5.0) are within
     # the 0.25 s tolerance -> dev F1 1.0.
     bad = copy.deepcopy(SM)
@@ -116,7 +116,7 @@ def test_bad_default_is_improved_on_dev():
     feats, refs = _data(["dev-1", "dev-2"])
     r = tune_baseline(state_machine_baseline, bad, {"bottom_threshold": [60.0, 105.0]}, feats, refs, SPLIT, 0.25)
     by_value = {c["gridValues"]["bottom_threshold"]: c for c in r["candidates"]}
-    assert by_value[60.0]["objective"] is None
+    assert by_value[60.0]["objective"] == 0.0
     assert by_value[105.0]["objective"] == 1.0
     chosen = r["chosen"]["config"]
     assert chosen["params"]["bottom_threshold"] == 105.0
@@ -159,12 +159,15 @@ def test_invalid_combinations_are_recorded_and_ranked_last():
     assert r["chosen"]["config"]["params"]["bottom_threshold"] == 105.0
 
 
-def test_no_defined_objective_chooses_nothing():
+def test_no_positive_objective_chooses_nothing():
+    # The only candidate predicts nothing: F1 is 0.0, which matches no
+    # repetition at all, so no config is proposed.
     feats, refs = _data(["dev-1", "dev-2"])
     bad = copy.deepcopy(SM)
     bad["params"]["bottom_threshold"] = 60.0
     r = tune_baseline(state_machine_baseline, bad, {"top_threshold": [155.0]}, feats, refs, SPLIT, 0.25)
-    assert r["chosen"] == {"config": None, "candidateIndex": None, "reason": "no-candidate-with-defined-objective"}
+    assert r["candidates"][0]["objective"] == 0.0
+    assert r["chosen"] == {"config": None, "candidateIndex": None, "reason": "no-candidate-with-positive-objective"}
 
 
 def test_report_shape_note_and_determinism(tmp_path):

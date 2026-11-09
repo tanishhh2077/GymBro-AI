@@ -147,9 +147,11 @@ def tune_baseline(
     for rank, c in enumerate(sorted(candidates, key=rank_key), start=1):
         c["rank"] = rank
     best = min(candidates, key=rank_key)
-    if best["objective"] is None:
+    if not best["objective"]:
+        # None (no dev reference or prediction) or 0.0 (no match at all):
+        # nothing worth proposing.
         chosen: dict[str, Any] = {"config": None, "candidateIndex": None,
-                                  "reason": "no-candidate-with-defined-objective"}
+                                  "reason": "no-candidate-with-positive-objective"}
     else:
         config = copy.deepcopy(base_config)
         config["params"] = copy.deepcopy(best["params"])

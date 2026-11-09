@@ -17,7 +17,9 @@ Definitions (all times in seconds on the media timeline):
   repetitions may legitimately end exactly where unknown time starts.
 - Precision = TP/(TP+FP), recall = TP/(TP+FN), F1 = 2TP/(2TP+FP+FN). A value
   whose denominator is zero is None with a machine-readable reason; it is never
-  silently 0 or 1.
+  silently 0 or 1. F1 is therefore defined (possibly 0.0) whenever any
+  reference or prediction exists, even if precision or recall is None, and is
+  None only when TP = FP = FN = 0.
 - Method coverage = known annotated time the method declared available,
   divided by known annotated time. A reference repetition overlapping
   method-unavailable time still counts as a miss when unmatched (abstaining is
@@ -56,11 +58,10 @@ def rates(tp: int, fp: int, fn: int) -> dict[str, Any]:
     recall = tp / (tp + fn) if tp + fn else None
     if precision is None:
         reasons["precision"] = "no-predictions"
-        reasons["f1"] = "precision-undefined"
     if recall is None:
         reasons["recall"] = "no-reference"
-        reasons["f1"] = "recall-undefined"
-    f1 = 2 * tp / (2 * tp + fp + fn) if not reasons else None
+    # Both-empty returned above, so this denominator is positive.
+    f1 = 2 * tp / (2 * tp + fp + fn)
     return {"precision": precision, "recall": recall, "f1": f1, "undefinedReasons": reasons}
 
 

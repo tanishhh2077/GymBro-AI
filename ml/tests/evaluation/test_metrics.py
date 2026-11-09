@@ -62,25 +62,35 @@ def test_both_empty_is_undefined_not_perfect():
 
 def test_empty_reference_with_predictions():
     j = evaluate_recording(annotation(()), predictions(reps((1.0, 1.5, 2.0))), 0.25).to_json()
+    # F1 = 2TP/(2TP+FP+FN) = 0/(0+1+0) = 0.0: defined because the denominator
+    # is positive, even though recall is undefined.
     assert j["rates"]["precision"] == 0.0
     assert j["rates"]["recall"] is None
-    assert j["rates"]["f1"] is None
-    assert j["rates"]["undefinedReasons"] == {"recall": "no-reference", "f1": "recall-undefined"}
+    assert j["rates"]["f1"] == 0.0
+    assert j["rates"]["undefinedReasons"] == {"recall": "no-reference"}
     assert j["countError"] == 1
 
 
 def test_reference_with_no_predictions():
     j = evaluate_recording(annotation(REF3), predictions(()), 0.25).to_json()
+    # F1 = 0/(0+0+3) = 0.0; precision alone is undefined.
     assert j["rates"]["precision"] is None
     assert j["rates"]["recall"] == 0.0
-    assert j["rates"]["f1"] is None
-    assert j["rates"]["undefinedReasons"] == {"precision": "no-predictions", "f1": "precision-undefined"}
+    assert j["rates"]["f1"] == 0.0
+    assert j["rates"]["undefinedReasons"] == {"precision": "no-predictions"}
     assert j["countError"] == -3 and j["absCountError"] == 3
 
 
 def test_rates_with_no_matches_but_both_present_is_zero():
     # TP=0, FP=1, FN=1: both rates defined and 0; F1 = 2TP/(2TP+FP+FN) = 0.
     assert rates(0, 1, 1) == {"precision": 0.0, "recall": 0.0, "f1": 0.0, "undefinedReasons": {}}
+
+
+@pytest.mark.parametrize("tp,fp,fn,f1", [(0, 0, 5, 0.0), (0, 3, 0, 0.0), (2, 0, 0, 1.0), (1, 1, 2, 0.4)])
+def test_f1_is_defined_whenever_its_denominator_is_positive(tp, fp, fn, f1):
+    # 2TP/(2TP+FP+FN): (1,1,2) -> 2/5 = 0.4. Only TP=FP=FN=0 leaves it None.
+    assert rates(tp, fp, fn)["f1"] == pytest.approx(f1)
+    assert "f1" not in rates(tp, fp, fn)["undefinedReasons"]
 
 
 def test_boundary_timing_errors_for_matched_reps():
