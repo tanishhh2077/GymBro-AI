@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   globalIgnores([
-    'dist', '.superpowers/**', 'build/**',
+    'dist', '.superpowers/**', 'build/**', 'ml/.venv/**',
     'ios/App/App/public/**', 'ios/**/DerivedData/**',
     'android/**/build/**', 'android/app/src/main/assets/public/**',
   ]),

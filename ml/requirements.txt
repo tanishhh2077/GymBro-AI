@@ -1,0 +1,2 @@
+# Offline ML tooling test runner. Core tooling uses the standard library only.
+pytest==9.2.0

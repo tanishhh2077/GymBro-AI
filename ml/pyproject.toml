@@ -1,0 +1,10 @@
+[project]
+name = "gymbro-ml"
+version = "0.1.0"
+description = "Offline data, evaluation, feature and model tooling for GymBro AI feasibility experiments"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
