@@ -122,7 +122,7 @@ def test_annotator_slips_are_rejected_with_line_numbers(body, needle):
     [
         ("0,coverage_start\n5,coverage_end\n", "header"),
         ("time,event\n0,coverage_start\n", "header"),
-        ("time_s,event,note\n", "header"),
+        ("time_s,event,comment\n", "header"),  # only "note" is a known third column
         ("# only comments\n\n", "header"),
     ],
 )
@@ -151,6 +151,64 @@ def test_template_explains_every_event_and_parses_once_filled():
                   "unknown_start", "unknown_end", "coverage_start", "coverage_end"):
         assert f"# {event}" in t
     lines = [ln for ln in t.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
-    assert lines == ["time_s,event"]
+    assert lines == ["time_s,event,note"]
     filled = t + wrap((1.0, "rep_start"), (1.4, "bottom"), (2.0, "rep_end"))
     assert len(csv_to_annotation(filled, where="t", **META).repetitions) == 1
+
+
+NOTE_HEADER = "time_s,event,note\n"
+
+
+def test_note_on_unknown_start_becomes_the_reason_and_quoted_commas_work():
+    body = (
+        "0,coverage_start\n"
+        '3.0,unknown_start,"bar occludes elbow, then wrist"\n'
+        "4.0,unknown_end,\n"  # trailing empty note column, as spreadsheets export it
+        "5.0,rep_start\n"  # note column may be omitted entirely
+        "5.5,bottom,\n"
+        "6.0,rep_end\n"
+        "10,coverage_end\n"
+    )
+    a = parse(body, header=NOTE_HEADER)
+    assert a.unknown == (Interval(3.0, 4.0, "bar occludes elbow, then wrist"),)
+    assert parse_annotation(annotation_to_json(a), "rt") == a
+
+
+def test_unknown_start_without_a_note_has_no_reason():
+    a = parse(wrap((3.0, "unknown_start"), (4.0, "unknown_end")), header=NOTE_HEADER)
+    assert a.unknown == (Interval(3.0, 4.0, None),)
+
+
+@pytest.mark.parametrize(
+    "row,needle",
+    [
+        # Text on any other row would be dropped, so it is refused instead.
+        ('1.0,rep_start,"felt slow"', r"line 3: a note is only kept on unknown_start rows"),
+        ("1.0,rep_start,   x", r"line 3: a note is only kept"),
+        ('1.0,unknown_start,"' + "x" * 501 + '"', r"line 3: note is 501 characters; limit is 500"),
+        ('1.0,unknown_start,"tab\there"', r"line 3: note contains a control character"),
+        ('1.0,unknown_start,"unterminated', r"line 3: .*quote"),
+        ("1.0,unknown_start,a,b", r"line 3: expected 2 or 3 columns"),
+    ],
+)
+def test_bad_notes_are_rejected(row, needle):
+    body = "0,coverage_start\n" + row + "\n10,coverage_end\n"
+    with pytest.raises(ContractError, match=needle):
+        parse(body, header=NOTE_HEADER)
+
+
+def test_note_at_exactly_the_limit_is_kept():
+    note = "y" * 500
+    a = parse(wrap((1.0, f'unknown_start,"{note}"'), (2.0, "unknown_end")), header=NOTE_HEADER)
+    assert a.unknown[0].reason == note
+
+
+def test_note_column_needs_the_three_column_header():
+    with pytest.raises(ContractError, match="line 3: expected 2 columns"):
+        parse(wrap((1.0, "unknown_start,occluded"), (2.0, "unknown_end")))
+
+
+def test_template_documents_the_note_column():
+    t = annotation_template_csv()
+    assert "time_s,event,note" in t.splitlines()
+    assert "# note:" in t

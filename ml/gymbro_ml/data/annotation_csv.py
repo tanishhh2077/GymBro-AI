@@ -10,6 +10,15 @@ In a blind pilot an annotator scrubs the video and records one row per mark:
     ...
     12.0,coverage_end
 
+An optional third column, `note`, is allowed when the header is
+`time_s,event,note`. Rows are read with the csv module, so a note may contain
+commas inside double quotes. A note is kept only on an `unknown_start` row,
+where it becomes the unknown interval's reason (for example "bar occludes
+elbow"). Text on any other row is rejected rather than dropped: there is no
+field to keep it in, and silently discarding an annotator's words could hide
+a doubt about that mark. Notes are limited to MAX_NOTE_CHARS and may not
+contain control characters (tabs, line breaks), so one row stays one line.
+
 This is easier to produce than hand-written JSON, but slips are common (a
 forgotten bottom, a doubled mark, a typo), so the reader is a strict state
 machine that names the physical line of the first slip instead of guessing.
@@ -23,7 +32,9 @@ The result is re-checked by the strict JSON parser (parse_annotation).
 """
 from __future__ import annotations
 
+import csv
 import math
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +42,8 @@ from ..contracts import Annotation, ContractError, Interval, Provenance, Repetit
 from .annotations import annotation_to_json, parse_annotation
 
 HEADER = ("time_s", "event")
+NOTE_HEADER = ("time_s", "event", "note")
+MAX_NOTE_CHARS = 500
 MAX_CSV_BYTES = 1024 * 1024
 
 EVENTS: dict[str, str] = {
@@ -59,12 +72,36 @@ def annotation_template_csv() -> str:
         "# Events:",
     ]
     lines += [f"# {name}: {meaning}" for name, meaning in EVENTS.items()]
-    lines.append(",".join(HEADER))
+    lines += [
+        f"# note: optional; kept only on unknown_start rows as the reason (at most {MAX_NOTE_CHARS} characters).",
+        '#   Put a note containing commas in double quotes. Leave it empty on every other row.',
+        ",".join(NOTE_HEADER),
+    ]
     return "\n".join(lines) + "\n"
 
 
-def _cells(raw: str) -> list[str]:
-    return [cell.strip() for cell in raw.split(",")]
+def _cells(raw: str, line: int) -> list[str]:
+    """Split one physical line as CSV. A quoted field cannot span lines, so an
+    unclosed quote is reported on the line where it starts."""
+    try:
+        cells = next(csv.reader([raw], strict=True))
+    except csv.Error as exc:
+        raise ContractError(f"line {line}", f"cannot read the row as CSV ({exc}); check the quote marks") from None
+    return [cell.strip() for cell in cells]
+
+
+def _note(text: str, event: str, line: int) -> str | None:
+    if not text:
+        return None
+    if event != "unknown_start":
+        raise ContractError(
+            f"line {line}", f"a note is only kept on unknown_start rows; remove it from this {event} row ({text!r})"
+        )
+    if len(text) > MAX_NOTE_CHARS:
+        raise ContractError(f"line {line}", f"note is {len(text)} characters; limit is {MAX_NOTE_CHARS}")
+    if any(unicodedata.category(ch) == "Cc" for ch in text):
+        raise ContractError(f"line {line}", "note contains a control character (tab, line break or similar)")
+    return text
 
 
 def _time(text: str, line: int) -> float:
@@ -81,13 +118,14 @@ def _time(text: str, line: int) -> float:
 
 def _parse_rows(text: str) -> tuple[Interval, list[Repetition], list[Interval]]:
     text = text.removeprefix("﻿")
-    header_seen = False
+    header: tuple[str, ...] | None = None
     cov_start: _Open | None = None
     cov_end: _Open | None = None
     rep: _Open | None = None
     bottom: _Open | None = None
     bottom_time: float | None = None
     unknown: _Open | None = None
+    unknown_note: str | None = None
     last: _Open | None = None
     reps: list[Repetition] = []
     unknowns: list[Interval] = []
@@ -95,18 +133,25 @@ def _parse_rows(text: str) -> tuple[Interval, list[Repetition], list[Interval]]:
     for line, raw in enumerate(text.splitlines(), start=1):
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        cells = _cells(raw)
-        if not header_seen:
-            if tuple(cells) != HEADER:
-                raise ContractError(f"line {line}", f"expected the header 'time_s,event', got {raw.strip()!r}")
-            header_seen = True
+        cells = _cells(raw, line)
+        if header is None:
+            if tuple(cells) not in (HEADER, NOTE_HEADER):
+                raise ContractError(
+                    f"line {line}", f"expected the header 'time_s,event' or 'time_s,event,note', got {raw.strip()!r}"
+                )
+            header = tuple(cells)
             continue
-        if len(cells) != 2:
+        if header == HEADER and len(cells) != 2:
             raise ContractError(f"line {line}", f"expected 2 columns (time_s,event), got {len(cells)}: {raw.strip()!r}")
+        if header == NOTE_HEADER and len(cells) not in (2, 3):
+            raise ContractError(
+                f"line {line}", f"expected 2 or 3 columns (time_s,event[,note]), got {len(cells)}: {raw.strip()!r}"
+            )
         event = cells[1]
         if event not in EVENTS:
             raise ContractError(f"line {line}", f"unknown event {event!r}; expected one of {', '.join(EVENTS)}")
         t = _time(cells[0], line)
+        note = _note(cells[2] if len(cells) == 3 else "", event, line)
         if last is not None and t < last.time:
             raise ContractError(f"line {line}", f"time {t} is earlier than {last.time} on line {last.line}; marks must not go backwards")
         last = _Open(t, line)
@@ -161,17 +206,17 @@ def _parse_rows(text: str) -> tuple[Interval, list[Repetition], list[Interval]]:
                 raise ContractError(here, f"unknown_start inside the repetition opened on line {rep.line}")
             if unknown is not None:
                 raise ContractError(here, f"unknown_start while the unknown interval from line {unknown.line} is still open")
-            unknown = last
+            unknown, unknown_note = last, note
         elif event == "unknown_end":
             if unknown is None:
                 raise ContractError(here, "unknown_end without an open unknown_start")
             if not t > unknown.time:
                 raise ContractError(here, f"unknown_end must be after unknown_start ({unknown.time}, line {unknown.line})")
-            unknowns.append(Interval(unknown.time, t))
+            unknowns.append(Interval(unknown.time, t, unknown_note))
             unknown = None
 
-    if not header_seen:
-        raise ContractError("end of file", "no header line 'time_s,event' found")
+    if header is None:
+        raise ContractError("end of file", "no header line 'time_s,event' or 'time_s,event,note' found")
     if rep is not None:
         raise ContractError(f"line {rep.line}", "repetition opened here was never closed with rep_end")
     if unknown is not None:
