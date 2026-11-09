@@ -79,6 +79,36 @@ def _cmd_agreement(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_annotation_csv(args: argparse.Namespace) -> int:
+    from .contracts import Provenance
+    from .data.annotation_csv import load_annotation_csv
+    from .data.annotations import annotation_to_json
+
+    annotation = load_annotation_csv(
+        args.csv, recording_id=args.recording_id, annotator_id=args.annotator_id,
+        rubric_version=args.rubric_version,
+        provenance=Provenance(args.provenance_kind, args.source, args.consent_ref, None),
+        blind=args.blind, model_assisted=args.model_assisted,
+    )
+    write_json(args.out, annotation_to_json(annotation))
+    print(f"annotation written: {args.out} ({len(annotation.repetitions)} repetitions, "
+          f"{len(annotation.unknown)} unknown intervals)")
+    return 0
+
+
+def _cmd_sampling(args: argparse.Namespace) -> int:
+    from .experiments.sampling import run_sampling_sensitivity
+
+    report = run_sampling_sensitivity(
+        Path(args.manifest), Path(args.out), rates=tuple(args.rates), tolerance_s=args.tolerance,
+        anchor=args.anchor, reference_annotator=args.reference_annotator,
+        split_path=Path(args.split) if args.split else None,
+    )
+    print(json.dumps({"conditions": len(report["conditions"]), "evidenceNote": report["evidenceNote"]}, indent=2))
+    print(f"report written under {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gymbro_ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -115,6 +145,29 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--anchor", choices=("end", "bottom"), default="end")
     p.add_argument("--out")
     p.set_defaults(func=_cmd_agreement)
+
+    p = sub.add_parser("annotation-from-csv", help="convert an annotator's time_s,event[,note] marks to a validated annotation")
+    p.add_argument("csv")
+    p.add_argument("--out", required=True)
+    p.add_argument("--recording-id", required=True)
+    p.add_argument("--annotator-id", required=True, help="pseudonymous annotator ID")
+    p.add_argument("--rubric-version", required=True)
+    p.add_argument("--provenance-kind", required=True, choices=("synthetic", "consented-private", "public-licensed"))
+    p.add_argument("--source", required=True)
+    p.add_argument("--consent-ref")
+    p.add_argument("--blind", action=argparse.BooleanOptionalAction, required=True)
+    p.add_argument("--model-assisted", action=argparse.BooleanOptionalAction, required=True)
+    p.set_defaults(func=_cmd_annotation_csv)
+
+    p = sub.add_parser("sampling", help="measure how lower sampling rates shift baseline events (R07)")
+    p.add_argument("--manifest", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--split", help="score this split's dev partition (default: all recordings)")
+    p.add_argument("--rates", type=float, nargs="+", default=[30, 15, 10])
+    p.add_argument("--reference-annotator", default="syn-annotator-a")
+    p.add_argument("--tolerance", type=float, default=0.25)
+    p.add_argument("--anchor", choices=("end", "bottom"), default="end")
+    p.set_defaults(func=_cmd_sampling)
 
     args = parser.parse_args(argv)
     try:

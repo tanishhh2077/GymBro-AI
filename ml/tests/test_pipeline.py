@@ -131,3 +131,24 @@ def test_tcn_is_trained_on_train_and_scored_on_dev_only(dataset, tmp_path):
     assert trained_on == set(summary["split"]["train"])
     assert trained_on.isdisjoint(summary["split"]["dev"]) and trained_on.isdisjoint(summary["split"]["test"])
     assert "synthetic" in json.dumps(meta).lower()
+
+
+def test_cli_converts_annotator_csv_marks(tmp_path, capsys):
+    marks = tmp_path / "marks.csv"
+    marks.write_text("time_s,event,note\n0.0,coverage_start,\n1.0,rep_start,\n1.5,bottom,\n2.0,rep_end,\n"
+                     "3.0,unknown_start,\"bar hides wrist, elbow\"\n3.5,unknown_end,\n4.0,coverage_end,\n", encoding="utf-8")
+    out = tmp_path / "a.json"
+    assert main(["annotation-from-csv", str(marks), "--out", str(out), "--recording-id", "syn-x",
+                 "--annotator-id", "syn-annotator-z", "--rubric-version", "draft-synthetic-0",
+                 "--provenance-kind", "synthetic", "--source", "test", "--blind", "--no-model-assisted"]) == 0
+    obj = load_json(out)
+    assert obj["repetitions"] == [{"start": 1.0, "bottom": 1.5, "end": 2.0}]
+    assert obj["unknown"] == [{"start": 3.0, "end": 3.5, "reason": "bar hides wrist, elbow"}]
+
+
+def test_cli_sampling_runs_on_the_dev_split(dataset, tmp_path):
+    _run(dataset, tmp_path / "run")
+    assert main(["sampling", "--manifest", str(dataset), "--out", str(tmp_path / "s"), "--rates", "30", "10",
+                 "--split", str(tmp_path / "run" / "split.json")]) == 0
+    report = load_json(tmp_path / "s" / "sampling-sensitivity.json")
+    assert sorted(report["dataset"]["recordingIds"]) == sorted(load_json(tmp_path / "run" / "split.json")["partitions"]["dev"])
