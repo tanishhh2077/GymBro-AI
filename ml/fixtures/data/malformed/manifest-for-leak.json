@@ -1,0 +1,17 @@
+{
+  "format": "gymbro.dataset-manifest",
+  "version": 1,
+  "datasetId": "fixture-leak",
+  "synthetic": true,
+  "recordings": [
+    {"recordingId": "fx-p1-r1", "participantId": "fx-p1", "sessionId": "fx-p1-s1",
+     "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p1-r1.json",
+     "annotations": [], "provenance": {"kind": "synthetic", "source": "hand-written fixture"}},
+    {"recordingId": "fx-p1-r2", "participantId": "fx-p1", "sessionId": "fx-p1-s2",
+     "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p1-r2.json",
+     "annotations": [], "provenance": {"kind": "synthetic", "source": "hand-written fixture"}},
+    {"recordingId": "fx-p2-r1", "participantId": "fx-p2", "sessionId": "fx-p2-s1",
+     "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p2-r1.json",
+     "annotations": [], "provenance": {"kind": "synthetic", "source": "hand-written fixture"}}
+  ]
+}

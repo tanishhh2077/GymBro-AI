@@ -1,0 +1,16 @@
+{
+  "format": "gymbro.annotation",
+  "version": 1,
+  "recordingId": "fx-p1-r1",
+  "annotatorId": "fixture-annotator",
+  "rubricVersion": "draft-synthetic-0",
+  "provenance": {"kind": "synthetic", "source": "hand-written fixture"},
+  "blind": true,
+  "modelAssisted": false,
+  "coverage": {"start": 0.0, "end": 2.0},
+  "repetitions": [
+    {"start": 0.1, "bottom": 0.5, "end": 1.0},
+    {"start": 0.9, "bottom": 1.3, "end": 1.8}
+  ],
+  "unknown": []
+}

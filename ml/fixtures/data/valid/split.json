@@ -1,0 +1,10 @@
+{
+  "format": "gymbro.split",
+  "version": 1,
+  "datasetId": "fixture-valid",
+  "groupBy": "participant",
+  "seed": 0,
+  "fractions": {"train": 0.34, "dev": 0.33, "test": 0.33},
+  "participantSeparation": "participant",
+  "partitions": {"train": ["fx-p1-r1"], "dev": ["fx-p2-r1"], "test": ["fx-p3-r1"]}
+}

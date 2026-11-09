@@ -1,0 +1,20 @@
+{
+  "format": "gymbro.dataset-manifest",
+  "version": 1,
+  "datasetId": "fixture-unknown-participant",
+  "synthetic": true,
+  "recordings": [
+    {"recordingId": "fx-p1-r1", "participantId": "fx-p1", "sessionId": "fx-p1-s1",
+     "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p1-r1.json",
+     "annotations": ["annotations/annotator-a/fx-p1-r1.json"],
+     "provenance": {"kind": "synthetic", "source": "hand-written fixture"}},
+    {"recordingId": "fx-p2-r1", "participantId": null, "sessionId": null,
+     "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p2-r1.json",
+     "annotations": ["annotations/annotator-a/fx-p2-r1.json"],
+     "provenance": {"kind": "synthetic", "source": "hand-written fixture"}},
+    {"recordingId": "fx-p3-r1", "participantId": "fx-p3", "sessionId": "fx-p3-s1",
+     "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p3-r1.json",
+     "annotations": ["annotations/annotator-a/fx-p3-r1.json"],
+     "provenance": {"kind": "synthetic", "source": "hand-written fixture"}}
+  ]
+}
