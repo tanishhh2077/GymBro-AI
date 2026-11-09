@@ -58,7 +58,8 @@ def _cmd_pipeline(args: argparse.Namespace) -> int:
     ))
     digest = {
         "evaluation": {k: {key: v.get(key) for key in ("referenceCount", "predictedCount", "truePositives", "falsePositives",
-                                         "falseNegatives", "sumAbsCountError", "rates")}
+                                         "falseNegatives", "sumAbsCountError", "matchedThroughUnobservedTime",
+                                         "rates")}
                        for k, v in summary["evaluation"].items()},
         "split": {k: len(v) for k, v in summary["split"].items()},
         "evidenceNote": summary["evidenceNote"],
@@ -171,7 +172,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("sampling", help="measure how lower sampling rates shift baseline events (R07)")
     p.add_argument("--manifest", required=True)
     p.add_argument("--out", required=True)
-    p.add_argument("--split", help="score this split's dev partition (default: all recordings)")
+    scope = p.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--split", help="score only this split's dev partition")
+    scope.add_argument("--all-recordings", action="store_true",
+                       help="score every recording, including any test partition (not while choosing settings)")
     p.add_argument("--rates", type=float, nargs="+", default=[30, 15, 10])
     p.add_argument("--reference-annotator", default="syn-annotator-a")
     p.add_argument("--tolerance", type=float, default=0.25)

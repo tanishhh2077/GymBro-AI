@@ -219,3 +219,19 @@ def test_tcn_decoder_does_not_count_a_cycle_whose_start_was_hidden(dataset, tmp_
     assert report["configuration"]["methodVersion"] == "2"
     rec = next(r for r in report["perRecording"] if r["recordingId"] == "syn-p02-s1-r1")
     assert rec["matchedThroughUnobservedTime"] == 0 and rec["missedInUnavailable"] == 1
+
+
+def test_cli_sampling_requires_an_explicit_recording_scope(dataset, tmp_path):
+    # Without --split it would silently score test-partition recordings.
+    with pytest.raises(SystemExit):
+        main(["sampling", "--manifest", str(dataset), "--out", str(tmp_path / "s")])
+    assert main(["sampling", "--manifest", str(dataset), "--out", str(tmp_path / "s"), "--rates", "30",
+                 "--all-recordings"]) == 0
+    assert len(load_json(tmp_path / "s" / "sampling-sensitivity.json")["dataset"]["recordingIds"]) == 8
+
+
+def test_cli_digest_shows_matches_credited_through_unobserved_input(dataset, tmp_path, capsys):
+    assert main(["pipeline", "--manifest", str(dataset), "--out", str(tmp_path / "run")]) == 0
+    out = capsys.readouterr().out
+    digest = json.loads(out[:out.rindex("}") + 1])
+    assert digest["evaluation"]["peak-count/dev"]["matchedThroughUnobservedTime"] == 1

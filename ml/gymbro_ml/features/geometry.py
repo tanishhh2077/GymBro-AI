@@ -1,7 +1,8 @@
 """Python mirror of the app's per-side elbow measurement (`measureElbows`).
 
-This must stay numerically identical to `src/core/elbowAngles.ts` and
-`angleAt` in `src/core/math.ts`: the same joints, the same unavailable-reason
+This must stay equivalent to `src/core/elbowAngles.ts` and `angleAt` in
+`src/core/math.ts` (identical reasons; degrees within 1e-9, since Python's and
+the browser's arccosine need not agree to the last bit): the same joints, the same unavailable-reason
 codes checked in the same order, the same conversion to image pixels and the
 same clamped arccosine. `ml/fixtures/golden/elbow-parity-v1.json` is checked by
 both runtimes; change both implementations and the golden file together.
