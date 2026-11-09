@@ -20,7 +20,7 @@ packages, so the global Python is untouched):
 py -3.12 -m venv ml/.venv
 ml/.venv/Scripts/python -m pip install -r ml/requirements.txt
 # Optional, only for the TCN experiment (CPU-only build, no CUDA):
-ml/.venv/Scripts/python -m pip install -r ml/requirements-torch.txt --index-url https://download.pytorch.org/whl/cpu
+ml/.venv/Scripts/python -m pip install -r ml/requirements-torch.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
 Run commands from the `ml/` folder so Python finds the `gymbro_ml` package.
