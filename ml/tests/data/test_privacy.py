@@ -84,7 +84,7 @@ def test_one_annotation_reaching_into_the_repository_is_rejected(tmp_path):
             "recordingId": "r1", "participantId": "p1", "sessionId": None,
             "exercise": "bench-press", "view": "side", "poseTrace": "study/traces/r1.json",
             "annotations": ["repo/ml/shared/a/r1.json"],
-            "provenance": {"kind": "consented-private", "source": "study"},
+            "provenance": {"kind": "consented-private", "source": "study", "consentRef": "c1"},
         }],
     }), encoding="utf-8")
     with pytest.raises(ContractError) as exc:

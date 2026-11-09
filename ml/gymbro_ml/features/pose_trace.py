@@ -50,6 +50,10 @@ def parse_provenance(obj: Any, where: str) -> Provenance:
     for key in ("consentRef", "notes"):
         if obj.get(key) is not None and not isinstance(obj.get(key), str):
             raise ContractError(where, f"provenance.{key} must be a string or null")
+    consent = obj.get("consentRef")
+    if obj["kind"] == "consented-private" and not (isinstance(consent, str) and consent.strip()):
+        # Claiming consent without pointing at its record is not allowed (R11).
+        raise ContractError(where, "provenance.consentRef must name the consent record for consented-private data")
     return Provenance(obj["kind"], obj["source"], obj.get("consentRef"), obj.get("notes"))
 
 

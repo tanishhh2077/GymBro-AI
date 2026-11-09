@@ -9,6 +9,7 @@
      "annotations": [], "provenance": {"kind": "synthetic", "source": "hand-written fixture"}},
     {"recordingId": "fx-p2-r1", "participantId": "fx-p2", "sessionId": "fx-p2-s1",
      "exercise": "bench-press", "view": "side", "poseTrace": "traces/fx-p2-r1.json",
-     "annotations": [], "provenance": {"kind": "consented-private", "source": "hand-written fixture claiming human data"}}
+     "annotations": [], "provenance": {"kind": "consented-private", "source": "hand-written fixture claiming human data",
+                    "consentRef": "fixture-consent-not-real"}}
   ]
 }

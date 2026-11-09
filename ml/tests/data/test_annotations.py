@@ -155,3 +155,11 @@ def test_check_against_duration():
         check_against_duration(a, 11.5)
     with pytest.raises(ContractError, match="duration"):
         check_against_duration(a, float("nan"))
+
+
+def test_consented_private_annotation_needs_a_consent_record():
+    obj = mutated(("provenance",), {"kind": "consented-private", "source": "study"})
+    with pytest.raises(ContractError, match="provenance.consentRef"):
+        parse_annotation(obj, "a.json")
+    obj["provenance"]["consentRef"] = "consent-007"
+    assert parse_annotation(obj, "a.json").provenance.consent_ref == "consent-007"

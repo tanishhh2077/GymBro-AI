@@ -175,3 +175,19 @@ def test_returned_manifest_is_independent_of_input(tmp_path):
     m = parse_manifest(copy.deepcopy(obj), tmp_path, "m.json")
     obj["recordings"][0]["annotations"].append("x.json")
     assert m.recordings[0].annotations == ("annotations/a/r1.json",)
+
+
+@pytest.mark.parametrize("consent", [None, "", "   "])
+def test_consented_private_without_a_consent_record_is_rejected(tmp_path, consent):
+    # Claiming consent with no record of it is the claim R11 forbids.
+    prov = {"kind": "consented-private", "source": "study"}
+    if consent is not None:
+        prov["consentRef"] = consent
+    with pytest.raises(ContractError, match=r"recordings\[0\].provenance.consentRef"):
+        parse_manifest(manifest(rec("r1", provenance=prov), synthetic=False), tmp_path, "m.json")
+
+
+def test_other_kinds_do_not_need_a_consent_record(tmp_path):
+    prov = {"kind": "public-licensed", "source": "dataset X under licence Y"}
+    m = parse_manifest(manifest(rec("r1", provenance=prov), synthetic=False), tmp_path, "m.json")
+    assert m.recordings[0].provenance.consent_ref is None

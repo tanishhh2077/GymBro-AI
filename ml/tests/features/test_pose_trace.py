@@ -110,3 +110,17 @@ def test_rejects_non_finite_number_written_by_a_lenient_writer(tmp_path):
         load_pose_trace(path)
     with pytest.raises(ContractError, match="x must be a finite number"):
         parse_pose_trace(obj, "t.json")
+
+
+@pytest.mark.parametrize("consent", [None, "", "  "])
+def test_consented_private_trace_needs_a_consent_record(consent):
+    prov = {"kind": "consented-private", "source": "study"}
+    if consent is not None:
+        prov["consentRef"] = consent
+    with pytest.raises(ContractError, match="consentRef"):
+        parse_pose_trace(trace_obj(provenance=prov), "t.json")
+
+
+def test_consented_private_trace_with_a_consent_record_parses():
+    prov = {"kind": "consented-private", "source": "study", "consentRef": "c-1"}
+    assert parse_pose_trace(trace_obj(provenance=prov), "t.json").provenance.consent_ref == "c-1"

@@ -70,10 +70,14 @@ def parse_provenance(value: Any, where: str) -> Provenance:
     kind = obj["kind"]
     if kind not in PROVENANCE_KINDS:
         raise ContractError(f"{where}.kind", f"must be one of {', '.join(PROVENANCE_KINDS)}; got {kind!r}")
+    consent_ref = optional_str(obj.get("consentRef"), f"{where}.consentRef")
+    if kind == "consented-private" and consent_ref is None:
+        # Claiming consent without pointing at its record is not allowed (R11).
+        raise ContractError(f"{where}.consentRef", "consented-private data must name its consent record")
     return Provenance(
         kind=kind,
         source=require_id(obj["source"], f"{where}.source"),
-        consent_ref=optional_str(obj.get("consentRef"), f"{where}.consentRef"),
+        consent_ref=consent_ref,
         notes=optional_str(obj.get("notes"), f"{where}.notes"),
     )
 
