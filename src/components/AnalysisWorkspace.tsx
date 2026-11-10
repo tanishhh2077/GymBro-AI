@@ -9,6 +9,7 @@ import { ANGLES, EXERCISES } from "@/core/exercises";
 import { ClipDropzone } from "@/components/ClipDropzone";
 import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
+import { useConfirmLeave } from "@/components/unsavedChanges";
 
 const SESSION_NOTE =
   "This video and its link last until you reload, close the app, or leave the app while it is still processing. They are not saved.";
@@ -68,10 +69,13 @@ export function AnalysisWorkspace({
   const admissionBlocked = clips.length > 0 || processingState !== "idle";
   const releasing = clips.length === 0 && processingState === "cancelling";
   const addHeadingRef = useRef<HTMLHeadingElement>(null);
+  const confirmLeave = useConfirmLeave();
 
   // The removed clip's section unmounts after its exit animation, taking the
   // focused remove button with it; move keyboard focus somewhere that remains.
   const handleRemove = (id: string) => {
+    // Unsaved rep labels belong to this clip and end with it.
+    if (!confirmLeave()) return;
     removeClip(id);
     addHeadingRef.current?.focus();
   };

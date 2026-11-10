@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PoseResult } from "@/types";
 import { AnnotationPanel } from "./AnnotationPanel";
+import { createUnsavedChanges, UnsavedChangesContext, type UnsavedChanges } from "./unsavedChanges";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -10,6 +11,8 @@ let root: Root;
 type SaveFn = (text: string, filename: string, format: "json" | "csv") => Promise<"download" | "share">;
 let save: ReturnType<typeof vi.fn<SaveFn>>;
 let props: Parameters<typeof AnnotationPanel>[0];
+let now = 0;
+let registry: UnsavedChanges;
 
 const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 0.9 }));
 const pose: PoseResult = {
@@ -20,9 +23,9 @@ const pose: PoseResult = {
 
 function render(overrides: Partial<typeof props> = {}) {
   props = { ...props, ...overrides };
-  act(() => root.render(<AnnotationPanel {...props} />));
+  act(() => root.render(<UnsavedChangesContext.Provider value={registry}><AnnotationPanel {...props} /></UnsavedChangesContext.Provider>));
 }
-const at = (time: number) => render({ time });
+const at = (time: number) => { now = time; };
 const key = (k: string, target: EventTarget = window) =>
   act(() => { target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); });
 const button = (name: string) => {
@@ -56,7 +59,9 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   save = vi.fn<SaveFn>(async () => "download");
-  props = { open: true, time: 0, duration: 5, pose, onSeek: vi.fn(), modelVisible: false, onShowModel: vi.fn(), onHideModel: vi.fn(), save };
+  now = 0;
+  registry = createUnsavedChanges();
+  props = { open: true, getTime: () => now, duration: 5, pose, onSeek: vi.fn(), modelVisible: false, onShowModel: vi.fn(), onHideModel: vi.fn(), save };
   render();
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
@@ -156,5 +161,45 @@ describe("AnnotationPanel", () => {
     expect(container.querySelector("section")?.hasAttribute("hidden")).toBe(true);
     render({ open: true });
     expect(marks()).toHaveLength(3);
+  });
+
+  it("rounds a mark at the very end of the clip down so it stays inside the clip", () => {
+    render({ duration: 10.0335 });
+    at(10.0335); key("e");
+    expect(marks()[0]).toContain("10.03 s");
+    expect(container.textContent).not.toContain("outside the clip");
+  });
+
+  it("records who labeled and the blind/model-assisted answers as CSV comment lines", async () => {
+    markOneRep();
+    fillDetails("Yes");
+    await click(button("Save marks"));
+    const lines = (save.mock.calls[0][0] as string).split("\n");
+    expect(lines.slice(0, 4)).toEqual([
+      "# GymBro AI app labeling v1",
+      "# recordingId=p01-bench-1 annotatorId=annotator-a rubricVersion=draft-bench-reps-0",
+      "# blind=true modelAssisted=true",
+      "time_s,event,note",
+    ]);
+  });
+
+  it("registers unsaved marks with the app's leave guard until they are saved", async () => {
+    expect(registry.forms.size).toBe(0);
+    markOneRep();
+    expect(registry.forms.size).toBe(1);
+    fillDetails();
+    await click(button("Save labels"));
+    expect(registry.forms.size).toBe(0);
+    at(3); key("s");
+    expect(registry.forms.size).toBe(1);
+  });
+
+  it("names only the details the pose file needs when its save is refused", async () => {
+    await click(button("Save pose data"));
+    const message = container.querySelector('[role="alert"]')?.textContent ?? "";
+    expect(message).toContain("Recording ID");
+    expect(message).toContain("Consent reference");
+    expect(message).not.toContain("Annotator nickname");
+    expect(save).not.toHaveBeenCalled();
   });
 });

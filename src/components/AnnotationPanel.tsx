@@ -11,6 +11,7 @@ import {
 } from "@/core/annotationMarks";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
 import { saveStudyFile } from "@/mobile/workoutBackupExport";
+import { useUnsavedChanges } from "./unsavedChanges";
 
 /** Labels for the accuracy study (D-063). Marks live only in this component, so
  * they end with the clip or a reload; files leave the device only when the user
@@ -18,7 +19,9 @@ import { saveStudyFile } from "@/mobile/workoutBackupExport";
 interface AnnotationPanelProps {
   /** Hidden but kept (with its marks) while closed; shortcuts work only when open. */
   open: boolean;
-  time: number;
+  /** Reads the video's own clock when a mark is placed; React time state lags playback. */
+  getTime: () => number;
+  /** Clip length the labels cover; the pose result's duration when one exists. */
   duration: number;
   /** Present when pose processing finished; needed only to save the pose data. */
   pose?: PoseResult;
@@ -42,7 +45,7 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
-export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
+export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [recordingId, setRecordingId] = useState("");
   const [annotatorId, setAnnotatorId] = useState("");
@@ -54,6 +57,8 @@ export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisib
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The marks as last saved; differing marks count as unsaved work for the app's leave guard.
+  const [savedSignature, setSavedSignature] = useState("[]");
   const nextId = useRef(1);
 
   // Seeing the model's pose output while labeling makes the label model-assisted.
@@ -71,15 +76,18 @@ export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisib
   }, [sorted]);
   const markCheck = useMemo(() => (duration > 0 ? checkMarks(sorted, duration, DRAFT_META) : null), [sorted, duration]);
   const markIssues = markCheck && !markCheck.ok ? markCheck.issues : [];
+  const signature = useMemo(() => JSON.stringify(sorted.map((m) => [m.time, m.event, m.note ?? null])), [sorted]);
+  useUnsavedChanges(signature !== savedSignature);
 
   const addMark = useCallback((choice: MarkEvent | "hidden") => {
     const event: MarkEvent = choice === "hidden" ? (openHidden ? "unknown_end" : "unknown_start") : choice;
-    const at = Math.round(Math.min(Math.max(time, 0), duration) * 1000) / 1000;
+    // Rounded down so a mark at the very end never lands after the clip.
+    const at = Math.floor(Math.min(Math.max(getTime(), 0), duration) * 1000) / 1000;
     const mark: Mark = { id: `m${nextId.current++}`, time: at, event };
     setMarks((list) => [...list, mark]);
     setStatus(`${MARK_EVENTS[event].label} marked at ${fmt(at)}.`);
     setError("");
-  }, [time, duration, openHidden]);
+  }, [getTime, duration, openHidden]);
 
   // Re-subscribes when the mark handler changes so a key always uses the current time.
   useEffect(() => {
@@ -115,11 +123,12 @@ export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisib
   if (!sawOverlayBefore) detailIssues.push("Say whether you watched the pose overlay before labeling.");
   const modelAssisted = revealedDuringLabeling || sawOverlayBefore === "yes";
 
-  const run = async (what: string, task: () => Promise<"download" | "share">) => {
+  const run = async (what: string, task: () => Promise<"download" | "share">, onSaved?: () => void) => {
     if (busy) return;
     setBusy(true); setError(""); setStatus("");
     try {
       const how = await task();
+      onSaved?.();
       setStatus(how === "share" ? `${what} handed to the share sheet.` : `${what} saved to your downloads.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : `${what} could not be saved.`);
@@ -133,19 +142,22 @@ export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisib
     const meta: AnnotationMeta = { recordingId, annotatorId, rubricVersion: rubricVersion.trim(), consentRef: consentRef.trim(), blind: independent, modelAssisted };
     const result = checkMarks(sorted, duration, meta);
     if (!result.ok) { setError(`Fix the marks first: ${result.issues.map((i) => i.message).join(" ")}`); return null; }
-    return result.annotation;
+    return { annotation: result.annotation, meta };
   };
+  const markSaved = () => setSavedSignature(signature);
 
   const saveLabels = () => {
-    const annotation = labelsReady();
-    if (annotation) void run("Labels", () => save(`${JSON.stringify(annotation, null, 2)}\n`, `${recordingId}.annotation.json`, "json"));
+    const ready = labelsReady();
+    if (ready) void run("Labels", () => save(`${JSON.stringify(ready.annotation, null, 2)}\n`, `${recordingId}.annotation.json`, "json"), markSaved);
   };
   const saveCsv = () => {
-    if (labelsReady()) void run("Marks CSV", () => save(marksToCsv(sorted, duration), `${recordingId}.marks.csv`, "csv"));
+    const ready = labelsReady();
+    if (ready) void run("Marks CSV", () => save(marksToCsv(sorted, duration, ready.meta), `${recordingId}.marks.csv`, "csv"), markSaved);
   };
   const savePose = () => {
     if (!pose) return;
-    if (!RECORDING_ID.test(recordingId) || !consentRef.trim()) { setError(detailIssues.join(" ")); return; }
+    const poseIssues = detailIssues.filter((i) => i.startsWith("Recording ID") || i.startsWith("Consent reference"));
+    if (poseIssues.length) { setError(poseIssues.join(" ")); return; }
     void run("Pose data", async () => save(traceToText(poseResultToTrace(pose, { recordingId, consentRef: consentRef.trim() })), `${recordingId}.pose-trace.json`, "json"));
   };
 
@@ -154,7 +166,7 @@ export function AnnotationPanel({ open, time, duration, pose, onSeek, modelVisib
       <h3 id="label-reps-heading" className="font-semibold text-white">Label reps for the accuracy study</h3>
       <p className="mt-1 text-slate-400">
         Mark when each rep starts at the top, reaches the bottom and ends at the top again. These are your labels,
-        not an analysis by GymBro AI. They stay on this screen until you save them and are lost on reload.
+        not an analysis by GymBro AI. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
       </p>
 
       <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">

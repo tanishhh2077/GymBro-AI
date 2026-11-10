@@ -54,12 +54,24 @@ test('labels reps blind on a real processed clip and saves study files locally',
 
   const csv = await take(page, () => page.getByRole('button', { name: 'Save marks (CSV)' }).click());
   expect(csv.name).toBe('syn-browser-1.marks.csv');
-  expect(csv.text.split('\n')[0]).toBe('time_s,event,note');
+  expect(csv.text.split('\n').slice(2, 4)).toEqual(['# blind=true modelAssisted=false', 'time_s,event,note']);
 
   // Revealing model output during labeling is recorded on the next save.
   await page.getByRole('button', { name: /Show them/ }).click();
   const assisted = await take(page, () => page.getByRole('button', { name: 'Save labels (JSON)' }).click());
   expect(JSON.parse(assisted.text).modelAssisted).toBe(true);
+
+  // An unsaved mark makes removing the clip ask first; dismissing keeps everything.
+  await slider.fill('3');
+  await slider.press('s');
+  const dialogs: string[] = [];
+  page.once('dialog', (dialog) => { dialogs.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Remove clip', exact: true }).click();
+  expect(dialogs).toEqual(['Discard unsaved changes?']);
+  await expect(marks).toHaveCount(4);
+  page.once('dialog', (dialog) => { void dialog.accept(); });
+  await page.getByRole('button', { name: 'Remove clip', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Choose video' })).toBeEnabled();
 
   expect(requests).toEqual([]);
 });

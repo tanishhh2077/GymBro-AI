@@ -276,8 +276,8 @@ function VideoStagePlayer({
       {playable && labelingStarted && (
         <AnnotationPanel
           open={labeling}
-          time={time}
-          duration={displayDuration}
+          getTime={() => videoRef.current?.currentTime ?? time}
+          duration={clip.pose?.duration ?? displayDuration}
           pose={ready ? clip.pose : undefined}
           onSeek={scrub}
           modelVisible={showModel}

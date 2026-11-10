@@ -276,9 +276,18 @@ function csvField(text: string): string {
  * whole clip. Notes are quoted per RFC 4180. Lines end in LF (the repository
  * stores text with LF; the Python reader and spreadsheets accept it). This only
  * formats: run checkMarks first, because rows it would reject are written as given.
+ * With `meta`, `#` comment lines first record who labeled and whether the labels
+ * were blind or model-assisted; the offline reader skips comments, so a CSV-only
+ * import cannot lose that evidence silently.
  */
-export function marksToCsv(marks: readonly Mark[], duration: number): string {
-  const rows = ['time_s,event,note', `${String(0)},coverage_start,`];
+export function marksToCsv(marks: readonly Mark[], duration: number, meta?: AnnotationMeta): string {
+  const comment = (value: string) => value.replace(/\p{Cc}+/gu, ' ').trim();
+  const rows = meta ? [
+    `# ${APP_ANNOTATION_SOURCE}`,
+    `# recordingId=${comment(meta.recordingId)} annotatorId=${comment(meta.annotatorId)} rubricVersion=${comment(meta.rubricVersion)}`,
+    `# blind=${meta.blind} modelAssisted=${meta.modelAssisted}`,
+  ] : [];
+  rows.push('time_s,event,note', `${String(0)},coverage_start,`);
   for (const mark of sortMarks(marks)) {
     const note = cleanNote(mark.note);
     rows.push(`${String(mark.time)},${mark.event},${note === undefined ? '' : csvField(note)}`);
