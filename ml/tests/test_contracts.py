@@ -81,3 +81,14 @@ def test_repetition_fields_must_be_named():
     with pytest.raises(TypeError):
         Repetition(1.0, 1.5, 2.0)
     assert Repetition(start=1.0, bottom=1.5, end=2.0).end == 2.0
+
+
+def test_public_unlicensed_footage_has_its_own_provenance_kind():
+    # Public footage with no stated licence is neither synthetic, consented nor
+    # licensed. It needs an honest label, and it is human data for the privacy guard.
+    from gymbro_ml.data._fields import PROVENANCE_KINDS
+    from gymbro_ml.features.pose_trace import parse_provenance
+
+    assert "public-unlicensed" in PROVENANCE_KINDS
+    p = parse_provenance({"kind": "public-unlicensed", "source": "RepCount via PoseRAC bundle"}, "t")
+    assert p.kind == "public-unlicensed"

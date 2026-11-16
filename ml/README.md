@@ -122,7 +122,8 @@ Shared conventions:
   unannotated time are explicit (`null`, masks, unknown intervals). Nothing is
   zero-filled or interpolated before a consumer decides how to handle it.
 - **Provenance** is `{"kind", "source", "consentRef"?, "notes"?}` with kind
-  `synthetic`, `consented-private` or `public-licensed`. `consented-private`
+  `synthetic`, `consented-private`, `public-licensed` or `public-unlicensed`
+  (public footage with no stated licence: private research evaluation only). `consented-private`
   requires a non-empty `consentRef`, so consent is never claimed without a
   record. Identifiers are
   pseudonymous strings. `participantId: null` means the identity is unknown;

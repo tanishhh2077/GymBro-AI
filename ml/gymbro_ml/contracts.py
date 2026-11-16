@@ -52,7 +52,9 @@ class ContractError(ValueError):
         self.detail = message
 
 
-ProvenanceKind = Literal["synthetic", "consented-private", "public-licensed"]
+# public-unlicensed: publicly posted footage with no stated licence. Private
+# research evaluation only; never committed, redistributed or shipped in a model.
+ProvenanceKind = Literal["synthetic", "consented-private", "public-licensed", "public-unlicensed"]
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ from typing import Any
 
 from ..contracts import ContractError, Provenance, finite
 
-PROVENANCE_KINDS = ("synthetic", "consented-private", "public-licensed")
+PROVENANCE_KINDS = ("synthetic", "consented-private", "public-licensed", "public-unlicensed")
 _PROVENANCE_KEYS = {"kind", "source", "consentRef", "notes"}
 
 
