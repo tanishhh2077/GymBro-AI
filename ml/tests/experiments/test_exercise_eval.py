@@ -1,0 +1,65 @@
+"""Per-exercise scoring of the generic detector."""
+from pathlib import Path
+
+import pytest
+
+from gymbro_ml.contracts import ContractError, load_json, write_json
+from gymbro_ml.data.manifest import load_manifest
+from gymbro_ml.data.splits import make_split
+from gymbro_ml.data.synthetic import generate_dataset
+from gymbro_ml.experiments.exercise_eval import count_metrics, run_exercise_eval
+
+
+def test_count_metrics_hand_checked():
+    # (predicted, reference): errors 0/10, 2/10, 1/4 -> mean 0.15; within one: first and third -> 2/3.
+    m = count_metrics([(10, 10), (8, 10), (5, 4)])
+    assert m["normalizedCountError"] == pytest.approx((0 + 0.2 + 0.25) / 3)
+    assert m["offByOneAccuracy"] == pytest.approx(2 / 3)
+    assert m["exactCountAccuracy"] == pytest.approx(1 / 3)
+
+
+def test_zero_reference_is_left_out_of_the_normalized_error_but_counted():
+    m = count_metrics([(1, 0), (4, 4)])
+    assert m["normalizedCountError"] == 0.0 and m["zeroReferenceRecordings"] == 1
+    assert count_metrics([])["normalizedCountError"] is None
+
+
+@pytest.fixture(scope="module")
+def dataset(tmp_path_factory):
+    root = tmp_path_factory.mktemp("ds")
+    manifest_path = Path(generate_dataset(root / "dataset", seed=0))
+    split = make_split(load_manifest(manifest_path), {"train": 0.5, "dev": 0.25, "test": 0.25}, 0)
+    write_json(root / "split.json", split)
+    return manifest_path, root / "split.json", split
+
+
+def test_scores_the_dev_partition_per_exercise_on_synthetic_data(dataset, tmp_path):
+    manifest_path, split_path, split = dataset
+    report = run_exercise_eval(manifest_path, split_path, tmp_path / "out", reference_annotator="syn-annotator-a",
+                               tolerance_s=0.25)
+    assert report["dataset"]["partition"] == "dev"
+    assert sorted(r["recordingId"] for r in report["perRecording"]) == sorted(split["partitions"]["dev"])
+    assert list(report["perExercise"]) == ["bench-press"]
+    bench = report["perExercise"]["bench-press"]
+    # The synthetic dev clips hold 11 repetitions; one lies in a pose gap the detector must not bridge.
+    assert bench["events"]["truePositives"] == 10 and bench["events"]["falsePositives"] == 0
+    assert bench["events"]["matchedThroughUnobservedTime"] == 0
+    assert bench["counts"]["offByOneAccuracy"] == 1.0
+    assert "mechanics check" in report["evidenceNote"]
+    assert load_json(tmp_path / "out" / "exercise-eval-dev.json") == report
+
+
+def test_is_deterministic_and_needs_a_known_exercise(dataset, tmp_path):
+    manifest_path, split_path, _ = dataset
+    kw = dict(reference_annotator="syn-annotator-a")
+    run_exercise_eval(manifest_path, split_path, tmp_path / "a", **kw)
+    run_exercise_eval(manifest_path, split_path, tmp_path / "b", **kw)
+    assert (tmp_path / "a" / "exercise-eval-dev.json").read_bytes() == (tmp_path / "b" / "exercise-eval-dev.json").read_bytes()
+    with pytest.raises(ContractError, match="partition"):
+        run_exercise_eval(manifest_path, split_path, tmp_path / "c", partition="all", **kw)
+    obj = load_json(manifest_path)
+    obj["recordings"][0]["exercise"] = "underwater-basket-weaving"
+    odd = manifest_path.parent / "odd-manifest.json"
+    write_json(odd, obj)
+    with pytest.raises(ContractError, match="not in the catalog"):
+        run_exercise_eval(odd, split_path, tmp_path / "d", partition="train", **kw)
