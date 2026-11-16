@@ -127,9 +127,34 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_extract_pose(args: argparse.Namespace) -> int:
+    from .contracts import Provenance
+    from .data.privacy import check_output_location
+    from .extract.video import extract_pose_trace
+    from .features.pose_trace import pose_trace_to_json
+
+    check_output_location(Path(args.out), args.provenance_kind == "synthetic")
+    trace = extract_pose_trace(
+        args.video, recording_id=args.recording_id,
+        provenance=Provenance(args.provenance_kind, args.source, args.consent_ref),
+    )
+    write_json(args.out, pose_trace_to_json(trace))
+    print(f"pose trace written: {args.out} ({len(trace.frames)} observations)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gymbro_ml", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("extract-pose", help="extract a local MP4 with the shipped pose model (optional CPU tooling)")
+    p.add_argument("video")
+    p.add_argument("--out", required=True)
+    p.add_argument("--recording-id", required=True)
+    p.add_argument("--provenance-kind", required=True, choices=("synthetic", "consented-private", "public-licensed"))
+    p.add_argument("--source", required=True)
+    p.add_argument("--consent-ref", help="required for consented-private: the consent record identifier")
+    p.set_defaults(func=_cmd_extract_pose)
 
     p = sub.add_parser("synth", help="write a deterministic synthetic dataset")
     p.add_argument("--out", required=True)

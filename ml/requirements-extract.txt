@@ -1,0 +1,5 @@
+# Optional CPU-only offline extraction. Exact match for the app's Tasks Vision
+# 0.10.35 pin; equal versions do not establish Python/browser landmark parity.
+mediapipe==0.10.35
+# Bundled FFmpeg decoder/encoder; no system FFmpeg or executable download.
+av==16.1.0
