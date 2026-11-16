@@ -81,6 +81,16 @@ deletion or rename permanently detaches it; unavailable data does not. Values
 and set position stay live. Workout/backup/sync schemas are unchanged.
 Live analysis remains future work.
 
+D-067 adds three session-only controls in the existing components:
+`AnnotationPanel.tsx` edits a mark's time without changing its ID/event, validates
+clip bounds, reuses chronological checks and blocks label export during a draft.
+Changed drafts and saved edits use the existing leave guard; export v1 and model
+hiding are unchanged. `AnalysisWorkspace.tsx` filters catalog names/ids/groups
+while retaining the selected option and respecting link locks. `JointTimeline.tsx`
+maps chart clicks through rendered geometry and provides a keyboard slider; both
+use the existing player seek callback. Measurements, gaps and media ownership
+remain unchanged.
+
 Current data flow:
 
 ```text

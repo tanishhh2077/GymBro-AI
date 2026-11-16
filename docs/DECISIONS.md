@@ -937,6 +937,26 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 - No workout/backup/sync schema, persistence, media upload, model, dependency,
   analysis algorithm or ML-tooling changes are authorized by this extension.
 
+### D-067 Label-time editing, exercise search and chart seeking
+
+- On 2026-11-16 the user authorized all three proposed app usability features
+  while Claude continues separate ML work. No ML changes are part of this slice.
+- Edit a human mark's media time in seconds with Save/Cancel. Preserve its ID,
+  event and existing metadata; accept only finite times within the clip. Reuse
+  the chronological checks after saving; invalid event order blocks export.
+  Unfinished edits block label export and changed drafts use the leave guard.
+  Keep drafts/marks across panel closure and retain D-063 model-hiding rules.
+- Search the fixed 31-entry catalog by name/id/group using the native selector.
+  Filtering never selects or clears an exercise; retain the selected option
+  outside results, report no matches and offer Clear. Preserve D-066 exact-name
+  linking, custom-name choice and linked/pending locks.
+- Tap/click the joint-angle chart to seek by its rendered width, clamped to clip
+  time. Offer a keyboard slider through the existing player seek handler. Gaps,
+  unavailable values and all unvalidated observation limits remain unchanged.
+- No export format, storage, network, dependency, model, measurement algorithm,
+  media ownership or native-plugin changes. Browser emulation is developer
+  evidence; human accuracy and physical-phone behavior remain unverified.
+
 ## Specification-author defaults and later acceptance
 
 The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md](../spec.md) were specification-author proposals, accepted as initial configurable guardrails with D-013. They remain engineering choices, not performance measurements or validated confidence thresholds.

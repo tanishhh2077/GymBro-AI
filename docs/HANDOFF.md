@@ -3,7 +3,26 @@
 Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
-## Current app work: catalog set linking (D-066)
+## Current app work: analysis review controls (D-067)
+
+The user authorized all three app usability changes. Label reps now edits a
+mark's time with Save/Cancel, finite clip bounds, existing chronological checks,
+export blocking during drafts and unsaved-change protection. Model hiding and
+v1 exports are unchanged. The native analysis picker searches names/ids/groups,
+keeps selections outside results and respects D-066 locks. Chart taps/clicks and
+a keyboard slider seek the same video; missing angles and gaps stay unavailable.
+
+Codex implemented the isolated branch; fresh read-only Codex review found no
+significant issues. Checks: 64 focused cases, full 2051 passed/3 existing skips
+across 140 files, lint/type checks/build, native sync (27 files/platform), and
+eight relevant browser cases across passing runs. Two initial browser selector
+ambiguities were corrected and affected cases rerun. Full browser suite not
+rerun. No ML files, Python tools/tests or Claude processes touched. Physical
+phones, native compilation and human accuracy remain unverified. Next remains
+the user-owned human/phone pilot; no additional feature is authorized.
+Teaching: user approved all three; explain-and-proceed under D-024.
+
+## Previous app work: catalog set linking (D-066)
 
 Any actual logged set in active workouts/history can open analysis. Exact catalog
 names/ids and existing bench aliases preselect the exercise; custom names require

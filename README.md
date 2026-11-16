@@ -49,14 +49,22 @@ still need testing.
 
 The shared app contains local video selection, MediaPipe pose estimation and a
 skeleton overlay with playback controls. Choose an exercise for its recommended
-camera view, filming note and main joint angle. The picker starts empty. The
+camera view, filming note and main joint angle. The picker starts empty and
+searches by name, id or muscle group without clearing your selection. The
 player shows one body side's projected 2D angle, raw timestamps, explicit
-unavailable reasons, gaps and sample navigation. Its summary reports measurable
+unavailable reasons, gaps and sample navigation. Tap the chart or use its
+keyboard-accessible position slider to seek the video. Its summary reports measurable
 samples and lowest/highest observations, which may include tracking errors.
 Angles depend on camera position and are not anatomical range of motion or
 validated technique findings. Repetition detection, scores, depth/tempo findings
 and saved AI sessions are not implemented. Logging an exercise name does not
 establish analysis support or accuracy for it.
+
+For the accuracy study, Label reps hides model output while you mark events.
+Edit time corrects an existing mark in seconds, with Save/Cancel and within-clip
+validation. Event-order problems block export; unfinished edits and unsaved marks
+use the leave guard. JSON/CSV export formats are unchanged, and saving still
+requires an explicit local download/share action.
 
 Processing currently happens on-device using WebAssembly/WebGL. Choosing a local
 video does not upload it to a server. The release targets are iOS and Android apps only. Task 6 now adds Capacitor iOS/Android project sources and

@@ -10,6 +10,54 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Analysis review controls (D-067)
+
+Codex (GPT-6 family; exact runtime identifier not exposed) implemented
+`feat/analysis-review-tools` in its own sibling worktree from local master.
+Three atomic feature commits change AnnotationPanel timestamp editing,
+AnalysisWorkspace catalog search and JointTimeline seeking, plus component/player
+and browser tests. Exact mark identity/events, chronological validation, v1
+exports, model hiding, D-066 link locks and media ownership remain intact.
+Changed drafts use the leave guard and unfinished edits block label export.
+Search retains an explicitly selected exercise even outside results. Chart
+clicks use rendered geometry, with a keyboard slider and unchanged gaps.
+
+Verification on per-process Node 22.23.2:
+
+- Setup: `npm ci --no-audit --no-fund`; own server on checked-free 4183 returned
+  HTTP 200 and was stopped before feature code. Baseline: 45 passed/5 files.
+- Added tests first; failures showed missing edit/search/seek controls. Final
+  `npm test -- src/components/AnnotationPanel.test.tsx src/components/AnalysisWorkspace.test.tsx src/components/JointTimeline.test.tsx src/components/VideoStage.test.tsx src/components/VideoStage.labeling.test.tsx --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **64 passed/5 files**. Set-link regression check: 19 passed/2 files.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2051 passed/3 existing skips, 140 files passed**, one full run (280.34 s).
+- `npm run lint`, type checks and `npm run mobile:sync` passed. Sync includes
+  the complete build, both native copies and 27 verified files per platform.
+  No tracked native/dependency/model/runtime files changed. Affected lint and
+  `node node_modules/typescript/bin/tsc -b` passed after browser selector fixes.
+- Initial `npm run test:browser -- tests/browser/multi-exercise.spec.ts tests/browser/rep-labeling.spec.ts tests/browser/set-analysis.spec.ts`:
+  3 set-link cases passed; 2 failed on ambiguous status/playback-slider selectors.
+  Scoped the status lookup and made original playback-slider names exact in the
+  affected multi-exercise, labeling and no-person specs; assertions were retained.
+- `npm run test:browser -- tests/browser/multi-exercise.spec.ts tests/browser/rep-labeling.spec.ts tests/browser/no-person.spec.ts`:
+  **5 passed**, including narrow-layout chart/keyboard seeking, edited JSON/CSV
+  times with model output hidden, no-pose replay/release, cancellation/retry and
+  portrait decoding. Combined passing evidence covers 8 distinct relevant cases;
+  full browser suite not rerun. Port 4179 was free before each nonoverlapping run.
+  Chromium 156.0.8078.4/GPU; fixed synthetic fixtures only, no seeded detections.
+- Documentation diff/local-file links checked. Existing vendor source-map,
+  Browserslist/color warnings and expected jsdom/error-boundary diagnostics did
+  not block the passing runs. No Python tools/tests or ML changes; Claude's
+  branch/worktree/processes were untouched. No human accuracy, physical-device
+  behavior, native compilation or feasibility-gate acceptance is claimed.
+
+Fresh independent read-only Codex review, without implementer conversation,
+found no significant issues in the original nine changed paths and surrounding
+contracts. Exact reviewer model identifier was not exposed. Final test-only
+selector corrections (including the tenth path, no-person.spec.ts) were
+self-reviewed. Shared docs updated after merging latest local master; no source
+change followed verification. Next remains the user-owned human/phone pilot.
+
 ### 2026-11-16 - Catalog set linking (D-066)
 
 Codex (GPT-6 family; exact runtime identifier not exposed) implemented
