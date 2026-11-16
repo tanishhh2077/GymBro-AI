@@ -18,12 +18,13 @@ test('labels reps blind on a real processed clip and saves study files locally',
   const requests: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1:4179') && !r.url().startsWith('blob:')) requests.push(r.url()); });
   await openAnalysis(page);
+  await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
   await page.locator('input[type=file]').setInputFiles(noPerson);
   await expectNoPose(page);
 
   await page.getByRole('button', { name: 'Label reps', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Label reps for the accuracy study' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Estimated 2D elbow angles' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Estimated 2D knee angles' })).toHaveCount(0);
   // A no-pose clip has no pose data to save.
   await expect(page.getByRole('button', { name: 'Save pose data (JSON)' })).toHaveCount(0);
 
@@ -54,7 +55,7 @@ test('labels reps blind on a real processed clip and saves study files locally',
 
   const csv = await take(page, () => page.getByRole('button', { name: 'Save marks (CSV)' }).click());
   expect(csv.name).toBe('syn-browser-1.marks.csv');
-  expect(csv.text.split('\n').slice(2, 4)).toEqual(['# blind=true modelAssisted=false', 'time_s,event,note']);
+  expect(csv.text.split('\n').slice(2, 5)).toEqual(['# blind=true modelAssisted=false', '# exerciseId=back-squat', 'time_s,event,note']);
 
   // Revealing model output during labeling is recorded on the next save.
   await page.getByRole('button', { name: /Show them/ }).click();

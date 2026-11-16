@@ -19,8 +19,8 @@ const STEPS = [
   {
     title: 'Bench video analysis on this device',
     body: [
-      'Choose a video of a barbell bench press filmed from the side view. Other exercises and camera angles are not analysed.',
-      'The video is processed on this device and is never uploaded. You see estimates of body positions and elbow angles, not a verdict on your form.',
+      'Choose one exercise from the 31-entry catalog for filming advice and its main joint angle. Every exercise is unvalidated.',
+      'The video is processed on this device and is never uploaded. You see estimates of body positions and projected 2D joint angles, not a verdict on your form.',
     ],
   },
 ] as const;

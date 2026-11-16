@@ -73,7 +73,7 @@ test('reports real decode failure, blocks replacement, and restores keyboard adm
   await remove.focus();
   await page.keyboard.press('Enter');
   await expect(choose).toBeEnabled();
-  await expect(page.getByRole('heading', { name: 'Add your bench press video' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Add your exercise video' })).toBeFocused();
   await expect.poll(async () => (await sessionSnapshot(page)).clips.length).toBe(0);
   await page.locator('input[type=file]').setInputFiles(invalidVideo);
   await expect(page.getByRole('alert')).toContainText('The video could not be read');

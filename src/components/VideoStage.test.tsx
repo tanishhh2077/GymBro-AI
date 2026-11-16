@@ -2,6 +2,7 @@ import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clip } from "@/types";
+import { analysisExercise } from "@/core/analysisExercises";
 import { VideoStage } from "./VideoStage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,7 +30,7 @@ function clip(status: Clip["status"] = "ready", id = "a"): Clip {
 }
 
 function render(value = clip(), strict = false) {
-  const stage = <VideoStage clip={value} retainMedia={retain} />;
+  const stage = <VideoStage exercise={analysisExercise("bench-press")} clip={value} retainMedia={retain} />;
   act(() => root.render(strict ? <StrictMode>{stage}</StrictMode> : stage));
 }
 

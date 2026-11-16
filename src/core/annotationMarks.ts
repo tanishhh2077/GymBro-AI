@@ -280,7 +280,7 @@ function csvField(text: string): string {
  * were blind or model-assisted; the offline reader skips comments, so a CSV-only
  * import cannot lose that evidence silently.
  */
-export function marksToCsv(marks: readonly Mark[], duration: number, meta?: AnnotationMeta): string {
+export function marksToCsv(marks: readonly Mark[], duration: number, meta?: AnnotationMeta, exerciseId?: string | null): string {
   // Zl/Zp are the Unicode line and paragraph separators, which also end a line for the offline reader.
   const comment = (value: string) => value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
   const rows = meta ? [
@@ -288,6 +288,7 @@ export function marksToCsv(marks: readonly Mark[], duration: number, meta?: Anno
     `# recordingId=${comment(meta.recordingId)} annotatorId=${comment(meta.annotatorId)} rubricVersion=${comment(meta.rubricVersion)}`,
     `# blind=${meta.blind} modelAssisted=${meta.modelAssisted}`,
   ] : [];
+  if (exerciseId) rows.push(`# exerciseId=${comment(exerciseId)}`);
   rows.push('time_s,event,note', `${String(0)},coverage_start,`);
   for (const mark of sortMarks(marks)) {
     const note = cleanNote(mark.note);

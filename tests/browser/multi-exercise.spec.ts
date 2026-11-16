@@ -1,0 +1,32 @@
+import { fileURLToPath } from 'node:url';
+import { test, expect, expectNoPose, openAnalysis, sessionSnapshot } from './app';
+const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
+
+test('switches exercises with an open synthetic clip without rerunning inference or losing labels', async ({ page }) => {
+  await openAnalysis(page);
+  const picker = page.getByRole('combobox', { name: 'Analysis exercise' });
+  await expect(picker).toHaveValue('');
+  await expect(picker.getByRole('option')).toHaveCount(32);
+  await picker.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(picker).toHaveValue('hanging-leg-raise');
+  await picker.selectOption('back-squat');
+  await page.locator('input[type=file]').setInputFiles(noPerson);
+  await expectNoPose(page);
+  const first = (await sessionSnapshot(page)).clips[0];
+  await expect(page.getByRole('region', { name: 'Estimated 2D knee angles' })).toBeVisible();
+  await expect(page.getByLabel('Left knee angle', { exact: true })).toHaveText('Unavailable');
+  await picker.selectOption('lateral-raise');
+  await expect(page.getByText(/Recommended camera: front view/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Estimated 2D shoulder angles' })).toBeVisible();
+  expect((await sessionSnapshot(page)).clips[0].id).toBe(first.id);
+  await page.getByRole('button', { name: 'Label reps', exact: true }).click();
+  const slider = page.getByRole('slider', { name: 'Video position' });
+  await slider.fill('1'); await slider.press('s');
+  await picker.selectOption('calf-raise');
+  await expect(page.getByRole('region', { name: 'Estimated 2D ankle angles' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Marks in time order' }).getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button', { name: /Show them/ }).click();
+  await expect(page.getByRole('region', { name: 'Estimated 2D ankle angles' })).toBeVisible();
+});

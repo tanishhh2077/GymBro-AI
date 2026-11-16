@@ -12,12 +12,12 @@ test('real no-person inference stays replayable, releases URLs, and permits a fr
   });
   await page.emulateMedia({ colorScheme: 'light' });
   await openAnalysis(page);
+  await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('bench-press');
   await page.locator('input[type=file]').setInputFiles(noPerson);
   await expect(page.getByRole('button', { name: 'Choose video' })).toBeDisabled();
-  await expectReadable(page.getByText('no-person.mp4', { exact: true }).locator('..').getByText(/view$/));
+  await expectReadable(page.getByText('no-person.mp4', { exact: true }).locator('..').getByText(/Unvalidated$/));
   await expectNoPose(page);
   await expectReadable(page.getByRole('heading', { name: 'Left elbow', exact: true }));
-  await expectReadable(page.getByRole('heading', { name: 'Right elbow', exact: true }));
   const first = (await sessionSnapshot(page)).clips[0];
   expect(first.status).toBe('no-pose');
   expect(first.pose?.frames.length).toBeGreaterThan(0);

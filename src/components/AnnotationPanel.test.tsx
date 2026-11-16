@@ -177,7 +177,7 @@ describe("AnnotationPanel", () => {
     const lines = (save.mock.calls[0][0] as string).split("\n");
     expect(lines.slice(0, 4)).toEqual([
       "# GymBro AI app labeling v1",
-      "# recordingId=p01-bench-1 annotatorId=annotator-a rubricVersion=draft-bench-reps-0",
+      "# recordingId=p01-bench-1 annotatorId=annotator-a rubricVersion=draft-exercise-reps-0",
       "# blind=true modelAssisted=true",
       "time_s,event,note",
     ]);
@@ -211,4 +211,15 @@ describe("AnnotationPanel", () => {
     expect(message).not.toContain("Annotator nickname");
     expect(save).not.toHaveBeenCalled();
   });
+});
+
+
+it('keeps marks across exercise changes and saves the chosen id in CSV comments', async () => {
+  render({ exerciseId: 'back-squat' });
+  markOneRep(); fillDetails();
+  render({ exerciseId: 'calf-raise' });
+  expect(marks()).toHaveLength(3);
+  await click(button('Save marks'));
+  expect(save.mock.calls[0][0]).toContain('# exerciseId=calf-raise');
+  expect(input('Rubric version').value).toBe('draft-exercise-reps-0');
 });

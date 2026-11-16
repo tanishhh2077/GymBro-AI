@@ -19,6 +19,7 @@ import { useUnsavedChanges } from "./unsavedChanges";
 interface AnnotationPanelProps {
   /** Hidden but kept (with its marks) while closed; shortcuts work only when open. */
   open: boolean;
+  exerciseId?: string | null;
   /** Reads the video's own clock when a mark is placed; React time state lags playback. */
   getTime: () => number;
   /** Clip length the labels cover; the pose result's duration when one exists. */
@@ -26,7 +27,7 @@ interface AnnotationPanelProps {
   /** Present when pose processing finished; needed only to save the pose data. */
   pose?: PoseResult;
   onSeek: (time: number) => void;
-  /** Whether the pose overlay and elbow chart are currently shown. */
+  /** Whether the pose overlay and angle chart are currently shown. */
   modelVisible: boolean;
   onShowModel: () => void;
   onHideModel: () => void;
@@ -45,11 +46,11 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
-export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
+export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [recordingId, setRecordingId] = useState("");
   const [annotatorId, setAnnotatorId] = useState("");
-  const [rubricVersion, setRubricVersion] = useState("draft-bench-reps-0");
+  const [rubricVersion, setRubricVersion] = useState("draft-exercise-reps-0");
   const [consentRef, setConsentRef] = useState("");
   const [independent, setIndependent] = useState(false);
   const [sawOverlayBefore, setSawOverlayBefore] = useState<"" | "yes" | "no">("");
@@ -152,7 +153,7 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
   };
   const saveCsv = () => {
     const ready = labelsReady();
-    if (ready) void run("Marks CSV", () => save(marksToCsv(sorted, duration, ready.meta), `${recordingId}.marks.csv`, "csv"), markSaved);
+    if (ready) void run("Marks CSV", () => save(marksToCsv(sorted, duration, ready.meta, exerciseId), `${recordingId}.marks.csv`, "csv"), markSaved);
   };
   const savePose = () => {
     if (!pose) return;
@@ -165,16 +166,16 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
     <section hidden={!open} aria-labelledby="label-reps-heading" className="border-t border-white/5 px-4 py-4 text-sm text-slate-300">
       <h3 id="label-reps-heading" className="font-semibold text-white">Label reps for the accuracy study</h3>
       <p className="mt-1 text-slate-400">
-        Mark when each rep starts at the top, reaches the bottom and ends at the top again. These are your labels,
+        Mark when each rep starts, reaches the turnaround (the bottom mark) and returns to the start position. These are your labels,
         not an analysis by GymBro AI. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
       </p>
 
       <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
         {modelVisible ? (
-          <p>The pose overlay and elbow chart are visible, so these labels will be saved as model-assisted.{" "}
+          <p>The pose overlay and angle chart are visible, so these labels will be saved as model-assisted.{" "}
             <button type="button" className="underline underline-offset-4" onClick={onHideModel}>Hide them</button></p>
         ) : (
-          <p>The pose overlay and elbow chart are hidden so your labels come from the video alone.{" "}
+          <p>The pose overlay and angle chart are hidden so your labels come from the video alone.{" "}
             <button type="button" className="underline underline-offset-4" onClick={onShowModel}>Show them (marks the labels as model-assisted)</button></p>
         )}
         {revealedDuringLabeling && !modelVisible && <p className="mt-1 text-warn">The overlay was shown while labeling, so these labels are saved as model-assisted.</p>}
@@ -190,7 +191,7 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
         ))}
         <button type="button" className="btn-ghost" onClick={undo} disabled={marks.length === 0}>Undo last mark</button>
       </div>
-      <p className="mt-1 text-xs text-slate-500">Pause on the exact moment, then press the button or its key. Use H (“Can’t label from here”, then “Can label again”) for stretches where the elbow cannot be seen.</p>
+      <p className="mt-1 text-xs text-slate-500">Pause on the exact moment, then press the button or its key. Use H (“Can’t label from here”, then “Can label again”) for stretches where the movement cannot be seen.</p>
 
       <p role="status" aria-live="polite" className="mt-2 min-h-[1.25rem] text-slate-300">{status}</p>
 
@@ -215,7 +216,7 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
 
       <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
         <legend className="mb-1 font-semibold text-white">Details saved with the labels</legend>
-        <Field label="Recording ID" value={recordingId} onChange={setRecordingId} hint="For example p01-bench-1. No names." />
+        <Field label="Recording ID" value={recordingId} onChange={setRecordingId} hint="For example p01-exercise-1. No names." />
         <Field label="Annotator nickname" value={annotatorId} onChange={setAnnotatorId} hint="Pseudonym only, for example annotator-a." />
         <Field label="Rubric version" value={rubricVersion} onChange={setRubricVersion} hint="The labeling guide you followed." />
         <Field label="Consent reference" value={consentRef} onChange={setConsentRef} hint="Where the filmed person's consent is recorded, or self." />
@@ -223,8 +224,8 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
           <input type="checkbox" checked={independent} onChange={(e) => setIndependent(e.target.checked)} className="mt-1" />
           <span>I have not seen anyone else's labels for this video.</span>
         </label>
-        <div role="radiogroup" aria-label="Did you watch the pose overlay or elbow chart for this video before labeling?" className="sm:col-span-2">
-          <p>Did you watch the pose overlay or elbow chart for this video before labeling?</p>
+        <div role="radiogroup" aria-label="Did you watch the pose overlay or angle chart for this video before labeling?" className="sm:col-span-2">
+          <p>Did you watch the pose overlay or angle chart for this video before labeling?</p>
           <label className="mr-4"><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "yes"} onChange={() => setSawOverlayBefore("yes")} /> Yes</label>
           <label><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "no"} onChange={() => setSawOverlayBefore("no")} /> No</label>
         </div>

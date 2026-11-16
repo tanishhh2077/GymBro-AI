@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Clip, ProcessingFailureKind } from "@/types";
-import { EXERCISES } from "@/core/exercises";
+import type { AnalysisExercise } from "@/core/analysisExercises";
 import { SkeletonOverlay } from "./SkeletonOverlay";
-import { ElbowTimeline } from "./ElbowTimeline";
+import { JointTimeline } from "./JointTimeline";
 import { AnnotationPanel } from "./AnnotationPanel";
 import {
   AlertIcon,
@@ -16,6 +16,7 @@ import {
 interface VideoStageProps {
   clip: Clip;
   accent?: string;
+  exercise?: AnalysisExercise | null;
   /** Lease the clip's URL while this player shows it; returns the release. */
   retainMedia: (id: string) => () => void;
 }
@@ -28,7 +29,8 @@ export function VideoStage(props: VideoStageProps) {
 
 function VideoStagePlayer({
   clip,
-  accent = EXERCISES.bench.accent,
+  accent = "#f472b6",
+  exercise = null,
   retainMedia,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -275,10 +277,13 @@ function VideoStagePlayer({
           </div>
         </div>
       </div>
-      {playable && clip.pose && showModel && <ElbowTimeline pose={clip.pose} time={time} onSeek={scrub} />}
+      {playable && clip.pose && showModel && (exercise
+        ? <JointTimeline pose={clip.pose} joint={exercise.primaryJoint} time={time} onSeek={scrub} />
+        : <p className="px-4 py-3 text-sm text-slate-400">Choose an exercise to see its main joint angle.</p>)}
       {playable && labelingStarted && (
         <AnnotationPanel
           open={labeling}
+          exerciseId={exercise?.id ?? null}
           getTime={getLabelTime}
           duration={clip.pose?.duration ?? displayDuration}
           pose={ready ? clip.pose : undefined}
@@ -403,8 +408,8 @@ function NoPoseNotice({ visible }: { visible: boolean }) {
       <div>
         <div className="font-semibold text-white">No pose detected in the sampled frames</div>
         <div className="mt-0.5 text-slate-300">
-          This is not a judgment of your form. Check that one lifter&apos;s shoulders,
-          elbows, and wrists are visible from the side in good light, then try another
+          This is not a judgment of your form. Check that one lifter&apos;s body and
+          required joints are visible in good light, then try another
           clip. You can still replay this video.
         </div>
       </div>

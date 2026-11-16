@@ -14,7 +14,7 @@ const TOPICS = [
     paragraphs: [
       'Routines are saved templates with ordered exercises and optional set, rep and weight targets. Starting a routine creates a fresh workout with no logged sets. Targets are plans, not completed work. Editing a routine does not rewrite workouts already started from it.',
       'Browse the exercise library or type your own name. Equipment filters apply to built-in catalog entries; custom names remain searchable because their equipment is unknown. Star an exercise to put it first among matching results. Favorites stay on this device and are not part of backup or account sync.',
-      'Logging an exercise name does not mean video analysis supports that exercise. The current video workflow is limited to a side-view barbell bench press.',
+      'Logging an exercise name does not mean video analysis supports that exercise. Analysis offers 31 catalog exercises, all unvalidated. Choose an exercise for its main joint angle and recommended camera view.',
     ],
   },
   {
@@ -34,9 +34,9 @@ const TOPICS = [
     ],
   },
   {
-    title: 'Filming a bench press video',
+    title: 'Filming an exercise video',
     paragraphs: [
-      'Choose one MP4 of one barbell bench press set filmed from the side. Keep the camera steady with even, adequate light. Keep your shoulders, elbows, and wrists in frame throughout the set.',
+      'Choose one MP4 of one exercise set. Follow the selected exercise\'s recommended camera view; it is filming advice, not an automatically verified view. Keep the camera steady with even, adequate light. Keep your whole body, including shoulders, elbows, and wrists, in frame throughout the set.',
       'Keep the bar path visible so you can review it yourself; the app does not track the bar. Other people, including a spotter, can confuse the pose estimate. Body parts hidden from view may produce missing or incorrect landmarks.',
       'The current input limits are 100 MiB, 60 seconds, a maximum long edge of 1920 pixels and at most 2,073,600 pixels per frame. A file extension alone does not guarantee the device can decode the video.',
     ],
@@ -44,9 +44,9 @@ const TOPICS = [
   {
     title: 'Understanding video observations',
     paragraphs: [
-      'The overlay shows estimated body landmarks at sampled video times. Elbow traces and lowest/highest angles describe 2D image-space observations, not validated technique, per-rep range of motion or ground-truth 3D biomechanics.',
+      'The overlay shows estimated body landmarks at sampled video times. Main-joint traces and lowest/highest angles describe 2D image-space observations, not validated technique, per-rep range of motion or ground-truth 3D biomechanics.',
       'Available sample counts are not confidence scores. Missing observations are shown as unavailable; extreme values can include tracking errors. The app does not count repetitions, give a form score or diagnose injuries. A clear overlay does not establish correct form.',
-      'Processing time describes this run on this device, not a performance benchmark. Real-bench acceptance and physical-phone behavior remain unverified.',
+      'Processing time describes this run on this device, not a performance benchmark. Real-exercise acceptance and physical-phone behavior remain unverified.',
     ],
   },
 ];
@@ -64,7 +64,7 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
       <h1 className="font-display text-2xl font-bold text-white">Help</h1>
       <button type="button" className="btn-ghost" onClick={onClose}>Back to Home</button>
     </div>
-    <p className="text-sm text-slate-400">Find guidance for logging, routines, backups, privacy and bench video observations.</p>
+    <p className="text-sm text-slate-400">Find guidance for logging, routines, backups, privacy and exercise video observations.</p>
     <div>
       <label htmlFor={searchId} className="text-sm text-slate-300">Search help</label>
       <input id={searchId} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)}

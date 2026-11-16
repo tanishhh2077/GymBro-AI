@@ -130,11 +130,11 @@ describe("session store: one clip, owned job, leased media", () => {
     vi.useRealTimers();
   });
 
-  it("admits one valid MP4 as the fixed bench-press side-view upload", async () => {
+  it("admits one valid MP4 without assuming an exercise", async () => {
     const { store, createObjectURL, revokeObjectURL, videos } = setup();
 
     expect(store.getState().startClip(mp4())).toBeNull();
-    expect(store.getState()).toMatchObject({ exercise: "bench", processingState: "processing" });
+    expect(store.getState()).toMatchObject({ analysisExerciseId: null, processingState: "processing" });
     expect(store.getState().clips).toHaveLength(1);
     expect(store.getState().clips[0]).toMatchObject({
       name: "bench.mp4", source: "upload", angle: "side", status: "processing", url: "blob:clip-1",
@@ -209,13 +209,13 @@ describe("session store: one clip, owned job, leased media", () => {
     expect(store.getState().startClip(mp4("next.mp4"))).toBeNull();
   });
 
-  it("reset aborts processing and leaves the bench workflow ready for a new clip", async () => {
+  it("reset aborts processing and leaves analysis ready for a new clip", async () => {
     const { store, revokeObjectURL } = setup({ video: () => videoFixture({ stallSeeks: true }) });
     store.getState().startClip(mp4());
     await settle();
 
     store.getState().reset();
-    expect(store.getState()).toMatchObject({ exercise: "bench", clips: [], processingState: "cancelling" });
+    expect(store.getState()).toMatchObject({ analysisExerciseId: null, clips: [], processingState: "cancelling" });
     await settle();
     expect(store.getState().processingState).toBe("idle");
     expect(detector.close).toHaveBeenCalledTimes(1);
@@ -469,6 +469,7 @@ describe("session store: one clip, owned job, leased media", () => {
     // The clip keeps its own copy; a caller changing its object cannot relink it.
     link.setId = "changed";
     expect(store.getState().clips[0].link).toEqual({ workoutId: "w1", exerciseId: "e1", setId: "s1" });
+    expect(store.getState().analysisExerciseId).toBe("bench-press");
     await settle();
     expect(store.getState().clips[0]).toMatchObject({ status: "ready", link: { setId: "s1" } });
 
@@ -512,5 +513,36 @@ describe("session store: one clip, owned job, leased media", () => {
     store.getState().startClip(mp4());
     store.getState().detachLink(store.getState().clips[0].id);
     expect(store.getState().clips[0]).not.toHaveProperty("linkRemoved");
+  });
+});
+
+
+describe('session-only analysis exercise', () => {
+  it('starts empty, rejects unknown ids, and resets the choice', () => {
+    const store = createSessionStore();
+    expect(store.getState().analysisExerciseId).toBeNull();
+    store.getState().setAnalysisExercise('back-squat');
+    expect(store.getState().analysisExerciseId).toBe('back-squat');
+    expect(() => store.getState().setAnalysisExercise('unknown')).toThrow(RangeError);
+    expect(store.getState().analysisExerciseId).toBe('back-squat');
+    store.getState().reset();
+    expect(store.getState().analysisExerciseId).toBeNull();
+    expect(createSessionStore().getState().analysisExerciseId).toBeNull();
+  });
+  it('changes exercise with an open clip without replacing its media or result', () => {
+    const store = createSessionStore();
+    const clip = { id: 'c', name: 'synthetic.mp4', source: 'upload' as const, angle: 'side' as const, url: 'blob:c', status: 'no-pose' as const };
+    store.setState({ clips: [clip] });
+    store.getState().setAnalysisExercise('calf-raise');
+    expect(store.getState().clips[0]).toBe(clip);
+  });
+  it('keeps linked bench analyses restricted until permanent detachment', () => {
+    const store = createSessionStore();
+    store.setState({ analysisExerciseId: 'bench-press', clips: [{ id: 'c', name: 'synthetic.mp4', source: 'upload', angle: 'side', url: 'blob:c', status: 'no-pose', link: { workoutId: 'w', exerciseId: 'e', setId: 's' } }] });
+    expect(() => store.getState().setAnalysisExercise('back-squat')).toThrow(RangeError);
+    store.getState().detachLink('c');
+    store.getState().setAnalysisExercise('back-squat');
+    expect(store.getState().clips[0].link).toBeUndefined();
+    expect(store.getState().clips[0].linkRemoved).toBe(true);
   });
 });

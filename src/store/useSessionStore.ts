@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { analysisExercise } from "@/core/analysisExercises";
 import type { Clip, PoseDelegate, SetLink } from "@/types";
 import { PoseEngine, PoseEngineError } from "@/core/PoseEngine";
 import { validateSelection, type SelectionIssue } from "@/core/clipPolicy";
@@ -26,8 +27,9 @@ export interface SessionDeps {
 }
 
 interface SessionState {
-  /** The only supported lift in this milestone. */
-  exercise: "bench";
+  /** Session-only catalog choice, never saved with workouts or media. */
+  analysisExerciseId: string | null;
+  setAnalysisExercise: (id: string | null) => void;
   /** At most one clip. */
   clips: Clip[];
   processingState: ProcessingState;
@@ -185,7 +187,14 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
     };
 
     return {
-      exercise: "bench",
+      analysisExerciseId: null,
+      setAnalysisExercise: (id) => {
+        if (id !== null) analysisExercise(id);
+        if (id !== 'bench-press' && get().clips.some(c => c.link)) {
+          throw new RangeError('This clip is linked to a bench set. Remove the clip or detach its link before changing exercise.');
+        }
+        set({ analysisExerciseId: id });
+      },
       clips: [],
       processingState: "idle",
       engineDelegate: null,
@@ -219,6 +228,7 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
             ...(link ? { link: { workoutId: link.workoutId, exerciseId: link.exerciseId, setId: link.setId } } : {}),
           }],
           engineDelegate: null,
+          ...(link ? { analysisExerciseId: 'bench-press' } : {}),
         });
         refreshState();
         void runJob(current, url);
@@ -240,7 +250,7 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
 
       reset: () => {
         const ids = get().clips.map((c) => c.id);
-        set({ clips: [], engineDelegate: null });
+        set({ clips: [], engineDelegate: null, analysisExerciseId: null });
         for (const id of ids) retire(id);
         refreshState();
       },

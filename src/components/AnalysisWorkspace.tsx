@@ -5,7 +5,7 @@ import { resolveSetLink, type ResolvedSet } from "@/core/setLinks";
 import { emptyWorkoutData } from "@/core/workouts";
 import type { SetLink } from "@/types";
 import type { WorkoutData } from "@/types/workout";
-import { ANGLES, EXERCISES } from "@/core/exercises";
+import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExercise } from "@/core/analysisExercises";
 import { ClipDropzone } from "@/components/ClipDropzone";
 import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
@@ -40,7 +40,8 @@ export function AnalysisWorkspace({
   onClearPending,
   onBackToSet,
 }: AnalysisWorkspaceProps = {}) {
-  const exercise = session((s) => s.exercise);
+  const exerciseId = session((s) => s.analysisExerciseId);
+  const setExercise = session((s) => s.setAnalysisExercise);
   const clips = session((s) => s.clips);
   const processingState = session((s) => s.processingState);
   const startClip = session((s) => s.startClip);
@@ -65,7 +66,11 @@ export function AnalysisWorkspace({
     return issue;
   };
 
-  const { name: exerciseName, accent } = EXERCISES[exercise];
+  // D-039 links identify bench sets only. A pending link selects bench at admission.
+  const selected = pendingLink && clips.length === 0 ? analysisExercise('bench-press') : exerciseId ? analysisExercise(exerciseId) : null;
+  const exerciseName = selected?.name ?? 'Choose an exercise';
+  const accent = '#f472b6';
+  const linked = !!pendingLink || clips.some(c => c.link);
   const admissionBlocked = clips.length > 0 || processingState !== "idle";
   const releasing = clips.length === 0 && processingState === "cancelling";
   const addHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -91,8 +96,8 @@ export function AnalysisWorkspace({
 
         <Section
           step={1}
-          title="Add your bench press video"
-          subtitle="Film one set from the side, then choose the MP4 file."
+          title="Add your exercise video"
+          subtitle="Choose an exercise for filming advice and its main joint angle, then add one MP4."
           headingRef={addHeadingRef}
         >
           <div className="mb-3 flex flex-wrap gap-2">
@@ -106,9 +111,21 @@ export function AnalysisWorkspace({
               className="chip text-xs font-semibold"
               style={{ background: `${accent}1f`, color: 'rgb(var(--pink-text-rgb))' }}
             >
-              {ANGLES.side.name} view
+              Unvalidated
             </span>
           </div>
+          <label className="mb-4 block text-sm text-slate-300">
+            <span className="mb-1 block">Exercise for this analysis</span>
+            <select aria-label="Analysis exercise" value={selected?.id ?? ''} disabled={linked}
+              onChange={e => setExercise(e.target.value || null)}
+              className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
+              <option value="">Choose an exercise</option>
+              {ANALYSIS_GROUPS.map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
+                {ANALYSIS_EXERCISES.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </optgroup>)}
+            </select>
+          </label>
+          {linked && <p className="mb-3 text-xs text-slate-400">Set linking is currently limited to bench press. The exercise stays fixed while this video is linked.</p>}
           {pendingLink && (pending ? (
             <div role="status" className="mb-4 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-slate-200">
               <p>{describeSet("For your logged", pending)}</p>
@@ -123,7 +140,7 @@ export function AnalysisWorkspace({
           ))}
           {refusal && <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">{refusal}</div>}
           {(pendingLink || clips.some((c) => c.link)) && <p className="mb-4 text-xs text-slate-500">{SESSION_NOTE}</p>}
-          <RecordingGuide />
+          <RecordingGuide exercise={selected} />
           <ClipDropzone
             onSelect={admit}
             disabled={admissionBlocked}
@@ -160,7 +177,7 @@ export function AnalysisWorkspace({
                               color: 'rgb(var(--pink-text-rgb))',
                             }}
                           >
-                            {exerciseName} · {ANGLES[clip.angle].name} view
+                            {exerciseName} &middot; Unvalidated
                           </span>
                           <span className="max-w-[40vw] truncate text-xs text-slate-500">
                             {clip.name}
@@ -182,6 +199,7 @@ export function AnalysisWorkspace({
                       <ClipLink clip={clip} data={data} available={available} onBackToSet={onBackToSet} />
                       <VideoStage
                         clip={clip}
+                        exercise={selected}
                         accent={accent}
                         retainMedia={retainClipMedia}
                       />
@@ -227,12 +245,12 @@ function Hero() {
       className="mb-8 mt-2"
     >
       <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-        See your bench press pose,
+        See your exercise pose,
         <br />
         <span className="text-gradient">sample by sample.</span>
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
-        Choose a side-view video of one barbell bench press set. GymBro AI
+        Choose a video of one exercise set. GymBro AI
         estimates body landmarks in sampled frames and draws them over playback.
         It does not count reps, track the bar, or judge your technique. The video
         is processed on this device and is not uploaded.
@@ -241,15 +259,17 @@ function Hero() {
   );
 }
 
-function RecordingGuide() {
+function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
   return (
     <div className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 text-sm text-slate-300">
       <div className="mb-1.5 font-semibold text-white">For the clearest overlay</div>
+      <p className="mb-2">{exercise ? `Recommended camera: ${exercise.view} view. This is unvalidated filming advice; the app does not verify the view.` : 'Choose an exercise to see its recommended camera view.'}</p>
+      {exercise?.note && <p className="mb-2">{exercise.note}</p>}
       <ul className="list-disc space-y-1 pl-5 text-slate-400">
-        <li>Film from the side with the camera steady.</li>
-        <li>Keep your shoulders, elbows, and wrists in frame for the whole set.</li>
+        <li>Keep the camera steady.</li>
+        <li>Keep your whole body, including hands and feet, in frame for the whole set.</li>
         <li>
-          Keep the bar&apos;s path in frame so you can review it yourself; GymBro AI
+          If using a bar, keep its path in frame so you can review it yourself; GymBro AI
           does not track the bar.
         </li>
         <li>

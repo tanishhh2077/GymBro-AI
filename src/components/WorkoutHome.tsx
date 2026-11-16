@@ -24,7 +24,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHis
   const history = [...data.history].sort((a, b) => b.finishedAt! - a.finishedAt!);
   return <div className="space-y-7">
     <div><h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Your training.</h1>
-      <p className="mt-2 text-slate-400">Log your workouts. Review your bench press.</p></div>
+      <p className="mt-2 text-slate-400">Log your workouts. Review your exercise video.</p></div>
     <div className="grid grid-cols-2 gap-3">
       <button type="button" aria-label={data.active ? 'Resume workout' : 'Start workout'} onClick={onWorkout}
         disabled={!available || busy} className="min-h-32 min-w-0 rounded-2xl border border-accent/40 bg-accent/10 p-4 text-left transition hover:bg-accent/15 disabled:opacity-50">
@@ -34,7 +34,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHis
       <button type="button" aria-label="Analyze video" onClick={onAnalyze}
         className="min-h-32 rounded-2xl border border-pink-400/40 bg-pink-400/10 p-4 text-left transition hover:bg-pink-400/15">
         <span className="block text-lg font-bold text-pink-300">Analyze video</span>
-        <span className="mt-2 block text-sm text-slate-300">Side-view bench press review</span>
+        <span className="mt-2 block text-sm text-slate-300">Exercise pose and angle review</span>
       </button>
     </div>
     {available && onRepeatLast && !data.active && history.length > 0 && <button type="button" disabled={busy}
@@ -77,7 +77,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHis
         <p className="break-words text-xs text-slate-500">{accountLabel}</p></div>}
       <button type="button" className="btn-ghost" onClick={onBackup}>Backup and restore</button>
       <button type="button" className="btn-ghost" onClick={() => setHelpOpen(true)}>Help</button>
-      <p className="text-xs leading-relaxed text-slate-500">Workout logs are saved on this device. Clearing this app or browser’s data removes them. Keep a backup file for recovery. Video analysis is available for bench press.</p>
+      <p className="text-xs leading-relaxed text-slate-500">Workout logs are saved on this device. Clearing this app or browser’s data removes them. Keep a backup file for recovery. Choose from 31 exercises for unvalidated pose and angle observations.</p>
     </section>
   </div>;
 }
