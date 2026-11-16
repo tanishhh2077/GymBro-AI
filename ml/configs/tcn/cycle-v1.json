@@ -1,0 +1,24 @@
+{
+  "format": "gymbro.cycle-tcn-config",
+  "version": 1,
+  "name": "cycle-v1",
+  "status": "experimental-unvalidated",
+  "note": "Exercise-agnostic cycle-phase TCN on body-angles-2d. Angles are scaled as (degrees - 90) / 90; nothing is fitted to data. Hyperparameters and decoder thresholds are engineering starting points, not tuned or validated values.",
+  "input": {
+    "featureSet": "body-angles-2d",
+    "featureVersion": 1,
+    "channels": ["elbow_angle_deg", "shoulder_angle_deg", "hip_angle_deg", "knee_angle_deg", "ankle_angle_deg"],
+    "offsets": [90, 90, 90, 90, 90],
+    "scales": [90, 90, 90, 90, 90],
+    "dtMax": 0.5
+  },
+  "model": {"hiddenChannels": 48, "levels": 6, "kernelSize": 3, "dropout": 0.1},
+  "training": {"epochs": 40, "batchSize": 16, "learningRate": 0.003, "phaseWeight": 1.0, "seed": 1},
+  "decoder": {
+    "inside_threshold": 0.5,
+    "min_phase_advance": 0.7,
+    "max_gap_seconds": 0.25,
+    "min_rep_seconds": 0.3,
+    "max_rep_seconds": 20.0
+  }
+}
