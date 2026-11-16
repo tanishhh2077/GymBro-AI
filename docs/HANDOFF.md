@@ -5,6 +5,20 @@ Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
 ## Completed current work
 
+Offline PC `extract-pose` tooling (D-064) converts one local MP4 per invocation
+to strict pose-trace v1 using the shipped model, MediaPipe Python 0.10.35 CPU
+and PyAV 16.1.0. It records decoded media timestamps, null missing poses and
+provenance; enforces input/output guards and never uploads media. See
+[`ml/README.md`](../ml/README.md#offline-pc-video-extraction-d-064).
+Codex implemented it; fresh read-only review found source-video overwrite,
+fixed with same-path/hardlink regression tests and re-reviewed. Checks: Python
+619 passed/10 skipped (optional PyTorch absent and symlink unavailable),
+26 extraction cases passed, npm 1923 passed/3 skipped/136 files, lint/build
+passed on Node 22.23.2. Actual model evidence uses synthetic black pixels only;
+no PC/phone parity, human accuracy or gate acceptance. G1–G8 remain NOT RUN.
+Teaching: task authorized, explain-and-proceed under D-024. Next remains the
+user-owned E1/E2 pilot; PC extraction is an alternative developer input path.
+
 In-app rep labeling (D-063) is integrated. On Analysis, a processed video has
 **Label reps**: it hides the pose overlay, coverage badges and elbow chart,
 takes marks at the video's own clock (buttons or S/B/N/E/H), checks them live,

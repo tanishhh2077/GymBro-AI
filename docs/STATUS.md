@@ -10,6 +10,47 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 — Offline PC video pose extraction (D-064)
+
+Codex (GPT-6 family; exact runtime model identifier not exposed) implemented
+`feat/ml-video-pose-extract`. Changed `ml/requirements-extract.txt`,
+`ml/gymbro_ml/extract/`, CLI dispatch, `ml/tests/extract/`, timing documentation
+in `contracts.py`/`ml/README.md` and the decision/handoff/status entries.
+MediaPipe Python 0.10.35 matches the app's version and loads the existing model
+on CPU; PyAV 16.1.0 provides decoded PTS. No app/runtime asset changes, media
+downloads, CUDA, uploads or pushes. The command enforces file/duration/pixel
+bounds, strict traces, consent/output guards and decoder/model cleanup.
+
+Verification in the isolated worktree (Python 3.12; Node 22.23.2 selected only
+for the process): `.venv/Scripts/python -m pytest` from `ml/`: 619 passed,
+10 skipped (optional PyTorch not installed; one unavailable symlink case).
+`pytest tests/extract`: 26 passed. Blocking MediaPipe imports in a subprocess
+confirmed extraction collection skips cleanly (1 module skipped).
+`python -m gymbro_ml extract-pose ../tests/fixtures/no-person.mp4 --out
+runs/extract-smoke.json --recording-id syn-cli-smoke --provenance-kind synthetic
+--source first-party-pattern`: wrote 120 observations; `pip check` passed.
+Root `npm test`: 1923 passed/3 skipped/136 files; `npm run lint` and
+`npm run build`: passed. Fresh `npm ci` and dev-server HTTP 200 verified setup;
+the task's dev server was stopped. Existing install output reported 20 dependency
+advisories (15 moderate/5 high); build warned about stale Browserslist data.
+
+Fresh independent read-only Codex review (no inherited conversation; precise
+reviewer model unavailable) found one Medium: `--out` could overwrite the input
+MP4. Confirmed both same-path and hardlink regressions fail before the fix;
+resolved/samefile guards now preserve source bytes. Fix is a separate commit;
+reviewer rechecked all 26 extraction cases and found no remaining supported
+issue. Seven synthetic truncation probes were rejected; no truncation defect
+was established. Node evidence is reused after the Python-only fix.
+
+Limits: real-model tests use only the checksum-verified first-party no-person
+fixture and generated black clips. No human landmark accuracy, phone behavior,
+native/browser suite, training or feasibility gate was tested here. Rotation
+metadata, changing dimensions and unknown/nonmonotonic timing reject explicitly.
+App browser-requested time and offline decoded time are distinguished; identical
+model/version does not prove landmark parity across runtimes/delegates/decoders.
+G1–G8 remain NOT RUN. Next: user-owned E1/E2 pilot decisions; use the documented
+PC command only for authorized local recordings and private output locations.
+
 ### 2026-11-16 — In-app rep labeling and local study export (D-063)
 
 Claude Code coordinated two Claude subagents (mark rules; pose-trace export) in

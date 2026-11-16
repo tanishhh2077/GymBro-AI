@@ -106,8 +106,10 @@ such as `repetitons` is an error, not an ignored field). Python records are in
 
 Shared conventions:
 
-- **Time** is seconds on the video's media timeline, the time the app asked the
-  browser to show (`currentTime`), not a decoded-frame timestamp. Intervals are
+- **Time** is seconds on the video's media timeline. App exports use the time
+  requested in the browser (`currentTime`); offline video extraction uses decoded
+  presentation timestamps relative to the stream start, identified in `source`.
+  These are different observation clocks, not proven frame alignment. Intervals are
   half-open `[start, end)`, so two intervals that only touch do not overlap.
 - **Image coordinates** follow MediaPipe: `x` and `y` are fractions of the image
   width and height (0–1), `y` grows downward. Angles and distances are computed
@@ -275,6 +277,59 @@ test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
 
 `fixtures/app/` holds byte-for-byte goldens of both app exporters; tests in
 TypeScript and Python read the same files, so the formats cannot drift apart.
+
+## Offline PC video extraction (D-064)
+
+Developer tooling only; the product ships as iOS and Android apps. Install the
+optional packages into this checkout's own Python 3.12 environment, then run
+from `ml/`:
+
+```powershell
+.venv/Scripts/python -m pip install -r requirements-extract.txt
+.venv/Scripts/python -m gymbro_ml extract-pose ../tests/fixtures/no-person.mp4 `
+    --out runs/synthetic-trace.json --recording-id syn-example `
+    --provenance-kind synthetic --source first-party-black-pattern
+```
+
+For authorized private recordings, use `--provenance-kind consented-private`
+and `--consent-ref REF`; `public-licensed` is also supported. Describe the
+actual source with `--source`. Human traces must go outside every checkout or
+under this checkout's ignored `ml/private/` or `ml/runs/`; the existing privacy
+guard runs before extraction. An output that aliases the input video is refused.
+No input, trace or frame is uploaded. Do not relabel human video as synthetic.
+
+Pins: `mediapipe==0.10.35` exactly matches the app's Tasks Vision version;
+`av==16.1.0` supplies the tested Python 3.12 Windows decoder/encoder wheel with
+bundled FFmpeg, avoiding a separate FFmpeg executable install. Dependencies stay
+optional and confined to `gymbro_ml/extract/`; core tooling remains standard
+library only. The CPU landmarker loads the existing
+`public/models/pose_landmarker_full.task`; no model or CUDA download occurs.
+
+Sampling requests are `k / target_fps` (default 30). PyAV decodes sequentially;
+each target selects the latest frame at or before it (or the first frame when
+the target precedes it). A source frame selected repeatedly is emitted once.
+Exported `time` is `(frame.pts * frame.time_base) - stream start time`, never
+the requested grid time. Missing or non-increasing timestamps are rejected.
+The integer millisecond inference clock is kept separate from exported time.
+The trace passes the existing strict v1 parser and feeds `extract_features`
+unchanged. No pose stays `landmarks: null`; no interpolation, zero-filling or
+world landmarks are exported. `source` records package versions, model and clock.
+
+Input bounds match the app: one nonempty MP4, at most 100 MiB, 60 seconds,
+1920-pixel long edge and 2,073,600 pixels. API callers may tighten duration,
+dimensions and sampling rate, but cannot exceed 30 requested samples/second.
+Unknown duration/start time, changing dimensions, rotation metadata and
+unreadable codecs are refused with `ContractError`; normalize orientation
+locally before retrying a rotated clip. Decoder and model close on every exit.
+The CLI processes one video per call, so repeat it for multiple authorized files.
+
+Synthetic tests include the checksum-verified no-person fixture through the
+actual model, generated black clips with irregular timing/over-limit metadata,
+failure cleanup, strict round trips, privacy and source-preservation checks.
+Tests skip via `pytest.importorskip` without optional extraction packages.
+This does **not** establish PC/phone landmark parity: runtime, CPU/GPU delegate
+and decoder differ, and app timestamps are requested browser times. No human
+accuracy, phone performance or feasibility gate is verified. G1–G8 stay **NOT RUN**.
 
 ## Privacy
 

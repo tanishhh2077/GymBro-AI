@@ -871,6 +871,25 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   uploading them, or using them for training. Known limit: a native share
   leaves its cache copy until the OS clears it, as for backups.
 
+### D-064 Offline PC video-to-pose extraction tooling
+
+- On 2026-11-16 the user authorized the bounded `extract-pose` developer command
+  in `ml/`, using MediaPipe Python 0.10.35 on CPU and the app's shipped local
+  `public/models/pose_landmarker_full.task`. PyAV 16.1.0 supplies decoding;
+  dependencies are optional and installed only in the worktree's own venv.
+- Preserve `gymbro.pose-trace` v1 and strict feature-reader compatibility.
+  Sample against media-time targets, but export actual decoded presentation
+  timestamps relative to stream start, named in provenance; app exports still
+  use requested browser time. Deduplicate repeated source frames, retain missing
+  poses as null, and omit world landmarks. No interpolation or invented times.
+- Enforce the app's file/duration/dimension bounds, release decoder/model on
+  every exit, require private consent references and guard human output paths.
+  Refuse output aliases of the source video. No upload or model download.
+- Evidence is synthetic-only. The same model/version does not establish landmark
+  parity across runtimes, delegates or decoders. No accuracy, phone performance,
+  real-data training, app integration or gate acceptance is authorized; G1–G8
+  remain NOT RUN. The product ships as iOS/Android apps; this is developer tooling.
+
 ## Specification-author defaults and later acceptance
 
 The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md](../spec.md) were specification-author proposals, accepted as initial configurable guardrails with D-013. They remain engineering choices, not performance measurements or validated confidence thresholds.

@@ -2,9 +2,10 @@
 
 Every worker module parses files into these records and every consumer reads
 only these records, so parsing, evaluation, features and the model can change
-independently. Times are seconds on the source video's media timeline (the
-browser `currentTime` the app requested, not a decoded-frame presentation
-timestamp). Image coordinates follow MediaPipe: x and y are normalized by the
+independently. Times are seconds on the source video's media timeline: app
+exports use requested browser `currentTime`; offline extraction uses decoded
+presentation timestamps relative to the stream start (see provenance.source).
+Image coordinates follow MediaPipe: x and y are normalized by the
 image width and height, with y increasing downward.
 
 Changing a field's meaning requires a new format version; readers reject
