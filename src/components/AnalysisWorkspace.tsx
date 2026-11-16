@@ -48,6 +48,8 @@ export function AnalysisWorkspace({
   const removeClip = session((s) => s.removeClip);
   const retainClipMedia = session((s) => s.retainClipMedia);
   const [refusal, setRefusal] = useState("");
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   // Resolved on every render, so a set deleted while it is pending shows at once.
   const pending = pendingAnalysis ? resolveLinkedSet(data, pendingAnalysis.link, pendingAnalysis.exerciseName) : null;
   const suggestedId = pendingAnalysis ? matchingAnalysisExercise(pendingAnalysis.exerciseName)?.id ?? null : null;
@@ -79,6 +81,11 @@ export function AnalysisWorkspace({
   const accent = '#f472b6';
   const linked = clips.some(c => c.link);
   const pickerLocked = linked || (!!pendingAnalysis && (clips.length > 0 || suggestedId !== null));
+  const terms = search.toLowerCase().trim().split(/[\s_-]+/).filter(Boolean);
+  const matches = ANALYSIS_EXERCISES.filter(e => terms.every(term => `${e.name} ${e.id} ${e.group}`.toLowerCase().includes(term)));
+  // Filtering must never silently clear a chosen exercise or a pending mapping.
+  const choices = ANALYSIS_EXERCISES.filter(e => matches.includes(e) || e.id === selectedId);
+  const selectionOutsideSearch = selected !== null && !matches.includes(selected);
   const admissionBlocked = clips.length > 0 || processingState !== "idle" || (!!pendingAnalysis && (!pendingChoice || !available));
   const releasing = clips.length === 0 && processingState === "cancelling";
   const addHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -122,14 +129,28 @@ export function AnalysisWorkspace({
               Unvalidated
             </span>
           </div>
+          <div className="mb-3 flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-sm text-slate-300">
+              <span className="mb-1 block">Search exercises</span>
+              <input ref={searchRef} type="search" aria-label="Search analysis exercises" value={search} disabled={pickerLocked}
+                onChange={e => setSearch(e.target.value)} placeholder="Name or muscle group" maxLength={100}
+                className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
+            </label>
+            {search && <button type="button" aria-label="Clear exercise search" className="btn-ghost" disabled={pickerLocked}
+              onClick={() => { setSearch(""); searchRef.current?.focus(); }}>Clear</button>}
+          </div>
+          {search.trim() && <p role="status" className="mb-2 text-xs text-slate-400">
+            {matches.length ? `${matches.length} matching exercises.` : 'No matching exercises. Try another name or clear the search.'}
+            {selectionOutsideSearch && ' Current selection is kept in the list.'}
+          </p>}
           <label className="mb-4 block text-sm text-slate-300">
             <span className="mb-1 block">Exercise for this analysis</span>
             <select aria-label="Analysis exercise" value={selected?.id ?? ''} disabled={pickerLocked}
               onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
               className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
               <option value="">Choose an exercise</option>
-              {ANALYSIS_GROUPS.map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
-                {ANALYSIS_EXERCISES.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              {ANALYSIS_GROUPS.filter(group => choices.some(e => e.group === group)).map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
+                {choices.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
               </optgroup>)}
             </select>
           </label>

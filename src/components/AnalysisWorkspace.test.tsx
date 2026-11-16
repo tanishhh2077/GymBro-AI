@@ -28,3 +28,46 @@ it('does not relabel an open clip when a different set is pending for the next c
   act(() => root.render(<AnalysisWorkspace session={session} pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
   expect(container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!.value).toBe('calf-raise');
 });
+
+function search(value: string) {
+  const field = container.querySelector<HTMLInputElement>('input[aria-label="Search analysis exercises"]');
+  expect(field, 'exercise search').not.toBeNull();
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+    field!.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+const options = () => [...container.querySelectorAll<HTMLOptionElement>('select[aria-label="Analysis exercise"] option')].filter(o => o.value).map(o => o.value);
+
+it('filters names and groups without making a selection and can clear the search', () => {
+  const session = createSessionStore();
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  search('  CURL ');
+  expect(options()).toEqual(['biceps-curl', 'hammer-curl', 'leg-curl']);
+  expect(session.getState().analysisExerciseId).toBeNull();
+  search('legs squat');
+  expect(options()).toEqual(['back-squat']);
+  search('no such lift');
+  expect(options()).toEqual([]);
+  expect(container.querySelector('[role="status"]')?.textContent).toContain('No matching exercises');
+  act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Clear exercise search"]')!.click());
+  expect(options()).toHaveLength(31);
+});
+
+it('retains an explicit selection when it is outside the search results', () => {
+  const session = createSessionStore(); session.getState().setAnalysisExercise('back-squat');
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  search('curl');
+  expect(options()).toEqual(['biceps-curl', 'hammer-curl', 'back-squat', 'leg-curl']);
+  expect(container.querySelector<HTMLSelectElement>('select')!.value).toBe('back-squat');
+  expect(session.getState().analysisExerciseId).toBe('back-squat');
+  expect(container.textContent).toContain('Current selection is kept');
+});
+
+it('does not let search change or hide a linked exercise', () => {
+  const session = createSessionStore(); session.getState().setAnalysisExercise('back-squat');
+  session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing', link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, linkedExerciseName: 'Back squat' }] });
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="Search analysis exercises"]')?.disabled).toBe(true);
+  expect(container.querySelector<HTMLSelectElement>('select')!.value).toBe('back-squat');
+});
