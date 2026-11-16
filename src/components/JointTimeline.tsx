@@ -41,6 +41,7 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
   const measurement = sample?.angles[joint];
   const previous = adjacentJointSample(series, joint, time, 'previous');
   const next = adjacentJointSample(series, joint, time, 'next');
+  const position = Number.isFinite(time) ? Math.max(0, Math.min(time, series.duration)) : 0;
   const cursor = Number.isFinite(time) && time >= 0 && time <= series.duration ? time / series.duration * 580 : null;
   return <section aria-label={heading} className="border-t border-white/10 px-4 py-4">
     <h3 className="text-sm font-semibold text-white">{heading}</h3>
@@ -54,7 +55,14 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
     </dl>
     <div aria-hidden="true" className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-1 gap-y-2 text-[11px] text-slate-400">
       <div className="flex h-32 flex-col justify-between"><span>180&deg;</span><span>90&deg;</span><span>0&deg;</span></div>
-      <svg viewBox="0 0 580 104" preserveAspectRatio="none" className="h-32 w-full overflow-visible">
+      <svg viewBox="0 0 580 104" preserveAspectRatio="none" className="h-32 w-full cursor-pointer overflow-visible"
+        onClick={e => {
+          const bounds = e.currentTarget.getBoundingClientRect();
+          if (!Number.isFinite(bounds.width) || bounds.width <= 0 || !Number.isFinite(bounds.left) || !Number.isFinite(e.clientX)) return;
+          // Use the rendered width, not the SVG viewBox: the chart resizes on phones.
+          const fraction = Math.max(0, Math.min(1, (e.clientX - bounds.left) / bounds.width));
+          onSeek(fraction * series.duration);
+        }}>
         {[0, 52, 104].map(y => <line key={y} x1="0" x2="580" y1={y} y2={y} stroke="currentColor" className="text-white/10" />)}
         {plot.traces.map((t, i) => t.singleton ? <circle key={i} cx={t.x} cy={t.y} r="2.5" fill="rgb(var(--accent-rgb))" />
           : <polyline key={i} points={t.points} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="2" />)}
@@ -62,6 +70,13 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
       </svg>
       <div /><div className="flex justify-between"><span>0 s</span><span>{series.duration.toFixed(2)} s</span></div>
     </div>
+    <label className="mt-3 block text-xs text-slate-300">
+      <span>Chart video position</span>
+      <input type="range" aria-label="Chart video position" min={0} max={series.duration} step="0.001" value={position}
+        aria-valuetext={`${position.toFixed(3)} seconds of ${series.duration.toFixed(3)} seconds`}
+        onChange={e => onSeek(Number(e.target.value))} className={`mt-1 block min-h-11 w-full accent-accent ${FOCUS}`} />
+    </label>
+    <p className="mt-1 text-xs text-slate-400">Tap the chart or use its position slider to seek the video. Missing angles stay unavailable.</p>
     {!plot.count && <p className="text-sm text-slate-400">No measurable {joint} observations in this clip.</p>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" aria-label="Previous angle sample" disabled={!previous} onClick={() => previous && onSeek(previous.time)}

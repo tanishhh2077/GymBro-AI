@@ -36,7 +36,7 @@ test('real no-person inference stays replayable, releases URLs, and permits a fr
   await expect.poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect.poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
-  await page.getByRole('slider', { name: 'Video position' }).fill('2');
+  await page.getByRole('slider', { name: 'Video position', exact: true }).fill('2');
   await expect.poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeCloseTo(2, 1);
   await page.getByRole('button', { name: '0.5×', exact: true }).click();
   expect(await page.locator('video').evaluate((v) => (v as HTMLVideoElement).playbackRate)).toBe(0.5);

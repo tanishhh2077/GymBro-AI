@@ -41,3 +41,44 @@ it('handles no pose and malformed dimensions without breaking playback', () => {
   render({ ...p, width: 0 });
   expect(container.textContent).toContain('Angle data unavailable');
 });
+
+function chart(left = 100, width = 580) {
+  const svg = container.querySelector('svg')!;
+  Object.defineProperty(svg, 'getBoundingClientRect', { configurable: true, value: () => ({ left, width }) });
+  return svg;
+}
+const tap = (svg: SVGSVGElement, clientX: number) => act(() => { svg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX })); });
+
+it('maps chart taps to bounded media time using the displayed chart width', () => {
+  render(); const svg = chart();
+  tap(svg, 390); tap(svg, 90); tap(svg, 700);
+  expect(seek.mock.calls).toEqual([[.5], [0], [1]]);
+  chart(50, 200); tap(svg, 100);
+  expect(seek.mock.calls.at(-1)).toEqual([.25]);
+});
+
+it('ignores taps when chart layout has no finite positive width', () => {
+  render(); tap(chart(100, 0), 100); tap(chart(100, Number.NaN), 100);
+  expect(seek).not.toHaveBeenCalled();
+});
+
+it('offers a keyboard position slider and seeks through gaps without inventing angles', () => {
+  const p = pose(); render(p, 'knee', .03);
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="Chart video position"]');
+  expect(slider).not.toBeNull();
+  expect(slider!.value).toBe('0.03');
+  expect(container.querySelector('[aria-label="Left knee angle"]')?.textContent).toBe('Unavailable');
+  act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, '.7'); slider!.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(seek.mock.calls).toEqual([[.7]]);
+  render(p, 'knee', .7);
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="Chart video position"]')!.value).toBe('0.7');
+});
+
+it('keeps chart seeking available for a valid result with no measurable poses', () => {
+  const p = pose(); p.frames.forEach(f => { f.landmarks = null; }); render(p);
+  tap(chart(), 245);
+  expect(seek.mock.calls).toEqual([[.25]]);
+  expect(container.querySelectorAll('polyline, circle')).toHaveLength(0);
+  render({ ...p, width: 0 });
+  expect(container.querySelector('input[aria-label="Chart video position"]')).toBeNull();
+});

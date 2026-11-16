@@ -314,3 +314,18 @@ describe("VideoStage", () => {
     expect(status).not.toBeNull();
   });
 });
+
+it("seeks the actual video and updates both position controls from the chart", () => {
+  render();
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="Chart video position"]');
+  expect(slider).not.toBeNull();
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "2.5");
+    slider!.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(video().currentTime).toBe(2.5);
+  expect(range().value).toBe("2.5");
+  act(() => { video().currentTime = 1.25; video().dispatchEvent(new Event("seeked")); });
+  expect(slider!.value).toBe("1.25");
+  expect(range().value).toBe("1.25");
+});
