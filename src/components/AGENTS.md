@@ -7,8 +7,8 @@ Inherit [source guidance](../AGENTS.md). Follow the
   algorithms outside React rendering and event handlers.
 - Task18 adds Home Backup and restore. Invalidate previews synchronously on load,
   busy state or source changes. Copy live file selections before clearing inputs.
-- Present the active side-view bench-press milestone honestly. Do not add
-  exercise or view choices that imply unimplemented analysis capabilities.
+- Present D-065 catalog choices as unvalidated observations. Recommended views
+  are filming advice; never imply automatic view checks or validated analysis.
 - Align overlays with the video's displayed image, accounting for aspect ratio,
   letterboxing, resizing, and orientation. Use media time when playing or seeking.
 - Clear stale overlays when clips change or observations are unavailable. Treat
@@ -21,7 +21,7 @@ Inherit [source guidance](../AGENTS.md). Follow the
 - Give controls accessible names, keyboard operation, and visible focus. Do not
   communicate status or uncertainty through color alone.
 - D-030 adds Home and manual workout logging/history. Logging names are separate
-  from the bench-only analysis scope. Keep storage failure, unsaved inputs, units,
+  from the fixed, unvalidated analysis catalog. Keep storage failure, unsaved inputs, units,
   confirmation for destructive workout actions, and actual saved status clear.
 - D-033 adds an active-workout-ID-keyed, root-mounted manual rest timer. Retain
   time across navigation, use clock deadlines, release handlers and state the

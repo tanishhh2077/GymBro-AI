@@ -3,6 +3,28 @@
 Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
+## Current app work: multi-exercise observations (D-065)
+
+The user authorized the fixed 31-exercise catalog and an iOS/Android-only product
+on 2026-11-16, superseding D-014/D-061. Analysis now starts with an empty grouped
+picker, shows unvalidated filming advice, and charts the chosen exercise's main
+2D joint angle on one visibility-selected body side. Missing data remains
+unavailable; no reps, phases, scores or technique judgments were added. The pose
+pipeline and legacy elbow parity remain unchanged. D-063 labels survive exercise
+changes; CSV comments include the current exercise id. D-039 links stay bench-only
+and fix the picker while linked. Widening linking remains a follow-up.
+
+Codex implemented this branch; a fresh read-only Codex reviewer found one low
+onboarding-heading omission, fixed in its own commit. No material algorithm or
+lifecycle defect was found by inspection. All 140 unit-test files are covered
+across the full run and affected reruns:
+1993 passed/3 existing skips; all 53 browser cases are covered across runs.
+Python: new files 57 passed, full 661 passed/11 optional/platform skips. Lint,
+build and native sync pass (27 files/platform); see STATUS for the initial
+timeouts, worker-start failures and temporary navigation limit. Real people,
+phones and all accuracy/feasibility gates remain unverified.
+Teaching: the supplied task authorized implementation; explain-and-proceed D-024.
+
 ## Completed current work
 
 Offline PC `extract-pose` tooling (D-064) converts one local MP4 per invocation
@@ -73,16 +95,13 @@ status selector was scoped (1 passed). Task A separately passed all 50 cases.
 Actual phones, native sharing, live accounts/sync and real-bench accuracy remain
 unverified. No human footage was used or uploaded.
 
-## Vision scope direction (user, 2026-11-08)
+## Vision scope direction (user, 2026-11-16)
 
-The vision feature should cover six exercises next: bench press, machine chest
-press, seated cable row, biceps curl, triceps pushdown and shoulder press. The
-proposed [design](superpowers/specs/2026-11-08-multi-exercise-analysis-design.md) and
-[plan](superpowers/plans/2026-11-08-multi-exercise-analysis.md) (D-061) are historical
-proposals requiring feasibility-led revision before approval; their original
-three questions are not a complete approval gate. The
-[old search notes](research/2026-11-08-vision-data-and-models.md) are retained with
-correction notices; use the safeguard's dated evidence for new decisions.
+D-065 selects the 31-entry `ml/gymbro_ml/exercises.py` catalog, all unvalidated,
+for the app's observation interface. D-061's six-exercise direction and its old
+design/plan are historical. No rep/phase model, trained-model app integration,
+accuracy acceptance, data transmission or store release is implied. The product
+ships only as iOS/Android apps; PC/browser checks remain developer evidence.
 
 ## Next work and boundaries
 
@@ -94,8 +113,8 @@ criterion). The app and tooling are ready for it: annotators label in the app
 (D-063) and save labels plus the pose trace, private data lives in ignored
 `ml/private/`, and `agreement` reports timing differences; steps are in
 `ml/README.md`. Run E4 phone timing in parallel when the user is present.
-Real-data training, criteria acceptance, app integration, media transmission,
-spending and deployment are not approved. Teaching: explain and proceed under
+Real-data training, criteria acceptance, learned-model app integration, media
+transmission, spending and deployment are not approved. Teaching: explain and proceed under
 D-024 within the separately approved step.
 
 Current root/local READMEs, architecture, workflow, decision clarification and
@@ -123,8 +142,8 @@ network/settings changes were made. Phone/media work requires user presence.
   private connection, re-detect the PC address and bind 5195/5196 to that address.
   Firewall/VPN/router/account/repository settings changes require coordination.
 - Private bench videos stay outside Git. Never upload/commit footage, frames or
-  pose traces. Current analysis is side-view bench pose/elbow observations.
-  D-035's any-view direction requires separate design and validation. Record actual
+  pose traces. Current analysis is unvalidated catalog pose/main-joint observations.
+  D-035's arbitrary-view assessment still requires design and validation. Record actual
   phone responsiveness/timings separately from build and simulator evidence.
 
 ## Environment and Git

@@ -3,8 +3,9 @@
 Inherit [root guidance](../AGENTS.md). Read the [product brief](../docs/PRODUCT_BRIEF.md)
 with the approved amendments in [decisions](../docs/DECISIONS.md).
 
-- The active milestone is one locally selected, standardized side-view barbell
-  bench-press video with synchronized pose landmarks and useful failure handling.
+- D-065 authorizes one locally selected video with the fixed 31-exercise catalog,
+  pose overlay and unvalidated main-joint 2D angles. The product is iOS/Android
+  only; browser/PC runs are developer checks. Preserve useful failure handling.
 - Keep React presentation in `components`, processing in `core`, session lifecycle
   in `store`, and shared data contracts in `types`.
 - Keep three concepts separate: observations are model outputs; measurements are
@@ -16,7 +17,7 @@ with the approved amendments in [decisions](../docs/DECISIONS.md).
   consult the mobile design/plan before native integration work.
 - D-030 authorizes Task 14's separate manual workout contracts, local IndexedDB
   repository/store and Home/log/history UI. Cloud/accounts and media persistence
-  remain deferred; keep workout entries separate from bench-analysis IDs/types.
+  remain deferred; keep workout entries separate from analysis IDs/types.
 - D-044 supersedes the account/sync deferral for Task25. `AccountRoot` selects
   guest or account-scoped manual libraries and resets session links on identity
   changes. Keep Supabase requests limited to validated manual records and bind
@@ -28,8 +29,8 @@ with the approved amendments in [decisions](../docs/DECISIONS.md).
   Keep exact name/unit groups and source-set identity with every record.
 - Keep uncertainty and missing observations visible through every layer. A
   rendered skeleton does not establish measurement accuracy or good lifting form.
-- The legacy multi-lift, multi-angle and score declarations were removed (D-028).
-  Do not reintroduce them without an accepted decision beyond the agreed milestone.
+- D-065 supersedes the bench-only boundary with the catalog and filming advice,
+  not validated multi-lift assessment. No scores, repetition or technique claims.
 - Put concise local `AGENTS.md` guidance in each new authored source directory.
   D-033 additionally permits a root-mounted manual active-workout rest timer,
   separate from saved records and analysis; use its bounded design/plan.

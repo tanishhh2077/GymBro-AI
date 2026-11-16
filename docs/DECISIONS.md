@@ -890,6 +890,34 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   real-data training, app integration or gate acceptance is authorized; G1–G8
   remain NOT RUN. The product ships as iOS/Android apps; this is developer tooling.
 
+### D-065 Multi-exercise observations and phone-only product
+
+- On 2026-11-16 the user replaced D-014's bench-only and D-061's six-exercise
+  direction with about 30 common exercises: the fixed 31-entry catalog in
+  `ml/gymbro_ml/exercises.py`. The product ships only as iOS and Android apps;
+  PC/browser runs are development checks, not product deliverables.
+- `feat/app-multi-exercise` mirrors the catalog in TypeScript. All entries stay
+  `unvalidated`. The session-only picker starts empty; recommended view and note
+  are filming advice, never automatic camera verification or accuracy evidence.
+- Five image-pixel interior angles (elbow, shoulder, hip, knee, ankle) follow
+  the existing elbow reason codes and Python joint triples. One body side uses
+  higher pooled median visibility over the clip's seven side landmarks; ties or
+  no evidence choose left. The chart/summary show the chosen exercise's main
+  joint, raw timestamps, unavailable observations, gaps and observed extrema.
+  Camera-dependent projected 2D angles are not anatomical range of motion.
+- Both runtimes check the shared synthetic catalog and body-angle goldens;
+  angle answers agree within 1e-9 degrees. Legacy elbow measurements/parity remain unchanged. This is an
+  unvalidated observation interface, not a feasibility gate pass or an ML model
+  integration. No rep detector, phases, scores, technique tips or judgments.
+- D-063 labeling stays in memory, hides model output until explicitly revealed,
+  retains marks when exercise changes, uses an exercise-neutral draft rubric
+  and adds the chosen id to CSV comments. JSON contracts are unchanged. Saving
+  still requires an explicit local download/share tap; nothing is uploaded.
+- D-039 links remain restricted to the existing bench-set names and three IDs,
+  with permanent detachment and no persistence. Linked clips fix the picker to
+  Bench press. A pending set never relabels an already open clip. Widening set
+  linking is a follow-up requiring its own bounded work.
+
 ## Specification-author defaults and later acceptance
 
 The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md](../spec.md) were specification-author proposals, accepted as initial configurable guardrails with D-013. They remain engineering choices, not performance measurements or validated confidence thresholds.

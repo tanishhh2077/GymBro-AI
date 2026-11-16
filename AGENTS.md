@@ -56,7 +56,7 @@ task. They must not interfere with one another:
 - [Engineering feasibility and risks](docs/engineering/FEASIBILITY_AND_RISKS.md) owns AI risk/gate checks. Read it before major analysis, model, data or inference work; unresolved Critical dependencies block dependent investment, not authorized experiments that resolve them.
 - [Workflow and reusable review prompts](docs/WORKFLOW.md) defines Elephant, Goldfish, and implementation review.
 - [Current milestone specification](spec.md) is a reviewable design, not permission to implement it.
-- [Implementation plan](docs/superpowers/plans/2026-11-02-video-landmarks.md) defines the approved execution boundaries and initial guardrails. [D-014](docs/DECISIONS.md#d-014-first-supported-exercise-is-bench-press) changes the initial exercise to bench press.
+- [Implementation plan](docs/superpowers/plans/2026-11-02-video-landmarks.md) defines the approved execution boundaries and initial guardrails. [D-065](docs/DECISIONS.md#d-065-multi-exercise-observations-and-phone-only-product) now authorizes the fixed 31-exercise observation catalog; D-014 is historical.
 
 ## Work with the user
 
@@ -90,13 +90,13 @@ task. They must not interfere with one another:
 ## Product boundaries
 
 - Product and brand: **GymBro AI**. Package: `gym-bro-ai`. Tagline: **Your second set of eyes.** The original brief retains its historical name; [D-010](docs/DECISIONS.md#d-010-current-product-identity) supersedes that identity.
-- Initial scope: one uploaded video of a lifter performing barbell bench press from a standardized side view. The original squat-first brief is superseded by D-014.
+- Current analysis scope (D-065): one locally selected video and the fixed 31-entry catalog mirrored from `ml/gymbro_ml/exercises.py`. Each exercise has unvalidated filming advice and a main projected 2D joint-angle chart; the picker starts without an exercise assumption. D-065 supersedes D-014 and D-061.
 - The first milestone is real video -> timestamped estimated landmarks -> synchronized playback/overlay, with bounded input handling, failures, and practical verification. It does not include repetition analysis or saved workouts.
 - Keep raw observations, derived measurements, and interpretations distinct. A finding must carry its supporting measurements, timestamps, uncertainty, and unavailable/abstention reason where applicable.
 - Do not invent analysis, benchmark results, form scores, or confidence. Model visibility is not a calibrated probability of biomechanical correctness. Inferred world coordinates are not measured ground-truth 3D biomechanics.
 - Avoid medical, injury-prevention, perfect-form, and unvalidated coach-grade claims. Do not use an LLM to invent movement findings.
-- Do not expand into other exercises, camera views, multi-camera fusion, or generic fitness features during the initial milestone.
-- Start with on-device processing. Mobile is the intended release direction; a Capacitor prototype is a candidate to test, not a verified deployment. No server video transfer, mobile scaffold, or database is approved by these documents alone.
+- Keep analysis within the fixed catalog and its recommended views. Camera advice is not automatic view verification. Other exercises, multi-camera fusion, rep detection, scores and technique findings require separate authorization.
+- Process video on-device. The product ships only as iOS and Android apps (D-065); PC/browser runs are developer checks only. Capacitor sync is packaging evidence, not native compilation, phone validation or a store release. New server video transfer and deployment require separate authorization.
 - D-021 authorizes Task 5's bounded follow-on measurement/timeline work despite
   unfinished Task 4 acceptance. Read its separate design/plan; do not treat it as
   a validated bench assessment or declare milestone one complete.

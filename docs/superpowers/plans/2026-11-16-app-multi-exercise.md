@@ -23,17 +23,18 @@ imports from Python or Python-generated runtime assets.
 - [x] Catalog/geometry: write TS and the two allowed Python parity tests, observe
   failures, add catalog plus shared synthetic fixtures and jointAngles.ts; verify
   legacy elbow parity and hand-derived 0/45/90/180 values within 1e-9 degrees.
-- [ ] UI/session: test empty/unknown selection, all groups, no pose, missing joints,
+- [x] UI/session: test empty/unknown selection, all groups, no pose, missing joints,
   chart switching with an open clip, label retention and CSV exercise comments.
   Implement session-only selection, picker/advice and generic chart/summary.
   Preserve model hiding and permanent link detachment; do not widen set eligibility.
-- [ ] Verify npm test/lint/build/browser/mobile:sync on Node 22.23.2 and both new
+- [x] Verify npm test/lint/build/browser/mobile:sync on Node 22.23.2 and both new
   Python files plus the full Python suite once. Browser uses only fixed synthetic
   no-person media and exclusive port 4179. Review independently read-only, fix
   supported findings separately, and recheck affected behavior.
-- [ ] Merge latest local master into this branch, update decision/root guidance/
-  handoff/status last, retain other work. Fast-forward clean master only after all
-  required checks pass. No push or branch deletion.
+- [x] Merge latest local master into this branch, update decision/root guidance/
+  handoff/status last and retain other work. After this final documentation
+  commit, integrate by fast-forward only if master is still clean/current.
+  No push or branch deletion.
 
 ## Review focus
 
@@ -46,3 +47,12 @@ Visibility choice is deterministic and describes visibility, never confidence.
 
 Setup: npm ci; Node 22.23.2; own Vite 4183 responds HTTP 200. Baseline focused
 Vitest: 43 passed. Python 3.12 venv with pinned pytest installed.
+
+Final evidence: all 140 unit files covered across full/affected runs (1993 pass,
+3 existing skips); 53 browser cases covered across runs. Initial full commands
+had timeouts/worker-start failures; STATUS records the exact reruns and limits.
+Python 57 focused/661 full pass, 11 optional/platform skips. Lint/build/native
+sync pass. Fresh read-only review: one low onboarding title finding fixed in
+9d532bc. A separate test-only commit makes labeling choose an exercise explicitly.
+No human footage or phone validation. No push. Shared docs updated after merging
+local master; integration remains conditional on clean/current master.

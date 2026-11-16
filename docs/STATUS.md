@@ -10,6 +10,64 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - App multi-exercise observations (D-065)
+
+Codex (GPT-6 family; exact runtime identifier not exposed) implemented
+`feat/app-multi-exercise` from local master. Changed `analysisExercises.ts`,
+`jointAngles.ts`, the analysis workspace/player and sibling `JointTimeline`,
+session selection, CSV comments, onboarding/Home/Help copy and their focused
+unit/component/browser tests. Updated the README and scoped guidance to match
+the new contract. Added only the four allowed `ml/fixtures/app/`
+and `ml/tests/` files; no existing ML file changed. No pipeline, workout schema,
+account, upload, runtime asset or dependency changes. The fixed 31-exercise
+catalog is all unvalidated; 2D angles depend on view and are not anatomical ROM.
+Labels/media survive exercise changes, and existing D-039 links stay bench-only.
+
+Verification used Node 22.23.2 (process-only) and Python 3.12. Final coverage:
+**1993 passing cases/3 existing skips across all 140 unit-test files**, and
+**all 53 browser cases passed across the full and affected/remaining runs**.
+The first full commands did not pass as single runs; details follow.
+
+- Setup: `npm ci --no-audit --no-fund`; own Vite 4183 returned HTTP 200 and was
+  stopped. Baseline focused tests: 43 passed. Shared catalog/angle/legacy parity:
+  66 passed; UI/session integration: 132 passed; pending-link regression: 2 passed.
+- `npm test` was stopped after observed timeouts in trainingDetail, RoutineEditor,
+  a11yLabels and workoutRepository. Completed `npm test -- --maxWorkers=2`:
+  1865 passed/7 failed/3 skipped, 123 passing/7 failing files, plus 10 worker-start
+  timeout errors (130 files executed of 140). Six failed cases timed out; the
+  other failure was a labeling fixture still assuming implicit bench selection.
+- Exact affected rerun: `npm test -- src/core/bodyLog.test.ts src/core/trainingDetail.test.ts src/core/workoutNotes.test.ts src/store/workoutRepository.test.ts src/App.training-detail.test.tsx --maxWorkers=1 --testTimeout=30000`: **130 passed/5 files**.
+- Exact worker/build-config rerun: `npm test -- scripts/build-config.test.mjs src/core/clipPolicy.test.ts src/core/workoutSummary.test.ts src/App.workout-flow.test.tsx src/components/WeeklyConsistency.test.tsx src/App.intro.test.tsx src/components/ElbowSummaryPanel.test.tsx src/core/workoutSync.test.ts src/core/bodyweightGoals.test.ts src/components/WorkoutEditor.test.tsx src/components/WorkoutProgress.ranges.test.tsx --pool=threads --maxWorkers=1 --testTimeout=30000`: **123 passed/11 files**, no runner errors. Threads avoid the failed fork-start path; assertions are unchanged.
+- `npm test -- src/components/VideoStage.labeling.test.tsx --maxWorkers=1 --testTimeout=30000`: **2 passed**, after selecting Back squat explicitly in the fixture; every overlay/chart/badge hiding assertion remains. `npm test -- src/App.intro.test.tsx --maxWorkers=1 --testTimeout=30000`: **6 passed** after the review fix.
+- `npm run lint` and `npm run build` passed. Affected onboarding and labeling
+  lint also passed. `npm run mobile:sync` passed again after the final production
+  copy change: build, both Capacitor copies, service-worker removal and native
+  verification (27 files/platform; local entrypoints, model and six runtime files).
+  A final `node node_modules/typescript/bin/tsc -b` passed after the test-only
+  fixture change. No native compilation or physical-device validation was performed.
+- `npm run test:browser`: 30 passed/3 failed/20 unrun at the 900-second suite
+  limit, with suite/teardown timeout errors. Accounts timed out on initial
+  navigation; Progress missed its region during the run; onboarding had been
+  collected before the heading fix and still expected the old title.
+  `npm run test:browser -- tests/browser/accounts.spec.ts tests/browser/integrated-workout-tools.spec.ts tests/browser/intro.spec.ts`: Progress/intro passed; accounts again exceeded 30-second navigation.
+- Final remaining browser command: `npm run test:browser -- --config=.codex-app-multi.playwright.config.ts tests/browser/accounts.spec.ts tests/browser/rep-labeling.spec.ts tests/browser/rest-adjustments.spec.ts tests/browser/routine-timer-upgrades.spec.ts tests/browser/routines.spec.ts tests/browser/schema6.spec.ts tests/browser/set-analysis.spec.ts tests/browser/summary-export.spec.ts tests/browser/training-detail.spec.ts tests/browser/workout-convenience.spec.ts tests/browser/workout-editing.spec.ts tests/browser/workout-flow.spec.ts tests/browser/workout-followups.spec.ts tests/browser/workout-import.spec.ts tests/browser/workouts.spec.ts`: **21 passed**. The temporary config inherited the committed config and changed only navigation timeout to 120000 ms; no assertion, fixture or app behavior changed. It was removed afterward. Port 4179 was checked free before each suite; no suites overlapped. Together the passing runs cover all 53 distinct cases, including keyboard picker access, exercise changes, model hiding, CSV metadata and the existing bench-set link. No-person runtime: Chromium 156.0.8078.4/GPU, synthetic patterns only.
+- Python from `ml/`: `.venv/Scripts/python -m pytest tests/test_app_exercise_catalog.py tests/features/test_app_body_angles.py -ra`: **57 passed**. Full `.venv/Scripts/python -m pytest -ra`: **661 passed/11 skipped** (optional PyTorch and extraction MediaPipe absent; symlink unavailable). The full Python suite ran once.
+- Documentation diff and local-link checks passed. Existing vendor source-map,
+  Browserslist and color-environment warnings remain; none blocked passing runs.
+
+Fresh independent review used a new read-only Codex session with no implementer
+conversation. Implementer/reviewer used the GPT-6 family; exact runtime model
+identifiers were not exposed. It inspected changed source, tests and TS/Python
+references; no runtime checks were independently rerun. One supported low finding, a remaining
+bench-only onboarding heading, was fixed separately with a failing-then-passing
+intro assertion and affected lint. The later labeling-fixture update changed tests
+only. No measurement or lifecycle code changed after review, and there were no
+material measurement/lifecycle findings.
+
+Limits: synthetic software evidence only; no human footage, phone behavior,
+accuracy, anatomical ROM, performance benchmark or gate acceptance. Next:
+physical-device/pilot work remains user-owned; widen D-039 set linking as a separate task. No push, signing, spending, media upload or release.
+
 ### 2026-11-16 — Offline PC video pose extraction (D-064)
 
 Codex (GPT-6 family; exact runtime model identifier not exposed) implemented

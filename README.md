@@ -9,8 +9,10 @@ weight and plate-pair counts. Calculator inputs stay in the current screen.
 
 GymBro AI combines workout tracking with on-device pose visualization while
 evidence-backed movement analysis is developed.
-The Home screen gives equal entry to a manual workout log and **one uploaded
-side-view barbell bench-press video** for analysis.
+The Home screen gives equal entry to a manual workout log and one locally
+selected exercise video. Analysis offers the fixed 31-exercise catalog, with all
+observations unvalidated. The product ships only as iOS and Android apps;
+PC/browser runs are development checks ([D-065](docs/DECISIONS.md#d-065-multi-exercise-observations-and-phone-only-product)).
 
 The workout log supports per-workout lb/kg, manual exercises/sets/reps/weights,
 editing, reload/resume, finished history and explicit deletion. Sets have
@@ -43,51 +45,44 @@ requests a download. Installed-app export opens the native share sheet and keeps
 an OS-managed cache copy available to receiving apps. Physical-phone file flows
 still need testing.
 
-The existing browser prototype contains local video selection, MediaPipe pose
-estimation, and a skeleton overlay with playback controls. Repetition detection,
-depth/tempo findings, persisted AI sessions, and comparisons are not yet
-implemented. Real-video acceptance and mobile performance remain to be verified.
-The player now includes estimated left/right 2D elbow-angle traces, explicit
-unavailable reasons, observation timestamps, and sample navigation. A clip summary
-adds per-elbow measurable-sample counts and jumps to lowest/highest observed
-angles. Counts describe available samples; extrema can include tracking errors.
-These are
-image-space measurements, not validated bench biomechanics or technique findings.
-The analysis view offers only one side-view bench-press MP4, with recording
-guidance and no analysis exercise or camera-angle choices. Manual logging names
-do not imply AI support for those lifts. Unused legacy
-multi-lift code and score-bearing report types were removed in Task 12.
+The shared app contains local video selection, MediaPipe pose estimation and a
+skeleton overlay with playback controls. Choose an exercise for its recommended
+camera view, filming note and main joint angle. The picker starts empty. The
+player shows one body side's projected 2D angle, raw timestamps, explicit
+unavailable reasons, gaps and sample navigation. Its summary reports measurable
+samples and lowest/highest observations, which may include tracking errors.
+Angles depend on camera position and are not anatomical range of motion or
+validated technique findings. Repetition detection, scores, depth/tempo findings
+and saved AI sessions are not implemented. Logging an exercise name does not
+establish analysis support or accuracy for it.
 
 Processing currently happens on-device using WebAssembly/WebGL. Choosing a local
-video does not upload it to a server. An installed mobile app is the intended
-release direction. Task 6 now adds Capacitor iOS/Android project sources and
+video does not upload it to a server. The release targets are iOS and Android apps only. Task 6 now adds Capacitor iOS/Android project sources and
 branding, with iPhone first. Android and iOS simulator compilation pass in cloud
 CI; [run 5](https://github.com/tanishhh2077/GymBro-AI/actions/runs/41901984826)
 also verifies the visible iPhone-simulator interface. Physical-device video
 handling is unverified. Optional account services need the setup above. See [iOS](ios/README.md),
 [Android](android/README.md) and the [mobile plan](docs/superpowers/plans/2026-11-03-mobile-prototype.md).
 
-## Install as an app
+## Native app packaging
 
-Open the deployed HTTPS site in Safari (iPhone) or Chrome (Android and desktop). On
-iPhone, **export a backup first** (Backup and restore), because an installed home
-screen app may keep its workouts separate from Safari; then Share, "Add to Home
-Screen", open it once online, and run one video analysis online so the pose model is
-saved for offline use. Updates arrive on the next online launch of the app. To
-remove it, back up, delete the icon, then clear the site's data in the browser
-settings. The native Capacitor apps do not use the service worker.
+The Capacitor iOS/Android sources embed the shared app. See the [iOS guide](ios/README.md)
+and [Android guide](android/README.md). `npm run mobile:sync` builds and verifies
+local native asset copies; it does not compile, sign or validate a physical app.
+The existing browser/installable prototype is development infrastructure, not a
+product distribution target. Native copies do not use the service worker.
 
 ## AI engineering direction
 
-Implemented analysis is local pose extraction, projected 2D elbow measurements
+Implemented analysis is local pose extraction, projected 2D main-joint measurements
 and synchronized playback. There is no trained temporal model, rep/phase detector,
 calibrated technique assessment, ONNX runtime or analysis server today.
 
 The proposed ML path is independently annotated bench footage, reproducible
 deterministic/small learned baselines, then a compact temporal convolutional network
 (TCN) for phases/events. A TCN learns patterns over time; it must show useful gains
-on unseen participants. Six-exercise coverage is a planning goal, not current AI
-support. GPU serving, pose uploads and saved AI results remain separate decisions.
+on unseen participants. D-065 adds unvalidated observations for the fixed
+31-exercise catalog; learned rep/phase analysis remains separate future work. GPU serving, pose uploads and saved AI results remain separate decisions.
 Start with the [feasibility gates, stop conditions and experiments](docs/engineering/FEASIBILITY_AND_RISKS.md).
 Data/label/visibility checks and early phone feasibility precede expansion; prior
 chat targets are not validated standards or approved release thresholds.
@@ -340,7 +335,8 @@ The next proposed analysis work follows the [feasibility reference](docs/enginee
 4. Validate feedback and expand one exercise at a time. Revisit storage or remote
    processing only through separate decisions.
 
-D-061 selects six exercises for planning; D-035's broader views remain a future
-direction. The existing multi-exercise draft needs revision before approval.
+D-065 supersedes D-014/D-061 with the fixed 31-exercise observation catalog.
+D-035's arbitrary-view assessment and the old learned-analysis draft still need
+separate design and validation.
 This roadmap is not implementation, collection, spending or deployment permission.
 No generalized accuracy or physical-phone performance claim is established.
