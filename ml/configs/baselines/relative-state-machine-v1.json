@@ -1,0 +1,19 @@
+{
+  "method": "relative-state-machine",
+  "methodVersion": "1",
+  "status": "unvalidated-defaults",
+  "note": "Exercise-agnostic baseline. Thresholds are fractions of each recording's own range of its main joint angle (1 = start position, 0 = turnaround), between the low and high percentiles. They are engineering placeholders, not validated criteria. A recording whose range is below min_range (in the channel's units) is reported unavailable. Any masked sample or gap longer than max_gap_s aborts the cycle in progress.",
+  "params": {
+    "low_percentile": 5,
+    "high_percentile": 95,
+    "min_range": 25.0,
+    "min_observed_samples": 8,
+    "top_threshold": 0.75,
+    "descend_threshold": 0.65,
+    "bottom_threshold": 0.3,
+    "ascend_threshold": 0.4,
+    "max_gap_s": 0.25,
+    "min_rep_duration_s": 0.4,
+    "max_rep_duration_s": 15.0
+  }
+}
