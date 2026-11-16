@@ -55,8 +55,32 @@ BENCH_SIDE_2D_V1 = FeatureSetSpec(
     ),
 )
 
+# Angle name -> the three landmark names it is measured from (at the middle one).
+BODY_ANGLE_TRIPLES: tuple[tuple[str, tuple[str, str, str]], ...] = (
+    ("elbow", ("shoulder", "elbow", "wrist")),
+    ("shoulder", ("elbow", "shoulder", "hip")),
+    ("hip", ("shoulder", "hip", "knee")),
+    ("knee", ("hip", "knee", "ankle")),
+    ("ankle", ("knee", "ankle", "foot")),
+)
+
+# Exercise-agnostic: the exercise catalog names which angle is an exercise's main one.
+BODY_ANGLES_2D_V1 = FeatureSetSpec(
+    name="body-angles-2d",
+    version=1,
+    channels=tuple(
+        ChannelSpec(
+            f"{name}_angle_deg", "degrees",
+            f"Interior {a}-{b}-{c} angle of one body side in image pixels. A projected 2D "
+            "angle that depends on camera position, not anatomical range of motion.",
+        )
+        for name, (a, b, c) in BODY_ANGLE_TRIPLES
+    ),
+)
+
 FEATURE_SETS: dict[tuple[str, int], FeatureSetSpec] = {
     (BENCH_SIDE_2D_V1.name, BENCH_SIDE_2D_V1.version): BENCH_SIDE_2D_V1,
+    (BODY_ANGLES_2D_V1.name, BODY_ANGLES_2D_V1.version): BODY_ANGLES_2D_V1,
 }
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import FEATURES_FORMAT, ContractError, FeatureSequence, check_header, check_keys, finite, load_json
-from .feature_sets import feature_set_spec
+from .feature_sets import FEATURE_SETS, feature_set_spec
 
 # dt is stored rounded the same way it was computed, so only representation
 # noise from another writer needs tolerating.
@@ -53,7 +53,7 @@ def parse_features(obj: Any, where: str) -> FeatureSequence:
     name, version = obj.get("featureSet"), obj.get("featureVersion")
     spec = feature_set_spec(name, version) if isinstance(name, str) and isinstance(version, int) and not isinstance(version, bool) else None
     if spec is None:
-        raise ContractError(where, f"unknown feature set {name!r} version {version!r}; this tool reads {'bench-side-2d'!r} version 1")
+        raise ContractError(where, f"unknown feature set {name!r} version {version!r}; this tool reads {sorted(FEATURE_SETS)}")
     if obj.get("channels") != list(spec.channel_names):
         raise ContractError(where, f"channels must be {list(spec.channel_names)} for {name} v{version}, got {obj.get('channels')!r}")
     if obj.get("units") != list(spec.channel_units):
