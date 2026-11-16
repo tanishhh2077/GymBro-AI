@@ -42,3 +42,11 @@ def test_rerun_keeps_existing_traces(tmp_path):
     before = target.stat().st_mtime_ns
     run(videos, tmp_path / "out", "synthetic", "fixture", None, workers=1, target_fps=10)
     assert target.stat().st_mtime_ns == before
+
+
+def test_leaves_no_partial_files_behind(tmp_path):
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    shutil.copy(FIXTURE, videos / "clip-a.mp4")
+    run(videos, tmp_path / "out", "synthetic", "fixture", None, workers=1, target_fps=10)
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["clip-a.json", "index.json"]

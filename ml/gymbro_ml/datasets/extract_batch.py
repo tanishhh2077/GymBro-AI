@@ -37,8 +37,12 @@ def _one(args: tuple[str, str, str, str, str | None, float]) -> dict:
         if not target.exists():
             trace = extract_pose_trace(path, recording_id=path.stem,
                                        provenance=Provenance(kind, source, consent), target_fps=target_fps)  # type: ignore[arg-type]
-            target.write_text(json.dumps(pose_trace_to_json(trace), separators=(",", ":"), allow_nan=False) + "\n",
-                              encoding="utf-8", newline="\n")
+            # Write beside the target, then rename: an interrupted batch must never
+            # leave a half-written trace that a rerun would skip as finished.
+            partial = target.with_name(target.name + ".part")
+            partial.write_text(json.dumps(pose_trace_to_json(trace), separators=(",", ":"), allow_nan=False) + "\n",
+                               encoding="utf-8", newline="\n")
+            partial.replace(target)
         entry["status"] = "ok"
     except ContractError as exc:
         entry.update(status="skipped", reason=str(exc))
