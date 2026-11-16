@@ -7,6 +7,10 @@ This folder is offline experiment tooling; the app never imports it.
   meaning only with a new format version, and reject unknown versions.
 - Commit synthetic data only, labeled `provenance.kind: "synthetic"`. Real
   traces, manifests and annotations go in ignored `private/`; outputs in `runs/`.
+  Exception: `fixtures/app/` holds synthetic goldens written by the app's
+  exporters, which always label output `consented-private` (real exports are
+  human data). Their IDs and `consentRef` say synthetic; never put them in a
+  manifest inside the repository.
 - Never zero-fill, interpolate or invent missing observations, participant IDs
   or labels. Keep unknown and unavailable states explicit to the report.
 - Synthetic results check mechanics only. Never report them as accuracy, a gate

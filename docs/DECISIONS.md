@@ -851,6 +851,26 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   pose traces, real-data training, accepting agreement/improvement criteria,
   adding the model to the app, GPU/remote inference or spending.
 
+### D-063 In-app rep labeling and local study-file export
+
+- On 2026-11-09 the user authorized a "Label reps" panel in the video player
+  for the accuracy study (E1/E2): marks for rep start, bottom, bottom not
+  visible, rep end and stretches that cannot be labeled, placed at the video's
+  own clock by buttons or S/B/N/E/H keys and checked live by the same rules as
+  the offline CSV reader.
+- Blind labeling: the panel hides the pose overlay, coverage badges and elbow
+  chart. Showing them, or closing the panel, saves labels as model-assisted;
+  the annotator also states whether they saw the overlay before and whether
+  they saw anyone else's labels. The app cannot verify those statements.
+- Saving happens only on an explicit tap through the existing local
+  download/share path: `gymbro.annotation` JSON, a marks CSV whose comment
+  lines repeat the annotator's answers, and a `gymbro.pose-trace` JSON without
+  world landmarks. A consent reference is required. Nothing is uploaded or
+  persisted; unsaved marks use the app's leave guard and end with the clip.
+- Not approved: showing rep counts or scores, persisting labels or pose data,
+  uploading them, or using them for training. Known limit: a native share
+  leaves its cache copy until the OS clears it, as for backups.
+
 ## Specification-author defaults and later acceptance
 
 The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md](../spec.md) were specification-author proposals, accepted as initial configurable guardrails with D-013. They remain engineering choices, not performance measurements or validated confidence thresholds.

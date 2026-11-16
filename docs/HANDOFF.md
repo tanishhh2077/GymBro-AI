@@ -1,9 +1,20 @@
 # GymBro AI current handoff
 
-Updated 2026-11-09, America/Chicago. Read root/scoped AGENTS.md first.
+Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
 ## Completed current work
+
+In-app rep labeling (D-063) is integrated. On Analysis, a processed video has
+**Label reps**: it hides the pose overlay, coverage badges and elbow chart,
+takes marks at the video's own clock (buttons or S/B/N/E/H), checks them live,
+and saves labels (JSON/CSV) and the pose trace only on a tap through the local
+download/share path. Reveals and the annotator's own answers set
+`modelAssisted`/`blind`; unsaved marks use the leave guard. The files load
+unchanged in `ml/` (shared goldens in `ml/fixtures/app/`). Nothing is uploaded,
+persisted or scored. Fresh review findings (lost marks on leaving, lagging mark
+time, end-of-clip rounding, CSV missing the answers) were fixed and verified.
+Real footage and phones remain untested.
 
 ML foundation (D-062) is integrated as offline tooling in [`ml/`](../ml/README.md);
 the app never imports it. One command, `python -m gymbro_ml pipeline --synthetic
@@ -65,9 +76,10 @@ The [engineering safeguard](engineering/FEASIBILITY_AND_RISKS.md) records 19 ope
 risks, eight unresolved gates and ten proposed feasibility experiments. Read it
 before major AI work. Next: the user decides the E1/E2 pilot (who records,
 consent wording, two blind annotators, a matching tolerance and agreement
-criterion). The tooling is ready for it: annotators export `time_s,event,note`
-CSV marks, private data lives in ignored `ml/private/`, and `agreement` reports
-timing differences. Run E4 phone timing in parallel when the user is present.
+criterion). The app and tooling are ready for it: annotators label in the app
+(D-063) and save labels plus the pose trace, private data lives in ignored
+`ml/private/`, and `agreement` reports timing differences; steps are in
+`ml/README.md`. Run E4 phone timing in parallel when the user is present.
 Real-data training, criteria acceptance, app integration, media transmission,
 spending and deployment are not approved. Teaching: explain and proceed under
 D-024 within the separately approved step.

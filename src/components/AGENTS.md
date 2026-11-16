@@ -33,3 +33,7 @@ Inherit [source guidance](../AGENTS.md). Follow the
 - D-037 adds Progress through Home. Keep exact exercise names and units separate,
   source-link every record, explain finish-order chart spacing and expose exact
   values in tables. Reset paging after a group or library revision changes.
+- D-063 adds the rep-labeling panel inside the video player. While it is open,
+  hide every piece of model output unless the annotator asks for it, and treat
+  any reveal as model-assisted. Read mark times from the video element, keep
+  marks when the panel closes, and register unsaved marks with the leave guard.

@@ -116,6 +116,11 @@ task. They must not interfere with one another:
 
 ## Independent judgment
 
+- D-063 adds in-app rep labeling and local export of labels and pose traces
+  for the accuracy study. Keep model output hidden while labeling, record
+  model-assisted and blind answers honestly, save only on explicit taps through
+  the local export path, and never persist, upload or score these files.
+
 - D-062 adds offline ML tooling in `ml/` (read `ml/AGENTS.md`). It is
   synthetic-tested only, never imported by the app, and passes no feasibility
   gate. Keep human data and its outputs out of every checkout except ignored

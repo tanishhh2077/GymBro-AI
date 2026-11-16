@@ -258,6 +258,24 @@ Experiment reports use `gymbro.sampling-sensitivity`,
 `gymbro.baseline-tuning`. Golden files under `fixtures/golden/` use
 test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
 
+## Running the labeling pilot with the app (D-063)
+
+1. On the app's Analysis screen, process a side-view bench video, choose
+   **Label reps**, and mark each rep with the buttons or S/B/N/E/H keys. The
+   pose overlay and elbow chart stay hidden while labeling; showing them saves
+   the labels as model-assisted.
+2. Enter a recording ID, an annotator nickname (no real names), the rubric
+   version and the consent reference, then save the labels (JSON or CSV) and,
+   once per recording, the pose data. Files download or go to the share sheet;
+   nothing is uploaded.
+3. Move the files into `ml/private/<dataset>/` (`traces/<id>.json`,
+   `annotations/<annotator>/<id>.json`), write a manifest there, and run
+   `validate` and `agreement` (or `pipeline --manifest`). Two annotators label
+   the same recordings independently before comparing.
+
+`fixtures/app/` holds byte-for-byte goldens of both app exporters; tests in
+TypeScript and Python read the same files, so the formats cannot drift apart.
+
 ## Privacy
 
 Real recordings, pose traces, manifests and annotations stay outside Git under

@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-09 (America/Chicago).
+Updated: 2026-11-16 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,40 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-16 — In-app rep labeling and local study export (D-063)
+
+Claude Code coordinated two Claude subagents (mark rules; pose-trace export) in
+separate worktrees, built the panel and integration on `feat/in-app-annotation`,
+and obtained a fresh read-only Claude review plus one verification of the
+fixes. Work ran 2026-11-09 17:47-18:08 and 2026-11-16 from 01:43 after a
+usage-limit pause; the coordinator model changed from Opus 5.5 to Fable 5.2 at
+the resume.
+
+Delivered: `src/core/annotationMarks.ts` (TypeScript port of the offline CSV
+mark rules, plain-language issues, annotation JSON and CSV with comment lines
+for annotator, rubric, blind and model-assisted); `src/core/poseTraceExport.ts`
+(`PoseResult` to `gymbro.pose-trace` v1, no world landmarks, refuses anything
+the Python reader rejects); `AnnotationPanel` in the video player; `saveStudyFile`
+on the existing download/share path; byte-for-byte goldens in `ml/fixtures/app/`
+read by both runtimes; a browser case on the real model.
+
+Checks at 5c7deb9 under Node 22.23.2: npm test 1923 passed/3 skipped/136 files,
+lint and build pass, browser labeling case passes. Full browser suite 52 passed
+at c6920d7 (the later commit changed only label edge cases and was covered by
+the labeling case). Python 656 passed, 1 skipped (symbolic-link test) with the
+new golden tests. The browser fixture has no person, so the real-model run
+covers labels and CSV but not a non-empty pose trace; that path is covered by
+unit and golden tests only.
+
+Review: three confirmed findings fixed (marks lost on leaving or removing the
+clip; mark time lagging playback by up to about 0.25 s; end-of-clip rounding),
+plus CSV evidence of the annotator's answers and labels using the pose
+duration. Verification found three Low items, all fixed. Limits and backlog:
+the app cannot verify the annotator's blind or saw-overlay answers; a native
+share leaves its cache copy until the OS clears it; exports always say
+`consented-private`; no phone or real-footage check. Next: user-owned E1/E2
+pilot decisions (see HANDOFF).
 
 ### 2026-11-09 — Offline ML foundation tooling (D-062)
 
