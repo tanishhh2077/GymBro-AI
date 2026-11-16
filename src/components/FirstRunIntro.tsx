@@ -17,7 +17,7 @@ const STEPS = [
     ],
   },
   {
-    title: 'Bench video analysis on this device',
+    title: 'Exercise video observations on this device',
     body: [
       'Choose one exercise from the 31-entry catalog for filming advice and its main joint angle. Every exercise is unvalidated.',
       'The video is processed on this device and is never uploaded. You see estimates of body positions and projected 2D joint angles, not a verdict on your form.',

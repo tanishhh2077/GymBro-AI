@@ -68,9 +68,10 @@ it('shows a labelled three-step intro on first run and remembers Get started', a
   await click(button('Next', dialog()!));
   await click(button('Next', dialog()!));
   expect(dialog()!.textContent).toContain('Step 3 of 3');
-  expect(heading().textContent).toBe('Bench video analysis on this device');
+  expect(heading().textContent).toBe('Exercise video observations on this device');
   const text = dialog()!.textContent!;
-  expect(text).toContain('side view');
+  expect(text).toContain('31-entry catalog');
+  expect(text).toContain('unvalidated');
   expect(text).toContain('never uploaded');
   expect(text).toContain('estimates');
   expect(buttonNames()).toEqual(['Skip intro', 'Back', 'Get started']);

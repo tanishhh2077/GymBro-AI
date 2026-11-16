@@ -16,7 +16,7 @@ test('first run shows a skippable three-step intro once, and Home can reopen it'
   await expect(intro).toContainText('Step 1 of 3');
   await intro.getByRole('button', { name: 'Next', exact: true }).click();
   await intro.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(intro.getByRole('heading', { name: 'Bench video analysis on this device' })).toBeVisible();
+  await expect(intro.getByRole('heading', { name: 'Exercise video observations on this device' })).toBeVisible();
   await expect(intro).toContainText('never uploaded');
 
   await intro.getByRole('button', { name: 'Get started', exact: true }).click();
