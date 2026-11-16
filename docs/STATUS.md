@@ -10,6 +10,48 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Catalog set linking (D-066)
+
+Codex (GPT-6 family; exact runtime identifier not exposed) implemented
+`feat/multi-exercise-set-links` in its own sibling worktree from local master.
+Changed set-link resolution/types, session admission/detachment, App/workspace,
+set buttons/history and their focused unit/browser tests. Every actual logged
+set can request analysis. Exact catalog names/ids and explicit bench aliases
+preselect; custom names require an explicit matching catalog choice or unlinked
+analysis. Three IDs and an exact logged-name snapshot reject stale requests and
+permanently detach confirmed deletion/rename without losing media. Unavailable
+data does not detach; live values and history navigation are retained. No workout
+schema, account, backup/sync, dependency, model, algorithm or ML changes.
+
+Verification on per-process Node 22.23.2:
+
+- Reproducible setup: `npm ci --no-audit --no-fund`; own dev server on checked-free
+  port 4183 returned HTTP 200 and was stopped. Baseline 63 focused cases passed.
+- Tests were added first and failed for missing behavior. Final focused command:
+  `npm test -- src/core/setLinks.test.ts src/App.analysis-link.test.tsx src/components/AnalysisWorkspace.test.tsx src/store/useSessionStore.test.ts --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **102 passed/4 files**. Readonly fixtures and fake-clock test placement were
+  corrected during implementation; no unresolved failure remains.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2032 passed/3 existing skips, 140 files passed**, one complete run.
+- `npm run lint`, `node node_modules/typescript/bin/tsc -b`, build and
+  `npm run mobile:sync` passed. Sync verified 27 files each for iOS/Android,
+  including local model/runtime assets; no tracked native files changed.
+- `npm run test:browser -- tests/browser/set-analysis.spec.ts`: **3 passed** on
+  checked-free port 4179: active bench, saved Back squat, custom-name explicit
+  choice. Real decoder rejection uses synthetic invalid bytes; no human video
+  or pose inference. File-scoped navigation timeout is 120 seconds for cold
+  transforms; assertion waits are unchanged. Full browser suite not rerun.
+- Documentation diff/local links checked. No Python/ML tools or tests run and no
+  `ml/` files or Claude processes touched. Existing mixed encoding in App.tsx
+  was preserved. No native compilation, physical phones, human accuracy or
+  feasibility-gate acceptance is claimed.
+
+Fresh independent read-only review (reviewer reports Codex GPT-6.1) inspected
+all changed app/test paths and surrounding contracts without the implementer's
+conversation. No significant findings; no review fixes required. Shared docs
+updated only after merging current local master. Next is the user-owned
+human/phone pilot; this task authorizes no additional feature or ML work.
+
 ### 2026-11-16 - App multi-exercise observations (D-065)
 
 Codex (GPT-6 family; exact runtime identifier not exposed) implemented

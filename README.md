@@ -30,9 +30,11 @@ fresh workout with no completed sets; editing a routine keeps existing workouts
 unchanged. Routines use the same local library, including safe reads of earlier
 workout records. Home's View progress opens exercise/unit-specific personal records,
 heaviest-load charts and source-linked workout tables. Records use completed
-actual sets and update after deletion. A logged bench-press set can open video
-analysis and return to that set; the link lasts for the session only and is never
-saved. Live analysis remains future work. Accepted Q&A selects
+actual sets and update after deletion. Any actual logged set can open video
+analysis and return to that set. Exact catalog names preselect the exercise;
+custom names require an explicit matching catalog choice. Links stay in the
+session only, and confirmed deletion or exercise rename permanently detaches them.
+Live analysis remains future work. Accepted Q&A selects
 guest access with optional workout-record sync only, excluding videos. Each
 account has a separate local library, with explicit guest-copy and conflict
 choices. Cloud configuration and real email/device checks are pending. See

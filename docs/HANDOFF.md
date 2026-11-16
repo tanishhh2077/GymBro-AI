@@ -3,7 +3,26 @@
 Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
-## Current app work: multi-exercise observations (D-065)
+## Current app work: catalog set linking (D-066)
+
+Any actual logged set in active workouts/history can open analysis. Exact catalog
+names/ids and existing bench aliases preselect the exercise; custom names require
+an explicit matching catalog choice or Analyze without linking. Three IDs plus
+an exact logged-name snapshot bind the clip. Confirmed deletion/rename permanently
+detaches it, even after restoration; unconfirmed data does not. Choice stays fixed
+while linked, values stay live, and an open clip survives pending requests.
+Nothing is persisted or uploaded; workout schemas and analysis are unchanged.
+
+Codex implemented this isolated app branch. Fresh read-only Codex review found
+no significant issues. Checks: 102 focused tests; full 2032 passed/3 existing
+skips across 140 files; lint/type checks/build; native sync (27 files/platform);
+three focused synthetic browser flows (bench, saved Back squat, custom name).
+The full browser suite was not rerun. No ML file, Python tool/test or Claude
+process was touched. Native compilation, phones and human accuracy remain
+unverified. Next: the user-owned human/phone pilot; no further feature authorized.
+Teaching: user authorized implementation; explain-and-proceed under D-024.
+
+## Previous app work: multi-exercise observations (D-065)
 
 The user authorized the fixed 31-exercise catalog and an iOS/Android-only product
 on 2026-11-16, superseding D-014/D-061. Analysis now starts with an empty grouped
@@ -11,8 +30,7 @@ picker, shows unvalidated filming advice, and charts the chosen exercise's main
 2D joint angle on one visibility-selected body side. Missing data remains
 unavailable; no reps, phases, scores or technique judgments were added. The pose
 pipeline and legacy elbow parity remain unchanged. D-063 labels survive exercise
-changes; CSV comments include the current exercise id. D-039 links stay bench-only
-and fix the picker while linked. Widening linking remains a follow-up.
+changes; CSV comments include the current exercise id. D-066 now extends D-039 links to catalog exercises as described above.
 
 Codex implemented this branch; a fresh read-only Codex reviewer found one low
 onboarding-heading omission, fixed in its own commit. No material algorithm or

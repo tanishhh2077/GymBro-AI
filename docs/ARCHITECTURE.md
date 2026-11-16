@@ -72,10 +72,14 @@ or canceling the independent job; native app-background cancellation remains.
 No video, object URL, frame, landmark or form finding enters the workout database.
 Units are fixed per workout. History retains those units. The local tracking
 features include saved routines, a session-only rest timer and derived workout
-progress/records. Task 19 (D-039) links an analysis to a logged bench-press set for
-the session only: `src/core/setLinks.ts` resolves a link of workout, exercise and
-set IDs, the session store fixes it on the clip at admission, and App detaches it
-when the set disappears. Live analysis remains future work.
+progress/records. D-039/D-066 link analysis to any actual logged set for
+the session only. `src/core/setLinks.ts` resolves workout, exercise and set IDs
+plus an exact logged-name snapshot. Exact catalog names/ids and existing bench
+aliases preselect the exercise; custom names require an explicit matching choice.
+Admission rechecks the request and fixes the choice on the clip. Confirmed
+deletion or rename permanently detaches it; unavailable data does not. Values
+and set position stay live. Workout/backup/sync schemas are unchanged.
+Live analysis remains future work.
 
 Current data flow:
 
@@ -196,7 +200,7 @@ per-side unavailability do not certify a target person or anatomical accuracy.
 
 ## Session ownership
 
-- `startClip(file, link?)` returns a `SelectionIssue` immediately or `null`; an admitted clip keeps a copy of the optional set link, which `detachLink(id)` can only remove (setting `linkRemoved`). It rejects with `busy` while a clip is loaded (in any status) or while `processingState` is not `idle`, then applies `validateSelection` before creating any URL, video, or engine. To choose another clip, the user removes the current one first.
+- `startClip(file, request?)` accepts an optional `LinkedAnalysisRequest` containing `link`, `exerciseName` and `analysisExerciseId`. It returns a `SelectionIssue` immediately or `null`. It rejects busy sessions and invalid files before acquiring resources, validates the catalog ID/name/three IDs, and copies the request into the clip while fixing its catalog choice. `detachLink(id)` removes both the link and name snapshot and sets `linkRemoved`; it preserves the video. To choose another clip, remove the current one first.
 - Each admitted clip gets a fresh `PoseEngine`, `AbortController`, and job object; the job object is the ownership token. Every progress, result, error, and `engineDelegate` update checks that its job still owns the session, so late callbacks from a removed job change nothing.
 - Outcomes: `ready` (at least one sampled frame had a pose), `no-pose` (completed, no pose detected; `pose` is kept, `error` is empty), or `error` with `errorKind` from the engine's failure kind.
 - Removing a clip (or `reset()`) removes it from the store at once, clears `engineDelegate`, and aborts its job. `processingState` stays `cancelling`, blocking admission, until the job has settled (engine closed, hidden video detached) and every lease on the URL is released; then the URL is revoked exactly once.

@@ -918,6 +918,25 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   Bench press. A pending set never relabels an already open clip. Widening set
   linking is a follow-up requiring its own bounded work.
 
+### D-066 Session-only links for catalog exercises
+
+- On 2026-11-16 the user authorized widening set linking while keeping Claude's
+  ML work isolated. This supersedes only D-039/D-065's bench-only link boundary;
+  the fixed 31-entry catalog and all unvalidated observation limits remain.
+- Any actual set in active workouts or history can request analysis. Exact
+  normalized catalog display names/ids and existing bench aliases preselect the
+  exercise. Never guess from search keywords. A custom name requires an explicit
+  matching catalog choice before admission, or Analyze without linking.
+- A request carries workout/exercise/set IDs and an exact logged-name snapshot.
+  Recheck available, confirmed workout data at admission. Copy those values and
+  the chosen catalog ID into session state; fix the choice while linked. A pending
+  request never changes an already open clip's exercise or link.
+- Confirmed deletion or exercise rename permanently detaches the clip. Restoring
+  the record/name never reconnects it; unavailable/unconfirmed data never detaches
+  it. Set values and position remain live, including saved-history navigation.
+- No workout/backup/sync schema, persistence, media upload, model, dependency,
+  analysis algorithm or ML-tooling changes are authorized by this extension.
+
 ## Specification-author defaults and later acceptance
 
 The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md](../spec.md) were specification-author proposals, accepted as initial configurable guardrails with D-013. They remain engineering choices, not performance measurements or validated confidence thresholds.

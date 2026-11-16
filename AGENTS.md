@@ -137,8 +137,11 @@ task. They must not interfere with one another:
   `localStorage`, separate from workout records and backups. Follow the live
   system setting in System mode and report session-only fallback on storage errors.
 
-- D-039 links a video analysis to a logged bench-press set for the session only.
-  Follow Task19's three-ID link, permanent detach and no-persistence rules.
+- D-039/D-066 link a video analysis to any actual logged set for the session only.
+  Match exact catalog names/ids or existing bench aliases; custom names require
+  an explicit matching catalog choice. Preserve the three-ID identity, exact
+  logged-name snapshot, fixed choice, permanent detach after confirmed deletion
+  or rename, and no-persistence rules.
 
 - D-038 authorizes manual JSON backup/restore of validated workout records and
   routines. Follow Task18's additive/conflict rules, revision-bound previews,
