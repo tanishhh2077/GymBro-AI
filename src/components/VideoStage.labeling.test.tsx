@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clip } from "@/types";
+import { analysisExercise } from "@/core/analysisExercises";
 import { VideoStage } from "./VideoStage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,7 +28,7 @@ const button = (name: string) => {
 };
 const modelShown = () => ({
   overlay: !!q("canvas"),
-  chart: !!q('section[aria-label="Estimated 2D elbow angles"]'),
+  chart: !!q('section[aria-label="Estimated 2D knee angles"]'),
   badges: !!q('[aria-label="Pose coverage summary"]'),
 });
 const click = (b: HTMLElement) => act(() => { b.click(); });
@@ -39,7 +40,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  act(() => root.render(<VideoStage clip={clip()} retainMedia={() => () => {}} />));
+  act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={() => () => {}} />));
 });
 afterEach(() => {
   act(() => root.unmount());
