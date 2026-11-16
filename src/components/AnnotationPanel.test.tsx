@@ -223,3 +223,93 @@ it('keeps marks across exercise changes and saves the chosen id in CSV comments'
   expect(save.mock.calls[0][0]).toContain('# exerciseId=calf-raise');
   expect(input('Rubric version').value).toBe('draft-exercise-reps-0');
 });
+
+const editButton = (event: string) => {
+  const found = container.querySelector<HTMLButtonElement>(`button[aria-label^="Edit ${event} at"]`);
+  expect(found, `Edit action for ${event}`).not.toBeNull();
+  return found!;
+};
+
+it("edits the same mark and exports its corrected time in JSON and CSV", async () => {
+  markOneRep(); fillDetails();
+  await click(editButton("Bottom"));
+  expect(input("Mark time (seconds)").value).toBe("1.5");
+  type("Mark time (seconds)", "1.65");
+  await click(button("Save time"));
+  expect(marks()).toHaveLength(3);
+  await click(button("Save labels"));
+  expect(JSON.parse(save.mock.calls[0][0]).repetitions).toEqual([{ start: 1, bottom: 1.65, end: 2 }]);
+  await click(button("Save marks"));
+  expect(save.mock.calls[1][0]).toContain("1.65,bottom,");
+  expect(editButton("Bottom")).toBe(document.activeElement);
+});
+
+it.each(["", "-0.1", "5.01"])("rejects invalid edit time %s without changing the mark", async (value) => {
+  markOneRep();
+  await click(editButton("Bottom"));
+  type("Mark time (seconds)", value);
+  await click(button("Save time"));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Enter a time");
+  expect(marks()).toHaveLength(3);
+  expect(container.querySelector('button[aria-label="Go to Bottom at 1.50 s"]')).not.toBeNull();
+  expect(input("Mark time (seconds)").value).toBe(value);
+});
+
+it("cancels a draft without changing a saved mark or its clean state", async () => {
+  markOneRep(); fillDetails(); await click(button("Save labels"));
+  await click(editButton("Bottom")); type("Mark time (seconds)", "1.7");
+  expect(registry.forms.size).toBe(1);
+  expect(button("Save labels").disabled).toBe(true);
+  await click(button("Cancel edit"));
+  expect(registry.forms.size).toBe(0);
+  expect(container.querySelector('button[aria-label="Go to Bottom at 1.50 s"]')).not.toBeNull();
+  expect(editButton("Bottom")).toBe(document.activeElement);
+});
+
+it("rechecks ordering after an edit and keeps corrected saved labels dirty", async () => {
+  markOneRep(); fillDetails(); await click(button("Save labels"));
+  await click(editButton("Bottom")); type("Mark time (seconds)", "2.5"); await click(button("Save time"));
+  expect(marks()[2]).toContain("Bottom");
+  expect(container.textContent).toContain("Problem:");
+  expect(registry.forms.size).toBe(1);
+  await click(button("Save labels"));
+  expect(save).toHaveBeenCalledTimes(1);
+  await click(editButton("Bottom")); type("Mark time (seconds)", "1.75"); await click(button("Save time"));
+  await click(button("Save labels"));
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(registry.forms.size).toBe(0);
+});
+
+it("keeps an unfinished edit while the panel is closed and removes it with its mark", async () => {
+  markOneRep();
+  await click(editButton("Bottom")); type("Mark time (seconds)", "1.8");
+  render({ open: false }); render({ open: true });
+  expect(input("Mark time (seconds)").value).toBe("1.8");
+  key("s", input("Mark time (seconds)"));
+  expect(marks()).toHaveLength(3);
+  await click(container.querySelector<HTMLButtonElement>('button[aria-label="Remove Bottom at 1.50 s"]')!);
+  expect(container.querySelector('input[aria-label="Mark time (seconds)"]')).toBeNull();
+  expect(marks()).toHaveLength(2);
+});
+
+it.each([["Rep start", "0"], ["Rep end", "5"]])("accepts a %s edit at the clip boundary %s", async (event, value) => {
+  markOneRep(); fillDetails();
+  await click(editButton(event)); type("Mark time (seconds)", value); await click(button("Save time"));
+  await click(button("Save labels"));
+  const rep = JSON.parse(save.mock.calls[0][0]).repetitions[0];
+  expect(event === "Rep start" ? rep.start : rep.end).toBe(Number(value));
+});
+
+it("rejects a non-finite number and leaves the existing mark unchanged", async () => {
+  markOneRep();
+  await click(editButton("Bottom")); type("Mark time (seconds)", "1e309"); await click(button("Save time"));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Enter a time");
+  expect(container.querySelector('button[aria-label="Go to Bottom at 1.50 s"]')).not.toBeNull();
+});
+
+it("drops the editor when undo removes its mark", async () => {
+  markOneRep(); await click(editButton("Rep end")); type("Mark time (seconds)", "2.1");
+  await click(button("Undo last mark"));
+  expect(container.querySelector('input[aria-label="Mark time (seconds)"]')).toBeNull();
+  expect(marks()).toHaveLength(2);
+});

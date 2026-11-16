@@ -28,7 +28,7 @@ test('labels reps blind on a real processed clip and saves study files locally',
   // A no-pose clip has no pose data to save.
   await expect(page.getByRole('button', { name: 'Save pose data (JSON)' })).toHaveCount(0);
 
-  const slider = page.getByRole('slider', { name: 'Video position' });
+  const slider = page.getByRole('slider', { name: 'Video position', exact: true });
   for (const [time, key] of [['1', 's'], ['1.5', 'b'], ['2', 'e']] as const) {
     await slider.fill(time);
     await expect.poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeCloseTo(Number(time), 1);
@@ -36,6 +36,22 @@ test('labels reps blind on a real processed clip and saves study files locally',
   }
   const marks = page.getByRole('list', { name: 'Marks in time order' }).getByRole('listitem');
   await expect(marks).toHaveCount(3);
+
+  await page.getByRole('button', { name: /^Edit Bottom at/ }).click();
+  const timeEdit = page.getByRole('spinbutton', { name: 'Mark time (seconds)' });
+  await expect(timeEdit).toBeFocused();
+  await timeEdit.fill('-1');
+  await page.getByRole('button', { name: 'Save time', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Enter a time');
+  await expect(page.getByRole('button', { name: 'Save labels (JSON)' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel edit' }).click();
+  await expect(page.getByRole('button', { name: /^Edit Bottom at/ })).toBeFocused();
+  await page.getByRole('button', { name: /^Edit Bottom at/ }).click();
+  await timeEdit.fill('1.65');
+  await timeEdit.press('Enter');
+  await expect(marks).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Go to Bottom at 1.65 s' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Estimated 2D knee angles' })).toHaveCount(0);
 
   await page.getByLabel('Recording ID').fill('syn-browser-1');
   await page.getByLabel('Annotator nickname').fill('syn-browser-annotator');
@@ -50,11 +66,12 @@ test('labels reps blind on a real processed clip and saves study files locally',
   expect(annotation.repetitions).toHaveLength(1);
   const [rep] = annotation.repetitions;
   expect(rep.start).toBeCloseTo(1, 1);
-  expect(rep.bottom).toBeCloseTo(1.5, 1);
+  expect(rep.bottom).toBe(1.65);
   expect(rep.end).toBeCloseTo(2, 1);
 
   const csv = await take(page, () => page.getByRole('button', { name: 'Save marks (CSV)' }).click());
   expect(csv.name).toBe('syn-browser-1.marks.csv');
+  expect(csv.text).toContain('1.65,bottom,');
   expect(csv.text.split('\n').slice(2, 5)).toEqual(['# blind=true modelAssisted=false', '# exerciseId=back-squat', 'time_s,event,note']);
 
   // Revealing model output during labeling is recorded on the next save.

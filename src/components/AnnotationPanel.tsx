@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { PoseResult } from "@/types";
 import {
   MARK_EVENTS,
@@ -61,6 +61,20 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   // The marks as last saved; differing marks count as unsaved work for the app's leave guard.
   const [savedSignature, setSavedSignature] = useState("[]");
   const nextId = useRef(1);
+  const [edit, setEdit] = useState<{ id: string; time: string } | null>(null);
+  const [editError, setEditError] = useState("");
+  const editInput = useRef<HTMLInputElement>(null);
+  const editReturn = useRef<HTMLButtonElement | null>(null);
+  const editErrorId = useId();
+  const editingId = edit?.id;
+  useEffect(() => {
+    if (!open) return;
+    if (editingId) editInput.current?.focus();
+    else if (editReturn.current) {
+      if (editReturn.current.isConnected) editReturn.current.focus();
+      editReturn.current = null;
+    }
+  }, [editingId, open]);
 
   // Seeing the model's pose output while labeling makes the label model-assisted.
   // Adjusted during render (guarded) so it is never missed between renders.
@@ -78,7 +92,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   const markCheck = useMemo(() => (duration > 0 ? checkMarks(sorted, duration, DRAFT_META) : null), [sorted, duration]);
   const markIssues = markCheck && !markCheck.ok ? markCheck.issues : [];
   const signature = useMemo(() => JSON.stringify(sorted.map((m) => [m.time, m.event, m.note ?? null])), [sorted]);
-  useUnsavedChanges(marks.length > 0 && signature !== savedSignature);
+  const draftChanged = edit !== null && edit.time !== String(marks.find(m => m.id === edit.id)?.time);
+  useUnsavedChanges((marks.length > 0 && signature !== savedSignature) || draftChanged);
 
   const addMark = useCallback((choice: MarkEvent | "hidden") => {
     const event: MarkEvent = choice === "hidden" ? (openHidden ? "unknown_end" : "unknown_start") : choice;
@@ -108,12 +123,29 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   }, [open, addMark]);
 
   const removeMark = (id: string) => {
+    if (edit?.id === id) setEdit(null);
     setMarks((list) => list.filter((m) => m.id !== id));
     setStatus("Mark removed.");
   };
   const undo = () => {
+    if (edit?.id === marks.at(-1)?.id) setEdit(null);
     setMarks((list) => list.slice(0, -1));
     setStatus("Last mark removed.");
+  };
+
+  const saveTime = () => {
+    if (!edit) return;
+    const value = Number(edit.time);
+    if (!edit.time.trim() || !Number.isFinite(value) || !Number.isFinite(duration) || duration <= 0 || value < 0 || value > duration) {
+      setEditError(`Enter a time from 0 to ${duration} seconds.`);
+      editInput.current?.focus();
+      return;
+    }
+    setMarks(list => list.map(m => m.id === edit.id ? { ...m, time: value } : m));
+    setEdit(null);
+    setEditError("");
+    setError("");
+    setStatus(`Mark time changed to ${fmt(value)}.`);
   };
 
   const detailIssues: string[] = [];
@@ -139,6 +171,7 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   };
 
   const labelsReady = () => {
+    if (edit) { setError("Save or cancel the time edit before exporting labels."); return null; }
     if (detailIssues.length) { setError(detailIssues.join(" ")); return null; }
     const meta: AnnotationMeta = { recordingId, annotatorId, rubricVersion: rubricVersion.trim(), consentRef: consentRef.trim(), blind: independent, modelAssisted };
     const result = checkMarks(sorted, duration, meta);
@@ -207,6 +240,23 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
                 {issue && <span className="text-warn">Problem: {issue.message}</span>}
                 <button type="button" className="text-xs text-slate-400 underline underline-offset-4" onClick={() => removeMark(m.id)}
                   aria-label={`Remove ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Remove</button>
+                <button type="button" className="text-xs text-slate-300 underline underline-offset-4" disabled={busy || edit !== null}
+                  onClick={e => { editReturn.current = e.currentTarget; setEdit({ id: m.id, time: String(m.time) }); setEditError(""); }}
+                  aria-label={`Edit ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Edit time</button>
+                {edit?.id === m.id && <form noValidate aria-label={`Edit ${MARK_EVENTS[m.event].label} time`}
+                  className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-white/15 p-3"
+                  onSubmit={e => { e.preventDefault(); saveTime(); }}>
+                  <label className="flex min-w-0 flex-col gap-1">
+                    <span>Mark time (seconds)</span>
+                    <input ref={editInput} aria-label="Mark time (seconds)" type="number" inputMode="decimal" step="any" min={0} max={duration}
+                      value={edit.time} aria-invalid={!!editError} aria-describedby={editError ? editErrorId : undefined}
+                      onChange={e => { setEdit({ ...edit, time: e.target.value }); setEditError(""); }}
+                      className="w-36 rounded-lg border border-white/15 bg-ink-950 px-2 py-2 text-white" />
+                  </label>
+                  <button type="submit" className="btn-ghost">Save time</button>
+                  <button type="button" className="btn-ghost" onClick={() => { setEdit(null); setEditError(""); }}>Cancel edit</button>
+                  {editError && <p id={editErrorId} role="alert" className="w-full text-warn">{editError}</p>}
+                </form>}
               </li>
             );
           })}
@@ -236,9 +286,10 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
         study, in the ignored ml/private folder) and do not post it. Saving is a download or share on this device;
         nothing is uploaded.
       </p>
+      {edit && <p className="mt-2 text-xs text-slate-400">Save or cancel the time edit before exporting labels.</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" disabled={busy} onClick={saveLabels}>Save labels (JSON)</button>
-        <button type="button" className="btn-ghost" disabled={busy} onClick={saveCsv}>Save marks (CSV)</button>
+        <button type="button" className="btn-ghost" disabled={busy || edit !== null} onClick={saveLabels}>Save labels (JSON)</button>
+        <button type="button" className="btn-ghost" disabled={busy || edit !== null} onClick={saveCsv}>Save marks (CSV)</button>
         {pose && <button type="button" className="btn-ghost" disabled={busy} onClick={savePose}>Save pose data (JSON)</button>}
       </div>
       {error && <p role="alert" className="mt-2 text-warn">{error}</p>}
