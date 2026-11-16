@@ -25,6 +25,6 @@ it('does not relabel an open clip when a different set is pending for the next c
   const session = createSessionStore();
   session.getState().setAnalysisExercise('calf-raise');
   session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing' }] });
-  act(() => root.render(<AnalysisWorkspace session={session} pendingLink={{ workoutId: 'w', exerciseId: 'e', setId: 's' }} />));
+  act(() => root.render(<AnalysisWorkspace session={session} pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
   expect(container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!.value).toBe('calf-raise');
 });

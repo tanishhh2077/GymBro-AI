@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { analysisExercise } from "@/core/analysisExercises";
-import type { Clip, PoseDelegate, SetLink } from "@/types";
+import type { Clip, PoseDelegate, LinkedAnalysisRequest } from "@/types";
 import { PoseEngine, PoseEngineError } from "@/core/PoseEngine";
 import { validateSelection, type SelectionIssue } from "@/core/clipPolicy";
 
@@ -40,7 +40,7 @@ interface SessionState {
    * Admit one file or explain why not; processing continues in the background.
    * A link is copied onto the new clip and cannot be changed afterwards.
    */
-  startClip: (file: File, link?: SetLink) => SelectionIssue | null;
+  startClip: (file: File, request?: LinkedAnalysisRequest) => SelectionIssue | null;
   /** Remove a clip's set link; there is no way to add or change one. */
   detachLink: (id: string) => void;
   removeClip: (id: string) => void;
@@ -190,8 +190,8 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
       analysisExerciseId: null,
       setAnalysisExercise: (id) => {
         if (id !== null) analysisExercise(id);
-        if (id !== 'bench-press' && get().clips.some(c => c.link)) {
-          throw new RangeError('This clip is linked to a bench set. Remove the clip or detach its link before changing exercise.');
+        if (id !== get().analysisExerciseId && get().clips.some(c => c.link)) {
+          throw new RangeError('This clip is linked to a logged set. Remove the clip or detach its link before changing exercise.');
         }
         set({ analysisExerciseId: id });
       },
@@ -199,7 +199,7 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
       processingState: "idle",
       engineDelegate: null,
 
-      startClip: (file, link) => {
+      startClip: (file, request) => {
         const { clips, processingState } = get();
         if (clips.length > 0) {
           return { code: "busy", message: "Remove the current clip before choosing another." };
@@ -212,6 +212,13 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
         }
         const issue = validateSelection([file]);
         if (issue) return issue;
+        if (request !== undefined) {
+          analysisExercise(request.analysisExerciseId);
+          if (typeof request.exerciseName !== 'string' || !request.exerciseName.trim() || !request.link ||
+              ![request.link.workoutId, request.link.exerciseId, request.link.setId].every(id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id))) {
+            throw new RangeError('A linked video requires a logged exercise name and three valid set IDs.');
+          }
+        }
 
         // Read the clock before creating anything; the guard keeps it from throwing.
         const startedAt = readClock();
@@ -225,10 +232,11 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
         set({
           clips: [{
             id, name: file.name, source: "upload", angle: "side", url, status: "processing",
-            ...(link ? { link: { workoutId: link.workoutId, exerciseId: link.exerciseId, setId: link.setId } } : {}),
+            ...(request ? { link: { workoutId: request.link.workoutId, exerciseId: request.link.exerciseId, setId: request.link.setId },
+              linkedExerciseName: request.exerciseName } : {}),
           }],
           engineDelegate: null,
-          ...(link ? { analysisExerciseId: 'bench-press' } : {}),
+          ...(request ? { analysisExerciseId: request.analysisExerciseId } : {}),
         });
         refreshState();
         void runJob(current, url);
@@ -273,6 +281,7 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
 function withoutLink(clip: Clip): Clip {
   const copy: Clip = { ...clip, linkRemoved: true };
   delete copy.link;
+  delete copy.linkedExerciseName;
   return copy;
 }
 

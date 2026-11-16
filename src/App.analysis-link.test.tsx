@@ -127,16 +127,16 @@ async function untilReleased() {
   expect(session.getState().processingState).toBe('idle');
 }
 const entered = 'For your logged set 1 of Bench press: 5 reps × 100 kg (entered by you, not counted from the video), in Upper body.';
-const unlinked = 'The linked set was removed from your workouts, so this video is no longer linked.';
+const unlinked = 'The linked set was removed or its exercise name changed, so this video is no longer linked.';
 
-it('offers analysis only on bench-press sets, and not while workouts are saving', async () => {
+it('offers analysis on other logged exercises, and not while workouts are saving', async () => {
   await benchWorkout();
   await fill('Exercise name', 'Incline bench press'); await submit('Add an exercise');
   const incline = store.getState().data.active!.exercises[1];
   await act(async () => { await store.getState().addSet(incline.id, 8, 60); await idle(); });
   expect(container.textContent).toContain('Incline bench press');
   expect(findButton('Analyze video for set 1 of Bench press')).toBeTruthy();
-  expect(findButton('Analyze video for set 1 of Incline bench press')).toBeUndefined();
+  expect(findButton('Analyze video for set 1 of Incline bench press')).toBeTruthy();
   await act(async () => { store.setState({ busy: true }); });
   expect(button('Analyze video for set 1 of Bench press').disabled).toBe(true);
 });
@@ -245,11 +245,11 @@ it('refuses a video for a pending set that disappeared before admission', async 
   const { exerciseId, setId } = benchIds();
   await click('Analyze video for set 1 of Bench press');
   await act(async () => { await store.getState().removeSet(exerciseId, setId); });
-  expect(container.textContent).toContain('That set is no longer in your workouts.');
+  expect(container.textContent).toContain('That set is no longer available or its exercise name changed.');
 
   await chooseVideo();
   expect(session.getState().clips).toHaveLength(0);
-  expect(container.textContent).toContain('That set is no longer in your workouts, so the video was not opened.');
+  expect(container.textContent).toContain('That set is no longer available or its exercise name changed, so the video was not opened.');
   await chooseVideo();
   expect(clip()).not.toHaveProperty('link');
 });
@@ -271,4 +271,62 @@ it('never detaches a link from unconfirmed data and keeps Back to set disabled u
   await act(async () => { store.setState({ loaded: true, data: { ...confirmed, active: null } }); });
   expect(clip()).not.toHaveProperty('link');
   expect(clip().linkRemoved).toBe(true);
+});
+
+
+async function customWorkout(name: string) {
+  await render(); await click('Start workout'); await fill('Workout name', 'Synthetic legs'); await fill('Weight unit', 'kg');
+  await submit('Start a workout'); await fill('Exercise name', name); await submit('Add an exercise');
+  await logSet(name, '5', '100');
+}
+function picker() { return container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!; }
+async function chooseExercise(id: string) {
+  await act(async () => { picker().value = id; picker().dispatchEvent(new Event('change', { bubbles: true })); });
+}
+it('links a catalog exercise with the correct choice and returns to its row', async () => {
+  await customWorkout('Back squat');
+  await click('Analyze video for set 1 of Back squat');
+  expect(picker().value).toBe('back-squat');
+  await chooseVideo('synthetic.mp4');
+  expect(session.getState().analysisExerciseId).toBe('back-squat');
+  expect(clip().linkedExerciseName).toBe('Back squat');
+  expect(picker().disabled).toBe(true);
+  const setId = clip().link!.setId;
+  await click('Back to set');
+  expect(document.activeElement?.id).toBe(`set-row-${setId}`);
+});
+it('requires an explicit matching catalog choice for a custom logged name', async () => {
+  await customWorkout('My press');
+  const saved = JSON.stringify(store.getState().data);
+  await click('Analyze video for set 1 of My press');
+  expect(picker().value).toBe('');
+  expect(button('Choose video').disabled).toBe(true);
+  await chooseExercise('dumbbell-shoulder-press');
+  await chooseVideo('synthetic.mp4');
+  expect(session.getState().analysisExerciseId).toBe('dumbbell-shoulder-press');
+  expect(clip().linkedExerciseName).toBe('My press');
+  expect(JSON.stringify(store.getState().data)).toBe(saved);
+});
+it('permanently detaches a renamed exercise even when the old name is restored', async () => {
+  await customWorkout('Back squat');
+  await click('Analyze video for set 1 of Back squat'); await chooseVideo();
+  const old = store.getState().data;
+  await nav('Home');
+  await act(async () => { store.setState({ data: { ...old, active: { ...old.active!, exercises: old.active!.exercises.map(e => ({ ...e, name: 'Bench press' })) } } }); });
+  expect(clip().link).toBeUndefined();
+  expect(clip().linkedExerciseName).toBeUndefined();
+  await act(async () => { store.setState({ data: old }); });
+  await nav('Analyze');
+  expect(clip().linkRemoved).toBe(true);
+  expect(container.textContent).toContain(unlinked);
+  expect(findButton('Back to set')).toBeUndefined();
+});
+it('rejects a pending name change instead of applying the earlier choice to it', async () => {
+  await customWorkout('Back squat');
+  await click('Analyze video for set 1 of Back squat');
+  const old = store.getState().data;
+  await act(async () => { store.setState({ data: { ...old, active: { ...old.active!, exercises: old.active!.exercises.map(e => ({ ...e, name: 'Bench press' })) } } }); });
+  await chooseVideo();
+  expect(session.getState().clips).toHaveLength(0);
+  expect(container.textContent).toContain('video was not opened');
 });

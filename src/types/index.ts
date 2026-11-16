@@ -122,7 +122,9 @@ export interface Clip {
   processingMs?: number;
   /** The logged set this session-only analysis belongs to; never saved. */
   link?: SetLink;
-  /** Set when the linked set disappeared and the link was removed; it never returns. */
+  /** Exact logged name when linked; a rename invalidates that session association. */
+  linkedExerciseName?: string;
+  /** Set after confirmed deletion or exercise rename detaches the link; it never returns. */
   linkRemoved?: true;
 }
 
@@ -134,6 +136,16 @@ export interface SetLink {
   readonly workoutId: string;
   readonly exerciseId: string;
   readonly setId: string;
+}
+
+/** A row selected for analysis; copied in memory, never part of workout records. */
+export interface SetAnalysisRequest {
+  readonly link: SetLink;
+  readonly exerciseName: string;
+}
+/** A catalog choice is required before a pending request can admit a clip. */
+export interface LinkedAnalysisRequest extends SetAnalysisRequest {
+  readonly analysisExerciseId: string;
 }
 
 /**

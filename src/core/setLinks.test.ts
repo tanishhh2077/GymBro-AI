@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout, WorkoutData, WorkoutExercise } from '@/types/workout';
-import { isBenchPressName, resolveSetLink } from './setLinks';
+import { ANALYSIS_EXERCISES } from './analysisExercises';
+import { isBenchPressName, resolveSetLink, resolveLinkedSet, matchingAnalysisExercise } from './setLinks';
 
 const set = (id: string, reps = 5, weight = 100) => ({ id, reps, weight });
 const exercise = (id: string, name: string, sets: WorkoutExercise['sets']): WorkoutExercise => ({ id, name, sets });
@@ -51,8 +52,8 @@ describe('resolving a set link', () => {
     expect(resolveSetLink(data, { workoutId: 'missing', exerciseId: 'e1', setId: 's1' })).toBeNull();
   });
 
-  it('rejects a set of a non-bench exercise', () => {
-    expect(resolveSetLink(library(), { workoutId: 'w1', exerciseId: 'e2', setId: 's3' })).toBeNull();
+  it('resolves a manual set by identity without guessing its analysis exercise', () => {
+    expect(resolveSetLink(library(), { workoutId: 'w1', exerciseId: 'e2', setId: 's3' })?.exercise.name).toBe('Squat');
   });
 
   it('renumbers after an earlier set is removed and fails once its own records are gone', () => {
@@ -64,5 +65,30 @@ describe('resolving a set link', () => {
     expect(resolveSetLink(withoutExercise, { workoutId: 'w1', exerciseId: 'e1', setId: 's2' })).toBeNull();
     expect(resolveSetLink({ ...data, active: null }, { workoutId: 'w1', exerciseId: 'e1', setId: 's2' })).toBeNull();
     expect(resolveSetLink({ ...data, history: [] }, { workoutId: 'w2', exerciseId: 'e1', setId: 's1' })).toBeNull();
+  });
+});
+
+
+describe('explicit analysis matching and name binding', () => {
+  it.each(ANALYSIS_EXERCISES)('matches catalog name and id for $id', entry => {
+    expect(matchingAnalysisExercise(entry.name)?.id).toBe(entry.id);
+    expect(matchingAnalysisExercise(entry.id)?.id).toBe(entry.id);
+    expect(matchingAnalysisExercise(`  ${entry.name.toUpperCase()}  `)?.id).toBe(entry.id);
+  });
+  it('preserves bench aliases and never guesses from keywords or custom names', () => {
+    expect(matchingAnalysisExercise('Flat barbell bench press')?.id).toBe('bench-press');
+    for (const name of ['My press', 'Bench dip', 'Decline bench press', 'biceps', 'Shoulder press', '']) {
+      expect(matchingAnalysisExercise(name)).toBeNull();
+    }
+  });
+  it('binds a link to the exact name selected, while retaining live set values', () => {
+    let data = library(); const link = { workoutId: 'w1', exerciseId: 'e2', setId: 's3' };
+    expect(resolveLinkedSet(data, link, 'Squat')?.set.reps).toBe(5);
+    data = { ...data, active: { ...data.active!, exercises: data.active!.exercises.map(e => e.id === 'e2' ? { ...e, sets: e.sets.map(s => ({ ...s, reps: 7 })) } : e) } };
+    expect(resolveLinkedSet(data, link, 'Squat')?.set.reps).toBe(7);
+    expect(resolveLinkedSet(data, link, undefined)).toBeNull();
+    expect(resolveLinkedSet(data, link, 'Back squat')).toBeNull();
+    data = { ...data, active: { ...data.active!, exercises: data.active!.exercises.map(e => e.id === 'e2' ? { ...e, name: 'New name' } : e) } };
+    expect(resolveLinkedSet(data, link, 'Squat')).toBeNull();
   });
 });

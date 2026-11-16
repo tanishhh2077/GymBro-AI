@@ -3,8 +3,8 @@ import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { useStore } from 'zustand';
 import { useSessionStore, type SessionStore } from '@/store/useSessionStore';
-import { resolveSetLink } from '@/core/setLinks';
-import type { SetLink } from '@/types';
+import { resolveSetLink, resolveLinkedSet, sameSetLink } from '@/core/setLinks';
+import type { SetLink, SetAnalysisRequest } from '@/types';
 import { workoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { useAppearance } from '@/store/useAppearance';
 import { useExerciseRest } from '@/store/useExerciseRest';
@@ -55,11 +55,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const [view, setView] = useState<View>('home');
   const [selected, setSelected] = useState<string | undefined>();
   const [notice, setNotice] = useState('');
-  const [pendingLink, setPendingLink] = useState<SetLink | undefined>();
-  // The session holds at most one clip. Selecting only its ID and link keeps App
+  const [pendingAnalysis, setPendingAnalysis] = useState<SetAnalysisRequest | undefined>();
+  // The session holds at most one clip. Selecting its ID/link/name keeps App
   // from re-rendering on every processing progress update.
   const openClipId = session(s => s.clips[0]?.id);
   const openLink = session(s => s.clips[0]?.link);
+  const openExerciseName = session(s => s.clips[0]?.linkedExerciseName);
   const detachLink = session(s => s.detachLink);
   const main = useRef<HTMLElement>(null);
   const restTimer = useRef<WorkoutRestTimerHandle>(null);
@@ -100,13 +101,13 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // Unloaded data would make every link look deleted, so only loaded data counts.
   useEffect(() => {
     if (!available || !openClipId || !openLink) return;
-    if (!resolveSetLink(state.data, openLink)) detachLink(openClipId);
-  }, [available, openClipId, openLink, detachLink, state.data]);
+    if (!resolveLinkedSet(state.data, openLink, openExerciseName)) detachLink(openClipId);
+  }, [available, openClipId, openLink, openExerciseName, detachLink, state.data]);
   function navigate(next: View, confirmed = false) {
     if (!confirmed && next !== view && !leave()) return;
     setView(next); setNotice('');
     // A pending link only applies while its Analyze screen is showing.
-    if (next !== 'analysis') setPendingLink(undefined);
+    if (next !== 'analysis') setPendingAnalysis(undefined);
   }
   function openHistory(id?: string) {
     // A new selection closes an open correction even when History is already showing.
@@ -114,14 +115,24 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     setSelected(id); navigate('history', true);
   }
   function backToSet(link: SetLink) {
-    const found = resolveSetLink(state.data, link);
-    if (!found) return;
+    const current = session.getState().clips[0];
+    if (!current?.link || !sameSetLink(current.link, link)) return;
+    const found = resolveLinkedSet(workouts.getState().data, link, current.linkedExerciseName);
+    if (!found || !available) return;
     focusSet.current = link.setId;
     if (found.place === 'active') navigate('workout'); else openHistory(link.workoutId);
   }
   const analysis = {
-    openLink,
-    onAnalyze: (link: SetLink) => { if (!leave()) return; setPendingLink(link); setView('analysis'); setNotice(''); },
+    openLink: openLink && resolveLinkedSet(state.data, openLink, openExerciseName) ? openLink : undefined,
+    onAnalyze: (link: SetLink) => {
+      if (!leave()) return;
+      const current = workouts.getState();
+      if (!current.loaded || current.needsReload || current.busy) return;
+      const found = resolveSetLink(current.data, link);
+      if (!found) { setNotice('That set is no longer available. Choose a set again.'); return; }
+      setPendingAnalysis({ link: { ...link }, exerciseName: found.exercise.name });
+      setView('analysis'); setNotice('');
+    },
     onView: () => navigate('analysis'),
   };
   return <UnsavedChangesContext.Provider value={unsaved}><div className="app-safe-sides min-h-full" aria-hidden={intro.open || undefined}>
@@ -156,8 +167,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'summary' && <WorkoutSummary data={state.data} id={selected} available={available}
         onHome={() => navigate('home')} onHistory={openHistory} />}
       {view === 'analysis' && <AnalysisBoundary><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening video analysis…</p>}>
-        <AnalysisWorkspace session={session} data={state.data} available={available} pendingLink={pendingLink}
-          onClearPending={() => setPendingLink(undefined)} onBackToSet={backToSet} />
+        <AnalysisWorkspace session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
+          onClearPending={() => setPendingAnalysis(undefined)} onBackToSet={backToSet} />
       </Suspense></AnalysisBoundary>}
       {view === 'routines' && <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening progress…</p>}>

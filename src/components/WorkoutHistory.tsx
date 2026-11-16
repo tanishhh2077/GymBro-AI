@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 import { useStore } from 'zustand';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
-import { isBenchPressName } from '@/core/setLinks';
 import { filterWorkoutHistory, type HistoryFilters } from '@/core/historyFilters';
 import { SetAnalysisButton, type SetAnalysisActions } from './SetAnalysisButton';
 import type { Workout } from '@/types/workout';
@@ -65,10 +64,10 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
       {(e.superset !== undefined || e.bodyweight) && <p className="text-xs text-accent">
         {[e.superset !== undefined ? supersetNames(selected.exercises).get(e.superset) : '', e.bodyweight ? 'Bodyweight exercise' : ''].filter(Boolean).join(' · ')}</p>}
       <table className="mt-3 w-full text-left text-sm"><caption className="sr-only">Saved sets for {e.name}</caption>
-        <thead className="text-slate-400"><tr><th className="py-2">Set</th><th>Reps</th><th>{e.bodyweight ? 'Added weight' : 'Weight'}</th><th>RPE</th>{analysis && isBenchPressName(e.name) && <th><span className="sr-only">Actions</span></th>}</tr></thead>
+        <thead className="text-slate-400"><tr><th className="py-2">Set</th><th>Reps</th><th>{e.bodyweight ? 'Added weight' : 'Weight'}</th><th>RPE</th>{analysis && <th><span className="sr-only">Actions</span></th>}</tr></thead>
         <tbody>{e.sets.map((set, i) => <tr key={set.id} id={`set-row-${set.id}`} tabIndex={-1}><td className="py-2">{i + 1}<span className="block text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td>{set.reps}</td>
           <td><WeightText weight={set.weight} unit={selected.unit} bodyweight={e.bodyweight} /></td><td><RpeText rpe={set.rpe} /></td>
-          {analysis && isBenchPressName(e.name) && <td className="text-right"><SetAnalysisButton link={{ workoutId: selected.id, exerciseId: e.id, setId: set.id }}
+          {analysis && <td className="text-right"><SetAnalysisButton link={{ workoutId: selected.id, exerciseId: e.id, setId: set.id }}
             exerciseName={e.name} setNumber={i + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} /></td>}</tr>)}</tbody>
       </table></section>)}
     <button type="button" disabled={state.busy || state.needsReload} className="btn-ghost text-danger" onClick={async () => {

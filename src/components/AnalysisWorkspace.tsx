@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useSessionStore, type SessionStore } from "@/store/useSessionStore";
-import { resolveSetLink, type ResolvedSet } from "@/core/setLinks";
+import { resolveLinkedSet, matchingAnalysisExercise, type ResolvedSet } from "@/core/setLinks";
 import { emptyWorkoutData } from "@/core/workouts";
-import type { SetLink } from "@/types";
+import type { SetLink, SetAnalysisRequest } from "@/types";
 import type { WorkoutData } from "@/types/workout";
 import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExercise } from "@/core/analysisExercises";
 import { ClipDropzone } from "@/components/ClipDropzone";
@@ -27,7 +27,7 @@ interface AnalysisWorkspaceProps {
   /** False while workouts are not loaded or need a reload. */
   available?: boolean;
   /** A set chosen on a set row that the next admitted video will be linked to. */
-  pendingLink?: SetLink;
+  pendingAnalysis?: SetAnalysisRequest;
   onClearPending?: () => void;
   onBackToSet?: (link: SetLink) => void;
 }
@@ -36,7 +36,7 @@ export function AnalysisWorkspace({
   session = useSessionStore,
   data = emptyWorkoutData(),
   available = false,
-  pendingLink,
+  pendingAnalysis,
   onClearPending,
   onBackToSet,
 }: AnalysisWorkspaceProps = {}) {
@@ -49,29 +49,37 @@ export function AnalysisWorkspace({
   const retainClipMedia = session((s) => s.retainClipMedia);
   const [refusal, setRefusal] = useState("");
   // Resolved on every render, so a set deleted while it is pending shows at once.
-  const pending = pendingLink ? resolveSetLink(data, pendingLink) : null;
+  const pending = pendingAnalysis ? resolveLinkedSet(data, pendingAnalysis.link, pendingAnalysis.exerciseName) : null;
+  const suggestedId = pendingAnalysis ? matchingAnalysisExercise(pendingAnalysis.exerciseName)?.id ?? null : null;
+  const [choice, setChoice] = useState({ request: pendingAnalysis, id: suggestedId });
+  // A new row request must not reuse an earlier custom-name mapping.
+  if (choice.request !== pendingAnalysis) setChoice({ request: pendingAnalysis, id: suggestedId });
+  const pendingChoice = choice.request === pendingAnalysis ? choice.id : suggestedId;
 
   // The pending link is checked again at admission; admission is synchronous, so
   // the data cannot change between this check and the store creating the clip.
   const admit = (file: File) => {
     setRefusal("");
-    if (!pendingLink) return startClip(file);
-    if (!resolveSetLink(data, pendingLink)) {
+    if (!pendingAnalysis) return startClip(file);
+    if (!available || !resolveLinkedSet(data, pendingAnalysis.link, pendingAnalysis.exerciseName)) {
       onClearPending?.();
-      setRefusal("That set is no longer in your workouts, so the video was not opened. Choose a set again, or choose a video to analyze it without a link.");
+      setRefusal("That set is no longer available or its exercise name changed, so the video was not opened. Choose a set again, or choose a video to analyze it without a link.");
       return null;
     }
-    const issue = startClip(file, pendingLink);
+    if (!pendingChoice) { setRefusal('Choose a matching catalog exercise before linking the video.'); return null; }
+    const issue = startClip(file, { ...pendingAnalysis, analysisExerciseId: pendingChoice });
     if (!issue) onClearPending?.();
     return issue;
   };
 
-  // D-039 links identify bench sets only. A pending link selects bench at admission.
-  const selected = pendingLink && clips.length === 0 ? analysisExercise('bench-press') : exerciseId ? analysisExercise(exerciseId) : null;
+  // A pending request never relabels a clip already open for another set.
+  const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
+  const selected = selectedId ? analysisExercise(selectedId) : null;
   const exerciseName = selected?.name ?? 'Choose an exercise';
   const accent = '#f472b6';
-  const linked = !!pendingLink || clips.some(c => c.link);
-  const admissionBlocked = clips.length > 0 || processingState !== "idle";
+  const linked = clips.some(c => c.link);
+  const pickerLocked = linked || (!!pendingAnalysis && (clips.length > 0 || suggestedId !== null));
+  const admissionBlocked = clips.length > 0 || processingState !== "idle" || (!!pendingAnalysis && (!pendingChoice || !available));
   const releasing = clips.length === 0 && processingState === "cancelling";
   const addHeadingRef = useRef<HTMLHeadingElement>(null);
   const confirmLeave = useConfirmLeave();
@@ -116,8 +124,8 @@ export function AnalysisWorkspace({
           </div>
           <label className="mb-4 block text-sm text-slate-300">
             <span className="mb-1 block">Exercise for this analysis</span>
-            <select aria-label="Analysis exercise" value={selected?.id ?? ''} disabled={linked}
-              onChange={e => setExercise(e.target.value || null)}
+            <select aria-label="Analysis exercise" value={selected?.id ?? ''} disabled={pickerLocked}
+              onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
               className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
               <option value="">Choose an exercise</option>
               {ANALYSIS_GROUPS.map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
@@ -125,8 +133,9 @@ export function AnalysisWorkspace({
               </optgroup>)}
             </select>
           </label>
-          {linked && <p className="mb-3 text-xs text-slate-400">Set linking is currently limited to bench press. The exercise stays fixed while this video is linked.</p>}
-          {pendingLink && (pending ? (
+          {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
+          {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
+          {pendingAnalysis && (pending ? (
             <div role="status" className="mb-4 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-slate-200">
               <p>{describeSet("For your logged", pending)}</p>
               {clips.length > 0 && <p className="mt-2 text-warn">Remove the open video to analyze set {pending.setNumber} of {pending.exercise.name}.</p>}
@@ -134,17 +143,17 @@ export function AnalysisWorkspace({
             </div>
           ) : (
             <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
-              <p>That set is no longer in your workouts. Choose a set again, or analyze without linking.</p>
+              <p>That set is no longer available or its exercise name changed. Choose a set again, or analyze without linking.</p>
               <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
             </div>
           ))}
           {refusal && <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">{refusal}</div>}
-          {(pendingLink || clips.some((c) => c.link)) && <p className="mb-4 text-xs text-slate-500">{SESSION_NOTE}</p>}
+          {(pendingAnalysis || clips.some((c) => c.link)) && <p className="mb-4 text-xs text-slate-500">{SESSION_NOTE}</p>}
           <RecordingGuide exercise={selected} />
           <ClipDropzone
             onSelect={admit}
             disabled={admissionBlocked}
-            disabledMessage={releasing ? "Releasing the previous clip…" : undefined}
+            disabledMessage={releasing ? "Releasing the previous clip\u2026" : pendingAnalysis && !pendingChoice ? "Choose a matching analysis exercise first" : pendingAnalysis && !available ? "Reload workouts before linking a video" : undefined}
           />
         </Section>
 
@@ -217,15 +226,15 @@ export function AnalysisWorkspace({
 }
 
 function ClipLink({ clip, data, available, onBackToSet }: {
-  clip: { link?: SetLink; linkRemoved?: true };
+  clip: { link?: SetLink; linkedExerciseName?: string; linkRemoved?: true };
   data: WorkoutData;
   available: boolean;
   onBackToSet?: (link: SetLink) => void;
 }) {
   if (clip.linkRemoved) {
-    return <p role="status" className="mb-3 text-sm text-warn">The linked set was removed from your workouts, so this video is no longer linked.</p>;
+    return <p role="status" className="mb-3 text-sm text-warn">The linked set was removed or its exercise name changed, so this video is no longer linked.</p>;
   }
-  const found = clip.link ? resolveSetLink(data, clip.link) : null;
+  const found = clip.link ? resolveLinkedSet(data, clip.link, clip.linkedExerciseName) : null;
   if (!clip.link || !found) return null;
   const link = clip.link;
   return (
