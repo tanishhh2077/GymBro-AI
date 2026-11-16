@@ -50,3 +50,56 @@ def test_leaves_no_partial_files_behind(tmp_path):
     shutil.copy(FIXTURE, videos / "clip-a.mp4")
     run(videos, tmp_path / "out", "synthetic", "fixture", None, workers=1, target_fps=10)
     assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["clip-a.json", "index.json"]
+
+
+def test_a_crashing_extraction_fails_only_its_own_video(tmp_path):
+    # A native crash in the pose library or decoder kills its process. The batch
+    # must record that video as failed and finish the others.
+    import sys
+
+    from gymbro_ml.datasets import extract_batch
+
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    shutil.copy(FIXTURE, videos / "good.mp4")
+    shutil.copy(FIXTURE, videos / "crashes.mp4")
+    real = extract_batch.child_command
+
+    def command(video, *rest):
+        if Path(video).name == "crashes.mp4":
+            return [sys.executable, "-c", "import os; os._exit(3)"]
+        return real(video, *rest)
+
+    index = run(videos, tmp_path / "out", "synthetic", "fixture", None, workers=2, target_fps=10, command=command)
+    by_name = {e["video"]: e for e in index["videos"]}
+    assert by_name["good.mp4"]["status"] == "ok" and (tmp_path / "out" / "good.json").exists()
+    assert by_name["crashes.mp4"]["status"] == "failed" and "exit code 3" in by_name["crashes.mp4"]["reason"]
+    assert not (tmp_path / "out" / "crashes.json").exists()
+
+
+def test_a_hung_extraction_is_stopped_and_fails_only_its_own_video(tmp_path):
+    # The pose library has spun forever on a video; the batch must stop that
+    # child (and the interpreter a Windows launcher starts) and carry on.
+    import sys
+    import time
+
+    from gymbro_ml.datasets import extract_batch
+
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    shutil.copy(FIXTURE, videos / "hangs.mp4")
+    real = extract_batch.child_command
+    marker = tmp_path / "still-running"
+
+    def command(video, *rest):
+        if Path(video).name == "hangs.mp4":
+            code = f"import time, pathlib; time.sleep(8); pathlib.Path({str(marker)!r}).write_text('x')"
+            return [sys.executable, "-c", code]
+        return real(video, *rest)
+
+    index = run(videos, tmp_path / "out", "synthetic", "fixture", None, workers=1, target_fps=10, command=command,
+                only={"hangs.mp4"}, timeout_s=2)
+    assert index["videos"] == [{"video": "hangs.mp4", "status": "failed",
+                                "reason": "extraction process timed out after 2 s and was stopped"}]
+    time.sleep(8)
+    assert not marker.exists()  # the stopped child never reached its last line
