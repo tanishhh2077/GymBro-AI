@@ -158,6 +158,20 @@ describe('checkMarks: labeling slips', () => {
 });
 
 describe('marksToCsv', () => {
+  it('keeps each detail comment on one line even with pasted line separators', () => {
+    const LS = String.fromCharCode(0x2028);
+    const PS = String.fromCharCode(0x2029);
+    const meta = { recordingId: 'r1', annotatorId: 'a1', rubricVersion: `bench${LS}reps${PS}v0\tx`, consentRef: 'c', blind: true, modelAssisted: false };
+    const csv = marksToCsv([], 5, meta);
+    expect(csv.includes(LS) || csv.includes(PS)).toBe(false);
+    expect(csv.split('\n').slice(0, 4)).toEqual([
+      '# GymBro AI app labeling v1',
+      '# recordingId=r1 annotatorId=a1 rubricVersion=bench reps v0 x',
+      '# blind=true modelAssisted=false',
+      'time_s,event,note',
+    ]);
+  });
+
   it('adds coverage rows, sorts marks and quotes notes per RFC 4180', () => {
     const csv = marksToCsv([m(2, 'unknown_end'), m(1, 'unknown_start', ' says "hidden", then ok ')], 7.25);
     expect(csv).toBe(

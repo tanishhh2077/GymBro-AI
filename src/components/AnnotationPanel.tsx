@@ -77,7 +77,7 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
   const markCheck = useMemo(() => (duration > 0 ? checkMarks(sorted, duration, DRAFT_META) : null), [sorted, duration]);
   const markIssues = markCheck && !markCheck.ok ? markCheck.issues : [];
   const signature = useMemo(() => JSON.stringify(sorted.map((m) => [m.time, m.event, m.note ?? null])), [sorted]);
-  useUnsavedChanges(signature !== savedSignature);
+  useUnsavedChanges(marks.length > 0 && signature !== savedSignature);
 
   const addMark = useCallback((choice: MarkEvent | "hidden") => {
     const event: MarkEvent = choice === "hidden" ? (openHidden ? "unknown_end" : "unknown_start") : choice;
@@ -89,7 +89,7 @@ export function AnnotationPanel({ open, getTime, duration, pose, onSeek, modelVi
     setError("");
   }, [getTime, duration, openHidden]);
 
-  // Re-subscribes when the mark handler changes so a key always uses the current time.
+  // Re-subscribes only when the mark handler changes (clip length or an open hidden stretch).
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

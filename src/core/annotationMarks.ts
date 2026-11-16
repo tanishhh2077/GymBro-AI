@@ -281,7 +281,8 @@ function csvField(text: string): string {
  * import cannot lose that evidence silently.
  */
 export function marksToCsv(marks: readonly Mark[], duration: number, meta?: AnnotationMeta): string {
-  const comment = (value: string) => value.replace(/\p{Cc}+/gu, ' ').trim();
+  // Zl/Zp are the Unicode line and paragraph separators, which also end a line for the offline reader.
+  const comment = (value: string) => value.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
   const rows = meta ? [
     `# ${APP_ANNOTATION_SOURCE}`,
     `# recordingId=${comment(meta.recordingId)} annotatorId=${comment(meta.annotatorId)} rubricVersion=${comment(meta.rubricVersion)}`,

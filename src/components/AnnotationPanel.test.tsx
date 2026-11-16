@@ -194,6 +194,15 @@ describe("AnnotationPanel", () => {
     expect(registry.forms.size).toBe(1);
   });
 
+  it("has nothing unsaved once every mark is removed again", async () => {
+    markOneRep();
+    fillDetails();
+    await click(button("Save labels"));
+    for (let i = 0; i < 3; i++) await click(button("Undo last mark"));
+    expect(marks()).toEqual([]);
+    expect(registry.forms.size).toBe(0);
+  });
+
   it("names only the details the pose file needs when its save is refused", async () => {
     await click(button("Save pose data"));
     const message = container.querySelector('[role="alert"]')?.textContent ?? "";

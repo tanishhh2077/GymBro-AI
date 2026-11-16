@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Clip, ProcessingFailureKind } from "@/types";
 import { EXERCISES } from "@/core/exercises";
@@ -131,6 +131,9 @@ function VideoStagePlayer({
       v.pause();
     }
   };
+
+  // Stable so the labeling panel's key listener is not rebuilt on every time update.
+  const getLabelTime = useCallback(() => videoRef.current?.currentTime ?? 0, []);
 
   const scrub = (value: number) => {
     const v = videoRef.current;
@@ -276,7 +279,7 @@ function VideoStagePlayer({
       {playable && labelingStarted && (
         <AnnotationPanel
           open={labeling}
-          getTime={() => videoRef.current?.currentTime ?? time}
+          getTime={getLabelTime}
           duration={clip.pose?.duration ?? displayDuration}
           pose={ready ? clip.pose : undefined}
           onSeek={scrub}
