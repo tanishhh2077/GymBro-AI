@@ -133,7 +133,14 @@ def _cmd_extract_pose(args: argparse.Namespace) -> int:
     from .extract.video import extract_pose_trace
     from .features.pose_trace import pose_trace_to_json
 
-    check_output_location(Path(args.out), args.provenance_kind == "synthetic")
+    source, out = Path(args.video), Path(args.out)
+    check_output_location(out, args.provenance_kind == "synthetic")
+    try:
+        same_file = source.resolve() == out.resolve() or (out.exists() and source.exists() and source.samefile(out))
+    except OSError as exc:
+        raise ContractError("output", "cannot check whether output aliases the source video") from exc
+    if same_file:
+        raise ContractError("output", "must not overwrite the source video (including filesystem aliases)")
     trace = extract_pose_trace(
         args.video, recording_id=args.recording_id,
         provenance=Provenance(args.provenance_kind, args.source, args.consent_ref),

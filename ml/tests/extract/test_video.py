@@ -1,5 +1,6 @@
 """Offline extraction checks: first-party black pixels only, never people."""
 import hashlib
+import os
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
@@ -198,3 +199,22 @@ def test_non_mp4_rejected(pattern, tmp_path):
     path.write_bytes(pattern.read_bytes())
     with pytest.raises(ContractError, match="mp4"):
         extract(path)
+
+
+@pytest.mark.parametrize("alias", ["same-path", "hardlink"])
+def test_cli_preserves_source_when_output_identifies_same_file(pattern, tmp_path, capsys, alias):
+    source = tmp_path / "source.mp4"
+    original = pattern.read_bytes()
+    source.write_bytes(original)
+    out = source
+    if alias == "hardlink":
+        out = tmp_path / "alias.json"
+        try:
+            os.link(source, out)
+        except OSError:
+            pytest.skip("hardlinks unavailable on this filesystem")
+    assert cli.main(["extract-pose", str(source), "--out", str(out), "--recording-id", "syn-preserve",
+                     "--provenance-kind", "synthetic", "--source", "first-party black pattern"]) == 2
+    assert "source video" in capsys.readouterr().err
+    assert source.read_bytes() == original
+    assert out.read_bytes() == original
