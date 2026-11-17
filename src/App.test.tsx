@@ -5,13 +5,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "./App";
 
 const native = vi.hoisted(() => ({
-  listeners: [] as Array<{ callback: (state: { isActive: boolean }) => void; remove: ReturnType<typeof vi.fn> }>,
+  listeners: [] as Array<{ event: string; callback: (state?: { isActive: boolean }) => void; remove: ReturnType<typeof vi.fn> }>,
 }));
 vi.mock("@capacitor/app", () => ({
   App: {
-    addListener: (_event: string, callback: (state: { isActive: boolean }) => void) => {
+    addListener: (event: string, callback: (state?: { isActive: boolean }) => void) => {
       const remove = vi.fn(async () => {});
-      native.listeners.push({ callback, remove });
+      native.listeners.push({ event, callback, remove });
       return Promise.resolve({ remove });
     },
   },
@@ -22,6 +22,7 @@ let root: Root;
 beforeEach(() => {
   native.listeners = [];
   vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
+  vi.spyOn(Capacitor, "getPlatform").mockReturnValue("android");
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
     this.dataset.paused = "yes";
   });
@@ -33,14 +34,16 @@ afterEach(async () => {
   document.body.replaceChildren(); vi.restoreAllMocks();
 });
 
-it("connects native background pausing and owns both StrictMode registrations", async () => {
+it.each([["ios", "pause"], ["android", "appStateChange"]])("connects %s background pausing and owns both StrictMode registrations", async (platform, event) => {
+  vi.mocked(Capacitor.getPlatform).mockReturnValue(platform);
   await act(async () => { root.render(<StrictMode><App /></StrictMode>); });
   expect(native.listeners).toHaveLength(2);
+  expect(native.listeners.map(listener => listener.event)).toEqual([event, event]);
   expect(native.listeners[0].remove).toHaveBeenCalledOnce();
   const video = document.createElement("video"); document.body.append(video);
-  native.listeners[0].callback({ isActive: false });
+  native.listeners[0].callback(event === "pause" ? undefined : { isActive: false });
   expect(video.dataset.paused).toBeUndefined();
-  native.listeners[1].callback({ isActive: false });
+  native.listeners[1].callback(event === "pause" ? undefined : { isActive: false });
   expect(video.dataset.paused).toBe("yes");
   await act(async () => { root.unmount(); });
   expect(native.listeners[1].remove).toHaveBeenCalledOnce();

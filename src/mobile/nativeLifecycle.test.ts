@@ -17,7 +17,7 @@ const emptyResult: PoseResult = {
   coverage: { totalFrames: 0, framesWithPose: 0, detectionRate: 0, meanVisibility: 0 },
 };
 
-function setup(native = true) {
+function setup(native = true, platform = "android") {
   const result = deferred<PoseResult>();
   let signal: AbortSignal | undefined;
   const close = vi.fn();
@@ -38,22 +38,26 @@ function setup(native = true) {
   });
   const registration = deferred<PluginListenerHandle>();
   const remove = vi.fn(async () => {});
-  let listener: ((state: { isActive: boolean }) => void) | undefined;
+  type Listener = ((state: { isActive: boolean }) => void) | (() => void);
+  const listeners = new Map<string, Listener>();
   const app = {
-    addListener: vi.fn((_event: "appStateChange", callback: (state: { isActive: boolean }) => void) => {
-      listener = callback;
+    addListener: vi.fn((event: "appStateChange" | "pause", callback: Listener) => {
+      listeners.set(event, callback);
       return registration.promise;
     }),
   };
   const onError = vi.fn();
-  const connect = () => connectNativeLifecycle({ isNative: native, app, session, document, onError });
+  const connect = () => connectNativeLifecycle({ isNative: native, platform, app, session, document, onError });
   const start = () => session.getState().startClip(new File(["synthetic"], "bench.mp4", { type: "video/mp4" }));
   return { app, session, result, registration, remove, revoke, close, onError, connect, start,
     signal: () => signal,
     emit: (isActive: boolean) => {
+      const listener = listeners.get("appStateChange") as ((state: { isActive: boolean }) => void) | undefined;
       expect(listener, "native app-state callback must be registered").toBeDefined();
       listener?.({ isActive });
     },
+    inactive: () => (listeners.get("appStateChange") as ((state: { isActive: boolean }) => void) | undefined)?.({ isActive: false }),
+    background: () => (listeners.get("pause") as (() => void) | undefined)?.(),
   };
 }
 
@@ -170,7 +174,7 @@ describe("native lifecycle ownership", () => {
 
     // Registration rejection exit path
     const f1 = setup();
-    const dispose1 = connectNativeLifecycle({ isNative: true, app: f1.app, session: f1.session, document });
+    const dispose1 = connectNativeLifecycle({ isNative: true, platform: "android", app: f1.app, session: f1.session, document });
     f1.registration.reject(new Error("no bridge"));
     await settle();
     expect(warnSpy).toHaveBeenCalledWith("Native background handling could not be connected.");
@@ -179,14 +183,14 @@ describe("native lifecycle ownership", () => {
     // Synchronous registration failure exit path
     const f2 = setup();
     f2.app.addListener.mockImplementationOnce(() => { throw new Error("sync failure"); });
-    const dispose2 = connectNativeLifecycle({ isNative: true, app: f2.app, session: f2.session, document });
+    const dispose2 = connectNativeLifecycle({ isNative: true, platform: "android", app: f2.app, session: f2.session, document });
     expect(warnSpy).toHaveBeenCalledWith("Native background handling could not be connected.");
     dispose2();
 
     // Listener removal rejection exit path
     const f3 = setup();
     f3.remove.mockRejectedValueOnce(new Error("remove rejected"));
-    const dispose3 = connectNativeLifecycle({ isNative: true, app: f3.app, session: f3.session, document });
+    const dispose3 = connectNativeLifecycle({ isNative: true, platform: "android", app: f3.app, session: f3.session, document });
     f3.registration.resolve({ remove: f3.remove });
     await settle();
     dispose3();
@@ -295,5 +299,55 @@ describe("native lifecycle ownership", () => {
     f.registration.resolve({ remove: f.remove });
     await settle();
     dispose();
+  });
+});
+
+describe("platform-specific native background events", () => {
+  it("keeps an iOS processing clip, exercise choice and set link during an inactive event", async () => {
+    const f = setup(true, "ios");
+    f.session.getState().startClip(new File(["synthetic"], "squat.mp4", { type: "video/mp4" }), {
+      analysisExerciseId: "back-squat", exerciseName: "Back squat", link: { workoutId: "w", exerciseId: "e", setId: "s" },
+    });
+    const clips = f.session.getState().clips; const video = document.createElement("video"); document.body.append(video);
+    const dispose = f.connect(); f.inactive();
+    expect(f.signal()?.aborted).toBe(false); expect(f.session.getState().clips).toBe(clips);
+    expect(f.session.getState().analysisExerciseId).toBe("back-squat");
+    expect(f.session.getState().clips[0].link).toEqual({ workoutId: "w", exerciseId: "e", setId: "s" });
+    expect(video.dataset.paused).toBeUndefined();
+    f.registration.resolve({ remove: f.remove }); await settle(); dispose(); f.session.getState().reset(); await settle();
+  });
+
+  it("cancels iOS processing on true background and retains player leases until release", async () => {
+    const f = setup(true, "ios"); f.start(); const video = document.createElement("video"); document.body.append(video);
+    const release = f.session.getState().retainClipMedia(f.session.getState().clips[0].id);
+    const dispose = f.connect(); f.background();
+    expect(f.signal()?.aborted).toBe(true); expect(video.dataset.paused).toBe("yes");
+    expect(f.session.getState().clips).toEqual([]); await settle();
+    expect(f.close).toHaveBeenCalledOnce(); expect(f.revoke).not.toHaveBeenCalled();
+    release(); expect(f.revoke).toHaveBeenCalledExactlyOnceWith("blob:native-test");
+    f.registration.resolve({ remove: f.remove }); await settle(); dispose();
+  });
+
+  it("keeps completed iOS observations and pauses playback only on background", async () => {
+    const f = setup(true, "ios"); f.start(); f.result.resolve(emptyResult); await settle();
+    const clips = f.session.getState().clips; const video = document.createElement("video"); document.body.append(video);
+    const dispose = f.connect(); f.inactive(); expect(video.dataset.paused).toBeUndefined();
+    f.background(); expect(video.dataset.paused).toBe("yes"); expect(f.session.getState().clips).toBe(clips);
+    expect(f.session.getState().clips[0].pose).toBe(emptyResult);
+    f.registration.resolve({ remove: f.remove }); await settle(); dispose(); f.session.getState().reset();
+  });
+
+  it("ignores queued iOS background events after disposal and releases a late handle once", async () => {
+    const f = setup(true, "ios"); f.start(); const dispose = f.connect(); dispose(); f.background();
+    expect(f.signal()?.aborted).toBe(false);
+    f.registration.resolve({ remove: f.remove }); await settle(); dispose();
+    expect(f.remove).toHaveBeenCalledOnce(); f.session.getState().reset(); await settle();
+  });
+
+  it("retains Android app-state handling rather than cancelling on the earlier pause event", async () => {
+    const f = setup(true, "android"); f.start(); const dispose = f.connect(); f.background();
+    expect(f.signal()?.aborted).toBe(false);
+    f.emit(false); expect(f.signal()?.aborted).toBe(true);
+    f.registration.resolve({ remove: f.remove }); await settle(); dispose(); await settle();
   });
 });

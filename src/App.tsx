@@ -48,7 +48,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const restSettings = useExerciseRest(restScope);
   const intro = useFirstRunIntro();
   useEffect(() => connectNativeLifecycle({
-    isNative: Capacitor.isNativePlatform(), app: NativeApp, session, document,
+    isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
