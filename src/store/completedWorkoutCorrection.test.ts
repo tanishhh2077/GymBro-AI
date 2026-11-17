@@ -75,3 +75,52 @@ it('recomputes derived summaries and records, resolves session links and leaves 
   expect(buildWorkoutProgress(data.history)[0].heaviestSet).toMatchObject({ weight: 0, reps: 10, workoutName: 'Corrected' });
   expect(data.history[0].exercises[0].sets[0]).not.toHaveProperty('kind');
 });
+
+it('saves note, name and set corrections together in one revision', async () => {
+  const { store, repository, input } = await setup(); const save = vi.spyOn(repository, 'save');
+  expect(await store.getState().correctCompletedWorkout('w', 1, { ...input, note: '  New cue\r\nSecond line  ' })).toEqual({ ok: true });
+  const data = await repository.load();
+  expect(save).toHaveBeenCalledTimes(1); expect(data.revision).toBe(2);
+  expect(data.history[0]).toMatchObject({ name: 'Corrected', note: 'New cue\nSecond line', exercises: [{ sets: [{ reps: 9, weight: 65 }] }] });
+});
+
+it.each(['bad\u0001note', 'x'.repeat(1001), 'bad\ud800note'])('rejects an invalid note before saving any correction (%s)', async note => {
+  const { store, repository, input } = await setup(); const before = await repository.load(); const save = vi.spyOn(repository, 'save');
+  expect((await store.getState().correctCompletedWorkout('w', 1, { ...input, note })).ok).toBe(false);
+  expect(save).not.toHaveBeenCalled(); expect(await repository.load()).toEqual(before);
+  expect(store.getState().data).toEqual(before); expect(store.getState().needsReload).toBe(false);
+});
+
+it('preserves an omitted note and removes an explicitly blank note', async () => {
+  const { store, repository, input } = await setup(); await store.getState().setWorkoutNote('w', 'Keep this note', 1);
+  await store.getState().correctCompletedWorkout('w', 2, input);
+  expect((await repository.load()).history[0].note).toBe('Keep this note');
+  await store.getState().correctCompletedWorkout('w', 3, { ...input, note: ' \n\t ' });
+  expect((await repository.load()).history[0]).not.toHaveProperty('note');
+});
+
+it('keeps every saved field intact when the combined save fails', async () => {
+  const { store, repository, input } = await setup(); const before = await repository.load();
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+  expect((await store.getState().correctCompletedWorkout('w', 1, { ...input, note: 'New note' })).ok).toBe(false);
+  expect(store.getState().data).toEqual(before); expect(await repository.load()).toEqual(before);
+  expect(store.getState().needsReload).toBe(true);
+});
+
+it('rejects a combined stale-tab save without overwriting a newer note', async () => {
+  const { store, repository, input } = await setup(); const other = createWorkoutStore(repository); await other.getState().load();
+  await other.getState().setWorkoutNote('w', 'Other tab note', 1); const before = await repository.load();
+  expect((await store.getState().correctCompletedWorkout('w', 1, { ...input, note: 'Stale note' })).ok).toBe(false);
+  expect(await repository.load()).toEqual(before); expect(store.getState().needsReload).toBe(true);
+});
+
+it('keeps the full confirmed workout visible until the combined save completes', async () => {
+  const { store, repository, input } = await setup(); const before = store.getState().data; const realSave = repository.save;
+  let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+  vi.spyOn(repository, 'save').mockImplementationOnce(async (revision, next) => { await gate; return realSave(revision, next); });
+  const pending = store.getState().correctCompletedWorkout('w', 1, { ...input, note: 'Together' });
+  expect(store.getState().data).toBe(before); expect(store.getState().busy).toBe(true);
+  expect((await store.getState().deleteWorkout('w')).ok).toBe(false);
+  release(); expect(await pending).toEqual({ ok: true });
+  expect(store.getState().data.history[0]).toMatchObject({ name: 'Corrected', note: 'Together' });
+});

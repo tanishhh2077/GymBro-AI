@@ -8,6 +8,8 @@ import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validat
 interface WorkoutDeps { id: () => string; now: () => number }
 export interface CompletedWorkoutCorrection {
   name: string;
+  /** Omitted keeps the saved note; blank text removes it in the same correction save. */
+  note?: string;
   /** rpe: omitted keeps the saved rating, null clears it, a number replaces it. */
   exercises: readonly { id: string; sets: readonly { id: string; reps: number; weight: number; kind?: SetKind; rpe?: number | null }[] }[];
 }
@@ -371,6 +373,8 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (data.revision !== expectedRevision) invalid('Saved workouts changed. Cancel and reopen this workout before saving your edits.');
         const source = data.history.find(w => w.id === id);
         if (!source) invalid('This completed workout is no longer available.');
+        const note = input.note === undefined ? undefined : noteInput(input.note, 'workout note');
+        if (note) validateWorkoutNote(note);
         if (!Array.isArray(input.exercises) || input.exercises.length !== source.exercises.length) invalid('Keep the existing exercises when correcting a workout.');
         const updated = { ...source, name: cleanName(input.name), exercises: source.exercises.map((exercise, index) => {
           const row = input.exercises[index];
@@ -384,7 +388,8 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
               ...(saved.rpe !== undefined ? { rpe: saved.rpe } : {}) }, set.rpe);
           }) };
         }) };
-        return { ...data, history: data.history.map(w => w.id === id ? updated : w) };
+        const corrected = note === undefined ? updated : note ? { ...updated, note } : without(updated, 'note');
+        return { ...data, history: data.history.map(w => w.id === id ? corrected : w) };
       }),
       createRoutine: input => commit(data => {
         if ((data.routines?.length ?? 0) >= 100) invalid('You already have 100 routines. Delete one before adding another.');

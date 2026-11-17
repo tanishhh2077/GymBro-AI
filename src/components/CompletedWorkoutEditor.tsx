@@ -24,10 +24,8 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   const [opened] = useState(() => JSON.stringify({ name, note: note.trim(), exercises }));
   const dirty = JSON.stringify({ name, note: note.trim(), exercises }) !== opened;
   useUnsavedChanges(dirty);
-  // Advances after corrections save so a failed note save can be retried without reopening.
-  const [revision, setRevision] = useState(expectedRevision);
   const [error, setError] = useState('');
-  const stale = state.data.revision !== revision;
+  const stale = state.data.revision !== expectedRevision;
   const disabled = state.busy || !state.loaded || state.needsReload || stale;
   function change(exerciseId: string, setId: string, field: 'reps' | 'weight' | 'kind' | 'rpe', value: string) {
     setExercises(current => current.map(exercise => exercise.id === exerciseId ? { ...exercise,
@@ -38,17 +36,13 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
     if (exercises.some(e => e.sets.some(set => !set.reps.trim() || !set.weight.trim()))) {
       setError('Enter reps and weight for every set. Use 0 for no added load.'); return;
     }
-    const result = await state.correctCompletedWorkout(workout.id, revision, { name,
+    const result = await state.correctCompletedWorkout(workout.id, expectedRevision, { name, note,
       exercises: exercises.map(e => ({ id: e.id, sets: e.sets.map(set => ({ id: set.id,
         reps: Number(set.reps), weight: Number(set.weight), kind: set.kind as SetKind,
         // Blank clears a saved rating; the store rejects anything outside 1-10 in 0.5 steps.
         rpe: set.rpe.trim() ? Number(set.rpe) : null })) })) });
     if (!result.ok) { setError(result.message); return; }
-    setRevision(store.getState().data.revision);
-    // The store treats an unchanged note as a no-op, so this write only happens for an edited note.
-    const saved = await store.getState().setWorkoutNote(workout.id, note, store.getState().data.revision);
-    if (saved.ok) onClose();
-    else { setRevision(store.getState().data.revision); setError(`Corrections were saved, but the note was not: ${saved.message}`); }
+    onClose();
   }
   return <div className="space-y-5">
     <h1 className="text-3xl font-bold text-white">Edit completed workout</h1>

@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
+import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
 import { WorkoutHistory } from './WorkoutHistory';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -44,5 +45,36 @@ it('opens a correction draft, cancels without writes and retains failed edits th
     await click('Save corrections');
     expect((await repository.load()).history[0].name).toBe('Corrected');
     expect(container.querySelector('h1')!.textContent).toBe('Corrected');
+  } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+it.each([true, false])('saves all correction fields together or keeps the whole draft (valid note=%s)', async valid => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200, note: 'Original note',
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
+  await repository.save(0, { ...emptyWorkoutData(), history: [workout] });
+  const store = createWorkoutStore(repository); await store.getState().load(); const before = await repository.load();
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container); const close = vi.fn();
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={1} onClose={close} />));
+    const name = container.querySelector<HTMLInputElement>('input')!; const note = container.querySelector<HTMLTextAreaElement>('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Corrected'); name.dispatchEvent(new Event('input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, valid ? 'New note' : 'bad\u0001note'); note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const save = vi.spyOn(repository, 'save');
+    await act(async () => {
+      container.querySelector<HTMLFormElement>('form')!.requestSubmit();
+      while (store.getState().busy) await new Promise(resolve => setTimeout(resolve, 1));
+    });
+    if (valid) {
+      expect(save).toHaveBeenCalledTimes(1); expect(close).toHaveBeenCalledTimes(1);
+      expect((await repository.load()).history[0]).toMatchObject({ name: 'Corrected', note: 'New note' });
+    } else {
+      expect(save).not.toHaveBeenCalled(); expect(close).not.toHaveBeenCalled();
+      expect(await repository.load()).toEqual(before);
+      expect(name.value).toBe('Corrected'); expect(note.value).toBe('bad\u0001note');
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('control characters');
+    }
   } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });
