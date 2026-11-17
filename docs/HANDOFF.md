@@ -23,7 +23,7 @@ review), then decide with the user whether a detector is worth an app design.
 ## Current app work: manual-data loss safeguards
 
 The user authorized continued important app work separate from Claude's ML work.
-Two app-only safety batches are complete:
+Three app-only safety batches are complete:
 
 - Finish cleanup is bound to the reviewed workout/revision and commits cleanup
   plus completion in one existing transaction. Old warnings cannot delete newly
@@ -37,8 +37,14 @@ Two app-only safety batches are complete:
   type-only changes use the navigation/switch/cancel guards. Save, revert and
   explicit discard clear the dirty flag. These UI-only fixes were self-reviewed.
 
-Codex implemented both isolated branches. Latest checks: 25 focused cases,
-full 2070 passed/3 existing skips/141 files, lint/type checks/build, native sync
+- Unadded exercise names now use the existing leave/finish guards and survive
+  failed saves plus reload recovery. Note drafts follow unrelated library saves
+  only when the full saved notes collection has equal own keys/values, independent
+  of key order. Actual note changes and stale-tab writes remain protected.
+  Fresh read-only Codex review found no significant issues.
+
+Codex implemented the isolated branches. Latest checks: 27 focused cases,
+full 2077 passed/3 existing skips/141 files, lint/type checks/build, native sync
 (27 files/platform), and 4 relevant browser cases. Full browser suite not rerun.
 No schema/store-format, network, media or ML changes; no phone/human validation
 claimed. Claude's files, branch, worktree and processes stay untouched.

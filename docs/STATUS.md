@@ -10,6 +10,46 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Exercise draft continuity
+
+User authorized continued important app work separate from Claude's ML work.
+Codex (GPT-6 family; exact model not exposed) fixed two reproduced workflow gaps:
+`WorkoutEditor.tsx` now registers unadded exercise names with the existing leave/
+finish guard and retains them through failed storage saves plus reload recovery.
+`ExerciseNoteField.tsx` follows unrelated library revisions only while the entire
+saved notes collection has equal own keys/values; key order is irrelevant. This
+permits set logging during a note draft without weakening actual note conflicts
+or repository stale-tab revision checks. No store, core, schema, network, media,
+dependency, runtime or ML changes.
+
+- Own sibling `GymBro AI-task-exercise-drafts`, branch
+  `fix/exercise-draft-continuity`, from local master 71bc611 (including Claude's
+  completed ML integration). Node 22.23.2 per process; `npm ci --no-audit --no-fund`;
+  own checked-free 4183 dev returned HTTP 200 and was stopped before feature code.
+  Baseline: 20 passed/3 files. New tests first reproduced four missing behaviors.
+- `npm test -- src/components/ExerciseNoteField.test.tsx src/components/WorkoutEditor.drafts.test.tsx src/components/WorkoutEditor.finish.test.tsx --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **27 passed/3 files**. Covers absent/populated/reordered notes, actual notes
+  changing after unrelated saves, stale-tab rejection, failed-save draft recovery
+  and typed-name reversion. Only storage failure is faked at the repository boundary.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2077 passed/3 existing skips/141 files**, single full run (271.30 s).
+- `npm run lint`, type checks and `npm run mobile:sync` passed, including the
+  full build and 27 verified files each for iOS/Android.
+- `npm run test:browser -- tests/browser/schema6.spec.ts tests/browser/workout-finish.spec.ts`:
+  **4 passed**. Synthetic manual records only: draft a note, log a set, save the
+  note, protect an unadded exercise on navigation, reload, routine roundtrip and
+  both finish-safety cases. Port 4179 checked free; no overlapping suites.
+- Fresh independent read-only Codex review found no significant issues in the
+  diff and relevant picker/leave-guard, validation/store and repository contracts.
+  Exact reviewer model was not exposed. No review fixes required.
+- Shared docs updated after merging latest local master. Diff/local links checked;
+  Claude's ML handoff/status entries preserved. Full browser suite, Python/ML
+  tests, native compilation and physical phones not run. No human media or
+  accuracy/gate claim. Existing expected jsdom/tooling diagnostics remain.
+
+No push, ML edits or actions on Claude's worktree/processes. Continued app-only
+fixes remain authorized; device/account/pilot actions need the user's participation.
+
 ### 2026-11-16 - Generic rep detection measured on real videos (D-068)
 
 Claude Code (Fable 5.2) on `feat/ml-multi-exercise`, own worktree. Offline `ml/`
