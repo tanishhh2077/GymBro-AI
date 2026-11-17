@@ -30,6 +30,8 @@ export interface WorkoutState {
   updateSet: (exerciseId: string, setId: string, reps: number, weight: number, kind?: SetKind, rpe?: number | null) => Promise<WorkoutResult>;
   removeSet: (exerciseId: string, setId: string) => Promise<WorkoutResult>;
   finishWorkout: () => Promise<WorkoutResult>;
+  /** Remove empty exercises and finish in one save, only for the reviewed workout/revision. */
+  finishWorkoutRemovingEmptyExercises: (workoutId: string, expectedRevision: number) => Promise<WorkoutResult>;
   discardWorkout: () => Promise<WorkoutResult>;
   deleteWorkout: (id: string) => Promise<WorkoutResult>;
   /** Sets the note on the active or a finished workout; blank text removes it. */
@@ -158,6 +160,13 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
     const found = data.routines?.find(r => r.id === id);
     if (!found) invalid('This routine is no longer available. Reopen routines to continue.');
     return found;
+  }
+  function finishedWorkout(data: WorkoutData, draft: Workout): WorkoutData {
+    const finishedAt = deps.now();
+    if (!draft.exercises.length || draft.exercises.some(e => !e.sets.length)) invalid('Log a set for each exercise, or remove empty exercises before finishing.');
+    if (!Number.isSafeInteger(finishedAt) || finishedAt < draft.startedAt) invalid('The device clock is earlier than the workout start. Check the clock and try again.');
+    if (data.history.length >= 1000) invalid('History is full. Delete an old saved workout before finishing another.');
+    return { ...data, active: null, history: [{ ...draft, finishedAt }, ...data.history] };
   }
   return createStore<WorkoutState>()((set, get) => {
     let loading: Promise<WorkoutResult> | null = null;
@@ -314,12 +323,21 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (!exercise.sets.some(s => s.id === setId)) invalid('This set is no longer in the workout.');
         return { ...exercise, sets: exercise.sets.filter(s => s.id !== setId) };
       })),
-      finishWorkout: () => commit(data => {
-        const draft = active(data), finishedAt = deps.now();
-        if (!draft.exercises.length || draft.exercises.some(e => !e.sets.length)) invalid('Log a set for each exercise, or remove empty exercises before finishing.');
-        if (!Number.isSafeInteger(finishedAt) || finishedAt < draft.startedAt) invalid('The device clock is earlier than the workout start. Check the clock and try again.');
-        if (data.history.length >= 1000) invalid('History is full. Delete an old saved workout before finishing another.');
-        return { ...data, active: null, history: [{ ...draft, finishedAt }, ...data.history] };
+      finishWorkout: () => commit(data => finishedWorkout(data, active(data))),
+      finishWorkoutRemovingEmptyExercises: (workoutId, expectedRevision) => commit(data => {
+        const draft = active(data);
+        if (draft.id !== workoutId || data.revision !== expectedRevision) {
+          invalid('Workouts changed after the finish warning. Tap Finish workout again to review the current exercises.');
+        }
+        const kept = draft.exercises.filter(exercise => exercise.sets.length > 0);
+        const groupSizes = new Map<string, number>();
+        for (const exercise of kept) if (exercise.superset !== undefined) {
+          groupSizes.set(exercise.superset, (groupSizes.get(exercise.superset) ?? 0) + 1);
+        }
+        const exercises = kept.map(exercise => exercise.superset !== undefined && groupSizes.get(exercise.superset) === 1
+          ? without(exercise, 'superset') : exercise);
+        // Preparation and validation precede the one repository transaction: failures remove nothing.
+        return finishedWorkout(data, { ...draft, exercises });
       }),
       discardWorkout: () => commit(data => { active(data); return { ...data, active: null }; }),
       deleteWorkout: id => commit(data => {

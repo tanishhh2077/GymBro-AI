@@ -102,3 +102,109 @@ describe('saved workout lifecycle', () => {
     expect(store.getState().loaded).toBe(true);
   });
 });
+
+async function cleanupFixture() {
+  await repository.save(0, { ...emptyWorkoutData(), active: {
+    id: 'workout', name: 'Cleanup', unit: 'kg', startedAt: 1000, finishedAt: null, note: 'keep note',
+    exercises: [
+      { id: 'logged', name: 'Bench', superset: 'pair', targetReps: 8, sets: [{ id: 'set', reps: 8, weight: 60, kind: 'warmup', rpe: 7 }] },
+      { id: 'empty', name: 'Row', superset: 'pair', sets: [] },
+      { id: 'empty2', name: 'Curl', sets: [] },
+    ],
+  } });
+  const store = makeStore(); await store.getState().load();
+  expect(store.getState().finishWorkoutRemovingEmptyExercises).toBeTypeOf('function');
+  return store;
+}
+
+describe('atomic empty-exercise cleanup and finish', () => {
+  it('saves once, preserves actual sets and metadata, and ungroups a lone survivor', async () => {
+    const store = await cleanupFixture();
+    const savedBefore = await repository.load();
+    const save = vi.spyOn(repository, 'save'); now = 2000;
+    expect(await store.getState().finishWorkoutRemovingEmptyExercises('workout', savedBefore.revision)).toEqual({ ok: true });
+    const saved = await repository.load();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(saved.revision).toBe(savedBefore.revision + 1);
+    expect(saved.active).toBeNull();
+    expect(saved.history[0]).toMatchObject({ id: 'workout', unit: 'kg', finishedAt: 2000, note: 'keep note', exercises: [
+      { id: 'logged', name: 'Bench', targetReps: 8, sets: [{ id: 'set', reps: 8, weight: 60, kind: 'warmup', rpe: 7 }] },
+    ] });
+    expect(saved.history[0].exercises[0].superset).toBeUndefined();
+  });
+
+  it('rejects a stale revision without deleting newly logged sets', async () => {
+    const store = await cleanupFixture(); const revision = store.getState().data.revision;
+    await store.getState().addSet('empty', 5, 25); const before = await repository.load();
+    expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', revision)).ok).toBe(false);
+    expect(await repository.load()).toEqual(before);
+    expect(store.getState().needsReload).toBe(false);
+  });
+
+  it('rejects a request for another workout without saving', async () => {
+    const store = await cleanupFixture(); const before = await repository.load();
+    expect((await store.getState().finishWorkoutRemovingEmptyExercises('other', before.revision)).ok).toBe(false);
+    expect(await repository.load()).toEqual(before);
+  });
+
+  it('keeps the complete active workout when clock validation fails', async () => {
+    const store = await cleanupFixture(); const before = await repository.load(); now = 999;
+    expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', before.revision)).ok).toBe(false);
+    expect(await repository.load()).toEqual(before);
+    expect(store.getState().data).toEqual(before);
+  });
+
+  it('refuses cleanup when every exercise is empty without removing any', async () => {
+    const store = await cleanupFixture(); await store.getState().removeSet('logged', 'set');
+    const before = await repository.load();
+    expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', before.revision)).ok).toBe(false);
+    expect(await repository.load()).toEqual(before);
+  });
+
+  it('keeps local data and requires reload when the single save cannot be confirmed', async () => {
+    const store = await cleanupFixture(); const before = await repository.load();
+    vi.spyOn(repository, 'save').mockRejectedValueOnce(new WorkoutError('storage', 'Reload required'));
+    expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', before.revision)).ok).toBe(false);
+    expect(store.getState().data).toEqual(before);
+    expect(await repository.load()).toEqual(before);
+    expect(store.getState().needsReload).toBe(true);
+  });
+
+  it("rejects cleanup in a stale tab while preserving the other tab's new set", async () => {
+    const store = await cleanupFixture(); const second = makeStore(); await second.getState().load();
+    const revision = store.getState().data.revision;
+    await second.getState().addSet('empty', 6, 30); const newer = await repository.load();
+    expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', revision)).ok).toBe(false);
+    expect(await repository.load()).toEqual(newer);
+    expect(store.getState().needsReload).toBe(true);
+  });
+});
+
+it('keeps empty exercises intact when history is full', async () => {
+  const store = await cleanupFixture(); const source = store.getState().data;
+  const history = Array.from({ length: 1000 }, (_, i) => ({
+    id: `history-${i}`, name: 'Saved', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
+    exercises: [{ id: `history-exercise-${i}`, name: 'Bench', sets: [{ id: `history-set-${i}`, reps: 5, weight: 60 }] }],
+  }));
+  await repository.save(source.revision, { ...source, history }); await store.getState().load();
+  const before = await repository.load(); const save = vi.spyOn(repository, 'save');
+  expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', before.revision)).ok).toBe(false);
+  expect(store.getState().error).toContain('History is full');
+  expect(save).not.toHaveBeenCalled();
+  expect(await repository.load()).toEqual(before);
+});
+
+it('publishes cleanup and completion only after the single save is confirmed', async () => {
+  const store = await cleanupFixture(); const before = store.getState().data;
+  const realSave = repository.save;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  vi.spyOn(repository, 'save').mockImplementationOnce(async (revision, next) => { await gate; return realSave(revision, next); });
+  const pending = store.getState().finishWorkoutRemovingEmptyExercises('workout', before.revision);
+  expect(store.getState().data).toBe(before);
+  expect(store.getState().busy).toBe(true);
+  expect((await store.getState().addSet('empty', 5, 30)).ok).toBe(false);
+  release(); expect(await pending).toEqual({ ok: true });
+  expect(store.getState().data.active).toBeNull();
+  expect(store.getState().data.history).toHaveLength(1);
+});

@@ -82,7 +82,7 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
       }}>Discard workout</button>
     </div>
     <fieldset disabled={disabled} className="min-w-0 space-y-6">
-      <ActiveWorkoutNote key={workout.id} store={store} workoutId={workout.id} note={workout.note} />
+      <ActiveWorkoutNote key={`note:${workout.id}`} store={store} workoutId={workout.id} note={workout.note} />
       {workout.exercises.length > 1 && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
         <button type="button" className="btn-ghost" disabled={choosable.length < 2} onClick={async () => {
           // Grouping re-nests the exercise sections, which resets their typed set entries.
@@ -118,7 +118,7 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
           <button type="submit" className="btn-ghost">Add exercise</button>
         </ExercisePicker>
       </form>
-      <PlateCalculator key={workout.id} unit={workout.unit} />
+      <PlateCalculator key={`calculator:${workout.id}`} unit={workout.unit} />
       <FinishWorkout store={store} workout={workout} confirmLeave={confirmLeave} onFinished={onFinished} />
     </fieldset>
   </div>;
@@ -133,18 +133,18 @@ function FinishWorkout({ store, workout, confirmLeave, onFinished }: {
   store: WorkoutStore; workout: Workout; confirmLeave: () => boolean; onFinished: (workoutId: string) => void;
 }) {
   const [problem, setProblem] = useState('');
-  const [empty, setEmpty] = useState<readonly WorkoutExercise[]>([]);
+  const [cleanup, setCleanup] = useState<{ workoutId: string; revision: number; empty: readonly WorkoutExercise[] } | null>(null);
+  const empty = cleanup?.empty ?? [];
   const finish = async () => {
     const result = await store.getState().finishWorkout();
     if (result.ok) onFinished(workout.id); else setProblem(result.message);
   };
   const removeEmptyAndFinish = async () => {
-    for (const exercise of empty) {
-      const result = await store.getState().removeExercise(exercise.id);
-      if (!result.ok) { setProblem(result.message); return; }
-    }
-    setEmpty([]); setProblem('');
-    await finish();
+    if (!cleanup || !confirmLeave()) return;
+    const result = await store.getState().finishWorkoutRemovingEmptyExercises(cleanup.workoutId, cleanup.revision);
+    setCleanup(null);
+    if (result.ok) { setProblem(''); onFinished(cleanup.workoutId); }
+    else setProblem(result.message);
   };
   return <div className="space-y-3">
     {problem && <div role="alert" className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
@@ -155,8 +155,10 @@ function FinishWorkout({ store, workout, confirmLeave, onFinished }: {
     </div>}
     <button type="button" className="btn-primary w-full sm:w-auto" onClick={async () => {
       if (!confirmLeave()) return;
-      const missing = workout.exercises.filter(exercise => !exercise.sets.length);
-      setEmpty(missing);
+      const current = store.getState().data;
+      if (current.active?.id !== workout.id) { setProblem('This workout changed. Reopen the active workout before finishing.'); setCleanup(null); return; }
+      const missing = current.active.exercises.filter(exercise => !exercise.sets.length);
+      setCleanup(missing.length ? { workoutId: workout.id, revision: current.revision, empty: missing } : null);
       if (!workout.exercises.length) { setProblem('Add an exercise and log a set before finishing.'); return; }
       if (missing.length) {
         const names = missing.map(exercise => exercise.name).join(', ');

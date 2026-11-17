@@ -12,6 +12,7 @@ import { WorkoutEditor } from './WorkoutEditor';
 let root: Root;
 let container: HTMLDivElement;
 let store: WorkoutStore;
+let now: number;
 const onFinished = vi.fn();
 
 beforeEach(async () => {
@@ -25,13 +26,14 @@ beforeEach(async () => {
       { id: 'e2', name: 'Curl', sets: [] },
     ],
   } });
-  store = createWorkoutStore(repository);
+  now = 2000;
+  store = createWorkoutStore(repository, { id: () => "new-set", now: () => now });
   await store.getState().load();
   await act(async () => root.render(<UnsavedChangesContext.Provider value={createUnsavedChanges()}>
     <WorkoutEditor store={store} onFinished={onFinished} />
   </UnsavedChangesContext.Provider>));
 });
-afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
 
 const button = (name: string) => [...container.querySelectorAll('button')].find(el => el.textContent?.trim() === name);
 async function settle() {
@@ -59,4 +61,50 @@ it('removes the empty exercises and finishes in one tap when the user asks', asy
   expect(store.getState().data.active).toBeNull();
   expect(store.getState().data.history[0].exercises.map(e => e.name)).toEqual(['Bench press']);
   expect(onFinished).toHaveBeenCalledWith('w1');
+});
+
+it('rejects an old cleanup warning after a set is logged, keeping the new set saved', async () => {
+  await act(async () => { button('Finish workout')!.click(); });
+  await act(async () => { await store.getState().addSet('e2', 8, 12); });
+  await act(async () => { button('Remove empty exercise and finish')!.click(); });
+  await settle();
+  expect(store.getState().data.active?.exercises.find(e => e.id === 'e2')?.sets).toEqual([{ id: 'new-set', reps: 8, weight: 12 }]);
+  expect(store.getState().data.history).toHaveLength(0);
+  expect(onFinished).not.toHaveBeenCalled();
+  expect(container.textContent).toContain('changed');
+  await act(async () => { button('Finish workout')!.click(); }); await settle();
+  expect(store.getState().data.history[0].exercises).toHaveLength(2);
+});
+
+it('asks again about newly typed input when the cleanup action would finish the workout', async () => {
+  await act(async () => { button('Finish workout')!.click(); });
+  const note = container.querySelector<HTMLTextAreaElement>('textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'keep this unsaved note');
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const before = store.getState().data;
+  await act(async () => { button('Remove empty exercise and finish')!.click(); }); await settle();
+  expect(confirm).toHaveBeenCalledWith('Discard unsaved changes?');
+  expect(store.getState().data).toBe(before);
+  expect(note.value).toBe('keep this unsaved note');
+  expect(onFinished).not.toHaveBeenCalled();
+});
+
+it('does not remove an empty exercise when finishing fails clock validation', async () => {
+  await act(async () => { button('Finish workout')!.click(); });
+  const before = store.getState().data; now = 999;
+  await act(async () => { button('Remove empty exercise and finish')!.click(); }); await settle();
+  expect(store.getState().data).toEqual(before);
+  expect(container.textContent).toContain('device clock');
+  expect(onFinished).not.toHaveBeenCalled();
+});
+
+it('keeps distinct child identities when workout state changes', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await act(async () => { await store.getState().addSet('e2', 8, 12); });
+  expect(error.mock.calls.some(args => args.join(' ').includes('same key'))).toBe(false);
+  expect(container.querySelector('section[aria-label="Bench press"]')).not.toBeNull();
+  expect(container.querySelector('form[aria-label="Active workout note"]')).not.toBeNull();
 });
