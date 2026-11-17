@@ -230,8 +230,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const [bodyweightError, setBodyweightError] = useState('');
   const [pendingBodyweight, setPendingBodyweight] = useState<boolean | null>(null);
   // Values last saved or loaded into the entry form; typing away from them is unsaved input.
-  const [base, setBase] = useState({ reps: '', weight: '', rpe: '' });
-  const entryDirty = reps !== base.reps || weight !== base.weight || rpe !== base.rpe;
+  const [base, setBase] = useState({ reps: '', weight: '', rpe: '', kind: 'regular' as SetKind });
+  const entryDirty = reps !== base.reps || weight !== base.weight || rpe !== base.rpe || kind !== base.kind;
   useUnsavedChanges(entryDirty);
   const repsInput = useRef<HTMLInputElement>(null);
   const moveUp = useRef<HTMLButtonElement>(null);
@@ -319,11 +319,11 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           setNumber={index + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} />
           <button type="button" className="px-2 py-2 text-accent" aria-label={`Edit set ${index + 1} for ${exercise.name}`} onClick={() => {
             if (!confirmDiscard(entryDirty)) return;
-            const values = { reps: String(set.reps), weight: String(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe) };
-            setEditing(set.id); setReps(values.reps); setWeight(values.weight); setRpe(values.rpe); setBase(values); setKind(set.kind ?? 'regular');
+            const values = { reps: String(set.reps), weight: String(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe), kind: set.kind ?? 'regular' };
+            setEditing(set.id); setReps(values.reps); setWeight(values.weight); setRpe(values.rpe); setBase(values); setKind(values.kind);
           }}>Edit</button>
           <button type="button" className="px-2 py-2 text-slate-400" aria-label={`Remove set ${index + 1} for ${exercise.name}`} onClick={async () => {
-            if ((await state.removeSet(exercise.id, set.id)).ok && editing === set.id) { setEditing(null); setBase({ reps, weight, rpe }); }
+            if ((await state.removeSet(exercise.id, set.id)).ok && editing === set.id) { setEditing(null); setBase({ reps, weight, rpe, kind }); }
           }}>Remove</button></td>
       </tr>)}</tbody>
     </table></div>}
@@ -338,7 +338,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         : await state.addSet(exercise.id, numeric(reps), numeric(weight), kind, rating);
       if (result.ok) {
         if (!editing) onSetLogged?.(workoutId, exercise.name, restSeconds);
-        setEditing(null); setBase({ reps, weight, rpe }); focusReps();
+        setEditing(null); setBase({ reps, weight, rpe, kind }); focusReps();
       }
     }}>
       <div className="grid grid-cols-2 gap-3">
@@ -365,7 +365,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         }}>Repeat last set</button>}
         {editing && <button type="button" className="text-sm text-slate-400 underline" onClick={() => {
           if (!confirmDiscard(entryDirty)) return;
-          setEditing(null); setBase({ reps, weight, rpe });
+          setEditing(null); setBase({ reps, weight, rpe, kind });
         }}>Cancel edit</button>}
         <span id={`${id}-weight-help`} className="text-xs text-slate-500">{bodyweight ? BODYWEIGHT_HELP : 'Use 0 for no added load.'}</span></div>
     </form>

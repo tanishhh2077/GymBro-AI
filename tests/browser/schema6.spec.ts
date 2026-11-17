@@ -9,6 +9,11 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByLabel('Body weight (kg)', { exact: true }).fill('80');
   await page.getByLabel('Waist', { exact: true }).fill('32');
+  const discardPrompts: string[] = [];
+  page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  expect(discardPrompts).toEqual(['Discard unsaved changes?']);
+  await expect(page.getByLabel('Body weight (kg)', { exact: true })).toHaveValue('80');
   await page.getByRole('button', { name: 'Save entry', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Body log entry saved.' })).toBeVisible();
   await page.reload();
@@ -32,6 +37,15 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
   await page.getByText('Exercise note', { exact: true }).first().click();
   await expect(page.getByRole('form', { name: 'Exercise note for Bench press' }).getByLabel('Exercise note', { exact: true })).toHaveValue('Synthetic seat setting 3');
+  const setType = page.getByLabel('Set type', { exact: true });
+  await setType.selectOption('warmup');
+  page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?']);
+  await expect(setType).toHaveValue('warmup');
+  await setType.selectOption('regular');
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Body log', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
