@@ -53,6 +53,7 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
   const nameListId = useId();
   const confirmLeave = useConfirmLeave();
   useUnsavedChanges(state.loaded && !workout && (name !== 'Workout' || unit !== 'lb'));
+  useUnsavedChanges(state.loaded && !!workout && exerciseName.trim() !== '');
   if (!state.loaded) return <div><h1 className="text-3xl font-bold text-white">Workout</h1><p className="mt-3 text-slate-400">Open saved workouts to begin.</p></div>;
   if (!workout) return <div className="max-w-lg space-y-5">
     <div><h1 className="text-3xl font-bold text-white">Start a workout</h1><p className="mt-2 text-sm text-slate-400">Choose your weight unit before logging. Each workout keeps its original unit.</p></div>
