@@ -5,20 +5,25 @@ Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
 ## Current ML work: generic rep detection on real videos (D-068)
 
-Claude (Fable 5.2) added exercise-agnostic offline tooling in `ml/`: a
+Claude (Fable 5.2) keeps exercise-agnostic offline tooling in `ml/`: a
 catalog-driven relative state machine, crash- and hang-tolerant batch pose
 extraction, a converter for RepCount cycle labels, per-exercise scoring and a
 cycle-phase TCN with a train-on-train, score-on-dev experiment. The private
 dataset lives outside the repository at `../gymbro-private-data/poserac/`
-(provenance `public-unlicensed`; never commit or upload it). First dev numbers
-(89 recordings, six exercises): rule event F1 0.44, TCN 0.63 (three seeds,
-0.63-0.64); videos within one repetition 48% versus 46%; neither counts well and
-sit-ups are worst. The TCN's loss was still falling at 40 epochs. Test is unread.
-These are measurements on one dataset, not accuracy or a gate result; details,
-limits and the review disposition are in STATUS. Nothing is in the app.
-Next ML step: find why counts are missed (longer training, decoder hole-fill
-and minimum phase-vector length as a versioned decoder v2, per-exercise error
-review), then decide with the user whether a detector is worth an app design.
+(provenance `public-unlicensed`; never commit or upload it). Nothing is in the
+app. Version 2 of both methods (2026-11-16) carries a repetition across short
+pose-detector misses; the network also reads joint positions (`body-pose-2d`)
+and stops at 25 epochs. Dev, 89 recordings, six exercises, three seeds:
+network count error 0.375, 52% of videos within one repetition, event F1 0.68;
+rule 0.372, 49%, 0.50. Version 1 was 0.44/46%/0.63 and 0.42/48%/0.44. So the
+network times repetitions better and counts about as well as the rule; neither
+counts well, and sit-ups are worst. Published pose-based results on this
+dataset are in the same range, so the uncontrolled camera views look like the
+main limit. Test is unread. These are measurements on one dataset, not
+accuracy or a gate result; details and the review disposition are in STATUS.
+Next ML step is the user's: footage filmed with the app's own camera advice
+(the E1/E2 pilot) is what would show whether a detector is worth an app
+design; a one-time test-split check of version 2 is available on request.
 
 ## Current app work: manual-data loss safeguards
 

@@ -50,6 +50,61 @@ dependency, runtime or ML changes.
 No push, ML edits or actions on Claude's worktree/processes. Continued app-only
 fixes remain authorized; device/account/pilot actions need the user's participation.
 
+### 2026-11-16 - Why repetitions were miscounted; version 2 of both detectors (D-068)
+
+Claude Code (Fable 5.2) on `feat/ml-count-errors`, own worktree. Offline `ml/`
+only; no app, schema, network or dependency change. Private dataset and split
+as in the entry below; test partition still unread.
+
+- Diagnosis on dev with oracle decodes: perfect network outputs reached only
+  67% off-by-one accuracy under decoder version 1, because one unobserved frame
+  inside a repetition discarded it; the rule had the same weakness. With short
+  misses bridged the ceiling is 84%. Dev loss turns upward after about 25
+  epochs (120 epochs made counts worse), so the network overfits; it is not
+  under-trained as the previous entry guessed. On train, some recordings label
+  cycles from the opposite end of the movement to the rest: bench press 31%,
+  sit-up 32%, push-up 22%, front raise 17%, squat and pull-up 7%.
+- Added: decoder version 2 settings (`max_unobserved_seconds`,
+  `max_hole_seconds`, `min_phase_length`, `turn_origin`); rule version 2
+  (`bridge_masked_s`, `relative-state-machine-v2.json`); feature set
+  `body-pose-2d` v1; optional `rotation-invariant` phase loss;
+  `configs/tcn/cycle-v2.json`; `load_items(feature_set=...)`. Version 1 paths
+  are unchanged (the reviewer compared old and new on 200,000 random inputs).
+- Recorded experiment (`cycle-v2.json` against rule version 2, dev, 89
+  recordings, tolerance 0.5 s on repetition end). Rule: count error 0.372,
+  off-by-one 0.494, event F1 0.498, 5 unavailable. TCN seeds 1-3: count error
+  0.380/0.356/0.389, off-by-one 0.472/0.551/0.539, F1 0.678/0.685/0.682, 1
+  unavailable. Version 1 for comparison: rule 0.416/0.483/0.443; TCN means
+  0.437/0.457/0.635. Per exercise the TCN's F1 is higher for squat (about
+  0.87), pull-up, push-up, bench press and front raise; sit-up stays about
+  0.35 for both. Counts are tied within seed noise (off-by-one varies by about
+  0.08 between seeds on 89 recordings).
+- Candidate comparison behind `cycle-v2` (three seeds each, 25 epochs, dev
+  means, count error/off-by-one/F1): angles + fixed-origin 0.361/0.498/0.672;
+  angles + rotation-invariant 0.347/0.506/0.591; positions + fixed-origin
+  0.372/0.539/0.682; positions + rotation-invariant 0.334/0.569/0.601. Train
+  scores rank them the same way. Chosen: positions + fixed-origin, which keeps
+  boundaries where labels put them. Tried and dropped: 120 epochs, averaging
+  three networks, frame-skipping augmentation (no gain). Decoder and rule
+  settings were chosen on train; candidates and the epoch count were chosen on
+  dev, so dev numbers are optimistic to that extent.
+- Context, not a like-for-like comparison: PoseRAC reports off-by-one 0.56 and
+  count error 0.236 on this dataset's test split (arXiv 2303.08450); our dev
+  subset excludes videos over 60 s.
+- Limits as before: one dataset, six of 31 exercises, uncontrolled views,
+  recording-only split, third-party labels. Not accuracy evidence; G1-G8 stay
+  NOT RUN.
+- Checks: full `ml` suite passed on the final code before integration. npm
+  checks not run (no app source changed).
+- Fresh independent review (Claude general-purpose agent, new session): no
+  Critical. Fixed: counting from angle zero broke the rotation-invariant loss
+  (`turn_origin`), rule's bridged time missing from `unavailable`, version
+  label not tied to bridging, decoder bridging across an over-long single step
+  and unbounded undecided-phase skips, tiny torso length in `body-pose-2d`,
+  lost length check, test and docstring gaps. Deferred backlog: unknown config
+  keys are ignored silently; `matchedThroughUnobservedTime` uses the main angle
+  only, which can over-flag the network on `body-pose-2d`.
+
 ### 2026-11-16 - Generic rep detection measured on real videos (D-068)
 
 Claude Code (Fable 5.2) on `feat/ml-multi-exercise`, own worktree. Offline `ml/`

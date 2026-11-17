@@ -87,7 +87,7 @@ always `pending` because no useful-improvement criterion has been accepted.
 | --- | --- |
 | `contracts.py` | Shared records, format names, bounded JSON loading, deterministic writing, `phase_targets` |
 | `data/` | Annotation/manifest/split parsing and validation, synthetic generator, dataset summary, privacy location guard |
-| `features/` | Pose-trace validation, the app-identical elbow measurement, `bench-side-2d` features, serialization, observation subsampling, coverage summary |
+| `features/` | Pose-trace validation, the app-identical elbow measurement, `bench-side-2d`, `body-angles-2d` and `body-pose-2d` features, serialization, observation subsampling, coverage summary |
 | `evaluation/` | One-to-one event matching, count/F1/timing/coverage metrics, baselines, reports, annotator agreement, frame phase metrics, dev-only tuning |
 | `model/` | PyTorch input encoding, compact TCN, masked loss, seeded training/checkpoints with a named optional input transform, phase-to-repetition decoder |
 | `experiments/` | Sampling-rate sensitivity and TCN-versus-baseline comparison |
@@ -337,11 +337,18 @@ accuracy, phone performance or feasibility gate is verified. G1–G8 stay **NOT 
 
 Everything here is exercise-agnostic: `body-angles-2d` v1 features (elbow,
 shoulder, hip, knee and ankle angles of one body side) plus the exercise
-catalog's main joint and turnaround direction.
+catalog's main joint and turnaround direction. `body-pose-2d` v1
+(`features/body_pose.py`) keeps those angles under the same names and adds one
+side's shoulder, elbow, wrist, knee and ankle measured from the hip, plus the
+hip's travel from its median position, in clip-median torso lengths. It uses
+the whole clip, so it is not streaming compatible.
 
 - `evaluation/relative.py`: rescales the main angle to its own 5th-95th
   percentile range in the clip and runs the validity-aware state machine on it.
   Too little motion or too few observed samples returns `unavailable`.
+  Version 2 (`relative-state-machine-v2.json`) sets `bridge_masked_s`: a short
+  run of masked samples becomes a time gap instead of abandoning the
+  repetition in progress, and is still reported as unavailable.
 - `datasets/extract_batch.py VIDEO_DIR OUT_DIR --provenance-kind KIND --source
   TEXT [--workers N] [--timeout SECONDS]`: one pose trace per `.mp4` plus
   `index.json` (native frame rate, or why a video was refused or failed). Each
@@ -355,10 +362,20 @@ catalog's main joint and turnaround direction.
 - `model/cycle_decode.py`, `model/cycle_train.py`, `configs/tcn/cycle-v1.json`:
   a TCN predicting, per frame, whether it is inside a repetition and the sine
   and cosine of progress through it; the decoder counts one repetition per
-  full turn. This suits labels with no turnaround.
+  full turn. This suits labels with no turnaround. Decoder version 2 settings
+  are optional and off by default: `max_unobserved_seconds` and
+  `max_hole_seconds` carry a cycle across short pose misses and short dips of
+  the network's confidence, `min_phase_length` treats an undecided phase as
+  such a dip, and `turn_origin: "stretch-start"` counts turns from where a
+  stretch begins. `configs/tcn/cycle-v2.json` reads `body-pose-2d`, trains 25
+  epochs and sets the two bridging tolerances. The optional training setting
+  `phaseLoss: "rotation-invariant"` ignores where labellers placed the start
+  of a cycle; it needs `turn_origin: "stretch-start"`, and on the private
+  dataset it lowered count error slightly at the cost of boundary timing.
 - `experiments/cycle_experiment.py`: trains per seed on train, scores the TCN
   and the rule on dev with the same scorer, never reads test, leaves adoption
-  pending.
+  pending. Pass `baseline_config_path` for the rule's version 2 when the
+  network config uses decoder tolerances, so both methods bridge short misses.
 
 Footage with no stated licence uses `--provenance-kind public-unlicensed`. Keep
 it and everything derived from it outside every checkout; a model trained on it
