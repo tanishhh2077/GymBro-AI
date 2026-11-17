@@ -10,6 +10,49 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Atomic workout finish safety
+
+User authorized continued important app work separate from Claude's ML branch.
+Codex (GPT-6 family; exact model not exposed) reproduced stale finish-warning
+cleanup deleting a newly logged set, skipped confirmation for newly typed input,
+and partial deletion before failed clock validation. `WorkoutEditor.tsx` now
+captures the reviewed workout/revision and reconfirms dirty input.
+`useWorkoutStore.ts` adds `finishWorkoutRemovingEmptyExercises(id, revision)`:
+prepare/validate cleanup and completion before one existing repository save;
+preserve nonempty sets/metadata, ungroup lone survivors, reject stale tabs and
+keep confirmed local data/reload after uncertain saves. Distinct note/calculator
+keys remove reproduced duplicate React identities. Tests cover clock/full-history
+failure, all-empty refusal, stale views/tabs, one revision/write and pending/failing
+save behavior. No schema, repository format, network, dependency, media or ML change.
+
+- Own sibling worktree `GymBro AI-task-workout-safety`, branch
+  `fix/workout-finish-safety`, from local master. Node 22.23.2 per process;
+  `npm ci --no-audit --no-fund`; checked-free own dev 4183 returned HTTP 200,
+  then stopped before feature code. Baseline: 11 passed/2 files.
+- Tests first reproduced 3 behavioral failures, missing atomic action and duplicate
+  keys. Corrected one fixture assumption: canonical Regular sets omit `kind`.
+  Focused command `npm test -- src/store/useWorkoutStore.test.ts src/components/WorkoutEditor.finish.test.tsx src/components/WorkoutEditor.test.tsx --pool=threads --maxWorkers=2 --testTimeout=30000`: **26 passed/3 files**.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2064 passed/3 existing skips/140 files**, single full run (202.96 s).
+- `npm run lint`, `node node_modules/typescript/bin/tsc -b`, build and
+  `npm run mobile:sync` passed; 27 files verified each for iOS/Android.
+- `npm run test:browser -- tests/browser/workout-finish.spec.ts tests/browser/workout-flow.spec.ts`:
+  normal flow/dirty-input cleanup passed; new stale-warning test initially matched
+  two error banners. Scoped to the finish area; affected rerun then exposed my
+  wrong Home history-button name. Corrected it to View workout history.
+  Final `npm run test:browser -- tests/browser/workout-finish.spec.ts`: **2 passed**,
+  covering preserved sets after finish/reload/history and explicit draft-discard
+  consent at 390 px. Together 3 distinct relevant cases passed. Affected browser
+  lint passed; all runs checked port 4179 free and never overlapped.
+- Fresh independent read-only Codex reviewer (exact model not exposed) found no
+  significant issues in changed code, repository/validation/leave-guard contracts.
+  No review fix required. Final test-selector corrections were self-reviewed.
+- Full browser suite, Python/ML tests, native compilation and physical phones not
+  run. Synthetic manual logs only; no human media or accuracy/gate claim. Claude's
+  files, branch, worktree and processes untouched. Docs diff/local links checked.
+
+Next: investigate body-log Cancel draft loss under continued app-work permission.
+
 ### 2026-11-16 - Analysis review controls (D-067)
 
 Codex (GPT-6 family; exact runtime identifier not exposed) implemented

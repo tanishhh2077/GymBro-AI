@@ -3,7 +3,26 @@
 Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
-## Current app work: analysis review controls (D-067)
+## Current app work: workout finish safety
+
+The user authorized continued important app work separate from Claude's ML work.
+Fixed a reproduced loss of newly logged sets through an old empty-exercise finish
+warning. Cleanup now checks the reviewed workout/revision and validates/saves
+cleanup plus completion in one transaction. It reconfirms newly typed input;
+failed validation removes nothing, and uncertain saves keep confirmed local data
+with reload required. Populated sets/metadata survive; lone superset survivors
+are ungrouped. Note/calculator sibling keys are now distinct.
+
+Codex implementation; fresh read-only Codex review found no significant issues.
+Checks: 26 focused tests, full 2064 passed/3 existing skips/140 files, lint/type
+checks/build, native sync (27 files/platform), three relevant browser cases across
+passing runs. Full browser suite not rerun. Browser selector mistakes were fixed;
+no ML, schema, network or media changes. No phone/human validation claimed.
+Next: check the body-log Cancel action for changed-draft loss under the user's
+continued app-work authorization. Claude's ML files/processes stay untouched.
+Teaching: explain-and-proceed under D-024; no device/account action authorized.
+
+## Previous app work: analysis review controls (D-067)
 
 The user authorized all three app usability changes. Label reps now edits a
 mark's time with Save/Cancel, finite clip bounds, existing chronological checks,

@@ -8,6 +8,12 @@ Future inference jobs must preserve the ownership/account rules below; see the
 [feasibility safeguards](../../docs/engineering/FEASIBILITY_AND_RISKS.md) before
 adding workers, native adapters or network jobs.
 
+`finishWorkoutRemovingEmptyExercises(workoutId, revision)` binds empty-exercise
+cleanup to the reviewed warning and commits cleanup plus completion in one save.
+It preserves populated sets/metadata and ungroups lone superset survivors. Stale
+warnings/tabs, invalid finish criteria and uncertain saves retain existing
+validation/reload behavior; no workout schema changes.
+
 Task26/D-045 stores optional set kinds in schema3. Strict v1/v2 reads change only
 the version digit, with no write or defaults. Missing kind means Regular.
 `useExerciseRest` keeps bounded exact-name durations in guest/account-scoped device
