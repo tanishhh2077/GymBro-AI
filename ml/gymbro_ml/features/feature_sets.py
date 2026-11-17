@@ -78,9 +78,33 @@ BODY_ANGLES_2D_V1 = FeatureSetSpec(
     ),
 )
 
+# Joints whose position is measured from the same side's hip, in this order.
+BODY_POSE_JOINTS: tuple[str, ...] = ("shoulder", "elbow", "wrist", "knee", "ankle")
+
+BODY_POSE_2D_V1 = FeatureSetSpec(
+    name="body-pose-2d",
+    version=1,
+    channels=BODY_ANGLES_2D_V1.channels + tuple(
+        ChannelSpec(
+            f"{joint}_{axis}", "torso-lengths",
+            f"Image {axis} of one side's {joint} minus that side's hip, in pixels divided by the clip's median "
+            "shoulder-to-hip distance. x grows to the right, y downward. Not corrected for perspective.",
+        )
+        for joint in BODY_POSE_JOINTS for axis in ("x", "y")
+    ) + tuple(
+        ChannelSpec(
+            f"hip_travel_{axis}", "torso-lengths",
+            f"Image {axis} of one side's hip minus its median over the clip, in pixels divided by the clip's "
+            "median shoulder-to-hip distance.",
+        )
+        for axis in ("x", "y")
+    ),
+)
+
 FEATURE_SETS: dict[tuple[str, int], FeatureSetSpec] = {
     (BENCH_SIDE_2D_V1.name, BENCH_SIDE_2D_V1.version): BENCH_SIDE_2D_V1,
     (BODY_ANGLES_2D_V1.name, BODY_ANGLES_2D_V1.version): BODY_ANGLES_2D_V1,
+    (BODY_POSE_2D_V1.name, BODY_POSE_2D_V1.version): BODY_POSE_2D_V1,
 }
 
 
