@@ -126,6 +126,10 @@ def test_rotation_invariant_loss_accepts_a_different_cycle_start_but_not_a_wrong
     batch = _batch([encode_item(*item("a", 2.0, 3), cfg.spec), encode_item(*item("b", 1.0, 2), cfg.spec)])
     same = float(cycle_loss(_outputs_for(batch), batch, 1.0, "rotation-invariant")[0])
     shifted = _outputs_for(batch, turn_offset=0.5)
+    # Each recording gets its own best turn: shift only the second one.
+    one_shifted = _outputs_for(batch)
+    one_shifted[1] = shifted[1]
+    assert float(cycle_loss(one_shifted, batch, 1.0, "rotation-invariant")[0]) == pytest.approx(same, abs=1e-4)
     assert float(cycle_loss(shifted, batch, 1.0, "rotation-invariant")[0]) == pytest.approx(same, abs=1e-4)
     assert float(cycle_loss(shifted, batch, 1.0)[0]) > same + 1.0             # the fixed-origin loss punishes it
     double_speed = _outputs_for(batch, rate=2.0)

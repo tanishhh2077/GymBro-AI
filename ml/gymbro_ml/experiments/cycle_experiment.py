@@ -1,6 +1,7 @@
 """Compare the cycle-phase TCN with the relative state machine on one dataset.
 
-Both methods are exercise-agnostic and use the same generic joint angles. The
+Both methods are exercise-agnostic. The rule reads the main joint angle; the
+TCN reads the feature set its config names, which carries the same angles. The
 TCN is trained once per seed on the train partition only; both methods are
 scored on the dev partition by the same `exercise_eval.score`. The test
 partition is never read here, so it stays available for one final check.

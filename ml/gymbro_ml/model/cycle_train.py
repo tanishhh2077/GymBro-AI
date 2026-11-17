@@ -2,7 +2,8 @@
 
 Per frame the network outputs three numbers: a logit for "inside a repetition"
 and a (sin, cos) pair for the progress through that repetition (see
-`cycle_decode`). It is exercise-agnostic: the input is all five body angles,
+`cycle_decode`). It is exercise-agnostic: the input is every channel of the
+configured feature set (the five body angles, optionally with joint positions),
 their missingness masks and the real time step, with fixed scaling constants
 from the config (nothing is fitted to data).
 
@@ -250,7 +251,8 @@ def load_cycle_checkpoint(path: Path | str) -> tuple[CompactTCN, CycleConfig]:
 def predict_cycles(model: CompactTCN, config: CycleConfig, fs: FeatureSequence,
                    identity: dict[str, Any] | None = None) -> RepPredictions:
     """Repetitions for one recording. Frames with no observed feature are never
-    predicted from placeholders: they break cycles and are reported unavailable."""
+    predicted from placeholders: they are reported unavailable and break a cycle,
+    unless the decoder settings carry it across a short run of them."""
     x, valid = encode_sequence(fs, config.spec)
     model.eval()
     with torch.no_grad():

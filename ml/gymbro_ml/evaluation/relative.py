@@ -14,7 +14,8 @@ are unvalidated placeholders.
 The optional `bridge_masked_s` drops a run of masked samples whose neighbouring
 observed samples are at most that far apart, turning it into an ordinary time
 gap (which `max_gap_s` tolerates). Without it one missed pose frame abandons
-the repetition in progress.
+the repetition in progress. A bridged run is still reported as unavailable,
+and the setting needs method version 2.
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from .baselines import STATE_MACHINE_METHOD, _check_config_shape, state_machine_
 METHOD = "relative-state-machine"
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent.parent / "configs" / "baselines" / "relative-state-machine-v1.json"
 _NORMALIZED = "primary_normalized"
+REASON_BRIDGED = "masked-observation (bridged)"
 
 
 def _percentile(sorted_values: list[float], percent: float) -> float:
@@ -57,6 +59,8 @@ def relative_state_machine(seq: FeatureSequence, entry: Exercise, config: dict[s
     bridge = p.get("bridge_masked_s", 0)
     if not isinstance(bridge, (int, float)) or isinstance(bridge, bool) or not 0 <= bridge <= p.get("max_gap_s", 0):
         raise ContractError("config.params.bridge_masked_s", "must be a number from 0 to max_gap_s")
+    if bridge and config["methodVersion"] == "1":
+        raise ContractError("config.methodVersion", "version 1 never bridges masked samples; use version 2 with bridge_masked_s")
     channel = primary_channel(entry)
     echo = copy.deepcopy(config)
     echo["params"].update(channel=channel, turnaround=entry.turnaround, exercise=entry.id)
@@ -77,25 +81,41 @@ def relative_state_machine(seq: FeatureSequence, entry: Exercise, config: dict[s
     def scale(x: float) -> float:
         return (x - lo) / (hi - lo) if entry.turnaround == "min" else (hi - x) / (hi - lo)
 
-    samples = [(t, scale(row[c]) if m[c] else None) for t, row, m in zip(seq.times, seq.values, seq.mask)]
+    values = tuple((scale(row[c]),) if m[c] else (None,) for row, m in zip(seq.values, seq.mask))
+    times, dt = seq.times, seq.dt
+    bridged: list[Interval] = []
     if bridge:
-        observed_at = [k for k, (_, v) in enumerate(samples) if v is not None]
+        if not len(times) == len(dt) == len(values) == len(seq.values) == len(seq.mask):
+            raise ContractError("features", "times, dt, values and mask must have equal lengths")
+        observed_at = [k for k, v in enumerate(values) if v[0] is not None]
         drop: set[int] = set()
         for a, b in zip(observed_at, observed_at[1:]):
-            if b > a + 1 and samples[b][0] - samples[a][0] <= bridge:
+            if b > a + 1 and times[b] - times[a] <= bridge:
                 drop.update(range(a + 1, b))
-        samples = [sample for k, sample in enumerate(samples) if k not in drop]
-    times = tuple(t for t, _ in samples)
-    values = tuple((v,) for _, v in samples)
+                # Carried across, but still declared: nothing was observed here.
+                bridged.append(Interval(times[a], times[b], REASON_BRIDGED))
+        keep = [k for k in range(len(times)) if k not in drop]
+        times = tuple(times[k] for k in keep)
+        values = tuple(values[k] for k in keep)
+        dt = tuple(None if k == 0 else times[k] - times[k - 1] for k in range(len(times)))
     scaled = FeatureSequence(
         recording_id=seq.recording_id, feature_set="derived", feature_version=0, side=seq.side,
-        side_selection=seq.side_selection, channels=(_NORMALIZED,), times=times,
-        dt=tuple(None if k == 0 else times[k] - times[k - 1] for k in range(len(times))), values=values,
+        side_selection=seq.side_selection, channels=(_NORMALIZED,), times=times, dt=dt, values=values,
         mask=tuple((v[0] is not None,) for v in values), normalization={"scheme": "per-recording-percentile-range"})
     inner = {"method": STATE_MACHINE_METHOD, "methodVersion": version, "status": config["status"], "note": "", "params": {
         "channel": _NORMALIZED, "bottom_is": "min",
         **{k: p[k] for k in ("top_threshold", "descend_threshold", "bottom_threshold", "ascend_threshold",
                              "max_gap_s", "min_rep_duration_s", "max_rep_duration_s")}}}
     result = state_machine_baseline(scaled, inner)
-    return RepPredictions(seq.recording_id, METHOD, version, echo, result.repetitions, result.unavailable,
+    unavailable = result.unavailable
+    if bridged:
+        merged: list[Interval] = []
+        for interval in sorted(list(unavailable) + bridged, key=lambda u: (u.start, u.end)):
+            if merged and interval.start < merged[-1].end:
+                last = merged[-1]
+                merged[-1] = Interval(last.start, max(last.end, interval.end), last.reason)
+            else:
+                merged.append(interval)
+        unavailable = tuple(merged)
+    return RepPredictions(seq.recording_id, METHOD, version, echo, result.repetitions, unavailable,
                           result.status, result.unavailable_reason)

@@ -123,3 +123,30 @@ def test_version_two_config_bridges_short_misses_and_stays_unvalidated():
     assert v2["params"]["bridge_masked_s"] == v2["params"]["max_gap_s"] == 0.5
     one_miss = seq("knee_angle_deg", cycle(170, 80) * 3, masked=(10,))
     assert len(relative_state_machine(one_miss, exercise("back-squat"), v2).repetitions) == 3
+
+
+def test_bridged_time_is_still_reported_and_the_setting_needs_version_two():
+    samples = cycle(170, 80) * 3
+    v2 = load_baseline_config(DEFAULT_CONFIG_PATH.with_name("relative-state-machine-v2.json"))
+    out = relative_state_machine(seq("knee_angle_deg", samples, masked=(10,)), exercise("back-squat"), v2)
+    assert len(out.repetitions) == 3
+    # Sample 10 (t = 1.0 s) was never observed: the span between its observed
+    # neighbours stays declared even though the repetition was carried across it.
+    assert any(u.start == pytest.approx(0.9) and u.end == pytest.approx(1.1) and "bridged" in u.reason
+               for u in out.unavailable)
+    starts = [u.start for u in out.unavailable]
+    assert starts == sorted(starts) and all(a.end <= b.start for a, b in zip(out.unavailable, out.unavailable[1:]))
+    with pytest.raises(ContractError):  # a version 1 label must not hide version 2 behaviour
+        relative_state_machine(seq("knee_angle_deg", samples), exercise("back-squat"),
+                               {**CONFIG, "params": {**CONFIG["params"], "bridge_masked_s": 0.25}})
+
+
+def test_malformed_sequences_are_rejected_with_and_without_bridging():
+    import dataclasses
+
+    good = seq("knee_angle_deg", cycle(170, 80) * 3)
+    short = dataclasses.replace(good, values=good.values[:10], mask=good.mask[:10])
+    v2 = load_baseline_config(DEFAULT_CONFIG_PATH.with_name("relative-state-machine-v2.json"))
+    for config in (CONFIG, v2):
+        with pytest.raises(ContractError):
+            relative_state_machine(short, exercise("back-squat"), config)

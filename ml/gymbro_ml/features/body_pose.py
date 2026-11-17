@@ -13,9 +13,11 @@ distance, so they do not depend on image size or how large the person appears.
 That median uses the whole clip, so the set is not streaming compatible.
 Image x grows to the right and y downward; nothing is mirrored for the body
 side or the direction the person faces. A joint that is missing, outside the
-image or below the visibility cutoff leaves its channels unavailable, and with
-no usable torso length every position is unavailable. Nothing is zero-filled
-or interpolated, and nothing is corrected for perspective.
+image or below the visibility cutoff leaves its channels unavailable. With no
+usable torso length, or one shorter than MIN_TORSO_FRACTION of the longer
+image edge (a camera looking along the trunk, where dividing by it would blow
+positions up), every position is unavailable. Nothing is zero-filled or
+interpolated, and nothing is corrected for perspective.
 """
 from __future__ import annotations
 
@@ -29,6 +31,9 @@ from .feature_sets import BODY_POSE_2D_V1, BODY_POSE_JOINTS
 from .geometry import joint_at, joint_reason, to_pixels
 
 __all__ = ["BODY_POSE_2D_V1", "extract_body_pose"]
+
+# An engineering guard, not a validated threshold.
+MIN_TORSO_FRACTION = 0.02
 
 
 def extract_body_pose(trace: PoseTrace, side: str = "auto", min_visibility: float = 0.5) -> FeatureSequence:
@@ -46,6 +51,8 @@ def extract_body_pose(trace: PoseTrace, side: str = "auto", min_visibility: floa
     lengths = [math.dist(h, s) for h, s in zip(hips, shoulders) if h is not None and s is not None]
     lengths = [v for v in lengths if v > 0]
     torso = statistics.median(lengths) if lengths else None
+    if torso is not None and torso < MIN_TORSO_FRACTION * max(trace.width, trace.height):
+        torso = None
     seen_hips = [h for h in hips if h is not None]
     rest = (statistics.median(h[0] for h in seen_hips), statistics.median(h[1] for h in seen_hips)) if seen_hips else None
 

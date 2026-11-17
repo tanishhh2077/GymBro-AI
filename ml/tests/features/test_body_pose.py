@@ -66,3 +66,12 @@ def test_without_any_torso_length_positions_are_unavailable_not_guessed():
 def test_round_trips_through_the_feature_file_format():
     fs = extract_body_pose(trace([frame(0, 0.0, STANDING), frame(1, 0.1, STANDING)]))
     assert parse_features(features_to_json(fs), "features") == fs
+
+
+def test_a_torso_seen_end_on_makes_positions_unavailable_instead_of_huge():
+    # Shoulder 4 px from the hip in a 1000 px image: dividing by that would turn
+    # an ordinary ankle offset into a value of 50 torso lengths.
+    end_on = dict(STANDING, shoulder=(500, 246))
+    fs = extract_body_pose(trace([frame(0, 0.0, end_on)]))
+    assert all(v is None for v in fs.values[0][5:]) and fs.normalization["torsoPixels"] is None
+    assert value(fs, 0, "knee_angle_deg") == pytest.approx(180.0)

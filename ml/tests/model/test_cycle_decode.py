@@ -93,11 +93,15 @@ def test_all_invalid_is_unavailable_and_bad_input_is_rejected():
 V2 = {**PARAMS, "max_unobserved_seconds": 0.25, "max_hole_seconds": 0.25, "min_phase_length": 0.3}
 
 
-def test_version_one_parameters_keep_version_one_behaviour():
+def test_the_method_version_follows_the_settings_in_use():
     times = [round(i * 0.1, 6) for i in range(41)]
     sin, cos, inside = ideal(times, [(1.0, 3.0)])
-    assert decode_cycles("r", times, sin, cos, inside, [True] * len(times), PARAMS).method_version == "1"
-    assert decode_cycles("r", times, sin, cos, inside, [True] * len(times), V2).method_version == "2"
+    valid = [True] * len(times)
+    assert decode_cycles("r", times, sin, cos, inside, valid, PARAMS).method_version == "1"
+    zeros = {**PARAMS, "max_unobserved_seconds": 0, "max_hole_seconds": 0, "min_phase_length": 0, "turn_origin": "zero"}
+    assert decode_cycles("r", times, sin, cos, inside, valid, zeros).method_version == "1"
+    assert decode_cycles("r", times, sin, cos, inside, valid, V2).method_version == "2"
+    assert decode_cycles("r", times, sin, cos, inside, valid, {**PARAMS, "turn_origin": "stretch-start"}).method_version == "2"
 
 
 def test_v2_bridges_a_short_unobserved_run_but_still_reports_it():
@@ -148,3 +152,51 @@ def test_v2_parameters_are_validated():
     for bad in ({"max_unobserved_seconds": -1}, {"max_hole_seconds": float("nan")}, {"min_phase_length": 1.0}):
         with pytest.raises(ContractError):
             decode_cycles("r", times, [0.0] * 3, [1.0] * 3, [1.0] * 3, [True] * 3, {**PARAMS, **bad})
+
+
+def shifted(times, reps, turn_offset):
+    """Perfect outputs from a network whose angle zero sits `turn_offset` turns after each labelled start."""
+    sin, cos, inside = ideal(times, reps)
+    angle = 2 * math.pi * turn_offset
+    out_sin = [s * math.cos(angle) + c * math.sin(angle) for s, c in zip(sin, cos)]
+    out_cos = [c * math.cos(angle) - s * math.sin(angle) for s, c in zip(sin, cos)]
+    return out_sin, out_cos, inside
+
+
+@pytest.mark.parametrize("turn_offset", [0.0, 0.2, 0.35, 0.5, 0.65, 0.8])
+def test_counting_from_the_stretch_start_does_not_depend_on_where_the_network_puts_zero(turn_offset):
+    # A network trained with the rotation-invariant loss has an arbitrary angle
+    # zero. Counting from zero would split each repetition into two partial turns.
+    times = [round(i * 0.1, 6) for i in range(141)]
+    back_to_back = [(1.0, 3.0), (3.0, 5.0), (5.0, 7.0)]
+    with_rests = [(1.0, 3.0), (3.5, 5.5), (6.0, 8.0)]
+    params = {**PARAMS, "turn_origin": "stretch-start"}
+    for reps in (back_to_back, with_rests):
+        sin, cos, inside = shifted(times, reps, turn_offset)
+        out = decode_cycles("r", times, sin, cos, inside, [True] * len(times), params)
+        assert [(r.start, r.end) for r in out.repetitions] == reps
+
+
+def test_counting_from_zero_loses_repetitions_when_the_network_zero_is_elsewhere():
+    times = [round(i * 0.1, 6) for i in range(141)]
+    sin, cos, inside = shifted(times, [(1.0, 3.0), (3.5, 5.5), (6.0, 8.0)], 0.5)
+    assert decode_cycles("r", times, sin, cos, inside, [True] * len(times), PARAMS).repetitions == ()
+
+
+def test_v2_never_bridges_a_single_step_longer_than_max_gap():
+    times = [0.0, 0.1, 0.2, 0.3, 0.4, 1.2, 1.3, 1.4, 1.5, 1.6]
+    sin, cos, inside = ideal(times, [(0.0, 1.6)])
+    inside[4] = 0.1  # a hole frame right before a 0.8 s gap in the recording
+    out = decode_cycles("r", times, sin, cos, inside, [True] * len(times), {**V2, "max_hole_seconds": 1.0})
+    assert out.repetitions == ()
+    assert any(u.start <= 0.4 and u.end >= 1.2 for u in out.unavailable)
+
+
+def test_v2_does_not_join_turns_across_a_long_undecided_phase():
+    times = [round(i * 0.1, 6) for i in range(101)]
+    sin, cos, inside = ideal(times, [(1.0, 9.0)])
+    for k, t in enumerate(times):  # the network names no angle for six seconds mid-cycle
+        if 2.0 <= t < 8.0:
+            sin[k] = cos[k] = 0.01
+    out = decode_cycles("r", times, sin, cos, inside, [True] * len(times), V2)
+    assert out.repetitions == ()

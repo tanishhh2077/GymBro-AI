@@ -8,18 +8,25 @@ sine and cosine so the target has no jump at the wrap. A model also predicts
 whether a frame is inside any repetition.
 
 Decoding counts one repetition per full turn of the predicted angle inside a
-stretch of consecutive "inside" frames. Frames the model could not see (no
-observed feature) and time gaps break a stretch and are reported as
-unavailable; a turn is never completed across them. Repetitions carry no
-turnaround (`bottom` is None).
+stretch of consecutive "inside" frames. In version 1, frames the model could
+not see (no observed feature) and time gaps break a stretch; a turn is never
+completed across them. They are always reported as unavailable. Repetitions
+carry no turnaround (`bottom` is None).
 
-Version 2 adds three optional tolerances, each off (0) by default so version 1
-results stay reproducible. `max_unobserved_seconds` carries a cycle across a
-short run of unobserved frames (a pose detector commonly misses single frames),
-`max_hole_seconds` across a short dip of the inside flag, and
-`min_phase_length` ignores a frame whose (sin, cos) pair is too short to name
-an angle. Bridged unobserved frames are still reported as unavailable. The
-method version is "2" when any tolerance is set.
+Version 2 adds optional settings, each off by default so version 1 results stay
+reproducible; the method version is "2" when any is set.
+
+- `max_unobserved_seconds` carries a stretch across a short run of unobserved
+  frames (a pose detector commonly misses single frames). The run is still
+  reported as unavailable.
+- `max_hole_seconds` carries it across a short run of observed frames that are
+  not usable: the inside flag dipped, or the (sin, cos) pair is shorter than
+  `min_phase_length` and so names no angle.
+- Neither bridges a single time step longer than `max_gap_seconds`.
+- `turn_origin: "stretch-start"` counts turns from the first angle of the
+  stretch instead of from angle zero. A network trained without a fixed start
+  point (rotation-invariant loss) has an arbitrary zero; counting from zero
+  would split every repetition into two partial turns.
 """
 from __future__ import annotations
 
@@ -33,6 +40,7 @@ METHOD = "tcn-cycle-phase"
 METHOD_VERSION = "1"
 METHOD_VERSION_TOLERANT = "2"
 TOLERANCES = ("max_unobserved_seconds", "max_hole_seconds", "min_phase_length")
+TURN_ORIGINS = ("zero", "stretch-start")
 TWO_PI = 2 * math.pi
 _EPS = 1e-6
 REASON_UNOBSERVED = "no observed feature"
@@ -73,6 +81,8 @@ def check_params(params: Any) -> dict[str, Any]:
             raise ContractError(f"params.{key}", "must be a finite number of at least 0")
     if params.get("min_phase_length", 0) >= 1:
         raise ContractError("params.min_phase_length", "must be below 1")
+    if params.get("turn_origin", TURN_ORIGINS[0]) not in TURN_ORIGINS:
+        raise ContractError("params.turn_origin", f"must be one of {TURN_ORIGINS}")
     return params
 
 
@@ -99,7 +109,9 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
             raise ContractError(f"times[{i}]", "times must be finite and strictly increasing")
     echo = copy.deepcopy(p)
     max_unobserved, max_hole, min_length = (p.get(key, 0) for key in TOLERANCES)
-    version = METHOD_VERSION_TOLERANT if max_unobserved or max_hole or min_length else METHOD_VERSION
+    from_stretch_start = p.get("turn_origin", TURN_ORIGINS[0]) == "stretch-start"
+    tolerant = max_unobserved or max_hole or min_length or from_stretch_start
+    version = METHOD_VERSION_TOLERANT if tolerant else METHOD_VERSION
     if not any(valid):
         span = (Interval(times[0], times[-1], REASON_UNOBSERVED),) if n > 1 else ()
         return RepPredictions(recording_id, METHOD, version, echo, (), span, "unavailable", REASON_UNOBSERVED)
@@ -121,7 +133,8 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
             unavailable.append(Interval(times[i - 1], times[i], REASON_GAP))
 
     def usable(k: int) -> bool:
-        return bool(valid[k]) and inside_prob[k] >= p["inside_threshold"]
+        return (bool(valid[k]) and inside_prob[k] >= p["inside_threshold"]
+                and math.hypot(sin[k], cos[k]) >= min_length)
 
     def next_member(j: int) -> int | None:
         """The usable frame that continues a stretch after usable frame j, if any."""
@@ -134,6 +147,8 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
         between = range(j + 1, m)
         if not between:
             return m if span <= p["max_gap_seconds"] else None
+        if any(times[k + 1] - times[k] > p["max_gap_seconds"] for k in range(j, m)):
+            return None
         if any(not valid[k] for k in between) and span > max_unobserved:
             return None
         if any(valid[k] for k in between) and span > max_hole:
@@ -154,18 +169,12 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
         contiguous_end = j + 1 < n and valid[j + 1] and times[j + 1] - times[j] <= p["max_gap_seconds"]
         stretch_end = times[j + 1] if contiguous_end else times[j]
         # Unwrapped angle: each step is taken as the shortest way round, so a small
-        # backward wobble does not look like a whole turn. A frame whose (sin, cos)
-        # pair is too short names no angle and leaves the total unchanged.
-        previous: float | None = None
-        total = seg_start_total = 0.0
+        # backward wobble does not look like a whole turn.
+        previous = math.atan2(sin[i], cos[i]) % TWO_PI
+        total = seg_start_total = 0.0 if from_stretch_start else previous
         seg_start_time, turns = times[i], 0
-        for k in members:
-            if math.hypot(sin[k], cos[k]) < min_length:
-                continue
+        for k in members[1:]:
             angle = math.atan2(sin[k], cos[k]) % TWO_PI
-            if previous is None:
-                previous = total = seg_start_total = angle
-                continue
             total += (angle - previous + math.pi) % TWO_PI - math.pi
             previous = angle
             while total >= TWO_PI * (turns + 1) - _EPS:  # crossed into the next turn at frame k

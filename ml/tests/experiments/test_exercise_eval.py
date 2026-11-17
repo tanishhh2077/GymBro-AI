@@ -87,3 +87,22 @@ def test_refuses_an_annotation_whose_provenance_disagrees_with_the_manifest(data
     target.write_text(json.dumps(annotation), encoding="utf-8")
     with pytest.raises(ContractError, match="provenance.kind"):
         load_items(copy / manifest_path.name, split_path, "dev", reference_annotator=annotator)
+
+
+def test_items_can_carry_the_joint_position_feature_set_without_changing_the_rule(dataset):
+    from gymbro_ml.evaluation.baselines import load_baseline_config
+    from gymbro_ml.evaluation.relative import DEFAULT_CONFIG_PATH, relative_state_machine
+    from gymbro_ml.experiments.exercise_eval import load_items, score
+
+    manifest_path, split_path, _ = dataset
+    annotator = load_json(load_manifest(manifest_path).base_dir / load_manifest(manifest_path).recordings[0].annotations[0])["annotatorId"]
+    config = load_baseline_config(DEFAULT_CONFIG_PATH)
+    results = {}
+    for feature_set in ("body-angles-2d", "body-pose-2d"):
+        _, _, items = load_items(manifest_path, split_path, "dev", reference_annotator=annotator, feature_set=feature_set)
+        assert items and all(i.features.feature_set == feature_set for i in items)
+        predictions = {i.recording_id: relative_state_machine(i.features, i.entry, config) for i in items}
+        results[feature_set] = score(items, predictions, 0.5)["overall"]
+    assert results["body-angles-2d"] == results["body-pose-2d"]   # same angles, same unobserved time
+    with pytest.raises(ContractError):
+        load_items(manifest_path, split_path, "dev", reference_annotator=annotator, feature_set="no-such-set")
