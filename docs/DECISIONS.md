@@ -971,3 +971,21 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
   project configuration, email delivery and real device testing remain open.
   Backend video processing, video retention, database deployment, custom
   training and multi-camera work remain unapproved future work.
+
+### D-068 Private evaluation on unlicensed public footage and generic rep detection
+
+- On 2026-11-16 the user chose to evaluate offline on public research datasets
+  without asking authors for permission, because the project is non-profit.
+  Footage with no stated licence gets provenance kind `public-unlicensed`. It
+  is stored only outside every checkout, is never committed, redistributed or
+  uploaded, and a model trained on it is an experiment artefact, not shippable.
+- The offline detector is exercise-agnostic: `body-angles-2d` v1 features, the
+  catalog's main joint and turnaround direction, a relative-threshold state
+  machine (`relative-state-machine` v1) and a cycle-phase TCN for datasets that
+  label only where each repetition starts and ends. All thresholds and the
+  network configuration are unvalidated, versioned configuration.
+- First measurement (RepCount videos from the PoseRAC bundle; 533 train and 89
+  dev recordings of six exercises; test partition unread) is recorded in
+  STATUS. It is a measurement on one dataset with uncontrolled camera views and
+  unknown identities, not accuracy evidence, not a feasibility gate result and
+  not approval to integrate any detector or model into the app.

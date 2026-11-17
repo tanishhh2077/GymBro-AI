@@ -11,6 +11,9 @@ This folder is offline experiment tooling; the app never imports it.
   exporters, which always label output `consented-private` (real exports are
   human data). Their IDs and `consentRef` say synthetic; never put them in a
   manifest inside the repository.
+- `public-unlicensed` data (D-068) and everything derived from it, including
+  checkpoints and reports, stays outside every checkout. Never commit, upload or
+  redistribute it, and never ship a model trained on it.
 - Never zero-fill, interpolate or invent missing observations, participant IDs
   or labels. Keep unknown and unavailable states explicit to the report.
 - Synthetic results check mechanics only. Never report them as accuracy, a gate

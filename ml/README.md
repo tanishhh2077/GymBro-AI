@@ -91,6 +91,7 @@ always `pending` because no useful-improvement criterion has been accepted.
 | `evaluation/` | One-to-one event matching, count/F1/timing/coverage metrics, baselines, reports, annotator agreement, frame phase metrics, dev-only tuning |
 | `model/` | PyTorch input encoding, compact TCN, masked loss, seeded training/checkpoints with a named optional input transform, phase-to-repetition decoder |
 | `experiments/` | Sampling-rate sensitivity and TCN-versus-baseline comparison |
+| `datasets/` | Batch pose extraction and the RepCount label converter (D-068) |
 | `pipeline.py`, `__main__.py` | The end-to-end command |
 
 `src/core/elbowAngles.parity.test.ts` runs the app's `measureElbows` on
@@ -331,6 +332,38 @@ Tests skip via `pytest.importorskip` without optional extraction packages.
 This does **not** establish PC/phone landmark parity: runtime, CPU/GPU delegate
 and decoder differ, and app timestamps are requested browser times. No human
 accuracy, phone performance or feasibility gate is verified. G1–G8 stay **NOT RUN**.
+
+## Generic rep detection and the private RepCount measurement (D-068)
+
+Everything here is exercise-agnostic: `body-angles-2d` v1 features (elbow,
+shoulder, hip, knee and ankle angles of one body side) plus the exercise
+catalog's main joint and turnaround direction.
+
+- `evaluation/relative.py`: rescales the main angle to its own 5th-95th
+  percentile range in the clip and runs the validity-aware state machine on it.
+  Too little motion or too few observed samples returns `unavailable`.
+- `datasets/extract_batch.py VIDEO_DIR OUT_DIR --provenance-kind KIND --source
+  TEXT [--workers N] [--timeout SECONDS]`: one pose trace per `.mp4` plus
+  `index.json` (native frame rate, or why a video was refused or failed). Each
+  video runs in its own child process, so a native crash or hang fails only
+  that video. Reruns skip finished traces.
+- `datasets/repcount.py` `build_dataset`: converts RepCount-style cycle
+  start/end frame labels into annotations, a manifest and a `recording-only`
+  split. Slight overlaps are trimmed; unusable labels become unknown intervals.
+- `experiments/exercise_eval.py`: per-exercise count metrics (normalized count
+  error, off-by-one accuracy) and event matching on repetition end times.
+- `model/cycle_decode.py`, `model/cycle_train.py`, `configs/tcn/cycle-v1.json`:
+  a TCN predicting, per frame, whether it is inside a repetition and the sine
+  and cosine of progress through it; the decoder counts one repetition per
+  full turn. This suits labels with no turnaround.
+- `experiments/cycle_experiment.py`: trains per seed on train, scores the TCN
+  and the rule on dev with the same scorer, never reads test, leaves adoption
+  pending.
+
+Footage with no stated licence uses `--provenance-kind public-unlicensed`. Keep
+it and everything derived from it outside every checkout; a model trained on it
+is an experiment artefact only. Results so far are in `docs/STATUS.md` and are
+measurements on one dataset, not accuracy evidence.
 
 ## Privacy
 

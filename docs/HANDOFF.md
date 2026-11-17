@@ -3,6 +3,23 @@
 Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
+## Current ML work: generic rep detection on real videos (D-068)
+
+Claude (Fable 5.2) added exercise-agnostic offline tooling in `ml/`: a
+catalog-driven relative state machine, crash- and hang-tolerant batch pose
+extraction, a converter for RepCount cycle labels, per-exercise scoring and a
+cycle-phase TCN with a train-on-train, score-on-dev experiment. The private
+dataset lives outside the repository at `../gymbro-private-data/poserac/`
+(provenance `public-unlicensed`; never commit or upload it). First dev numbers
+(89 recordings, six exercises): rule event F1 0.44, TCN 0.63 (three seeds,
+0.63-0.64); videos within one repetition 48% versus 46%; neither counts well and
+sit-ups are worst. The TCN's loss was still falling at 40 epochs. Test is unread.
+These are measurements on one dataset, not accuracy or a gate result; details,
+limits and the review disposition are in STATUS. Nothing is in the app.
+Next ML step: find why counts are missed (longer training, decoder hole-fill
+and minimum phase-vector length as a versioned decoder v2, per-exercise error
+review), then decide with the user whether a detector is worth an app design.
+
 ## Current app work: manual-data loss safeguards
 
 The user authorized continued important app work separate from Claude's ML work.

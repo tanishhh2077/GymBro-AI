@@ -10,6 +10,46 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Generic rep detection measured on real videos (D-068)
+
+Claude Code (Fable 5.2) on `feat/ml-multi-exercise`, own worktree. Offline `ml/`
+only; no app, schema, network or dependency change.
+
+- Added: `public-unlicensed` provenance; `evaluation/relative.py` and
+  `configs/baselines/relative-state-machine-v1.json`; `datasets/extract_batch.py`
+  (one child process per video, time limit, atomic writes, resumable);
+  `datasets/repcount.py`; `experiments/exercise_eval.py`; `model/cycle_decode.py`,
+  `model/cycle_train.py`, `configs/tcn/cycle-v1.json`;
+  `experiments/cycle_experiment.py`.
+- Private data (outside every checkout): RepCount videos from the PoseRAC
+  bundle. Extraction: train 725 ok/33 refused, valid 122 ok/9 refused, test 146
+  ok/6 refused (over 60 s or 100 MiB). Two native failure types were seen and
+  are now isolated per video: a worker crash and a hang that spun for over an
+  hour. Conversion kept 725 recordings of six exercises (533 train, 89 dev, 103
+  test); 12 zero-length cycle labels dropped, 1 clamped, 0 trimmed.
+- Dev results, tolerance 0.5 s on repetition end, 89 recordings. Rule: event F1
+  0.443, off-by-one accuracy 0.483, normalized count error 0.416, 5 recordings
+  unavailable. TCN seeds 1-3: F1 0.644/0.633/0.627, off-by-one 0.472/0.438/0.461,
+  count error 0.408/0.444/0.459, 1 unavailable; train loss about 1.5 to 0.89
+  after 40 epochs. Per exercise the TCN's F1 is higher for squat, bench press,
+  pull-up, push-up and front raise; sit-up is about 0.2-0.25 for both. The
+  rule's misses are mostly undercounts. Test partition not read.
+- Limits: one dataset, six of 31 exercises, uncontrolled views, unknown
+  identities (split is recording-only, which can favour a learned model),
+  third-party boundary labels whose convention the TCN can learn and the rule
+  cannot, no turnaround labels. Not accuracy evidence; G1-G8 stay NOT RUN.
+- Checks: full `ml` suite passed on the final code before integration; the
+  numbers above were re-run after the review fixes and did not change. npm
+  checks not run (no app source changed).
+- Fresh independent review (Claude general-purpose agent, new session): no
+  Critical. Fixed: overlapping cycle labels deleted and treated as negatives
+  (now trimmed or unknown), `--one` mode skipping the location guard, annotation
+  provenance unchecked in the experiment loader and converter, relative batch
+  paths, locked partial file after a timeout. Deferred backlog: decoder
+  sensitivity to one low inside-probability frame and to near-zero phase vectors
+  (versioned decoder change), `run(only=...)` replacing the whole index,
+  variable-frame-rate label times, deterministic-algorithms flag left set.
+
 ### 2026-11-16 - Body-log and set-type draft guards
 
 Under the user's continued app-only work permission, Codex (GPT-6 family; exact
