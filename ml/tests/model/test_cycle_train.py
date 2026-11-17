@@ -105,3 +105,40 @@ def test_refuses_leaky_or_unusable_training_data_and_bad_files(tmp_path):
     wrong = FeatureSequence(**{**wrong.__dict__, "feature_set": "bench-side-2d"})
     with pytest.raises(ContractError):
         predict_cycles(cfg.build_model(), cfg, wrong)
+
+
+def _outputs_for(batch, turn_offset=0.0, scale=0.9, rate=1.0):
+    """Network outputs whose phase is the target's, shifted by `turn_offset` turns
+    and advancing `rate` times as fast."""
+    angle = torch.atan2(batch["sin"], batch["cos"]) * rate + 2 * math.pi * turn_offset
+    out = torch.zeros(batch["sin"].shape[0], 3, batch["sin"].shape[1])
+    out[:, 0] = (batch["inside"] * 2 - 1) * 20          # a confident, correct inside flag
+    out[:, 1] = torch.atanh(scale * torch.sin(angle))
+    out[:, 2] = torch.atanh(scale * torch.cos(angle))
+    return out
+
+
+def test_rotation_invariant_loss_accepts_a_different_cycle_start_but_not_a_wrong_rate():
+    # Labellers disagree on where a repetition starts (top or bottom of the
+    # movement). The same motion labelled from the other end is the same phase
+    # shifted by a constant; that must not be punished, a wrong speed must.
+    cfg = small_config()
+    batch = _batch([encode_item(*item("a", 2.0, 3), cfg.spec), encode_item(*item("b", 1.0, 2), cfg.spec)])
+    same = float(cycle_loss(_outputs_for(batch), batch, 1.0, "rotation-invariant")[0])
+    shifted = _outputs_for(batch, turn_offset=0.5)
+    assert float(cycle_loss(shifted, batch, 1.0, "rotation-invariant")[0]) == pytest.approx(same, abs=1e-4)
+    assert float(cycle_loss(shifted, batch, 1.0)[0]) > same + 1.0             # the fixed-origin loss punishes it
+    double_speed = _outputs_for(batch, rate=2.0)
+    assert float(cycle_loss(double_speed, batch, 1.0, "rotation-invariant")[0]) > same + 0.5
+    with pytest.raises(ContractError):
+        cycle_loss(shifted, batch, 1.0, "something-else")
+
+
+def test_phase_loss_choice_is_a_validated_config_field():
+    raw = dict(small_config().raw)
+    assert parse_cycle_config(raw).raw["training"].get("phaseLoss", "fixed-origin") == "fixed-origin"
+    raw["training"] = {**raw["training"], "phaseLoss": "rotation-invariant"}
+    assert parse_cycle_config(raw).raw["training"]["phaseLoss"] == "rotation-invariant"
+    raw["training"] = {**raw["training"], "phaseLoss": "nope"}
+    with pytest.raises(ContractError):
+        parse_cycle_config(raw)

@@ -11,6 +11,12 @@ and observed, plus squared error on (sin, cos) over frames inside a
 repetition. Frames outside annotated coverage, inside unknown intervals,
 padded, or with no observed feature never enter the loss.
 
+Labellers do not agree on where a repetition starts (the top or the bottom of
+the movement), so the same motion can carry targets half a turn apart. The
+optional `rotation-invariant` phase loss first turns each recording's targets
+by the one constant angle that best matches the prediction, so only the rate
+of progress is learned and the network keeps its own consistent start point.
+
 A trained model is an experiment artefact. Its scores describe the dataset it
 was evaluated on; they are not a validated accuracy claim.
 """
@@ -34,6 +40,7 @@ from .tcn import CompactTCN
 
 CONFIG_FORMAT = "gymbro.cycle-tcn-config"
 RUN_FORMAT = "gymbro.cycle-tcn-run"
+PHASE_LOSSES = ("fixed-origin", "rotation-invariant")
 Item = tuple[FeatureSequence, Annotation]
 
 
@@ -66,6 +73,8 @@ def parse_cycle_config(obj: Any, where: str = "config") -> CycleConfig:
             raise ContractError(f"{where}.training", "epochs and batchSize must be positive integers")
         if not (t["learningRate"] > 0 and t["phaseWeight"] >= 0 and 0 <= m["dropout"] < 1):
             raise ContractError(f"{where}", "learningRate must be > 0, phaseWeight >= 0 and dropout in [0, 1)")
+        if t.get("phaseLoss", PHASE_LOSSES[0]) not in PHASE_LOSSES:
+            raise ContractError(f"{where}.training.phaseLoss", f"must be one of {PHASE_LOSSES}")
         check_params(obj["decoder"])
         if not isinstance(obj["name"], str) or not isinstance(obj["status"], str):
             raise ContractError(where, "name and status must be strings")
@@ -110,9 +119,12 @@ def _batch(items: Sequence[dict[str, torch.Tensor]]) -> dict[str, torch.Tensor]:
     return out
 
 
-def cycle_loss(output: torch.Tensor, batch: dict[str, torch.Tensor], phase_weight: float) -> tuple[torch.Tensor, int]:
+def cycle_loss(output: torch.Tensor, batch: dict[str, torch.Tensor], phase_weight: float,
+               phase_loss: str = "fixed-origin") -> tuple[torch.Tensor, int]:
     """output [B, 3, T]. Returns (loss, number of frames that entered it). With no
     usable frame the loss is a zero that still carries gradient history."""
+    if phase_loss not in PHASE_LOSSES:
+        raise ContractError("phase_loss", f"must be one of {PHASE_LOSSES}")
     use = batch["use"]
     counted = int(use.sum())
     if counted == 0:
@@ -122,8 +134,20 @@ def cycle_loss(output: torch.Tensor, batch: dict[str, torch.Tensor], phase_weigh
     if int(in_rep.sum()) == 0:
         return inside_loss, counted
     vec = torch.tanh(output[:, 1:3])
-    phase_loss = ((vec[:, 0][in_rep] - batch["sin"][in_rep]) ** 2 + (vec[:, 1][in_rep] - batch["cos"][in_rep]) ** 2).mean()
-    return inside_loss + phase_weight * phase_loss, counted
+    sin, cos = batch["sin"], batch["cos"]
+    if phase_loss == "rotation-invariant":
+        # Per recording, the constant turn that best aligns targets with predictions:
+        # the direction of sum(prediction * conjugate(target)) as complex numbers.
+        weight = in_rep.to(vec.dtype)
+        real = ((vec[:, 1] * cos + vec[:, 0] * sin) * weight).sum(dim=1, keepdim=True)
+        imag = ((vec[:, 0] * cos - vec[:, 1] * sin) * weight).sum(dim=1, keepdim=True)
+        length = torch.sqrt(real ** 2 + imag ** 2)
+        aligned = length > 1e-6
+        turn_cos = torch.where(aligned, real / length.clamp_min(1e-6), torch.ones_like(real)).detach()
+        turn_sin = torch.where(aligned, imag / length.clamp_min(1e-6), torch.zeros_like(imag)).detach()
+        sin, cos = sin * turn_cos + cos * turn_sin, cos * turn_cos - sin * turn_sin
+    phase = ((vec[:, 0][in_rep] - sin[in_rep]) ** 2 + (vec[:, 1][in_rep] - cos[in_rep]) ** 2).mean()
+    return inside_loss + phase_weight * phase, counted
 
 
 @dataclass
@@ -160,7 +184,8 @@ def train_cycle_model(config: CycleConfig, train_items: Sequence[Item], out_dir:
         total, frames = 0.0, 0
         for start in range(0, len(order), t["batchSize"]):
             batch = _batch([train[i] for i in order[start:start + t["batchSize"]]])
-            loss, counted = cycle_loss(model(batch["x"], batch["lengths"]), batch, t["phaseWeight"])
+            loss, counted = cycle_loss(model(batch["x"], batch["lengths"]), batch, t["phaseWeight"],
+                                       t.get("phaseLoss", PHASE_LOSSES[0]))
             if counted:
                 optimizer.zero_grad()
                 loss.backward()
@@ -168,7 +193,8 @@ def train_cycle_model(config: CycleConfig, train_items: Sequence[Item], out_dir:
                 total, frames = total + float(loss.detach()) * counted, frames + counted
         entry: dict[str, Any] = {"trainLoss": total / frames if frames else None}
         if dev:
-            entry["devLoss"] = _mean_loss(model, dev, t["batchSize"], t["phaseWeight"])
+            entry["devLoss"] = _mean_loss(model, dev, t["batchSize"], t["phaseWeight"],
+                                           t.get("phaseLoss", PHASE_LOSSES[0]))
         history.append(entry)
 
     out = Path(out_dir)
@@ -192,13 +218,14 @@ def train_cycle_model(config: CycleConfig, train_items: Sequence[Item], out_dir:
     return CycleRun(model, config, metadata, checkpoint)
 
 
-def _mean_loss(model: CompactTCN, items: Sequence[dict[str, torch.Tensor]], batch_size: int, phase_weight: float) -> float | None:
+def _mean_loss(model: CompactTCN, items: Sequence[dict[str, torch.Tensor]], batch_size: int, phase_weight: float,
+               phase_loss: str = "fixed-origin") -> float | None:
     model.eval()
     total, frames = 0.0, 0
     with torch.no_grad():
         for start in range(0, len(items), batch_size):
             batch = _batch(items[start:start + batch_size])
-            loss, counted = cycle_loss(model(batch["x"], batch["lengths"]), batch, phase_weight)
+            loss, counted = cycle_loss(model(batch["x"], batch["lengths"]), batch, phase_weight, phase_loss)
             total, frames = total + float(loss.detach()) * counted, frames + counted
     return total / frames if frames else None
 
