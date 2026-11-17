@@ -59,7 +59,8 @@ def run_cycle_experiment(
         raise ContractError("seeds", "need at least one distinct integer seed")
     config = tcn_config if isinstance(tcn_config, CycleConfig) else load_cycle_config(tcn_config)
     out = Path(out_dir)
-    common = dict(reference_annotator=reference_annotator, extra_exercises=extra_exercises, repo_root=repo_root)
+    common = dict(reference_annotator=reference_annotator, extra_exercises=extra_exercises, repo_root=repo_root,
+                  feature_set=config.spec.feature_set)
     manifest, split, train = load_items(manifest_path, split_path, "train", out_dir=out, **common)
     _, _, dev = load_items(manifest_path, split_path, "dev", **common)
     if not train or not dev:
@@ -86,7 +87,7 @@ def run_cycle_experiment(
                     "participantSeparation": split["participantSeparation"], "referenceAnnotator": reference_annotator,
                     "trainRecordings": len(train), "devRecordings": len(dev), "scoredPartition": "dev",
                     "testPartitionRead": False},
-        "configuration": {"toleranceSeconds": tolerance_s, "anchor": "end", "features": "body-angles-2d v1",
+        "configuration": {"toleranceSeconds": tolerance_s, "anchor": "end", "features": f"{config.spec.feature_set} v{config.spec.feature_version}",
                           "unobservedMaxGapSeconds": UNOBSERVED_MAX_GAP_S, "seeds": list(seeds),
                           "tcnConfig": config.raw, "baselineConfig": baseline_config},
         "baseline": {"method": baseline_config["method"], "scalars": _scalars(baseline), "result": baseline},

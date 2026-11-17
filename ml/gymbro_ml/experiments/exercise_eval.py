@@ -34,9 +34,13 @@ from ..evaluation.observation import unobserved_intervals
 from ..evaluation.relative import DEFAULT_CONFIG_PATH, relative_state_machine
 from ..exercises import EXERCISES, Exercise, primary_channel
 from ..features.body_angles import extract_body_angles
+from ..features.body_pose import extract_body_pose
 from ..features.pose_trace import load_pose_trace
 
 REPORT_FORMAT = "gymbro.exercise-eval"
+# Both sets carry the same joint angles under the same names, so the rule-based
+# detector reads its main angle from either.
+EXTRACTORS = {"body-angles-2d": extract_body_angles, "body-pose-2d": extract_body_pose}
 UNOBSERVED_MAX_GAP_S = 0.25
 
 
@@ -65,12 +69,14 @@ class EvalItem:
 def load_items(
     manifest_path: Path | str, split_path: Path | str, partition: str, *, reference_annotator: str,
     extra_exercises: Mapping[str, Exercise] | None = None, repo_root: Path | None = None,
-    out_dir: Path | str | None = None,
+    out_dir: Path | str | None = None, feature_set: str = "body-angles-2d",
 ) -> tuple[Any, dict[str, Any], list[EvalItem]]:
     """Validated manifest and split plus one item per recording of `partition`
     (generic joint angles and the reference annotation), sorted by recording ID."""
     if partition not in ("dev", "test", "train"):
         raise ContractError("partition", f"must be dev, test or train, got {partition!r}")
+    if feature_set not in EXTRACTORS:
+        raise ContractError("feature_set", f"must be one of {sorted(EXTRACTORS)}, got {feature_set!r}")
     manifest = load_manifest(Path(manifest_path), check_files=True)
     location = check_dataset_location(manifest, Path(manifest_path), repo_root)
     if out_dir is not None:
@@ -92,7 +98,7 @@ def load_items(
         reference = next((a for a in references if a.annotator_id == reference_annotator), None)
         if reference is None:
             raise ContractError(rec.recording_id, f"no annotation by {reference_annotator!r}")
-        items.append(EvalItem(rec.recording_id, entry, extract_body_angles(trace), reference))
+        items.append(EvalItem(rec.recording_id, entry, EXTRACTORS[feature_set](trace), reference))
     return manifest, split, items
 
 
