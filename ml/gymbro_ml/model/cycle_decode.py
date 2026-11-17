@@ -12,6 +12,14 @@ stretch of consecutive "inside" frames. Frames the model could not see (no
 observed feature) and time gaps break a stretch and are reported as
 unavailable; a turn is never completed across them. Repetitions carry no
 turnaround (`bottom` is None).
+
+Version 2 adds three optional tolerances, each off (0) by default so version 1
+results stay reproducible. `max_unobserved_seconds` carries a cycle across a
+short run of unobserved frames (a pose detector commonly misses single frames),
+`max_hole_seconds` across a short dip of the inside flag, and
+`min_phase_length` ignores a frame whose (sin, cos) pair is too short to name
+an angle. Bridged unobserved frames are still reported as unavailable. The
+method version is "2" when any tolerance is set.
 """
 from __future__ import annotations
 
@@ -23,6 +31,8 @@ from ..contracts import Annotation, ContractError, Interval, RepPredictions, Rep
 
 METHOD = "tcn-cycle-phase"
 METHOD_VERSION = "1"
+METHOD_VERSION_TOLERANT = "2"
+TOLERANCES = ("max_unobserved_seconds", "max_hole_seconds", "min_phase_length")
 TWO_PI = 2 * math.pi
 _EPS = 1e-6
 REASON_UNOBSERVED = "no observed feature"
@@ -58,6 +68,11 @@ def check_params(params: Any) -> dict[str, Any]:
         raise ContractError("params", "inside_threshold must be in (0, 1) and min_phase_advance in (0, 1]")
     if params["max_gap_seconds"] <= 0 or not 0 <= params["min_rep_seconds"] < params["max_rep_seconds"]:
         raise ContractError("params", "need max_gap_seconds > 0 and 0 <= min_rep_seconds < max_rep_seconds")
+    for key in TOLERANCES:
+        if key in params and (not finite(params[key]) or params[key] < 0):
+            raise ContractError(f"params.{key}", "must be a finite number of at least 0")
+    if params.get("min_phase_length", 0) >= 1:
+        raise ContractError("params.min_phase_length", "must be below 1")
     return params
 
 
@@ -83,9 +98,11 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
         if not finite(times[i]) or (i and times[i] <= times[i - 1]):
             raise ContractError(f"times[{i}]", "times must be finite and strictly increasing")
     echo = copy.deepcopy(p)
+    max_unobserved, max_hole, min_length = (p.get(key, 0) for key in TOLERANCES)
+    version = METHOD_VERSION_TOLERANT if max_unobserved or max_hole or min_length else METHOD_VERSION
     if not any(valid):
         span = (Interval(times[0], times[-1], REASON_UNOBSERVED),) if n > 1 else ()
-        return RepPredictions(recording_id, METHOD, METHOD_VERSION, echo, (), span, "unavailable", REASON_UNOBSERVED)
+        return RepPredictions(recording_id, METHOD, version, echo, (), span, "unavailable", REASON_UNOBSERVED)
 
     unavailable: list[Interval] = []
     step = times[1] - times[0] if n > 1 else 0.0
@@ -106,27 +123,50 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
     def usable(k: int) -> bool:
         return bool(valid[k]) and inside_prob[k] >= p["inside_threshold"]
 
+    def next_member(j: int) -> int | None:
+        """The usable frame that continues a stretch after usable frame j, if any."""
+        m = j + 1
+        while m < n and not usable(m):
+            m += 1
+        if m >= n:
+            return None
+        span = times[m] - times[j]
+        between = range(j + 1, m)
+        if not between:
+            return m if span <= p["max_gap_seconds"] else None
+        if any(not valid[k] for k in between) and span > max_unobserved:
+            return None
+        if any(valid[k] for k in between) and span > max_hole:
+            return None
+        return m
+
     reps: list[Repetition] = []
     i = 0
     while i < n:
         if not usable(i):
             i += 1
             continue
-        j = i  # stretch i..j of consecutive inside frames with no long gap
-        while j + 1 < n and usable(j + 1) and times[j + 1] - times[j] <= p["max_gap_seconds"]:
-            j += 1
+        members = [i]  # usable frames of one stretch, bridged over tolerated runs
+        while (m := next_member(members[-1])) is not None:
+            members.append(m)
+        j = members[-1]
         # The stretch ends at the next frame's time when that frame directly follows it.
         contiguous_end = j + 1 < n and valid[j + 1] and times[j + 1] - times[j] <= p["max_gap_seconds"]
         stretch_end = times[j + 1] if contiguous_end else times[j]
         # Unwrapped angle: each step is taken as the shortest way round, so a small
-        # backward wobble does not look like a whole turn.
-        previous = math.atan2(sin[i], cos[i]) % TWO_PI
-        total = previous
-        seg_start_time, seg_start_total, turns = times[i], previous, 0
-        for k in range(i + 1, j + 1):
+        # backward wobble does not look like a whole turn. A frame whose (sin, cos)
+        # pair is too short names no angle and leaves the total unchanged.
+        previous: float | None = None
+        total = seg_start_total = 0.0
+        seg_start_time, turns = times[i], 0
+        for k in members:
+            if math.hypot(sin[k], cos[k]) < min_length:
+                continue
             angle = math.atan2(sin[k], cos[k]) % TWO_PI
-            delta = (angle - previous + math.pi) % TWO_PI - math.pi
-            total += delta
+            if previous is None:
+                previous = total = seg_start_total = angle
+                continue
+            total += (angle - previous + math.pi) % TWO_PI - math.pi
             previous = angle
             while total >= TWO_PI * (turns + 1) - _EPS:  # crossed into the next turn at frame k
                 turns += 1
@@ -134,7 +174,7 @@ def decode_cycles(recording_id: str, times: Sequence[float], sin: Sequence[float
                 seg_start_time, seg_start_total = times[k], TWO_PI * turns
         _add(reps, seg_start_time, stretch_end, total - seg_start_total, p)
         i = j + 1
-    return RepPredictions(recording_id, METHOD, METHOD_VERSION, echo, tuple(reps), _merge(unavailable), "ok")
+    return RepPredictions(recording_id, METHOD, version, echo, tuple(reps), _merge(unavailable), "ok")
 
 
 def _add(reps: list[Repetition], start: float, end: float, advance: float, p: dict[str, Any]) -> None:

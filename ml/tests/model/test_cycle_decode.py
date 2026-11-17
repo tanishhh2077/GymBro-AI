@@ -87,3 +87,64 @@ def test_all_invalid_is_unavailable_and_bad_input_is_rejected():
     with pytest.raises(ContractError):
         decode_cycles("r", times, [0.0] * 3, [1.0] * 3, [1.0] * 3, [True] * 3, {**PARAMS, "min_phase_advance": 1.5})
     assert math.isclose(PARAMS["min_phase_advance"], 0.7)
+
+
+# Decoder version 2: optional tolerances for ordinary pose and network noise.
+V2 = {**PARAMS, "max_unobserved_seconds": 0.25, "max_hole_seconds": 0.25, "min_phase_length": 0.3}
+
+
+def test_version_one_parameters_keep_version_one_behaviour():
+    times = [round(i * 0.1, 6) for i in range(41)]
+    sin, cos, inside = ideal(times, [(1.0, 3.0)])
+    assert decode_cycles("r", times, sin, cos, inside, [True] * len(times), PARAMS).method_version == "1"
+    assert decode_cycles("r", times, sin, cos, inside, [True] * len(times), V2).method_version == "2"
+
+
+def test_v2_bridges_a_short_unobserved_run_but_still_reports_it():
+    # The pose detector often misses a single frame. Version 1 discards the whole
+    # repetition around it; version 2 carries the cycle across a short miss.
+    times = [round(i * 0.1, 6) for i in range(61)]
+    sin, cos, inside = ideal(times, [(1.0, 3.0), (3.0, 5.0)])
+    valid = [t != 1.8 for t in times]
+    v1 = decode_cycles("r", times, sin, cos, inside, valid, PARAMS)
+    assert [(r.start, r.end) for r in v1.repetitions] == [(3.0, 5.0)]
+    v2 = decode_cycles("r", times, sin, cos, inside, valid, V2)
+    assert [(r.start, r.end) for r in v2.repetitions] == [(1.0, 3.0), (3.0, 5.0)]
+    assert any(u.start <= 1.8 < u.end for u in v2.unavailable)  # the miss is still declared
+
+
+def test_v2_does_not_bridge_a_long_unobserved_run():
+    times = [round(i * 0.1, 6) for i in range(61)]
+    sin, cos, inside = ideal(times, [(1.0, 3.0), (3.0, 5.0)])
+    valid = [not (1.5 <= t < 2.3) for t in times]
+    out = decode_cycles("r", times, sin, cos, inside, valid, V2)
+    assert [(r.start, r.end) for r in out.repetitions] == [(3.0, 5.0)]
+
+
+def test_v2_fills_a_short_dip_of_the_inside_flag():
+    times = [round(i * 0.1, 6) for i in range(41)]
+    sin, cos, inside = ideal(times, [(1.0, 3.0)])
+    inside[20] = 0.4  # one doubtful frame in the middle of the repetition
+    valid = [True] * len(times)
+    assert decode_cycles("r", times, sin, cos, inside, valid, PARAMS).repetitions == ()
+    out = decode_cycles("r", times, sin, cos, inside, valid, V2)
+    assert [(r.start, r.end) for r in out.repetitions] == [(1.0, 3.0)]
+
+
+def test_v2_ignores_an_undecided_phase_instead_of_counting_its_noise():
+    import random
+
+    rng = random.Random(0)
+    times = [round(i / 30, 6) for i in range(300)]
+    sin = [rng.gauss(0, 0.05) for _ in times]
+    cos = [rng.gauss(0, 0.05) for _ in times]
+    inside, valid = [0.9] * len(times), [True] * len(times)
+    assert len(decode_cycles("r", times, sin, cos, inside, valid, PARAMS).repetitions) > 0  # version 1 counts noise
+    assert decode_cycles("r", times, sin, cos, inside, valid, V2).repetitions == ()
+
+
+def test_v2_parameters_are_validated():
+    times = [0.0, 0.1, 0.2]
+    for bad in ({"max_unobserved_seconds": -1}, {"max_hole_seconds": float("nan")}, {"min_phase_length": 1.0}):
+        with pytest.raises(ContractError):
+            decode_cycles("r", times, [0.0] * 3, [1.0] * 3, [1.0] * 3, [True] * 3, {**PARAMS, **bad})
