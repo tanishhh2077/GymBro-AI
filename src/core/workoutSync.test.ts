@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWorkoutData } from './workouts';
-import { mergeWorkoutSync, syncSnapshot } from './workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncSnapshot } from './workoutSync';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import type { Workout, WorkoutData } from '@/types/workout';
 
@@ -74,6 +74,21 @@ describe('three-way workout synchronization', () => {
     const cloud = syncSnapshot(mergeWorkoutSync(base, device, base).data);
     const retry = mergeWorkoutSync(base, device, cloud);
     expect(retry.conflicts).toEqual([]); expect(retry.data.history).toHaveLength(2);
+  });
+  it('lists a second goal conflict that only a choice reveals, and keeps chosen conflicts listed', () => {
+    const goal = { id: 'g1', name: 'Bench press', unit: 'kg' as const, weight: 100, reps: 5, createdAt: 1 };
+    // The device replaced its goal with a new one for the same exercise; the cloud edited the old one.
+    const args = [{ ...library(), goals: [goal] }, { ...library(), goals: [{ ...goal, id: 'g2', weight: 110, createdAt: 2 }] },
+      { ...library(), goals: [{ ...goal, weight: 105 }] }] as const;
+    const sameExercise = 'goal-key/["Bench press","kg",false]';
+    expect(mergeWorkoutSync(...args).listed.goalConflicts.map(conflict => conflict.key)).toEqual(['goal/g1']);
+    const chosen = mergeWorkoutSync(...args, { 'goal/g1': 'cloud' });
+    expect(chosen.goalConflicts.map(conflict => conflict.key)).toEqual([sameExercise]);
+    expect(chosen.listed.goalConflicts.map(conflict => conflict.key)).toEqual(['goal/g1', sameExercise]);
+    const done = mergeWorkoutSync(...args, { 'goal/g1': 'cloud', [sameExercise]: 'cloud' });
+    expect(hasSyncConflicts(done)).toBe(false);
+    expect(done.listed.goalConflicts.map(conflict => conflict.key)).toEqual(['goal/g1', sameExercise]);
+    expect(done.data.goals).toEqual([{ ...goal, weight: 105 }]);
   });
   it('rejects unknown media fields and unsupported library bounds on every input', () => {
     for (let index = 0; index < 3; index++) {

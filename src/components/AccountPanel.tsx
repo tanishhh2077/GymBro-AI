@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
-import { hasSyncConflicts, mergeWorkoutSync, type SyncChoice, type SyncPreview } from '@/core/workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, type SyncChoice, type SyncConflictLists, type SyncPreview } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutRepository } from '@/store/workoutRepository';
@@ -87,13 +87,18 @@ export function AccountPanel({ service, account, store, guest }: Props) {
   const current = preview?.localRevision === state.data.revision ? preview : null;
   let merged: ReturnType<typeof mergeWorkoutSync> | undefined;
   let mergeError = '';
-  // Conflicts listed without choices, so a chosen conflict stays visible with its selected radio.
-  let unchosen: Pick<ReturnType<typeof mergeWorkoutSync>, 'conflicts' | 'goalConflicts' | 'bodyConflicts' | 'noteConflicts'> = { conflicts: [], goalConflicts: [], bodyConflicts: [], noteConflicts: [] };
+  // Every conflict stays listed with its selected radio, including one that only an earlier choice revealed.
+  let listed: SyncConflictLists = { conflicts: [], goalConflicts: [], bodyConflicts: [], noteConflicts: [] };
   if (current) {
     try {
       merged = mergeWorkoutSync(current.base, state.data, current.remote.data, choices);
-      unchosen = mergeWorkoutSync(current.base, state.data, current.remote.data);
-    } catch (failure) { mergeError = failure instanceof Error ? failure.message : 'Preview sync again.'; }
+      listed = merged.listed;
+    } catch (failure) {
+      mergeError = failure instanceof Error ? failure.message : 'Preview sync again.';
+      // The choices led to a result that cannot be saved; keep the choosers so a choice can be changed.
+      try { listed = mergeWorkoutSync(current.base, state.data, current.remote.data).listed; }
+      catch { /* The message above already explains why no preview is available. */ }
+    }
   }
 
   function handleConflictKeyDown(key: string, event: React.KeyboardEvent<HTMLInputElement>) {
@@ -158,7 +163,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
           {mergeError && <p role="alert" className="text-sm text-warn">{mergeError}</p>}
           {merged && <p className="text-sm text-slate-300">Merged result has {counts(merged.data)},
             {' '}and {merged.data.active ? 'one active workout' : 'no active workout'}.</p>}
-          {unchosen.conflicts.map((conflict, index) => {
+          {listed.conflicts.map((conflict, index) => {
             const legendId = `${baseId}-record-conflict-${index}`;
             return (
               <fieldset key={conflict.key} role="radiogroup" aria-labelledby={legendId} className="min-w-0 space-y-3 rounded-lg border border-warn/30 p-3">
@@ -183,7 +188,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               </fieldset>
             );
           })}
-          {unchosen.goalConflicts.map((conflict, index) => {
+          {listed.goalConflicts.map((conflict, index) => {
             const legendId = `${baseId}-goal-conflict-${index}`;
             return (
               <fieldset key={conflict.key} role="radiogroup" aria-labelledby={legendId} className="min-w-0 space-y-3 rounded-lg border border-warn/30 p-3">
@@ -208,7 +213,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               </fieldset>
             );
           })}
-          <fieldset disabled={disabled} className="min-w-0"><BodyNoteConflicts bodyConflicts={unchosen.bodyConflicts} noteConflicts={unchosen.noteConflicts}
+          <fieldset disabled={disabled} className="min-w-0"><BodyNoteConflicts bodyConflicts={listed.bodyConflicts} noteConflicts={listed.noteConflicts}
             choices={choices} onChoose={(key, choice) => setChoices(value => ({ ...value, [key]: choice }))} /></fieldset>
           <div className="flex flex-wrap gap-3"><button type="button" className="btn-primary" disabled={disabled || !merged || hasSyncConflicts(merged)} onClick={() => { void run(async token => {
             const result = await store.getState().confirmSync(current, choices, service.cloud(account.id));

@@ -89,6 +89,60 @@ it('resolves two goals created separately for one exercise', async () => {
   expect(store.getState().data.goals).toEqual([{ ...goal, id: 'g2', weight: 40, createdAt: 2 }]);
 });
 
+it('lists the second goal conflict that appears only after keeping the cloud goal', async () => {
+  // This device replaced g1 with a new goal for the same exercise; the cloud edited g1.
+  expect((await store.getState().deleteGoal('g1')).ok).toBe(true);
+  expect((await store.getState().createGoal({ name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 35, reps: 5 })).ok).toBe(true);
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }}
+    store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  await act(async () => button('Preview sync').click());
+  await settle();
+  const sameExercise = 'input[name="goal-key/[\\"Pull-up\\",\\"lb\\",true]"]';
+  expect(container.querySelector(sameExercise)).toBeNull();
+  await act(async () => container.querySelector<HTMLInputElement>('input[name="goal/g1"][value="cloud"]')!.click());
+  // Keeping the cloud goal leaves two goals for one exercise, so a second choice is needed and must be shown.
+  expect(button('Confirm sync').disabled).toBe(true);
+  const second = container.querySelector<HTMLInputElement>(`${sameExercise}[value="cloud"]`);
+  expect(second).not.toBeNull();
+  expect(second!.closest('fieldset')?.textContent).toContain('5 reps × +35 lb');
+  await act(async () => second!.click());
+  // Both chosen conflicts stay listed with their selected versions.
+  expect(container.querySelector<HTMLInputElement>('input[name="goal/g1"][value="cloud"]')!.checked).toBe(true);
+  expect(container.querySelector<HTMLInputElement>(`${sameExercise}[value="cloud"]`)!.checked).toBe(true);
+  expect(button('Confirm sync').disabled).toBe(false);
+  await act(async () => button('Confirm sync').click());
+  await settle();
+  expect(container.textContent).toContain('Sync complete.');
+  expect(store.getState().data.goals).toEqual([{ ...goal, weight: -10, reps: 8 }]);
+});
+
+it('keeps the conflict choices on screen when a choice would leave two active workouts', async () => {
+  // Share one active workout, then discard it here and start another while the cloud copy gains a note.
+  expect((await store.getState().startWorkout('Push', 'kg')).ok).toBe(true);
+  const first = store.getState().data.active!;
+  expect((await store.getState().confirmSync(await store.getState().previewSync(cloud), { 'goal/g1': 'device' }, cloud)).ok).toBe(true);
+  expect((await store.getState().discardWorkout()).ok).toBe(true);
+  expect((await store.getState().startWorkout('Pull', 'kg')).ok).toBe(true);
+  shared = { revision: shared.revision + 1, data: { ...shared.data, active: { ...first, note: 'Added on the other device' } } };
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }}
+    store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  await act(async () => button('Preview sync').click());
+  await settle();
+  const choice = (source: string) => container.querySelector<HTMLInputElement>(`input[name="workout/${first.id}"][value="${source}"]`);
+  await act(async () => choice('cloud')!.click());
+  expect(container.querySelector('[aria-label="Sync preview"] [role="alert"]')?.textContent).toMatch(/two different active workouts/i);
+  expect(button('Confirm sync').disabled).toBe(true);
+  // The choice that caused the problem can still be changed.
+  expect(choice('cloud')?.checked).toBe(true);
+  await act(async () => choice('device')!.click());
+  expect(container.querySelector('[aria-label="Sync preview"] [role="alert"]')).toBeNull();
+  expect(button('Confirm sync').disabled).toBe(false);
+  await act(async () => button('Confirm sync').click());
+  await settle();
+  expect(container.textContent).toContain('Sync complete.');
+  expect(store.getState().data.active?.name).toBe('Pull');
+});
+
 it('shows schema5 set details so workout versions differing only there are distinguishable', async () => {
   await act(async () => root.render(<RecordVersion value={{ id: 'w', name: 'Pull day', unit: 'lb', startedAt: 1, finishedAt: 2,
     exercises: [{ id: 'e', name: 'Pull-up', bodyweight: true, superset: 'pair1', sets: [{ id: 's', reps: 6, weight: -20, rpe: 8.5 }] }] }} />));

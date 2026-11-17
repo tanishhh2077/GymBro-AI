@@ -30,12 +30,20 @@ export interface ExerciseNoteSyncConflict {
   readonly device: string | null;
   readonly cloud: string | null;
 }
-export interface WorkoutSyncMerge {
-  readonly data: WorkoutData;
+export interface SyncConflictLists {
   readonly conflicts: SyncConflict[];
   readonly goalConflicts: GoalSyncConflict[];
   readonly bodyConflicts: BodySyncConflict[];
   readonly noteConflicts: ExerciseNoteSyncConflict[];
+}
+/** The top-level lists hold the conflicts that still need a choice. */
+export interface WorkoutSyncMerge extends SyncConflictLists {
+  readonly data: WorkoutData;
+  /**
+   * Every conflict these choices lead to, chosen or not. One choice can reveal another conflict (keeping
+   * a cloud goal beside a newer device goal for the same exercise), so a chooser lists these.
+   */
+  readonly listed: SyncConflictLists;
 }
 /** True while any conflict list still needs a device or cloud choice. */
 export function hasSyncConflicts(merge: WorkoutSyncMerge): boolean {
@@ -96,7 +104,7 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
       else if (canonical(right) === canonical(original)) selected = left;
       else {
         const key = `${kind}/${id}`;
-        if (!choices[key]) report(key, left, right);
+        report(key, left, right);
         selected = choices[key] === 'cloud' ? right : left;
       }
       if (selected !== null) result.push([id, selected]);
@@ -134,7 +142,7 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
     const mine = group.find(goal => deviceIds.has(goal.id)) ?? group[0];
     const theirs = group.find(goal => goal !== mine)!;
     const choiceKey = `goal-key/${key}`;
-    if (!choices[choiceKey]) goalConflicts.push({ key: choiceKey, name: mine.name, device: mine, cloud: theirs });
+    goalConflicts.push({ key: choiceKey, name: mine.name, device: mine, cloud: theirs });
     goals.push(choices[choiceKey] === 'cloud' ? theirs : mine);
   }
   const active = merged.filter(value => value.finishedAt === null);
@@ -147,5 +155,7 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
     ...((goals.length || device.goals || cloud.goals) ? { goals } : {}),
     ...((bodyLog.length || device.bodyLog || cloud.bodyLog) ? { bodyLog } : {}),
     ...((Object.keys(exerciseNotes).length || device.exerciseNotes || cloud.exerciseNotes) ? { exerciseNotes } : {}) });
-  return { data, conflicts, goalConflicts, bodyConflicts, noteConflicts };
+  const open = <T extends { readonly key: string }>(found: T[]) => found.filter(conflict => !choices[conflict.key]);
+  return { data, conflicts: open(conflicts), goalConflicts: open(goalConflicts), bodyConflicts: open(bodyConflicts),
+    noteConflicts: open(noteConflicts), listed: { conflicts, goalConflicts, bodyConflicts, noteConflicts } };
 }
