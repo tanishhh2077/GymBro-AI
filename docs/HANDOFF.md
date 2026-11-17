@@ -28,7 +28,7 @@ design; a one-time test-split check of version 2 is available on request.
 ## Current app work: manual-data loss safeguards
 
 The user authorized continued important app work separate from Claude's ML work.
-Three app-only safety batches are complete:
+Four app-only safety batches are complete:
 
 - Finish cleanup is bound to the reviewed workout/revision and commits cleanup
   plus completion in one existing transaction. Old warnings cannot delete newly
@@ -48,9 +48,15 @@ Three app-only safety batches are complete:
   of key order. Actual note changes and stale-tab writes remain protected.
   Fresh read-only Codex review found no significant issues.
 
-Codex implemented the isolated branches. Latest checks: 27 focused cases,
-full 2077 passed/3 existing skips/141 files, lint/type checks/build, native sync
-(27 files/platform), and 4 relevant browser cases. Full browser suite not rerun.
+- Completed-workout corrections now validate/save name, sets and note together
+  in one transaction. Invalid notes cannot leave other corrections half saved;
+  omitted notes are preserved and explicit blanks remove them. Failed drafts,
+  identity/metadata and stale-editor checks remain intact. Fresh read-only Codex
+  review found no significant issues.
+
+Codex implemented the isolated branches. Latest checks: 29 focused cases,
+full 2087 passed/3 existing skips/141 files, lint/type checks/build, native sync
+(27 files/platform), and 3 relevant browser cases. Full browser suite not rerun.
 No schema/store-format, network, media or ML changes; no phone/human validation
 claimed. Claude's files, branch, worktree and processes stay untouched.
 The user permits continued important app-only fixes. Next: triage supported

@@ -8,6 +8,11 @@ Future inference jobs must preserve the ownership/account rules below; see the
 [feasibility safeguards](../../docs/engineering/FEASIBILITY_AND_RISKS.md) before
 adding workers, native adapters or network jobs.
 
+`correctCompletedWorkout(id, revision, input)` commits name, actual set values
+and an optional note together. Omitted note preserves saved text; explicit blank
+removes it. Note normalization/validation precedes the one repository save, so
+failed validation cannot leave partial corrections. Stored formats are unchanged.
+
 `finishWorkoutRemovingEmptyExercises(workoutId, revision)` binds empty-exercise
 cleanup to the reviewed warning and commits cleanup plus completion in one save.
 It preserves populated sets/metadata and ungroups lone superset survivors. Stale

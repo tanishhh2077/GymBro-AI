@@ -10,6 +10,42 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Atomic completed-workout corrections
+
+Under continued app-only work permission, Codex (GPT-6 family; exact model not
+exposed) reproduced partial completed-workout saves: name/sets committed before
+a separate note validation/save. The optional `CompletedWorkoutCorrection.note`
+now normalizes/validates in the existing correction command; name, actual sets
+and note use one repository transaction. Omission preserves a note; blank text
+removes it. CompletedWorkoutEditor closes only after combined success, with the
+original revision and failed drafts retained. No schema, network, media, ML,
+dependency or repository-format changes.
+
+- Own sibling `GymBro AI-task-correction-save`, `fix/atomic-workout-corrections`,
+  from local master 65c413b. Node 22.23.2 per process; `npm ci --no-audit --no-fund`;
+  own checked-free dev 4183 returned HTTP 200 and was stopped before feature code.
+  Baseline 19 passed/3 files. New tests first reproduced 7 failures, including
+  two writes for a valid edit and partial persistence before invalid-note rejection.
+- `npm test -- src/store/completedWorkoutCorrection.test.ts src/store/workoutNotes.test.ts src/components/CompletedWorkoutEditor.test.tsx --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **29 passed/3 files**, covering note normalization/removal/omission, unsupported
+  notes, stale tabs, pending/failed saves, whole-draft retention and existing IDs,
+  units/dates, metadata and derived progress behavior.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2087 passed/3 existing skips/141 files**, one full run (135.79 s).
+- Lint/type checks and `npm run mobile:sync` passed, including full build and
+  27 verified files each for iOS/Android.
+- `npm run test:browser -- tests/browser/workout-editing.spec.ts tests/browser/workout-finish.spec.ts`:
+  **3 passed**, synthetic manual data only. Verified combined corrections advance
+  one revision, survive reload/history, and feed Repeat; finish guards also pass.
+  Port 4179 checked free; no overlapping suites or retained captures/uploads.
+- Fresh independent read-only Codex review found no significant issues in all
+  five changed paths and surrounding validation/repository/editor contracts.
+  Exact reviewer model not exposed; no review fixes required. Docs diff/local
+  links checked. Claude's ML entries and worktree/processes were untouched.
+- Full browser suite, Python/ML tests, native compilation and physical phones
+  not run. No human media, accuracy or gate claims. Existing expected diagnostics
+  remain. Continued app-only fixes are authorized; device/account actions are not.
+
 ### 2026-11-16 - Exercise draft continuity
 
 User authorized continued important app work separate from Claude's ML work.
