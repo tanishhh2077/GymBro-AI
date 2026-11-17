@@ -44,6 +44,8 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
+      - name: Test compiled-package asset verification
+        run: python3 -m unittest discover -s scripts -p test_verify_native_package.py -v
       - run: npm test
       - run: npm run lint
       - run: npm run mobile:sync
@@ -72,17 +74,7 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
       - name: Verify compiled APK contains the web bundle
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-          files = [path for path in Path('dist').rglob('*') if path.is_file()]
-          with ZipFile('android/app/build/outputs/apk/debug/app-debug.apk') as apk:
-              for path in files:
-                  name = 'assets/public/' + path.relative_to('dist').as_posix()
-                  if apk.read(name) != path.read_bytes():
-                      raise SystemExit(f'Compiled APK asset mismatch: {name}')
-          print(f'Compiled APK contains all {len(files)} shared web files byte-for-byte.')
-          PY
+          python3 scripts/verify-native-package.py --apk android/app/build/outputs/apk/debug/app-debug.apk
       - name: Save Android test package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -116,16 +108,7 @@ jobs:
       - name: Verify and package simulator app
         id: package
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          app = Path('build/ios/Build/Products/Debug-iphonesimulator/App.app/public')
-          files = [path for path in Path('dist').rglob('*') if path.is_file()]
-          for path in files:
-              packaged = app / path.relative_to('dist')
-              if packaged.read_bytes() != path.read_bytes():
-                  raise SystemExit(f'Compiled simulator asset mismatch: {path}')
-          print(f'Compiled simulator app contains all {len(files)} shared web files byte-for-byte.')
-          PY
+          python3 scripts/verify-native-package.py --ios-public build/ios/Build/Products/Debug-iphonesimulator/App.app/public
           mkdir -p build/artifacts
           ditto -c -k --sequesterRsrc --keepParent \
             build/ios/Build/Products/Debug-iphonesimulator/App.app \

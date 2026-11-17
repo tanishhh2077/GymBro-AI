@@ -55,3 +55,6 @@ build/
 logs
 *.log
 npm-debug.log*
+
+# Bytecode from native CI verification tests
+/scripts/__pycache__/
