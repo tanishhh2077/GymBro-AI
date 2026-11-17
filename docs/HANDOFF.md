@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
+Updated 2026-11-17, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
 ## Current ML work: generic rep detection on real videos (D-068)
@@ -26,6 +26,24 @@ accuracy or a gate result; details and the review disposition are in STATUS.
 Next ML step is the user's: footage filmed with the app's own camera advice
 (the E1/E2 pilot) is what would show whether a detector is worth an app
 design; a one-time test-split check of version 2 is available on request.
+
+## Current native CI fix: compiled asset exclusions
+
+The user authorized the bounded CI asset-check fix from the native audit.
+Both compiled-package jobs now call `scripts/verify-native-package.py`, which
+reads `NATIVE_EXCLUDED` from the existing mobile verifier. The root `sw.js` must
+be absent; every other expected file must exist and match byte-for-byte. Shared
+CI runs standard-library tests against synthetic APK ZIPs/iOS directories.
+
+Checks: 7 Python tests/22 platform cases, 35 focused packaging cases, full
+2087 passed/3 existing skips/141 files, lint/build/native sync (27 files/platform),
+workflow YAML parse and helper checks against current synced assets. The Android
+ZIP used locally is synthetic, not a compiled/installable APK. Self-reviewed.
+No app, ML, dependency, share, backup, permission or lifecycle changes. No browser,
+Gradle/Xcode, simulator, phone or hosted run performed. Nothing pushed.
+Next: user-authorized push/hosted native run to obtain fresh compile/startup
+results; Android sharing and other native-audit items remain separate tasks.
+Teaching: explain-and-proceed D-024; work isolated from the other chats.
 
 ## Current app work: manual-data loss safeguards
 

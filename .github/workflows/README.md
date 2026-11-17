@@ -33,8 +33,11 @@ Artifacts, retained one day:
 - `GymBroAI-ios-simulator-<run number>`: zipped simulator `.app` plus empty-shell
   startup screenshot when successful. It cannot be installed on a physical iPhone.
 
-Final package checks compare all shared web files against `dist/`. The iOS job
-boots an available iPhone simulator, installs/launches the app and captures only
+Final package checks use `scripts/verify-native-package.py` to compare native
+web assets against `dist/` byte-for-byte. The exclusion list comes from the mobile
+verifier: web-only `sw.js` must be absent, while other missing/mismatched files
+still fail. Shared CI runs synthetic APK/iOS regression cases before native jobs.
+The iOS job boots an available iPhone simulator, installs/launches the app and captures only
 its empty shell. A local macOS Vision text check must reject the first-party
 splash and recognize the GymBroAI/bench-press interface in bounded captures.
 Foreground launch completes before UI retries. Unbuffered App stdout/stderr are

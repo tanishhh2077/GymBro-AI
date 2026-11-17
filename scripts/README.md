@@ -16,6 +16,14 @@ so `remove-native-service-worker.mjs` deletes `sw.js` from both native copies
 and the verifier fails if one is present. Plain `npx cap sync` copies `sw.js`
 back and verification then fails; use `npm run mobile:sync`.
 
+`verify-native-package.py` checks compiled APK ZIP contents or an iOS app's
+public directory against `dist/`, using `NATIVE_EXCLUDED` from `verify-mobile.mjs`
+through Node. Excluded web-only files must be absent; all other expected files
+must match byte-for-byte. CI already provides Python 3 and Node. Its synthetic
+standard-library regressions run with `python3 -m unittest discover -s scripts
+-p test_verify_native_package.py -v` (`python` on Windows) in the shared job.
+They establish comparison behavior, not native compilation or device operation.
+
 `generate-web-icons.mjs` (`npm run web:icons`) redraws the web app icons in
 `public/icons/` from `resources/logo.svg` without an image library; its test
 fails when the committed icons no longer match the logo.

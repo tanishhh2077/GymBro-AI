@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-16 (America/Chicago).
+Updated: 2026-11-17 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,45 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-17 - Native CI compiled-asset verification
+
+User explicitly authorized the bounded native CI task previously suggested for
+Opus. Codex (GPT-6 family; exact runtime identifier not exposed) implemented
+`fix/native-ci-assets` in its own sibling worktree from local master 4d8cfa4.
+Reproduced both original workflow Python blocks rejecting synthetic native
+packages that correctly omit web-only `sw.js`. Compilation precedes these checks;
+the defect blocked artifact/startup steps, not compilation itself.
+
+- Both jobs now call `scripts/verify-native-package.py` for APK ZIP contents or
+  the iOS app's public directory. It reads `NATIVE_EXCLUDED` via Node from
+  `verify-mobile.mjs`, rejects packaged excluded files, and byte-compares every
+  other built file. Missing/empty builds fail. No new package dependencies.
+- Added `scripts/test_verify_native_package.py`, run explicitly in shared CI;
+  standard-library Python plus the already-required Node runtime. Fixture cleanup
+  checks its resolved owned path; generated Python bytecode is ignored.
+- Setup: per-process Node 22.23.2, Python 3.12.10,
+  `npm ci --no-audit --no-fund`; own checked-free dev 4183 returned HTTP 200 and
+  was stopped before feature code. Existing packaging baseline: 35 passed/2 files.
+- Tests first: original workflow mismatch reproduced for both formats; new
+  standalone tests failed for the missing shared verifier, then passed:
+  `python -m unittest discover -s scripts -p test_verify_native_package.py -v`:
+  **7 tests/22 platform cases passed**. Includes root-worker omission/presence,
+  missing/corrupt app/model/runtime, nested `assets/sw.js`, empty/missing index.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2087 passed/3 existing skips/141 files**, one full run (147.94 s).
+  Lint, build and `npm run mobile:sync` passed (27 files each platform).
+- The new CLI accepted all 27 current synced iOS assets and a synthetic APK-format
+  ZIP of synced Android assets. This ZIP is not compiled or installable evidence.
+  Workflow YAML parsed with local PyYAML; both verifier invocations/shared test
+  step checked. Diff/local document links passed. Ordinary CI change self-reviewed;
+  action pins, permissions, artifact paths/retention and native build steps retained.
+- Browser suite, Gradle/Xcode, simulator, physical devices and hosted execution
+  not run. No ML tools/tests, human media or other agents' processes/worktrees
+  changed. Sharing, backup policy, permissions and lifecycle were not modified.
+
+Next requires user-authorized push/hosted execution; no push performed. Native
+README run evidence is unchanged because no new native build was observed.
 
 ### 2026-11-16 - Atomic completed-workout corrections
 
