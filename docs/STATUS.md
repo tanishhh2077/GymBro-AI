@@ -10,6 +10,41 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-16 - Body-log and set-type draft guards
+
+Under the user's continued app-only work permission, Codex (GPT-6 family; exact
+model not exposed) reproduced two lost-draft gaps: BodyEntryForm Cancel closed
+changed entries without confirmation, and WorkoutEditor ignored type-only
+Regular/Warm-up edits in its dirty flag. The form now reuses `confirmDiscard`;
+the set editor includes `kind` in every load/save/discard baseline. Dismissing
+keeps input; unchanged/reverted inputs stay prompt-free. No store, core algorithm,
+schema, export, network, dependency, native-plugin, media or ML changes.
+
+- Own sibling `GymBro AI-task-draft-safety`, branch `fix/manual-draft-guards`,
+  from local master. Node 22.23.2 per process; `npm ci --no-audit --no-fund`;
+  checked-free own dev 4183 returned HTTP 200 and was stopped before feature code.
+  Baseline: 15 passed/3 files. New tests first reproduced 5 failures.
+- `npm test -- src/components/BodyEntryForm.test.tsx src/components/WorkoutEditor.drafts.test.tsx src/components/WorkoutEditor.finish.test.tsx src/App.training-detail.test.tsx --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **25 passed/4 files**, including existing/new body drafts, explicit discard,
+  pristine Cancel, type-only switch/cancel/navigation and clean state after save.
+- `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2070 passed/3 existing skips/141 files**, single full run (203.84 s).
+- `npm run lint`, `node node_modules/typescript/bin/tsc -b`, build and
+  `npm run mobile:sync` passed; 27 files verified each for iOS/Android.
+- `npm run test:browser -- tests/browser/schema6.spec.ts tests/browser/workout-finish.spec.ts`:
+  **4 passed**, synthetic manual records only; body Cancel, set-type navigation,
+  exercise-note reload, routine roundtrip and both finish-safety scenarios.
+  Port 4179 checked free; no overlapping suites or retained captures/uploads.
+- Self-reviewed all baseline-setting paths and confirmation handlers. These
+  ordinary UI guards change no storage behavior and needed no separate review.
+  Docs diff/local links checked. Full browser suite, Python/ML tests, native
+  compilation and physical phones not run. No human accuracy/gate claim.
+  Existing expected jsdom/error-boundary and tooling warnings remain.
+
+Both safety batches are locally integrated; nothing pushed. Claude's files,
+branch, worktree and processes remain untouched. Continued app-only bug fixes
+are authorized; human/phone/account work still needs the user's participation.
+
 ### 2026-11-16 - Atomic workout finish safety
 
 User authorized continued important app work separate from Claude's ML branch.

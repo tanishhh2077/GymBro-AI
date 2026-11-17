@@ -3,24 +3,31 @@
 Updated 2026-11-16, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
-## Current app work: workout finish safety
+## Current app work: manual-data loss safeguards
 
 The user authorized continued important app work separate from Claude's ML work.
-Fixed a reproduced loss of newly logged sets through an old empty-exercise finish
-warning. Cleanup now checks the reviewed workout/revision and validates/saves
-cleanup plus completion in one transaction. It reconfirms newly typed input;
-failed validation removes nothing, and uncertain saves keep confirmed local data
-with reload required. Populated sets/metadata survive; lone superset survivors
-are ungrouped. Note/calculator sibling keys are now distinct.
+Two app-only safety batches are complete:
 
-Codex implementation; fresh read-only Codex review found no significant issues.
-Checks: 26 focused tests, full 2064 passed/3 existing skips/140 files, lint/type
-checks/build, native sync (27 files/platform), three relevant browser cases across
-passing runs. Full browser suite not rerun. Browser selector mistakes were fixed;
-no ML, schema, network or media changes. No phone/human validation claimed.
-Next: check the body-log Cancel action for changed-draft loss under the user's
-continued app-work authorization. Claude's ML files/processes stay untouched.
-Teaching: explain-and-proceed under D-024; no device/account action authorized.
+- Finish cleanup is bound to the reviewed workout/revision and commits cleanup
+  plus completion in one existing transaction. Old warnings cannot delete newly
+  logged sets. Cleanup reconfirms typed input; invalid finish criteria remove
+  nothing. Uncertain saves keep confirmed local data with reload required.
+  Populated sets/metadata survive and lone superset survivors are ungrouped.
+  Note/calculator sibling keys are distinct. Fresh read-only Codex review found
+  no significant issues in this storage-behavior change.
+- Body-log Cancel now confirms changed drafts and keeps input when dismissed.
+  Set editors include Regular/Warm-up type in their saved-input baseline, so
+  type-only changes use the navigation/switch/cancel guards. Save, revert and
+  explicit discard clear the dirty flag. These UI-only fixes were self-reviewed.
+
+Codex implemented both isolated branches. Latest checks: 25 focused cases,
+full 2070 passed/3 existing skips/141 files, lint/type checks/build, native sync
+(27 files/platform), and 4 relevant browser cases. Full browser suite not rerun.
+No schema/store-format, network, media or ML changes; no phone/human validation
+claimed. Claude's files, branch, worktree and processes stay untouched.
+The user permits continued important app-only fixes. Next: triage supported
+app defects; keep ML/model work with Claude. Human/phone pilot and account/device
+configuration still require the user's participation. Teaching: D-024 proceed.
 
 ## Previous app work: analysis review controls (D-067)
 
