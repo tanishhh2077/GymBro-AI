@@ -1,0 +1,92 @@
+{
+  "format": "gymbro.cycle-tcn-config",
+  "version": 1,
+  "name": "cycle-v2",
+  "status": "experimental-unvalidated",
+  "note": "Exercise-agnostic cycle-phase TCN on body-pose-2d: the five joint angles scaled as (degrees - 90) / 90 plus joint positions in torso lengths, unscaled; nothing is fitted to data. Compared with cycle-v1 it adds joint positions, stops at 25 epochs (the dev loss of one private dataset rose after about 25) and lets the decoder carry a cycle across 0.5 s of unobserved frames and 0.25 s dips of the inside flag (chosen on that dataset's train partition, where other decoder settings scored within 0.01). Engineering choices from one dataset, not validated values.",
+  "input": {
+    "featureSet": "body-pose-2d",
+    "featureVersion": 1,
+    "channels": [
+      "elbow_angle_deg",
+      "shoulder_angle_deg",
+      "hip_angle_deg",
+      "knee_angle_deg",
+      "ankle_angle_deg",
+      "shoulder_x",
+      "shoulder_y",
+      "elbow_x",
+      "elbow_y",
+      "wrist_x",
+      "wrist_y",
+      "knee_x",
+      "knee_y",
+      "ankle_x",
+      "ankle_y",
+      "hip_travel_x",
+      "hip_travel_y"
+    ],
+    "offsets": [
+      90,
+      90,
+      90,
+      90,
+      90,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "scales": [
+      90,
+      90,
+      90,
+      90,
+      90,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "dtMax": 0.5
+  },
+  "model": {
+    "hiddenChannels": 48,
+    "levels": 6,
+    "kernelSize": 3,
+    "dropout": 0.1
+  },
+  "training": {
+    "epochs": 25,
+    "batchSize": 16,
+    "learningRate": 0.003,
+    "phaseWeight": 1.0,
+    "seed": 1,
+    "phaseLoss": "fixed-origin"
+  },
+  "decoder": {
+    "inside_threshold": 0.5,
+    "min_phase_advance": 0.7,
+    "max_gap_seconds": 0.25,
+    "min_rep_seconds": 0.3,
+    "max_rep_seconds": 20.0,
+    "max_unobserved_seconds": 0.5,
+    "max_hole_seconds": 0.25
+  }
+}

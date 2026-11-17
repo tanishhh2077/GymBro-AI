@@ -49,3 +49,19 @@ def test_rejects_bad_seeds(setup, tmp_path):
     with pytest.raises(ContractError, match="seed"):
         run_cycle_experiment(manifest_path, split_path, tmp_path / "x", reference_annotator="syn-annotator-a",
                              tcn_config=config, seeds=(1, 1))
+
+
+def test_version_two_configs_run_end_to_end_on_joint_positions(setup, tmp_path):
+    manifest_path, split_path, _, _ = setup
+    raw = dict(load_cycle_config(DEFAULT_TCN_CONFIG.with_name("cycle-v2.json")).raw)
+    assert raw["input"]["featureSet"] == "body-pose-2d" and len(raw["input"]["channels"]) == 17
+    assert raw["status"] == "experimental-unvalidated"
+    raw["model"] = {"hiddenChannels": 8, "levels": 3, "kernelSize": 3, "dropout": 0.0}
+    raw["training"] = {**raw["training"], "epochs": 2, "batchSize": 4}
+    rule_v2 = Path(__file__).resolve().parents[2] / "configs" / "baselines" / "relative-state-machine-v2.json"
+    report = run_cycle_experiment(manifest_path, split_path, tmp_path / "out", reference_annotator="syn-annotator-a",
+                                  tcn_config=parse_cycle_config(raw), baseline_config_path=rule_v2, seeds=(1,))
+    assert report["configuration"]["features"] == "body-pose-2d v1"
+    assert report["configuration"]["baselineConfig"]["methodVersion"] == "2"
+    assert report["configuration"]["tcnConfig"]["decoder"]["max_unobserved_seconds"] == 0.5
+    assert report["tcn"]["perSeed"][0]["result"]["overall"]["counts"]["recordings"] == report["dataset"]["devRecordings"]
