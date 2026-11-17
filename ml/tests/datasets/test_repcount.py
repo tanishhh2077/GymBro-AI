@@ -139,3 +139,14 @@ def test_refuses_traces_extracted_under_a_different_provenance_kind(bundle, tmp_
     root, out = bundle
     with pytest.raises(ContractError, match="provenance.kind"):
         build_dataset(root, out, provenance_kind="public-licensed", source="fake bundle", )
+
+
+def test_reports_recordings_whose_kept_cycles_differ_from_the_dataset_count(bundle):
+    # The dataset states a repetition count per video. A cycle we cannot use
+    # (here the reversed one in d.mp4: count 3, two usable cycles) must show up
+    # as a named difference, not only inside a dataset-wide total.
+    root, out = bundle
+    report = build_dataset(root, out, provenance_kind="synthetic", source="fake bundle")
+    assert report["countColumnMismatches"] == [{"video": "d.mp4", "partition": "test", "countColumn": 3, "kept": 2}]
+    rows = read_cycle_csv(root / "annotation" / "video_train.csv")
+    assert rows[0].count == 2

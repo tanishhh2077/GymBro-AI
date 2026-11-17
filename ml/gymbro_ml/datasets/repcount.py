@@ -61,6 +61,7 @@ class CycleRow:
     video: str
     label: str
     cycles: tuple[tuple[int, int], ...]
+    count: int | None = None  # the dataset's own repetition count, when it states one
 
 
 def read_cycle_csv(path: Path | str) -> list[CycleRow]:
@@ -81,7 +82,11 @@ def read_cycle_csv(path: Path | str) -> list[CycleRow]:
                 if len(frames) % 2:
                     raise ContractError(f"{path}: line {number}", f"odd number of frame values ({len(frames)}); cycles need start/end pairs")
                 label = row[1].strip()
-                rows.append(CycleRow(row[2].strip(), _ALIASES.get(label, label), tuple(zip(frames[0::2], frames[1::2]))))
+                try:
+                    count = int(float(row[3]))
+                except ValueError:
+                    count = None
+                rows.append(CycleRow(row[2].strip(), _ALIASES.get(label, label), tuple(zip(frames[0::2], frames[1::2])), count))
     except OSError as exc:
         raise ContractError(str(path), f"cannot read file ({exc.strerror})") from exc
     return rows
@@ -149,6 +154,7 @@ def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_k
     recordings: list[dict[str, Any]] = []
     partitions: dict[str, list[str]] = {"train": [], "dev": [], "test": []}
     excluded: list[dict[str, str]] = []
+    count_mismatches: list[dict[str, Any]] = []
     per_exercise: dict[str, dict[str, int]] = {}
     totals = {"dropped": 0, "clamped": 0, "trimmed": 0}
     seen: set[str] = set()
@@ -186,6 +192,8 @@ def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_k
             if not reps:
                 skip("no usable cycle label")
                 continue
+            if row.count is not None and row.count != len(reps):
+                count_mismatches.append({"video": row.video, "partition": partition, "countColumn": row.count, "kept": len(reps)})
             annotation = Annotation(
                 recording_id=stem, annotator_id=ANNOTATOR_ID, rubric_version=RUBRIC, provenance=provenance,
                 blind=False, model_assisted=False, coverage=Interval(0.0, trace.duration),
@@ -214,6 +222,7 @@ def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_k
         "included": len(recordings), "perExercise": dict(sorted(per_exercise.items())),
         "excluded": sorted(excluded, key=lambda e: (e["partition"], e["video"])),
         "droppedCycles": totals["dropped"], "clampedCycles": totals["clamped"], "trimmedCycles": totals["trimmed"],
+        "countColumnMismatches": sorted(count_mismatches, key=lambda m: (m["partition"], m["video"])),
         "limits": "Cycle boundaries only (no turnaround labels); identities unknown, so the split is "
                   "recording-only; camera views uncontrolled; footage has no stated licence.",
     }
