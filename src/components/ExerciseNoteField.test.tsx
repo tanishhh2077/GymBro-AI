@@ -286,3 +286,47 @@ describe('ExerciseNoteField', () => {
     expect(summary?.className).toContain('break-words');
   });
 });
+
+it.each([undefined, { 'Bench press': 'Old cue', Row: 'Keep this note' }])('saves a draft after sets are logged when the saved notes are unchanged (%s)', async initialNotes => {
+  await render('Bench press', initialNotes); await typeNote('My typed cue');
+  await act(async () => {
+    await store.getState().startWorkout('Synthetic', 'kg');
+    await store.getState().addExercise('Bench press');
+    await store.getState().addSet(store.getState().data.active!.exercises[0].id, 5, 60);
+  });
+  expect(textarea().value).toBe('My typed cue'); expect(unsaved.forms.size).toBe(1);
+  await submitForm();
+  expect(store.getState().data.exerciseNotes?.['Bench press']).toBe('My typed cue');
+  expect(store.getState().data.active!.exercises[0].sets[0]).toMatchObject({ reps: 5, weight: 60 });
+  if (initialNotes) expect(store.getState().data.exerciseNotes?.Row).toBe('Keep this note');
+  expect(container.querySelector('[role="alert"]')).toBeNull(); expect(unsaved.forms.size).toBe(0);
+});
+
+it('keeps its draft and the remote note when another tab changes the repository', async () => {
+  await render('Bench press', { 'Bench press': 'Old cue' }); await typeNote('My typed cue');
+  const other = createWorkoutStore(repository); await other.getState().load();
+  await other.getState().setExerciseNote('Bench press', 'Changed in other tab');
+  await submitForm();
+  expect(textarea().value).toBe('My typed cue');
+  expect(store.getState().needsReload).toBe(true);
+  expect((await repository.load()).exerciseNotes?.['Bench press']).toBe('Changed in other tab');
+});
+
+it('accepts unchanged notes after reload even when their key order changes', async () => {
+  await render('Bench press', { 'Bench press': 'Old cue', Row: 'Keep row' }); await typeNote('My typed cue');
+  const data = await repository.load();
+  await repository.save(data.revision, { ...data, exerciseNotes: { Row: 'Keep row', 'Bench press': 'Old cue' } });
+  await act(async () => { await store.getState().load(); });
+  await submitForm();
+  expect((await repository.load()).exerciseNotes).toEqual({ Row: 'Keep row', 'Bench press': 'My typed cue' });
+});
+
+it('still rejects a note change after following an unrelated workout save', async () => {
+  await render('Bench press', { 'Bench press': 'Old cue' }); await typeNote('My typed cue');
+  await act(async () => { await store.getState().startWorkout('Synthetic', 'kg'); });
+  await act(async () => { await store.getState().setExerciseNote('Bench press', 'New saved cue'); });
+  await submitForm();
+  expect((await repository.load()).exerciseNotes?.['Bench press']).toBe('New saved cue');
+  expect(textarea().value).toBe('My typed cue');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Exercise notes changed');
+});

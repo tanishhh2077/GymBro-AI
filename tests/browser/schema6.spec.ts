@@ -28,11 +28,23 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByText('Exercise note', { exact: true }).first().click();
   const note = page.getByRole('form', { name: 'Exercise note for Bench press', exact: true });
   await note.getByLabel('Exercise note', { exact: true }).fill('Synthetic seat setting 3');
+  // A logged set changes the library revision without changing the saved notes.
+  const bench = page.getByRole('region', { name: 'Bench press', exact: true });
+  await bench.getByLabel('Reps', { exact: true }).fill('5');
+  await bench.getByLabel('Weight (lb)', { exact: true }).fill('100');
+  await bench.getByRole('button', { name: 'Log set', exact: true }).click();
   page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Home', exact: true }).click();
   await expect(note.getByLabel('Exercise note', { exact: true })).toHaveValue('Synthetic seat setting 3');
   await note.getByRole('button', { name: 'Save note', exact: true }).click();
   await expect(note.getByRole('status')).toHaveText('Note saved.');
+  const exerciseName = page.getByLabel('Exercise name', { exact: true });
+  await exerciseName.fill('Unadded synthetic exercise');
+  page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(exerciseName).toHaveValue('Unadded synthetic exercise');
+  expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?']);
+  await exerciseName.fill('');
   await page.reload();
   await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
   await page.getByText('Exercise note', { exact: true }).first().click();
@@ -41,7 +53,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await setType.selectOption('warmup');
   page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
   await page.getByRole('button', { name: 'Home', exact: true }).click();
-  expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?']);
+  expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?', 'Discard unsaved changes?']);
   await expect(setType).toHaveValue('warmup');
   await setType.selectOption('regular');
   await page.getByRole('button', { name: 'Home', exact: true }).click();
