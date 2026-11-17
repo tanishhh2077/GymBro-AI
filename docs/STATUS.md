@@ -127,6 +127,17 @@ as in the entry below; test partition still unread.
 - Context, not a like-for-like comparison: PoseRAC reports off-by-one 0.56 and
   count error 0.236 on this dataset's test split (arXiv 2303.08450); our dev
   subset excludes videos over 60 s.
+- Camera view (analysis only, no code): each recording's view was estimated
+  as median shoulder-to-shoulder distance over torso length (below 0.35
+  side-on, 0.6 or more front-on). Rule version 2 on train (533): side-on
+  count error 0.31, off-by-one 0.57 (145 recordings); oblique 0.37, 0.51
+  (193); front-on 0.42, 0.47 (194). Side-on off-by-one by exercise: squat
+  0.80, sit-up 0.68, push-up 0.58 against 0.63, 0.33 and 0.41 front-on;
+  bench press is poor in every view (0.06 side-on from 16 recordings, 0.33
+  otherwise) and pull-up is better oblique or front-on. Dev bins hold 25-34
+  recordings and show no clear view effect for the rule or the network. So
+  view explains part of the error, not most of it, and the proxy itself is
+  unvalidated.
 - Limits as before: one dataset, six of 31 exercises, uncontrolled views,
   recording-only split, third-party labels. Not accuracy evidence; G1-G8 stay
   NOT RUN.

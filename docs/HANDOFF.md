@@ -18,8 +18,10 @@ network count error 0.375, 52% of videos within one repetition, event F1 0.68;
 rule 0.372, 49%, 0.50. Version 1 was 0.44/46%/0.63 and 0.42/48%/0.44. So the
 network times repetitions better and counts about as well as the rule; neither
 counts well, and sit-ups are worst. Published pose-based results on this
-dataset are in the same range, so the uncontrolled camera views look like the
-main limit. Test is unread. These are measurements on one dataset, not
+dataset are in the same range. Camera view explains only part of the error:
+on train the rule's count error is 0.31 side-on against 0.42 front-on (squat,
+push-up and sit-up gain most), bench press is poor in every view, and dev
+shows no clear view effect. Test is unread. These are measurements on one dataset, not
 accuracy or a gate result; details and the review disposition are in STATUS.
 Next ML step is the user's: footage filmed with the app's own camera advice
 (the E1/E2 pilot) is what would show whether a detector is worth an app
