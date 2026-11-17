@@ -87,6 +87,8 @@ def load_items(
         trace = load_pose_trace(resolve_path(manifest, rec.pose_trace))
         check_file_provenance(rec, trace.provenance, rec.pose_trace)
         references = [load_annotation(resolve_path(manifest, rel)) for rel in rec.annotations]
+        for rel, loaded in zip(rec.annotations, references):
+            check_file_provenance(rec, loaded.provenance, rel)
         reference = next((a for a in references if a.annotator_id == reference_annotator), None)
         if reference is None:
             raise ContractError(rec.recording_id, f"no annotation by {reference_annotator!r}")

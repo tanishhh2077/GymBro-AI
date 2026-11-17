@@ -87,22 +87,50 @@ def read_cycle_csv(path: Path | str) -> list[CycleRow]:
     return rows
 
 
-def _clean(cycles: tuple[tuple[int, int], ...], fps: float, duration: float) -> tuple[list[Repetition], int, int]:
-    """Cycles as repetitions in seconds; counts of dropped and clamped cycles."""
+MAX_TRIM_FRACTION = 0.25
+UNUSABLE_REASON = "source cycle label unusable (reversed or overlapping)"
+
+
+def _clean(cycles: tuple[tuple[int, int], ...], fps: float,
+           duration: float) -> tuple[list[Repetition], list[Interval], dict[str, int]]:
+    """Cycles as repetitions in seconds, the spans whose label cannot be used,
+    and counts of dropped, clamped and trimmed cycles.
+
+    A cycle that starts slightly before the previous one ended (label jitter) is
+    trimmed to start where that one ended. A cycle that cannot be used still says
+    something happened there, so its span becomes an unknown interval: calling it
+    "no repetition" would invent a label for training and for scoring."""
     reps: list[Repetition] = []
-    dropped = clamped = 0
+    unknown: list[Interval] = []
+    counts = {"dropped": 0, "clamped": 0, "trimmed": 0}
     previous_end = 0.0
+
+    def unusable(start: float, end: float) -> float:
+        counts["dropped"] += 1
+        start, end = max(start, previous_end, 0.0), min(end, duration)
+        if end > start:
+            unknown.append(Interval(start, end, UNUSABLE_REASON))
+            return end
+        return previous_end
+
     for start_frame, end_frame in sorted(cycles):
         start, end = round(start_frame / fps, 6), round(end_frame / fps, 6)
-        # Reversed, zero-length, past-the-clip or overlapping cycles cannot be used.
-        if start < 0 or end <= start or start >= duration or start < previous_end:
-            dropped += 1
+        if end <= start:  # reversed or zero-length
+            previous_end = unusable(end, start)
             continue
+        if start < 0 or start >= duration:
+            previous_end = unusable(start, end)
+            continue
+        if start < previous_end:
+            if previous_end - start > MAX_TRIM_FRACTION * (end - start):
+                previous_end = unusable(start, end)
+                continue
+            start, counts["trimmed"] = previous_end, counts["trimmed"] + 1
         if end > duration:
-            end, clamped = duration, clamped + 1
+            end, counts["clamped"] = duration, counts["clamped"] + 1
         reps.append(Repetition(start=start, end=end, bottom=None))
         previous_end = end
-    return reps, dropped, clamped
+    return reps, unknown, counts
 
 
 def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_kind: str, source: str,
@@ -122,7 +150,7 @@ def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_k
     partitions: dict[str, list[str]] = {"train": [], "dev": [], "test": []}
     excluded: list[dict[str, str]] = []
     per_exercise: dict[str, dict[str, int]] = {}
-    dropped_total = clamped_total = 0
+    totals = {"dropped": 0, "clamped": 0, "trimmed": 0}
     seen: set[str] = set()
     for partition, csv_name, folder in _SPLITS:
         index_path = out / "traces" / folder / "index.json"
@@ -149,16 +177,19 @@ def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_k
                 continue
             trace_rel = f"traces/{folder}/{stem}.json"
             trace = load_pose_trace(out / trace_rel)
-            reps, dropped, clamped = _clean(row.cycles, float(fps), trace.duration)
-            dropped_total += dropped
-            clamped_total += clamped
+            if trace.provenance.kind != provenance_kind:
+                raise ContractError(trace_rel, f"trace provenance.kind {trace.provenance.kind!r} does not match "
+                                               f"provenance_kind {provenance_kind!r}; pass the kind the traces were extracted with")
+            reps, unknown, counts = _clean(row.cycles, float(fps), trace.duration)
+            for key, value in counts.items():
+                totals[key] += value
             if not reps:
                 skip("no usable cycle label")
                 continue
             annotation = Annotation(
                 recording_id=stem, annotator_id=ANNOTATOR_ID, rubric_version=RUBRIC, provenance=provenance,
                 blind=False, model_assisted=False, coverage=Interval(0.0, trace.duration),
-                repetitions=tuple(reps), unknown=())
+                repetitions=tuple(reps), unknown=tuple(unknown))
             ann_rel = f"annotations/repcount/{stem}.json"
             ann_json = annotation_to_json(annotation)
             parse_annotation(ann_json, ann_rel)
@@ -182,7 +213,7 @@ def build_dataset(bundle_root: Path | str, out_root: Path | str, *, provenance_k
         "format": "gymbro.dataset-conversion-report", "version": 1, "datasetId": DATASET_ID,
         "included": len(recordings), "perExercise": dict(sorted(per_exercise.items())),
         "excluded": sorted(excluded, key=lambda e: (e["partition"], e["video"])),
-        "droppedCycles": dropped_total, "clampedCycles": clamped_total,
+        "droppedCycles": totals["dropped"], "clampedCycles": totals["clamped"], "trimmedCycles": totals["trimmed"],
         "limits": "Cycle boundaries only (no turnaround labels); identities unknown, so the split is "
                   "recording-only; camera views uncontrolled; footage has no stated licence.",
     }

@@ -98,7 +98,10 @@ def _in_child(job: tuple, command: Callable[..., list[str]], timeout_s: float) -
         except json.JSONDecodeError:
             pass
     partial = Path(job[1]).with_name(Path(job[1]).name + ".part")
-    partial.unlink(missing_ok=True)
+    try:
+        partial.unlink(missing_ok=True)
+    except OSError:  # Windows may still hold the file just after the child was stopped
+        pass
     return {"video": video.name, "status": "failed", "reason": reason}
 
 
@@ -108,6 +111,8 @@ def run(video_dir: Path, out_dir: Path, kind: str, source: str, consent: str | N
     if not timeout_s > 0:
         raise ContractError("timeout_s", "must be positive")
     check_output_location(out_dir, kind == "synthetic")
+    # Children run from ml/, so relative paths would name different folders there.
+    video_dir, out_dir = video_dir.resolve(), out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     videos = sorted(p for p in video_dir.glob("*.mp4") if only is None or p.name in only)
     jobs = [(str(v), str(out_dir / f"{v.stem}.json"), kind, source, consent, target_fps) for v in videos]
@@ -132,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="seconds allowed per video")
     args = p.parse_args(argv)
     if args.one:
+        check_output_location(Path(args.out_dir).resolve().parent, args.provenance_kind == "synthetic")
         print(json.dumps(extract_one(args.video_dir, args.out_dir, args.provenance_kind, args.source,
                                      args.consent_ref, args.target_fps)))
         return 0

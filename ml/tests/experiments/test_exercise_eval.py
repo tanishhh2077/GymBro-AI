@@ -63,3 +63,27 @@ def test_is_deterministic_and_needs_a_known_exercise(dataset, tmp_path):
     write_json(odd, obj)
     with pytest.raises(ContractError, match="not in the catalog"):
         run_exercise_eval(odd, split_path, tmp_path / "d", partition="train", **kw)
+
+
+def test_refuses_an_annotation_whose_provenance_disagrees_with_the_manifest(dataset, tmp_path):
+    # Run metadata takes its "synthetic" label from annotations, so a mislabelled
+    # annotation must stop the run rather than be scored.
+    import json
+    import shutil
+
+    from gymbro_ml.contracts import ContractError
+    from gymbro_ml.experiments.exercise_eval import load_items
+
+    manifest_path, split_path, split = dataset
+    copy = tmp_path / "dataset"
+    shutil.copytree(manifest_path.parent, copy)
+    manifest = json.loads((copy / manifest_path.name).read_text(encoding="utf-8"))
+    wanted = split["partitions"]["dev"][0]
+    record = next(r for r in manifest["recordings"] if r["recordingId"] == wanted)
+    target = copy / record["annotations"][0]
+    annotation = json.loads(target.read_text(encoding="utf-8"))
+    annotator = annotation["annotatorId"]
+    annotation["provenance"] = {"kind": "public-licensed", "source": "mislabelled"}
+    target.write_text(json.dumps(annotation), encoding="utf-8")
+    with pytest.raises(ContractError, match="provenance.kind"):
+        load_items(copy / manifest_path.name, split_path, "dev", reference_annotator=annotator)

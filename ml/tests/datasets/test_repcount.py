@@ -12,7 +12,7 @@ from gymbro_ml.contracts import ContractError, load_json, write_json
 from gymbro_ml.data.annotations import load_annotation
 from gymbro_ml.data.manifest import load_manifest
 from gymbro_ml.data.splits import load_split, validate_split
-from gymbro_ml.datasets.repcount import DATASET_EXERCISES, build_dataset, read_cycle_csv
+from gymbro_ml.datasets.repcount import DATASET_EXERCISES, _clean, build_dataset, read_cycle_csv
 
 HEADER = ",type,name,count," + ",".join(f"L{i}" for i in range(1, 9))
 
@@ -72,6 +72,8 @@ def test_builds_a_valid_private_dataset_with_times_in_seconds(bundle):
     d = load_annotation(out / "annotations" / "repcount" / "d.json")
     # 25 fps: 25-50 -> 1.0-2.0 s; the reversed cycle is dropped; 225-300 -> 9.0-12.0 s is clamped to the 10 s clip.
     assert [(r.start, r.end) for r in d.repetitions] == [(1.0, 2.0), (9.0, 10.0)]
+    # The reversed cycle (frames 80 then 70 -> 2.8-3.2 s) is unknown, not "no repetition".
+    assert [(u.start, u.end) for u in d.unknown] == [(2.8, 3.2)]
 
     split = load_split(out / "split.json")
     validate_split(split, manifest)
@@ -82,7 +84,7 @@ def test_builds_a_valid_private_dataset_with_times_in_seconds(bundle):
     reasons = {e["video"]: e["reason"] for e in report["excluded"]}
     assert "not a covered exercise" in reasons["c.mp4"]
     assert "extract" in reasons["e.mp4"] and "no usable cycle" in reasons["f.mp4"]
-    assert report["droppedCycles"] == 1 and report["clampedCycles"] == 1
+    assert report["droppedCycles"] == 1 and report["clampedCycles"] == 1 and report["trimmedCycles"] == 0
     assert json.loads((out / "conversion-report.json").read_text(encoding="utf-8")) == report
 
 
@@ -113,3 +115,27 @@ def test_conversion_is_deterministic(bundle):
     assert build_dataset(root, out, provenance_kind="synthetic", source="fake bundle") == first
     assert {p.name: p.read_bytes() for p in out.glob("*.json")} == snapshot
     assert load_json(out / "split.json")["datasetId"] == "repcount-pose-private"
+
+
+def test_a_slightly_overlapping_cycle_is_trimmed_not_deleted():
+    # 30 fps: the second cycle starts one frame before the first ends (label jitter).
+    reps, unknown, counts = _clean(((30, 60), (59, 90), (90, 120)), 30.0, 10.0)
+    assert [(r.start, r.end) for r in reps] == [(1.0, 2.0), (2.0, 3.0), (3.0, 4.0)]
+    assert unknown == [] and counts == {"dropped": 0, "clamped": 0, "trimmed": 1}
+
+
+def test_an_unusable_cycle_becomes_unknown_time_instead_of_an_invented_negative():
+    # The second cycle overlaps most of the first: it cannot be used, but the part
+    # after the first cycle must not be labelled "no repetition".
+    reps, unknown, counts = _clean(((30, 90), (40, 120), (120, 150)), 30.0, 10.0)
+    assert [(r.start, r.end) for r in reps] == [(1.0, 3.0), (4.0, 5.0)]
+    assert [(u.start, u.end) for u in unknown] == [(3.0, 4.0)]
+    assert counts == {"dropped": 1, "clamped": 0, "trimmed": 0}
+    # A cycle wholly inside an accepted one leaves nothing to mark.
+    assert _clean(((30, 200), (60, 90)), 30.0, 10.0)[1] == []
+
+
+def test_refuses_traces_extracted_under_a_different_provenance_kind(bundle, tmp_path):
+    root, out = bundle
+    with pytest.raises(ContractError, match="provenance.kind"):
+        build_dataset(root, out, provenance_kind="public-licensed", source="fake bundle", )

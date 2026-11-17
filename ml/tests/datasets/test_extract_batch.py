@@ -103,3 +103,13 @@ def test_a_hung_extraction_is_stopped_and_fails_only_its_own_video(tmp_path):
                                 "reason": "extraction process timed out after 2 s and was stopped"}]
     time.sleep(8)
     assert not marker.exists()  # the stopped child never reached its last line
+
+
+def test_single_video_mode_refuses_a_tracked_output_for_human_data():
+    from gymbro_ml.contracts import ContractError
+    from gymbro_ml.datasets.extract_batch import main
+
+    inside = Path(__file__).resolve().parents[2] / "gymbro_ml" / "leak.json"
+    with pytest.raises(ContractError):
+        main(["--one", str(FIXTURE), str(inside), "--provenance-kind", "public-unlicensed", "--source", "s"])
+    assert not inside.exists()
