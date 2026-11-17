@@ -230,8 +230,11 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         const [shared, remote] = await Promise.all([syncRepository.loadSync(), cloud.read()]);
         const saved = await repository.load();
         if (saved.revision !== current.data.revision || get().data.revision !== saved.revision) invalid('Workouts changed. Reload saved workouts and preview sync again.');
-        const preview = { localRevision: current.data.revision, local: syncSnapshot(current.data),
-          base: syncSnapshot(shared.data), remote: validateSharedSnapshot(remote) };
+        const cloudSnapshot = validateSharedSnapshot(remote);
+        // The cloud revision only grows. One below the saved baseline means the cloud library was replaced
+        // or reset, so the baseline is not a common ancestor: an empty base adds records and deletes none.
+        const base = cloudSnapshot.revision < shared.revision ? emptyWorkoutData() : syncSnapshot(shared.data);
+        const preview = { localRevision: current.data.revision, local: syncSnapshot(current.data), base, remote: cloudSnapshot };
         mergeWorkoutSync(preview.base, preview.local, preview.remote.data);
         return preview;
       },
