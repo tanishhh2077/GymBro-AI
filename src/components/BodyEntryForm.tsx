@@ -4,7 +4,7 @@ import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
-import { useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 
 const BODY_MEASUREMENT_KEYS = BODY_MEASUREMENT_NAMES;
 
@@ -325,7 +325,7 @@ export function BodyEntryForm({
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => onClose(false)}
+            onClick={() => { if (confirmDiscard(dirty)) onClose(false); }}
           >
             Cancel
           </button>

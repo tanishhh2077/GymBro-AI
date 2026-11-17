@@ -287,4 +287,30 @@ describe('BodyEntryForm', () => {
     });
     expect(onReopen).toHaveBeenCalled();
   });
+  it.each([false, true])('keeps a changed draft when Cancel is dismissed (existing=%s)', async existing => {
+    const entry: BodyEntry = { id: 'entry', date: new Date(2026, 10, 5).getTime(), weight: 180, unit: 'lb' };
+    if (existing) await repository.save(0, { ...emptyWorkoutData(), bodyLog: [entry] });
+    await store.getState().load(); const before = await repository.load(); const close = vi.fn();
+    await act(async () => root.render(<BodyEntryForm store={store} editing={{ id: existing ? entry.id : null, entry: existing ? entry : undefined, revision: before.revision }} onReopen={() => {}} onClose={close} />));
+    await typeValue('Body weight', '185');
+    const cancel = [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Cancel')!;
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await act(async () => { cancel.click(); });
+    expect(confirm).toHaveBeenCalledWith('Discard unsaved changes?');
+    expect(close).not.toHaveBeenCalled();
+    expect(inputByLabel('Body weight').value).toBe('185');
+    expect(await repository.load()).toEqual(before);
+    await act(async () => { cancel.click(); });
+    expect(close).toHaveBeenCalledWith(false);
+    expect(await repository.load()).toEqual(before);
+  });
+
+  it('closes an unchanged form without a discard prompt', async () => {
+    await store.getState().load(); const close = vi.fn();
+    await act(async () => root.render(<BodyEntryForm store={store} editing={{ id: null, revision: 0 }} onReopen={() => {}} onClose={close} />));
+    const confirm = vi.spyOn(window, 'confirm');
+    await act(async () => { [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Cancel')!.click(); });
+    expect(confirm).not.toHaveBeenCalled(); expect(close).toHaveBeenCalledWith(false);
+  });
+
 });
