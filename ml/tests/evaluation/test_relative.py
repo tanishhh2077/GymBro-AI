@@ -96,3 +96,30 @@ def test_missing_channel_and_empty_input_are_reported():
 
 def test_config_is_labelled_unvalidated():
     assert CONFIG["status"] == "unvalidated-defaults"
+
+
+def test_a_single_missed_sample_can_be_bridged_when_configured():
+    # Pose detectors commonly miss one frame. Version 1 abandons the repetition in
+    # progress; `bridge_masked_s` drops a short masked run so it becomes an
+    # ordinary time gap, which max_gap_s already tolerates.
+    samples = cycle(170, 80) * 3
+    one_miss = seq("knee_angle_deg", samples, masked=(10,))
+    assert len(relative_state_machine(one_miss, exercise("back-squat"), CONFIG).repetitions) == 2
+    bridging = {**CONFIG, "methodVersion": "2", "params": {**CONFIG["params"], "bridge_masked_s": 0.25}}
+    out = relative_state_machine(one_miss, exercise("back-squat"), bridging)
+    assert len(out.repetitions) == 3 and out.method_version == "2"
+    # A long masked stretch is still not bridged.
+    long_miss = seq("knee_angle_deg", samples, masked=(9, 10, 11, 12))
+    assert len(relative_state_machine(long_miss, exercise("back-squat"), bridging).repetitions) == 2
+    for bad in (-0.1, 0.3, "x"):  # must be a number from 0 to max_gap_s
+        with pytest.raises(ContractError):
+            relative_state_machine(one_miss, exercise("back-squat"),
+                                   {**bridging, "params": {**bridging["params"], "bridge_masked_s": bad}})
+
+
+def test_version_two_config_bridges_short_misses_and_stays_unvalidated():
+    v2 = load_baseline_config(DEFAULT_CONFIG_PATH.with_name("relative-state-machine-v2.json"))
+    assert v2["methodVersion"] == "2" and v2["status"] == "unvalidated-defaults"
+    assert v2["params"]["bridge_masked_s"] == v2["params"]["max_gap_s"] == 0.5
+    one_miss = seq("knee_angle_deg", cycle(170, 80) * 3, masked=(10,))
+    assert len(relative_state_machine(one_miss, exercise("back-squat"), v2).repetitions) == 3

@@ -10,6 +10,11 @@ Rescaling uses the whole clip, so this is a full-clip method, like the app's
 analysis of an uploaded video. A recording whose angle barely moves is
 reported unavailable instead of being stretched into repetitions. Thresholds
 are unvalidated placeholders.
+
+The optional `bridge_masked_s` drops a run of masked samples whose neighbouring
+observed samples are at most that far apart, turning it into an ordinary time
+gap (which `max_gap_s` tolerates). Without it one missed pose frame abandons
+the repetition in progress.
 """
 from __future__ import annotations
 
@@ -49,6 +54,9 @@ def relative_state_machine(seq: FeatureSequence, entry: Exercise, config: dict[s
     if not 0 <= p["low_percentile"] < p["high_percentile"] <= 100:
         raise ContractError("config.params", "need 0 <= low_percentile < high_percentile <= 100")
 
+    bridge = p.get("bridge_masked_s", 0)
+    if not isinstance(bridge, (int, float)) or isinstance(bridge, bool) or not 0 <= bridge <= p.get("max_gap_s", 0):
+        raise ContractError("config.params.bridge_masked_s", "must be a number from 0 to max_gap_s")
     channel = primary_channel(entry)
     echo = copy.deepcopy(config)
     echo["params"].update(channel=channel, turnaround=entry.turnaround, exercise=entry.id)
@@ -69,10 +77,20 @@ def relative_state_machine(seq: FeatureSequence, entry: Exercise, config: dict[s
     def scale(x: float) -> float:
         return (x - lo) / (hi - lo) if entry.turnaround == "min" else (hi - x) / (hi - lo)
 
-    values = tuple((scale(row[c]),) if m[c] else (None,) for row, m in zip(seq.values, seq.mask))
+    samples = [(t, scale(row[c]) if m[c] else None) for t, row, m in zip(seq.times, seq.values, seq.mask)]
+    if bridge:
+        observed_at = [k for k, (_, v) in enumerate(samples) if v is not None]
+        drop: set[int] = set()
+        for a, b in zip(observed_at, observed_at[1:]):
+            if b > a + 1 and samples[b][0] - samples[a][0] <= bridge:
+                drop.update(range(a + 1, b))
+        samples = [sample for k, sample in enumerate(samples) if k not in drop]
+    times = tuple(t for t, _ in samples)
+    values = tuple((v,) for _, v in samples)
     scaled = FeatureSequence(
         recording_id=seq.recording_id, feature_set="derived", feature_version=0, side=seq.side,
-        side_selection=seq.side_selection, channels=(_NORMALIZED,), times=seq.times, dt=seq.dt, values=values,
+        side_selection=seq.side_selection, channels=(_NORMALIZED,), times=times,
+        dt=tuple(None if k == 0 else times[k] - times[k - 1] for k in range(len(times))), values=values,
         mask=tuple((v[0] is not None,) for v in values), normalization={"scheme": "per-recording-percentile-range"})
     inner = {"method": STATE_MACHINE_METHOD, "methodVersion": version, "status": config["status"], "note": "", "params": {
         "channel": _NORMALIZED, "bottom_is": "min",

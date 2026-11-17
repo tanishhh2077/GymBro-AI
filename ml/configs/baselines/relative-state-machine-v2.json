@@ -1,0 +1,20 @@
+{
+  "method": "relative-state-machine",
+  "methodVersion": "2",
+  "status": "unvalidated-defaults",
+  "note": "Exercise-agnostic baseline. Thresholds are fractions of each recording's own range of its main joint angle (1 = start position, 0 = turnaround), between the low and high percentiles. They are engineering placeholders, not validated criteria. A recording whose range is below min_range (in the channel's units) is reported unavailable. A run of masked samples spanning at most bridge_masked_s is dropped and treated as a time gap; a longer masked run or a gap longer than max_gap_s aborts the cycle in progress. Version 2 differs from version 1 only in bridge_masked_s and max_gap_s (0.5 s), chosen on the train partition of one private dataset; the thresholds made no clear difference there and are unchanged.",
+  "params": {
+    "low_percentile": 5,
+    "high_percentile": 95,
+    "min_range": 25.0,
+    "min_observed_samples": 8,
+    "top_threshold": 0.75,
+    "descend_threshold": 0.65,
+    "bottom_threshold": 0.3,
+    "ascend_threshold": 0.4,
+    "max_gap_s": 0.5,
+    "min_rep_duration_s": 0.4,
+    "max_rep_duration_s": 15.0,
+    "bridge_masked_s": 0.5
+  }
+}
