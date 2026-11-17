@@ -27,7 +27,21 @@ Next ML step is the user's: footage filmed with the app's own camera advice
 (the E1/E2 pilot) is what would show whether a detector is worth an app
 design; a one-time test-split check of version 2 is available on request.
 
-## Current native CI fix: compiled asset exclusions
+## Current native lifecycle fix: iOS background handling
+
+Native iOS processing now cancels on Capacitor `pause` (actual background),
+not temporary inactivity such as Control Center. Android keeps
+`appStateChange` false (activity stopped). Completed clips, URL ownership,
+listener cleanup and browser behavior are preserved; no automatic resume.
+Codex implemented `fix/ios-background-processing`; fresh read-only Codex review
+found no significant issues. Checks: 25 focused cases, full 2093 passed/3 existing
+skips/141 files, lint/build/native sync (27 files/platform), and 3 no-person browser
+cases with real decoding/MediaPipe. Full browser suite and physical phones were
+not run; fake native events do not prove device behavior. Nothing pushed.
+Next: user-present iPhone Control Center versus actual background verification;
+Android sharing/backup items remain separate. Teaching: D-024 explain-and-proceed.
+
+## Previous native CI fix: compiled asset exclusions
 
 The user authorized the bounded CI asset-check fix from the native audit.
 Both compiled-package jobs now call `scripts/verify-native-package.py`, which

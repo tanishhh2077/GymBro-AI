@@ -10,6 +10,48 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-17 - iOS background-only processing cancellation
+
+Under continued independent app/native work permission, Codex (GPT-6 family;
+exact runtime identifier not exposed) implemented `fix/ios-background-processing`
+from local master 6a98e7a in an isolated sibling worktree. Pinned Capacitor App
+8.1.2 source confirms iOS `appStateChange` false includes will-resign-active,
+whereas `pause` follows did-enter-background. Android retains app-state false
+(onStop); its pause event is earlier (onPause).
+
+- `src/mobile/nativeLifecycle.ts` selects one listener by the platform supplied
+  by `src/App.tsx`. iOS inactivity preserves processing, exercise and set link;
+  true background pauses attached videos and cancels unfinished work through the
+  existing store. Completed clips remain; no automatic resume. Late listener
+  handles, disposed callbacks and player-held object URLs retain their ownership.
+- Tests in `src/mobile/nativeLifecycle.test.ts` and `src/App.test.tsx` cover those
+  cases plus platform selection under StrictMode. Real session modules are used
+  with fake media/native bridge; App's preexisting mixed encoding was preserved.
+- Setup: per-process Node 22.23.2, `npm ci --no-audit --no-fund`, own checked-free
+  dev port 4183 returned HTTP 200 and was stopped. Baseline 19 cases/2 files passed;
+  new tests first produced four expected failures. Final focused run: 25 passed
+  across 2 files. Type check passed.
+- Full `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000`:
+  **2093 passed/3 existing skips/141 files** (215.23 s). Lint and
+  `npm run mobile:sync` passed, including build/type checks and verification of
+  27 native assets per platform. No tracked native/dependency changes resulted.
+- `npm run test:browser -- tests/browser/no-person.spec.ts`: **3 passed**
+  (3.3 min), Chromium 156.0.8078.4 with GPU. Real decoder/MediaPipe exercised
+  replay/URL release, cancellation/retry and portrait decoding with synthetic
+  no-person fixtures; 120 sampled positions. Checked shared port 4179 free first.
+- Fresh read-only Codex review inspected code, tests, store ownership and pinned
+  native event sources: no significant findings. Review ran no checks; exact
+  reviewer model not exposed. Diff and local document links checked.
+- Full browser suite, physical phones, native compilation and hosted execution
+  not run. Native bridge tests do not establish Control Center behavior on a
+  device. No ML/Python tests run; unchanged CI helper retains prior evidence.
+  No human media, ML files, storage formats, sharing/backup policy or other
+  agents' files/processes changed. No push performed.
+
+Next: user-present iPhone check of Control Center versus actual background,
+including completed playback and unfinished processing. Sharing/backup work
+remains separate; explain-and-proceed teaching checkpoint follows D-024.
+
 ### 2026-11-17 - Native CI compiled-asset verification
 
 User explicitly authorized the bounded native CI task previously suggested for
