@@ -3,14 +3,17 @@
 Updated 2026-11-18, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
-## Current app fix: goal-draft Cancel safety
+## Current app fixes: goal-draft safety
 
 Goal Cancel now uses the existing discard confirmation. Declining preserves new,
 edited and validation-rejected drafts; unchanged/reverted forms close directly.
-No goal is saved or modified by cancelling. Existing focus behavior is retained.
-Codex self-reviewed this UI-only fix: 46 focused tests, full 2100 passed/3 existing
-skips/141 files, lint, build/native sync (27 files/platform), and both goal browser
-cases passed. No ML, storage format, native behavior or dependency changed.
+Progress overview/detail navigation now uses the same shared guard: opening an
+exercise or returning to Progress cannot silently drop a goal draft. Declining
+keeps the current screen and inputs; confirmed discard saves nothing. Successful
+saves and reverted drafts clear the guard. Existing focus behavior is retained.
+Codex self-reviewed these UI fixes: latest 43 focused tests, full 2108 passed/3
+existing skips/141 files, lint, build/native sync (27 files/platform), and all three
+goal browser cases passed. No ML, storage format, native behavior or dependency changed.
 Full browser suite and physical phones were not run; nothing pushed. Continue
 supported app-only fixes independently of Claude's ML work; the phone/E1/E2 pilot
 still requires the user. Teaching: continued work and "go" authorized D-024.

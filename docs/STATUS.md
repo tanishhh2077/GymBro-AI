@@ -10,6 +10,32 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-18 - Protect goals across Progress detail navigation
+
+Under continued app-only work permission, Codex (exact model identifier not
+exposed) routed Progress's internal open-detail and Back-to-Progress transitions
+through `useConfirmLeave`. The App-level guard did not cover these local state
+changes. Declined prompts retain new/existing goal drafts and the current screen;
+accepted discard releases registrations without a write. Saved/reverted forms
+navigate without a prompt; heading and return-button focus remain unchanged.
+
+Setup used per-process Node 22.23.2, a locked install, owned dev port 4183/HTTP 200
+and 25 baseline cases. Eight regressions use the real goal/store modules with
+IndexedDB adapted; a fixture revision mismatch was corrected before observing
+four expected missing-confirmation failures. Final focused run: 43/4 files.
+Full `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000` passed
+**2108/3 existing skips/141 files** (144.85 s). Lint and `npm run mobile:sync`
+passed, including build/type checks and 27 assets per platform; no native or
+dependency files changed. All three goal browser cases passed in 10.2 s on
+checked-free 4179, with real discard dialogs and synthetic logs at phone width.
+
+Self-reviewed ordinary UI fix; diff/local document links checked. No ML, storage
+format, account/network or native lifecycle change. Full browser suite, phones,
+native compilation and ML/Python checks were not run. No private data was used
+or transmitted; nothing was pushed. Other agents' files/processes were untouched.
+Handoff consolidated once. Next: supported
+app triage; phone and E1/E2 pilot participation still belongs to the user.
+
 ### 2026-11-18 - Preserve goal drafts when Cancel is declined
 
 Under continued app-only work permission, Codex (exact runtime model identifier
