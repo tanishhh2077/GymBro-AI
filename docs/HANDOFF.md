@@ -3,6 +3,21 @@
 Updated 2026-11-18, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
+## Current Android sharing hardening
+
+User-selected option 1 is implemented: the private FileProvider allows only
+`gymbro-exports/` within cache. All native export formats create/use that folder;
+successful handoffs remain OS-managed and failed exports clean up only their file.
+Old pending Android content URIs need a fresh export after upgrade; existing cache
+files are untouched. No backup-policy, dependency or ML change.
+Codex implemented and a fresh independent Codex review found no significant issues.
+Checks: 45 focused cases, full 2116 passed/3 existing skips/142 files, lint,
+build/native sync (27 files/platform), and seven selected browser cases passed.
+Android SDK is absent: no native compilation or physical-phone sharing verified.
+Docs updated; nothing pushed. Next: user-present Android recipient-access testing
+when a device is available; app-only triage remains separate from Claude's ML work.
+Teaching: user approved option 1; explain-and-proceed under D-024.
+
 ## Current app fixes: goal-draft safety
 
 Goal Cancel now uses the existing discard confirmation. Declining preserves new,

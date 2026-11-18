@@ -10,6 +10,43 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-18 - Restrict Android sharing to the export cache directory
+
+User-selected option 1 implemented by Codex (exact runtime model identifier not
+exposed), isolated on `fix/android-share-scope` from local master 8b2edab.
+`android/app/src/main/res/xml/file_paths.xml` now permits only cache subdirectory
+`gymbro-exports/`, removing the broad external-storage and whole-cache roots.
+The private provider and explicit URI grants remain. The shared native export
+adapter creates missing parents and uses that directory for backup JSON, workout
+CSV, routine JSON and study JSON/CSV on Android/iOS. Randomized names, serialized
+sharing, retained successful handoffs and per-file failed-export cleanup remain.
+Old pending Android content URIs need a fresh export after upgrade; existing cache
+files are neither migrated nor deleted. Android backup policy is unchanged.
+
+Per-process Node 22.23.2, locked install and owned checked-free dev port 4183
+returned HTTP 200 before code changes. Baseline 24 export cases passed; new tests
+first exposed ten expected failures. Final focused checks passed 45 cases/4 files.
+New tests cover the actual XML/manifest source policy, all export types' directory
+and URI contract, and failed cleanup after a successful handoff. Fresh read-only
+independent Codex review found no significant issues and passed 32 cases/2 files.
+Full `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000` passed
+**2116/3 existing skips/142 files** (183.18 s). Lint and `npm run mobile:sync`
+passed, including build/type checks and 27 assets per platform. Final tests/sync
+were rerun after their earlier terminal results became unavailable; no source
+change prompted the repeat. Seven selected browser cases passed (1.3 min): backup,
+routine, summary CSV and study-label export flows plus schema6 coverage, using
+synthetic records and the approved no-person clip. The vendor source-map warning
+did not fail the browser run.
+
+Diff/local documentation links checked. No tracked generated files, dependencies,
+ML, saved-data format or backup policy changed. No full browser suite, native
+compilation or physical-phone sharing run: Android SDK is absent. Static XML and
+bridge fakes do not prove merged-manifest permissions or recipient access. No
+human media used/uploaded; other worktrees/processes untouched; nothing pushed.
+Handoff and changed sharing contracts updated once. Next: user-present Android
+sharing acceptance when a device is available; other native audit items remain
+separate tasks.
+
 ### 2026-11-18 - Protect goals across Progress detail navigation
 
 Under continued app-only work permission, Codex (exact model identifier not

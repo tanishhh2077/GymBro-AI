@@ -332,8 +332,12 @@ Home owns navigation. The root rest timer retains its active-workout identity.
 
 `mobile/workoutBackupExport` owns browser download URLs and native cache/share
 artifacts. Filesystem 8.1.5/Share 8.0.3 are pinned and synchronized. iOS embeds the
-file-timestamp privacy reason C617.1. Native recipients retain access to successful
-cache files, managed by the OS. Export messages report admission/handoff. Actual
+file-timestamp privacy reason C617.1. All native formats write randomized files
+under `Directory.Cache/gymbro-exports/`, creating missing parents. Android's
+private FileProvider permits that subdirectory alone through explicit URI grants.
+The former external-storage and whole-cache roots are removed; pending old
+content URIs require a fresh export after upgrade. Native recipients retain access
+to successful cache files, managed by the OS. Export messages report admission/handoff. Actual
 file saving, picker behavior and performance need physical-device verification.
 
 ## Optional accounts and workout sync (Task25)

@@ -4,6 +4,20 @@ Task18 adds generated Filesystem/Share plugin references for cache-only manual
 backup exports. Root `mobile:sync` owns these references. Device share/file flows
 still need physical acceptance.
 
+Native exports (workout JSON/CSV, routines and study files) use only
+`Directory.Cache/gymbro-exports/`, with missing parents created on write.
+`app/src/main/res/xml/file_paths.xml` allows that directory alone: no external
+storage or whole-cache root. The provider remains private with explicit URI
+grants. This follows [Android's FileProvider guidance](https://developer.android.com/privacy-and-security/risks/file-providers).
+Successful handoffs remain in OS-managed cache; failed exports attempt to remove
+only their own file. The Android backup policy is unchanged.
+
+Upgrading from the former sharing roots invalidates their temporary content URIs;
+start a fresh export if a recipient still needs an old pending handoff. Existing
+cache files are not deleted or migrated, and the app does not persist those URIs.
+Source-policy tests and packaging checks do not prove native URI permissions or
+recipient access; these still require Android compilation and a physical phone.
+
 The Capacitor 8.6.0 wrapper embeds GymBro AI (`com.gymbroai.app`). Shared React
 code and local pose processing stay in `src/`; `MainActivity` hosts the WebView.
 The generated project targets SDK 36, with minimum SDK 24, Gradle 8.14.3 and

@@ -6,6 +6,13 @@ native handoff files stay in OS-managed cache for recipient access. Failed expor
 attempt cleanup. Browser object URLs expire after download admission. Native
 file-saving behavior needs the coordinated physical-phone test.
 
+All native export formats share `Directory.Cache/gymbro-exports/`, creating
+missing parent directories on write. Android's FileProvider allows only this
+subdirectory; iOS uses the same adapter path. Failed exports delete only their
+own randomized file. On Android upgrade, pending URIs from the former roots need
+a fresh export; old cache files are not migrated or deleted. See the
+[Android sharing boundary](../../android/README.md).
+
 `nativeLifecycle.ts` connects native background events to video pausing and the
 existing store's cancellation path. iOS uses `pause` (did enter background), so
 temporary inactivity such as Control Center does not trigger cancellation.
