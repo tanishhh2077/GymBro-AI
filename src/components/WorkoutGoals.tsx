@@ -4,7 +4,7 @@ import { buildExerciseLibrary } from '@/core/exerciseCatalog';
 import { goalProgress, type GoalProgress } from '@/core/goalProgress';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, WorkoutData, WorkoutGoal, WorkoutGoalInput } from '@/types/workout';
-import { useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 
@@ -183,7 +183,7 @@ function GoalForm({ store, editing, onReopen, onClose }: {
       </div>
       <div className="flex flex-wrap gap-3">
         <button type="submit" className="btn-primary">Save goal</button>
-        <button type="button" className="btn-ghost" onClick={() => onClose(false)}>Cancel</button>
+        <button type="button" className="btn-ghost" onClick={() => { if (confirmDiscard(dirty)) onClose(false); }}>Cancel</button>
       </div>
     </fieldset>
   </form>;

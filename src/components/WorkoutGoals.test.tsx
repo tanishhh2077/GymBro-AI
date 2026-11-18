@@ -8,6 +8,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutGoal } from '@/types/workout';
 import { WorkoutProgress } from './WorkoutProgress';
+import { DISCARD_MESSAGE } from './unsavedChanges';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -228,4 +229,84 @@ it('associates bodyweight assistance hint with the added weight input via aria-d
   expect(descId).toBeTruthy();
   const desc = document.getElementById(descId!);
   expect(desc?.textContent).toContain('Enter added weight');
+});
+
+it.each(['new', 'existing'] as const)('keeps a changed %s goal when discard is declined and closes only after confirmation', async kind => {
+  const existing = kind === 'existing';
+  await render([], existing ? [goal()] : []);
+  const saved = store.getState().data;
+  await click(existing ? 'Edit goal for Bench press (lb)' : 'Add goal');
+  await type('Exercise name', 'Unsaved press goal');
+  await type('Weight unit', 'kg');
+  await type('Goal weight (kg)', '125');
+  await type('Goal reps', '7');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+
+  await click('Cancel');
+
+  expect(confirm).toHaveBeenCalledWith(DISCARD_MESSAGE);
+  expect(container.querySelector('form[aria-label="Save goal"]')).not.toBeNull();
+  expect(field('Exercise name').value).toBe('Unsaved press goal');
+  expect(field('Weight unit').value).toBe('kg');
+  expect(field('Goal weight (kg)').value).toBe('125');
+  expect(field('Goal reps').value).toBe('7');
+  expect(store.getState().data).toBe(saved);
+
+  await click('Cancel');
+
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
+  expect(store.getState().data).toBe(saved);
+  expect(document.activeElement).toBe(button('Add goal'));
+});
+
+it.each(['new', 'existing'] as const)('closes an untouched %s goal without a discard prompt', async kind => {
+  const existing = kind === 'existing';
+  await render([], existing ? [goal()] : []);
+  const saved = store.getState().data;
+  await click(existing ? 'Edit goal for Bench press (lb)' : 'Add goal');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+  await click('Cancel');
+
+  expect(confirm).not.toHaveBeenCalled();
+  expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
+  expect(store.getState().data).toBe(saved);
+});
+
+it.each(['new', 'existing'] as const)('closes a reverted %s goal without a discard prompt', async kind => {
+  const existing = kind === 'existing';
+  await render([], existing ? [goal()] : []);
+  await click(existing ? 'Edit goal for Bench press (lb)' : 'Add goal');
+  const original = field('Exercise name').value;
+  await type('Exercise name', 'Temporary change');
+  await type('Exercise name', original);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+  await click('Cancel');
+
+  expect(confirm).not.toHaveBeenCalled();
+  expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
+});
+
+it('keeps a rejected goal draft and its error when discard is declined', async () => {
+  await render([]);
+  await click('Add goal');
+  await type('Exercise name', 'Bench press');
+  await type('Goal reps', '5');
+  await submit();
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Enter a weight');
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+
+  await click('Cancel');
+
+  expect(confirm).toHaveBeenCalledWith(DISCARD_MESSAGE);
+  expect(field('Exercise name').value).toBe('Bench press');
+  expect(field('Goal reps').value).toBe('5');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Enter a weight');
+  expect(store.getState().data.goals).toBeUndefined();
+
+  await click('Cancel');
+  expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
+  expect(store.getState().data.goals).toBeUndefined();
 });

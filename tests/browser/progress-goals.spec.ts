@@ -1,5 +1,47 @@
 import { test, expect } from './app';
 
+test('goal Cancel preserves declined drafts and discards only after confirmation at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Save goal' });
+  await form.getByLabel('Exercise name', { exact: true }).fill('Bench press');
+  await form.getByLabel('Goal weight (lb)', { exact: true }).fill('225');
+  await form.getByLabel('Goal reps', { exact: true }).fill('5');
+  page.once('dialog', dialog => {
+    expect(dialog.message()).toBe('Discard unsaved changes?');
+    return dialog.dismiss();
+  });
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel('Exercise name', { exact: true })).toHaveValue('Bench press');
+  await expect(form.getByLabel('Goal weight (lb)', { exact: true })).toHaveValue('225');
+  await expect(form.getByLabel('Goal reps', { exact: true })).toHaveValue('5');
+  await form.getByRole('button', { name: 'Save goal', exact: true }).click();
+  const card = page.getByRole('article', { name: 'Goal for Bench press (lb)', exact: true });
+  await expect(card).toContainText('225 lb');
+
+  await page.getByRole('button', { name: 'Edit goal for Bench press (lb)', exact: true }).click();
+  await form.getByLabel('Goal weight (lb)', { exact: true }).fill('250');
+  page.once('dialog', dialog => dialog.dismiss());
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(form.getByLabel('Goal weight (lb)', { exact: true })).toHaveValue('250');
+  await expect(card).toContainText('225 lb');
+  page.once('dialog', dialog => dialog.accept());
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add goal', exact: true })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Edit goal for Bench press (lb)', exact: true }).click();
+  await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await expect(card).toContainText('225 lb');
+  await expect(card).not.toContainText('250 lb');
+});
+
 // Requires App to pass its workout store to WorkoutProgress (store={workouts}); synthetic logs only.
 test('adds, edits and deletes a goal derived from a logged regular set', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
