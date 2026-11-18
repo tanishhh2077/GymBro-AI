@@ -12,7 +12,7 @@ vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 const text = () => createWorkoutBackup(emptyWorkoutData(), 1000);
 beforeEach(() => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
-  vi.mocked(Filesystem.writeFile).mockReset().mockResolvedValue({ uri: 'file:///app/cache/backup.json' });
+  vi.mocked(Filesystem.writeFile).mockReset().mockResolvedValue({ uri: 'file:///app/cache/gymbro-exports/backup.json' });
   vi.mocked(Filesystem.deleteFile).mockReset().mockResolvedValue();
   vi.mocked(Share.share).mockReset().mockResolvedValue({});
   vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:backup'), revokeObjectURL: vi.fn() });
@@ -47,9 +47,9 @@ it('rejects malformed or media-bearing content before allocating export resource
 it('shares a native cache file and retains it for asynchronous recipient reads', async () => {
   vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
   expect(await saveWorkoutBackup(text())).toBe('share');
-  expect(Filesystem.writeFile).toHaveBeenCalledWith({ path: expect.stringMatching(/^gymbro-ai-workouts-.*\.json$/),
-    data: text(), directory: Directory.Cache, encoding: Encoding.UTF8 });
-  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ files: ['file:///app/cache/backup.json'] }));
+  expect(Filesystem.writeFile).toHaveBeenCalledWith({ path: expect.stringMatching(/^gymbro-exports\/gymbro-ai-workouts-.*\.json$/),
+    data: text(), directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
+  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ files: ['file:///app/cache/gymbro-exports/backup.json'] }));
   expect(Filesystem.deleteFile).not.toHaveBeenCalled();
   expect(URL.createObjectURL).not.toHaveBeenCalled();
 });
@@ -213,8 +213,8 @@ it('shares a validated routine through native cache without any workout records'
   vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
   const routine = JSON.stringify({ format: 'gymbro-ai-routine', version: 1, routine: { name: 'Synthetic upper', unit: 'kg', exercises: [{ name: 'Row' }] } });
   expect(await saveRoutineFile(routine)).toBe('share');
-  expect(Filesystem.writeFile).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringMatching(/^gymbro-routine-synthetic-upper-.*\.json$/), data: routine }));
-  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'GymBro AI routine', files: ['file:///app/cache/backup.json'] }));
+  expect(Filesystem.writeFile).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringMatching(/^gymbro-exports\/gymbro-routine-synthetic-upper-.*\.json$/), data: routine }));
+  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'GymBro AI routine', files: ['file:///app/cache/gymbro-exports/backup.json'] }));
 });
 
 it('downloads a study file under its own validated name and type', async () => {
@@ -234,5 +234,44 @@ it('shares a study file natively with the original extension', async () => {
   vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
   expect(await saveStudyFile('{}', 'p01.pose-trace.json', 'json')).toBe('share');
   const path = vi.mocked(Filesystem.writeFile).mock.calls[0][0].path;
-  expect(path).toMatch(/^p01\.pose-trace-[0-9a-f]{32}\.json$/);
+  expect(path).toMatch(/^gymbro-exports\/p01\.pose-trace-[0-9a-f]{32}\.json$/);
+});
+
+const routineText = JSON.stringify({ format: 'gymbro-ai-routine', version: 1,
+  routine: { name: 'Synthetic upper', unit: 'kg', exercises: [{ name: 'Row' }] } });
+
+it.each([
+  ['backup', () => saveWorkoutBackup(text()), 'json'],
+  ['workout CSV', () => saveWorkoutCsv(emptyWorkoutData(), 1000), 'csv'],
+  ['routine', () => saveRoutineFile(routineText), 'json'],
+  ['study JSON', () => saveStudyFile('{}', 'synthetic.pose-trace.json', 'json'), 'json'],
+  ['study CSV', () => saveStudyFile('time_s,event,note\n', 'synthetic.marks.csv', 'csv'), 'csv'],
+] as const)('writes %s into the allowed cache folder and shares the filesystem URI', async (_name, save, extension) => {
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+  vi.mocked(Filesystem.writeFile).mockImplementationOnce(async options => ({ uri: `file:///app/cache/${options.path}` }));
+
+  expect(await save()).toBe('share');
+
+  const file = vi.mocked(Filesystem.writeFile).mock.calls[0][0];
+  expect(file).toMatchObject({ directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
+  expect(file.path).toMatch(/^gymbro-exports\/[A-Za-z0-9._-]+$/);
+  expect(file.path).toMatch(new RegExp(`-[0-9a-f]{32}\\.${extension}$`));
+  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ files: [`file:///app/cache/${file.path}`] }));
+  expect(Filesystem.deleteFile).not.toHaveBeenCalled();
+});
+
+it('removes only the failed export while retaining previous successful handoffs', async () => {
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+  await saveWorkoutBackup(text());
+  const successful = vi.mocked(Filesystem.writeFile).mock.calls[0][0].path;
+  vi.mocked(Share.share).mockRejectedValueOnce(new Error('Share canceled'));
+
+  await expect(saveStudyFile('{}', 'synthetic.pose-trace.json', 'json')).rejects.toThrow('Share canceled');
+
+  const failed = vi.mocked(Filesystem.writeFile).mock.calls[1][0].path;
+  expect(failed).toMatch(/^gymbro-exports\/synthetic\.pose-trace-[0-9a-f]{32}\.json$/);
+  expect(failed).not.toBe(successful);
+  expect(Filesystem.deleteFile).toHaveBeenCalledExactlyOnceWith({ path: failed, directory: Directory.Cache });
+  expect(await saveRoutineFile(routineText)).toBe('share');
+  expect(Filesystem.deleteFile).toHaveBeenCalledTimes(1);
 });

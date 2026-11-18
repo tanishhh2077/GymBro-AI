@@ -44,9 +44,10 @@ async function saveWorkoutFile(text: string, exportedAt: number, format: 'json' 
     const filename = options?.filename ?? `gymbro-ai-workouts-${date}.${format}`;
     if (Capacitor.isNativePlatform()) {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
-      const path = `${filename.slice(0, -(format.length + 1))}-${id}.${format}`;
+      // Keep native exports within the directory allowed by Android's FileProvider.
+      const path = `gymbro-exports/${filename.slice(0, -(format.length + 1))}-${id}.${format}`;
       try {
-        const file = await Filesystem.writeFile({ path, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
+        const file = await Filesystem.writeFile({ path, data: text, directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
         await Share.share({ title: options?.title ?? (format === 'json' ? 'GymBro AI workout backup' : 'GymBro AI workout CSV'),
           dialogTitle: options?.dialogTitle ?? (format === 'json' ? 'Save your workout backup' : 'Save your workout CSV'), files: [file.uri] });
         // Android recipients can read after handoff. The OS manages this cache artifact.
