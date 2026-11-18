@@ -11,6 +11,7 @@ import { WorkoutGoals } from './WorkoutGoals';
 import { WorkoutProgressChart } from './WorkoutProgressChart';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
+import { useConfirmLeave } from './unsavedChanges';
 
 interface Props {
   data: WorkoutData;
@@ -44,6 +45,7 @@ export function WorkoutProgress({
   store,
   loading = false,
 }: Props) {
+  const confirmLeave = useConfirmLeave();
   const handleWorkout = onWorkout ?? onStartWorkout ?? (onNavigate ? () => onNavigate('workout') : () => {});
   const handleHome = onHome ?? (onNavigate ? () => onNavigate('home') : () => {});
   const groups = useMemo(() => buildWorkoutProgress(data.history), [data.history]);
@@ -71,7 +73,10 @@ export function WorkoutProgress({
 
   if (available && detail && !loading) {
     return <ExerciseDetail target={detail} data={data} groups={groups} period={period} now={now} periodLabel={periodLabel}
-      onPeriod={choosePeriod} onHistory={onHistory} store={store} onBack={() => { returnKey.current = detail.key; setDetail(null); }}
+      onPeriod={choosePeriod} onHistory={onHistory} store={store} onBack={() => {
+        if (!confirmLeave()) return;
+        returnKey.current = detail.key; setDetail(null);
+      }}
       onWorkout={handleWorkout} />;
   }
 
@@ -122,7 +127,9 @@ export function WorkoutProgress({
         {groups.map(group => <li key={group.key}>
           <button type="button" data-group-key={group.key} aria-label={`Open details for ${groupLabel(group)}`}
             className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left focus-visible:outline focus-visible:outline-accent"
-            onClick={() => setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true })}>
+            onClick={() => {
+              if (confirmLeave()) setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true });
+            }}>
             <span className="min-w-0 break-words text-white">{groupLabel(group)}</span>
             <span className="shrink-0 text-xs text-slate-400">{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'} ›</span>
           </button>

@@ -1,8 +1,13 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { useStore } from 'zustand';
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createWorkoutRepository } from '@/store/workoutRepository';
+import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, Workout, WorkoutData } from '@/types/workout';
 import { WorkoutProgress } from './WorkoutProgress';
+import { createUnsavedChanges, DISCARD_MESSAGE, UnsavedChangesContext, type UnsavedChanges } from './unsavedChanges';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -124,4 +129,105 @@ it('shows weekly consistency on the Progress screen even without regular sets', 
   await render(data([workout('warm', 10, 0, { warmupOnly: true })]));
   expect(container.querySelector('table[aria-label="Completed workouts per week"]')).not.toBeNull();
   expect(container.textContent).toContain('Complete a workout with a regular set to see your progress.');
+});
+
+function EditableProgress({ store, registry }: { store: WorkoutStore; registry: UnsavedChanges }) {
+  const state = useStore(store);
+  return <UnsavedChangesContext.Provider value={registry}>
+    <WorkoutProgress data={state.data} available store={store} onHistory={() => {}} />
+  </UnsavedChangesContext.Provider>;
+}
+
+async function renderEditable(existing = false) {
+  const repository = createWorkoutRepository(new IDBFactory());
+  const store = createWorkoutStore(repository);
+  await repository.save(0, { ...data(history, 0), version: 6, ...(existing ? { goals: [
+    { id: 'goal', name: 'Bench press', unit: 'kg', weight: 100, reps: 5, createdAt: 1 },
+  ] } : {}) });
+  await store.getState().load();
+  const registry = createUnsavedChanges();
+  await act(async () => root.render(<EditableProgress store={store} registry={registry} />));
+  return { store, registry };
+}
+
+function goalInput(label: string) {
+  const field = [...container.querySelectorAll('label')].find(item => item.textContent?.trim() === label)?.control;
+  if (!(field instanceof HTMLInputElement)) throw new Error(`Missing goal input ${label}`);
+  return field;
+}
+
+async function changeGoalInput(label: string, value: string) {
+  const input = goalInput(label);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+const openDetail = 'Open details for Bench press (kg)';
+
+it.each([
+  ['overview', false], ['overview', true], ['detail', false], ['detail', true],
+] as const)('guards leaving %s with an edited goal (existing: %s)', async (place, existing) => {
+  const { store, registry } = await renderEditable(existing);
+  const saved = store.getState().data;
+  if (place === 'detail') await click(openDetail);
+  await click(existing ? 'Edit goal for Bench press (kg)' : 'Add goal');
+  await changeGoalInput('Goal reps', '8');
+  expect(registry.forms.size).toBe(1);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const destination = place === 'detail' ? 'Back to Progress' : openDetail;
+
+  await click(destination);
+
+  expect(confirm).toHaveBeenCalledWith(DISCARD_MESSAGE);
+  expect(container.querySelector('h1')?.textContent).toBe(place === 'detail' ? 'Bench press (kg)' : 'Progress');
+  expect(goalInput('Goal reps').value).toBe('8');
+  expect(registry.forms.size).toBe(1);
+  expect(store.getState().data).toBe(saved);
+
+  await click(destination);
+
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('h1')?.textContent).toBe(place === 'detail' ? 'Progress' : 'Bench press (kg)');
+  expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
+  expect(registry.forms.size).toBe(0);
+  expect(store.getState().data).toBe(saved);
+  expect(document.activeElement).toBe(place === 'detail' ? button(openDetail) : container.querySelector('h1'));
+});
+
+it.each(['overview', 'detail'] as const)('allows %s navigation after a goal draft is reverted', async place => {
+  const { registry } = await renderEditable();
+  if (place === 'detail') await click(openDetail);
+  await click('Add goal');
+  await changeGoalInput('Goal reps', '8');
+  await changeGoalInput('Goal reps', '');
+  expect(registry.forms.size).toBe(0);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+  await click(place === 'detail' ? 'Back to Progress' : openDetail);
+
+  expect(confirm).not.toHaveBeenCalled();
+  expect(container.querySelector('h1')?.textContent).toBe(place === 'detail' ? 'Progress' : 'Bench press (kg)');
+});
+
+it.each(['overview', 'detail'] as const)('allows %s navigation after saving a goal', async place => {
+  const { store, registry } = await renderEditable(true);
+  if (place === 'detail') await click(openDetail);
+  await click('Edit goal for Bench press (kg)');
+  await changeGoalInput('Goal reps', '8');
+  await act(async () => {
+    container.querySelector<HTMLFormElement>('form[aria-label="Save goal"]')!.requestSubmit();
+    if (store.getState().busy) await new Promise<void>(resolve => {
+      const stop = store.subscribe(state => { if (!state.busy) { stop(); resolve(); } });
+    });
+  });
+  expect(store.getState().data.goals?.[0].reps).toBe(8);
+  expect(registry.forms.size).toBe(0);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+  await click(place === 'detail' ? 'Back to Progress' : openDetail);
+
+  expect(confirm).not.toHaveBeenCalled();
+  expect(container.querySelector('h1')?.textContent).toBe(place === 'detail' ? 'Progress' : 'Bench press (kg)');
 });
