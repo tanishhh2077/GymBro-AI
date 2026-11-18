@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-17 (America/Chicago).
+Updated: 2026-11-18 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,34 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-18 - Preserve goal drafts when Cancel is declined
+
+Under continued app-only work permission, Codex (exact runtime model identifier
+not exposed) fixed GoalForm's unconditional Cancel. The existing dirty comparison
+now feeds `confirmDiscard`; no new storage operation or draft format. New/edited
+and rejected drafts survive a declined prompt; accepted discard leaves saved data
+unchanged. Untouched/reverted forms close directly and Add goal focus is retained.
+
+Per-process Node 22.23.2, locked install and an owned dev server on checked-free
+4183 returned HTTP 200 before feature code; that server was stopped. The interrupted
+setup left partial dependencies; an ENOTEMPTY install failure resolved on clean
+retry. Baseline 12 goal cases passed. Seven regressions produced three expected
+confirmation failures before the two-line fix; an overly strict test expectation
+for returning Edit-button focus was corrected to the existing Add-goal fallback.
+
+Final checks: 46 focused cases/4 files;
+`npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000` passed **2100/3 existing skips/141 files** in
+141.03 s; lint and `npm run mobile:sync` passed, including build/type checks and
+27 native assets per platform. No generated native/dependency changes tracked.
+The checked-free 4179 goal browser spec passed **2/2** in 7.6 s, including real
+discard dialogs at phone width and reload preservation of saved values.
+
+Self-reviewed ordinary UI change; no persistence, network or analysis behavior
+changed. Full browser suite, physical phones, native compilation and ML/Python
+checks were not run. Synthetic logs only; no human media or other agents' files
+or processes changed. Handoff updated once; no push. Next remains supported app
+triage, with user participation required for the phone and E1/E2 pilot.
 
 ### 2026-11-17 - iOS background-only processing cancellation
 
