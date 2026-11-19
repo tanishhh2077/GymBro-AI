@@ -1,7 +1,22 @@
 # GymBro AI current handoff
 
-Updated 2026-11-18, America/Chicago. Read root/scoped AGENTS.md first.
+Updated 2026-11-19, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
+
+## Current account startup safety and provider handover
+
+The user finished using Fable and authorized continued hard tasks in Codex.
+Fable's latest ML diagnosis is committed through ca4f925; no ML changes here.
+Account/guest session events now supersede both success and failure of the initial
+session lookup, including events during subscription. A delayed failure cannot
+replace a usable library/screen with startup recovery. Genuine initialization
+failure still offers reload/explicit guest fallback; identity isolation is intact.
+Codex implemented; fresh independent Codex review found no significant issues.
+Checks: 59 focused passed/1 existing skip, full 2120 passed/3 existing skips/142
+files, lint, build/native sync (27 files/platform), and the account browser case.
+No data-format, dependency, cloud setup or ML change; nothing pushed. Hosted
+authentication, full browser suite and phones were not run. Next: supported
+app defects; the phone/E1/E2 pilot still needs the user. Teaching: D-024 proceed.
 
 ## Current Android sharing hardening
 

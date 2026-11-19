@@ -346,7 +346,10 @@ file saving, picker behavior and performance need physical-device verification.
 store. Configured accounts load the Supabase SDK on demand and restore email-code
 sessions. Guest uses `gymbro-workouts`; an account uses
 `gymbro-account:<service-host>:<user-uuid>`. Identity changes remount App and reset
-the video session, links and timer. Guest copying uses the existing additive,
+the video session, links and timer. A session subscription event supersedes the
+initial account lookup, including a late lookup failure. Startup errors offer
+reload or explicit guest recovery only before any session event arrives.
+Guest copying uses the existing additive,
 revision-bound backup merge and leaves the guest source available.
 
 `core/workoutSync` compares workout/routine/goal/body-entry/exercise-note records

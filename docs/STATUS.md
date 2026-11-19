@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-18 (America/Chicago).
+Updated: 2026-11-19 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,39 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-19 - Preserve session events over stale account startup outcomes
+
+The user finished using Fable and authorized continued hard tasks in Codex.
+Codex (exact runtime model identifier not exposed) isolated
+`fix/account-operation-safety` from local master ca4f925. AccountRoot already
+rejected late successful lookups after newer subscription events, but its catch
+unconditionally replaced a valid session with startup recovery. Capturing the
+counter after subscription also let a synchronous event lose to the old snapshot.
+Both startup outcomes now require no event in that effect. Subscription events,
+identity-scoped stores, App remounts and live/unsubscribe cleanup remain unchanged.
+Genuine startup errors retain reload and explicit guest fallback.
+
+Setup: per-process Node 22.23.2, locked install (493 packages), checked-free owned
+dev port 4183/HTTP 200, then server stopped. Four new cases first produced three
+expected failures with 11 cases passing. They check account/guest library access
+and screen preservation after late failure, synchronous-event precedence, and
+genuine lookup-error recovery with explicit guest unsubscribe. Focused seven-file
+checks passed 59 tests/1 existing skip, independently repeated by a fresh read-only
+Codex reviewer, which found no significant issues. StrictMode assessed by source
+review, not a new explicit StrictMode case.
+
+Full `npm test -- --pool=threads --maxWorkers=2 --testTimeout=30000` passed
+**2120/3 existing skips/142 files** (301.74 s). Lint and `npm run mobile:sync`
+passed, including build/type checks and 27 assets per platform. The checked-free
+4179 account browser case passed (1.4 min), verifying unconfigured guest access
+at phone width; delayed authenticated lookups are covered by component tests
+with a fake account service and real app/store/repository modules. No hosted
+Supabase/authentication, full browser suite, native compilation or phone checks.
+No schema, persistence format, dependency, network configuration or ML changes.
+No private data or human media used/uploaded; other worktrees untouched; no push.
+Architecture and compact handoff updated; diff/local document links checked.
+Next: supported app triage; phone and E1/E2 pilot work still needs the user.
 
 ### 2026-11-18 - Restrict Android sharing to the export cache directory
 
