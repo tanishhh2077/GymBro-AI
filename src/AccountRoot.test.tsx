@@ -139,6 +139,55 @@ it('offers full reload recovery after failed service initialization and keeps gu
   await click('Continue as guest'); await settle(() => !!container.querySelector('h1'));
   await settle(() => !button('Start workout').disabled);
 });
+it.each(['account', 'guest'] as const)('keeps a newer %s event usable when the initial session lookup later fails', async mode => {
+  const fake = service(user);
+  let rejectLookup!: (reason: Error) => void;
+  fake.api.getAccount = () => new Promise((_resolve, reject) => { rejectLookup = reject; });
+  const current = mode === 'account' ? user : null;
+  const repository = createWorkoutRepository(factory, current ? `gymbro-account:test:${current.id}` : 'gymbro-workouts');
+  await repository.save(0, { ...emptyWorkoutData(), active: {
+    id: 'current', name: `${mode} saved workout`, unit: 'kg', startedAt: 1, finishedAt: null, exercises: [],
+  } });
+  await act(async () => root.render(<AccountRoot loadService={async () => fake.api} factory={factory} />));
+  await act(async () => fake.emit(current));
+  await settle(() => container.textContent!.includes(`${mode} saved workout`));
+  await click('Account and sync');
+
+  await act(async () => rejectLookup(new Error('Initial session request failed')));
+
+  expect(container.textContent).not.toContain('Sign-in could not be opened');
+  expect(container.querySelector('h1')?.textContent).toBe('Account and sync');
+  expect(container.textContent).toContain(current ? current.email : 'Send email code');
+  await click('Home');
+  expect(button('Resume workout').disabled).toBe(false);
+  expect(container.textContent).toContain(`${mode} saved workout`);
+  expect((await repository.load()).active?.name).toBe(`${mode} saved workout`);
+  expect(fake.listeners.size).toBe(1);
+});
+
+it('keeps a session event delivered during subscription ahead of the initial snapshot', async () => {
+  const fake = service();
+  const subscribe = fake.api.subscribe;
+  fake.api.subscribe = callback => { const release = subscribe(callback); callback(user); return release; };
+  await render(fake.api);
+  await click('Account and sync');
+  expect(container.textContent).toContain(user.email);
+  expect(container.textContent).not.toContain('Send email code');
+});
+
+it('offers guest recovery when the initial session lookup fails before any event', async () => {
+  const fake = service();
+  fake.api.getAccount = async () => { throw new Error('Session unavailable'); };
+  await act(async () => root.render(<AccountRoot loadService={async () => fake.api} factory={factory} />));
+  expect(container.textContent).toContain('Sign-in could not be opened');
+  await click('Continue as guest');
+  await settle(() => !!container.querySelector('h1'));
+  await settle(() => !button('Start workout').disabled);
+  expect(fake.listeners.size).toBe(0);
+  await act(async () => fake.emit(user));
+  await click('Account and sync');
+  expect(container.textContent).toContain('Accounts are not configured');
+});
 it('uses the existing themed, phone-sized input treatment for email and code', async () => {
   const fake = service(); await render(fake.api); await click('Account and sync');
   const email = container.querySelector('input[aria-label="Email address"]')!;

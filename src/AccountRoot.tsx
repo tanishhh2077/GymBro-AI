@@ -31,11 +31,11 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
           events++;
           if (live) setAccess({ service, account, ready: true, error: '' });
         });
-        const before = events;
         const account = await service.getAccount();
-        if (live && before === events) setAccess({ service, account, ready: true, error: '' });
+        // Session events supersede the startup snapshot, including its failures.
+        if (live && events === 0) setAccess({ service, account, ready: true, error: '' });
       } catch {
-        if (live) setAccess({ service: null, account: null, ready: false,
+        if (live && events === 0) setAccess({ service: null, account: null, ready: false,
           error: 'Sign-in could not be opened. Check account configuration or your connection, then reload the app. You can also continue with your guest library.' });
       }
     })();
