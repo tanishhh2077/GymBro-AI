@@ -357,6 +357,8 @@ the whole clip, so it is not streaming compatible.
 - `datasets/repcount.py` `build_dataset`: converts RepCount-style cycle
   start/end frame labels into annotations, a manifest and a `recording-only`
   split. Slight overlaps are trimmed; unusable labels become unknown intervals.
+  The conversion report lists recordings whose kept cycles differ from the
+  dataset's own count column (`countColumnMismatches`).
 - `experiments/exercise_eval.py`: per-exercise count metrics (normalized count
   error, off-by-one accuracy) and event matching on repetition end times.
 - `model/cycle_decode.py`, `model/cycle_train.py`, `configs/tcn/cycle-v1.json`:

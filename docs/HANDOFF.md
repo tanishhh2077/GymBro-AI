@@ -46,12 +46,22 @@ pose-detector misses; the network also reads joint positions (`body-pose-2d`)
 and stops at 25 epochs. Dev, 89 recordings, six exercises, three seeds:
 network count error 0.375, 52% of videos within one repetition, event F1 0.68;
 rule 0.372, 49%, 0.50. Version 1 was 0.44/46%/0.63 and 0.42/48%/0.44. So the
-network times repetitions better and counts about as well as the rule; neither
+network scores higher event F1 (see the timing note below) and counts about as well as the rule; neither
 counts well, and sit-ups are worst. Published pose-based results on this
 dataset are in the same range. Camera view explains only part of the error:
 on train the rule's count error is 0.31 side-on against 0.42 front-on (squat,
 push-up and sit-up gain most), bench press is poor in every view, and dev
-shows no clear view effect. Test is unread. These are measurements on one dataset, not
+shows no clear view effect. A diagnosis on train and dev (2026-11-17) found
+no defect in event matching or count scoring and no systematic label offset
+in well-observed recordings. Most failures are undercounts. Under fixed
+cut-offs, a main joint observed in under 80% of frames or one that does not
+follow the labelled cycles accounts for about 63% of failures; how that splits
+between the two depends on the cut-offs. Bench press has the least-observed
+elbow (median 77% of frames). Viewed frames suggest plates hiding the arm and,
+in some recordings, a tracked bystander; neither was measured across all
+recordings. The rule ends repetitions about 0.2 s before the labels, so much of
+the network's event-F1 lead comes from that (dev 0.50 at 0.5 s and 0.72 at
+1.0 s; network 0.68 and 0.76). Test is unread. These are measurements on one dataset, not
 accuracy or a gate result; details and the review disposition are in STATUS.
 Next ML step is the user's: footage filmed with the app's own camera advice
 (the E1/E2 pilot) is what would show whether a detector is worth an app

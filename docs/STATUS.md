@@ -258,6 +258,121 @@ dependency, runtime or ML changes.
 No push, ML edits or actions on Claude's worktree/processes. Continued app-only
 fixes remain authorized; device/account/pilot actions need the user's participation.
 
+### 2026-11-17 - Diagnosis of remaining miscounts on train and dev (D-068)
+
+Claude Code (Fable 5.2, then Opus 5.5) on `fix/ml-miscount-diagnosis`, own
+worktree, by the user's request: train and dev only, existing predictions and
+checkpoints, no retraining, test partition unread. Private outputs (tables,
+frames) stay under the private dataset folder. Numbers are for rule version 2
+on 622 train and dev recordings unless a line says network (cycle-v2, three
+seeds, 89 dev recordings). "Fail" means off by more than one repetition.
+
+- Missed against extra: 240 of the 304 rule failures are undercounts. The rule
+  undercounts in 318 recordings, overcounts in 117 and is exact in 187; it
+  predicts 71% of the labelled repetitions (about 2,320 missing, 333 extra).
+  The network undercounts in 40-49 dev recordings per seed and overcounts in
+  19-27.
+- Causes, by fixed checks applied in this order (each recording gets the first
+  that applies): declared unavailable 21 recordings, all fail (7% of
+  failures; 14 of them have the joint observed but moving under 25 degrees);
+  main joint observed in under 80% of frames 162, 116 fail (38%); main joint
+  does not follow the labelled cycles (etaMain, the share of its variation
+  explained by cycle phase in 8 bins, missing or under 0.4) 102, 77 fail
+  (25%; the other body side does in 27, angle jumps over 40 degrees in more
+  than 2% of steps in 24, another channel does in 17, nothing does in 34);
+  none of these 337, 90 fail (30%), off-by-one 0.73.
+- The split between those causes depends on the order and the cut-offs.
+  Checking etaMain first gives low observation 16% and "does not follow" 47%;
+  83 of the 162 low-observation recordings also fail the etaMain check.
+  Moving the observation cut-off from 0.7 to 0.95 moves its share from 28% to
+  58%. Together, low observation or a joint that does not follow the cycles
+  accounts for about 63% of failures under these cut-offs. Observation matters
+  on its own: off-by-one is 0.16 when the main joint is seen in under half the
+  frames and 0.66 at 95% or more, and among recordings whose joint clearly
+  follows the cycles (etaMain 0.6 or more) it is 0.44 below 80% observation
+  against 0.78 above.
+- The last group is not explained by these checks; it is not clean detector
+  error. Its off-by-one rises from 0.50 at 80-90% observation to 0.83 at 99%
+  or more, and 58 of its 90 failures have observation under 95%, etaMain under
+  0.6 or frequent jumps. A strict clean subset (observation 95% or more,
+  etaMain 0.6 or more, jumps 2% or less) has 205 recordings and 32 failures.
+  Among its undercounts, most missed repetitions do not span the rule's
+  thresholds in the clip-wide percentile range, but 167 of 643 did; why was
+  not tested. Viewed examples also show double detections from a jittery
+  angle.
+- Network on dev: under 80% of frames with any feature, 13 recordings, 7 fail;
+  no channel follows the cycles, 10, 6-10 fail; the rest, 66, 23-32 fail
+  (57-68% of its failures), mostly undercounts in one seed and mixed in the
+  others. It scores 0.67 off-by-one on its own train recordings.
+- Bench press (101): elbow observed in under 80% of frames in 56 (45 fail, 63%
+  of bench failures); unavailable 3; does not follow the cycles 19 (15 fail);
+  the rest 23 (8 fail, off-by-one 0.65). The elbow is seen in a median 77% of
+  frames against 95-100% for the other exercises; 54% of labelled bench
+  repetitions touch at least one frame without it; 3.7% of its frame steps
+  jump over 40 degrees (1.3% or less elsewhere). In 34 of the 56
+  low-observation bench recordings a pose is found in at least 80% of frames
+  but the elbow is masked. Mid-clip frames from 30 train bench recordings
+  suggest two mechanisms: plates hiding the arm or no pose found on the lying
+  lifter (5 of 16 low-observation recordings viewed), and the detector
+  following a standing or crouching bystander (6 of 14 viewed recordings
+  whose elbow is observed but aperiodic; 3 unclear). A crude upright-skeleton
+  check flags 17 of 101 bench recordings (it missed 2 and over-flagged up to 3
+  of the 14 viewed); off-by-one is 0.18 among those 17 against 0.32 for the
+  rest. Neither mechanism was measured across all bench recordings or checked
+  for other exercises. Extraction uses one pose per frame, like the app. Bench
+  clips also have 31% unlabelled lead and tail time (15-22% elsewhere) and
+  13% of rule detections there (2-4% elsewhere).
+- Visibility cutoff: one check at 0.2 instead of 0.5, rule only, changed
+  all-exercise off-by-one from 0.51 to 0.53; on bench it rose from 0.30 to
+  0.37 while count error worsened from 0.56 to 0.63. This does not settle
+  whether low-visibility estimates carry usable signal.
+- Labels and timestamps: in 194 well-observed recordings (observation 95% or
+  more, etaMain 0.6 or more) the main joint's start-position extreme sits a
+  median 0.000 s from the labelled start; 65% are within 0.15 s and the other
+  35% were not examined; the search window was 0.6 s. The selection favours
+  well-labelled recordings, so this shows no systematic offset, not that every
+  label is aligned. Frame count over frame rate matches trace duration except
+  in one recording. A time-scale search is symmetric around 1.0 (24
+  recordings fit better elsewhere, mostly 2-5 repetitions, unverified). 140
+  recordings have an unlabelled gap over 2 s between cycles; 303 of 4,888 rule
+  detections (6%) fall in unlabelled lead, tail or gap time, and whether those
+  are real unlabelled repetitions was not checked. Recordings labelled from
+  the other end of the movement score worse for both methods (rule off-by-one
+  0.24 against 0.58; network 0.35 against 0.58), which is confounded with
+  signal quality.
+- Evaluation code: the event matcher equals a brute-force maximum matching in
+  3,000 random cases (the reviewer repeated this independently); count metrics
+  use every prediction, and this dataset has no unknown or uncovered time. No
+  defect found in event matching or count scoring. A convention effect, not a
+  defect: the rule ends a repetition at its top threshold, a median 0.20 s
+  before the label. Dev event F1 at 0.5 s and 1.0 s tolerance: rule 0.498 and
+  0.717, network 0.68 and 0.76, so much of the earlier timing gap between the
+  methods comes from that convention.
+- Software changes: the converter never compared its kept cycles with the
+  dataset's own count column; 3 of 622 references differ from it by one (two
+  zero-length cycles dropped, one short row). The conversion report now lists
+  such recordings (`countColumnMismatches`); annotations, manifests and splits
+  are unchanged. Review then found that a count cell of `inf` raised an
+  uncaught error and `2.5` was cut to 2; only whole, finite numbers are now
+  read as counts. Both have regression tests that failed before the fix. No
+  other software defect was found.
+- Remaining uncertainty: causes come from fixed cut-offs and one cause per
+  recording, so shares move with both. etaMain is unreliable for one or two
+  labelled repetitions and is lowered by loose label boundaries or a drifting
+  baseline, so some "does not follow" recordings may be label or drift
+  problems. "Off by more than one" is much harsher on long sets (off-by-one
+  0.75 for one or two repetitions against 0.35 for 15 or more). The bench
+  mechanisms rest on 30 viewed recordings and a crude check; unlabelled-time
+  detections and time-scale outliers are unverified; the network's failures on
+  well-observed recordings are not explained.
+- Checks: dataset tests and the full `ml` suite passed. npm checks not run (no
+  app source changed). Fresh independent review (Claude general-purpose agent,
+  new session, read-only, interrupted by a usage limit and resumed):
+  recomputed every reproducible headline number from the private tables and
+  found them correct; found the count-parsing defect above, a broken heading,
+  an unclear repetition-touch definition and over-stated conclusions. All
+  were fixed in this entry and the handoff.
+
 ### 2026-11-16 - Why repetitions were miscounted; version 2 of both detectors (D-068)
 
 Claude Code (Fable 5.2) on `feat/ml-count-errors`, own worktree. Offline `ml/`
