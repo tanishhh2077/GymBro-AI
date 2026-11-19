@@ -22,6 +22,7 @@ report with the reason, as are videos the extractor refused.
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -83,9 +84,11 @@ def read_cycle_csv(path: Path | str) -> list[CycleRow]:
                     raise ContractError(f"{path}: line {number}", f"odd number of frame values ({len(frames)}); cycles need start/end pairs")
                 label = row[1].strip()
                 try:
-                    count = int(float(row[3]))
+                    stated = float(row[3])
                 except ValueError:
-                    count = None
+                    stated = None
+                # Only a whole, finite number is a count; anything else is "not stated".
+                count = int(stated) if stated is not None and math.isfinite(stated) and stated == int(stated) else None
                 rows.append(CycleRow(row[2].strip(), _ALIASES.get(label, label), tuple(zip(frames[0::2], frames[1::2])), count))
     except OSError as exc:
         raise ContractError(str(path), f"cannot read file ({exc.strerror})") from exc

@@ -150,3 +150,10 @@ def test_reports_recordings_whose_kept_cycles_differ_from_the_dataset_count(bund
     assert report["countColumnMismatches"] == [{"video": "d.mp4", "partition": "test", "countColumn": 3, "kept": 2}]
     rows = read_cycle_csv(root / "annotation" / "video_train.csv")
     assert rows[0].count == 2
+
+
+@pytest.mark.parametrize("count_cell, expected", [("3", 3), ("3.0", 3), ("", None), ("n/a", None), ("2.5", None), ("inf", None)])
+def test_only_a_whole_number_is_read_as_the_dataset_count(tmp_path, count_cell, expected):
+    path = tmp_path / "rows.csv"
+    path.write_text(HEADER + "\n" + f"0,squat,a.mp4,{count_cell},30,60,,,,,,\n", encoding="utf-8")
+    assert read_cycle_csv(path)[0].count == expected
