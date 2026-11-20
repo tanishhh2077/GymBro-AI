@@ -76,7 +76,12 @@ elbow (median 77% of frames). Viewed frames suggest plates hiding the arm and,
 in some recordings, a tracked bystander; neither was measured across all
 recordings. The rule ends repetitions about 0.2 s before the labels, so much of
 the network's event-F1 lead comes from that (dev 0.50 at 0.5 s and 0.72 at
-1.0 s; network 0.68 and 0.76). Test is unread. These are measurements on one dataset, not
+1.0 s; network 0.68 and 0.76). Test is unread. Asking the pose model for up to three people (2026-11-19,
+unmerged branch `feat/ml-multi-person-extract`) made results worse and could
+not recover bench press, because the model mostly does not detect the lying
+lifter at all. MediaPipe Python 0.10.35 uploads usage metadata (no images or
+landmarks) with no supported switch; the user decides whether to block it
+before more extraction. These are measurements on one dataset, not
 accuracy or a gate result; details and the review disposition are in STATUS.
 Next ML step is the user's: footage filmed with the app's own camera advice
 (the E1/E2 pilot) is what would show whether a detector is worth an app
