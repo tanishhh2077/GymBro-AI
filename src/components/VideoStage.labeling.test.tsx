@@ -73,4 +73,15 @@ describe("rep labeling in the video player", () => {
     expect(marks.querySelectorAll("li")).toHaveLength(1);
     expect(container.textContent).toContain("The overlay was shown while labeling");
   });
+
+  it("lets labeling start during processing so no model output is shown when it finishes", () => {
+    const processing: Clip = { ...clip(), status: "processing", pose: undefined };
+    act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={processing} retainMedia={() => () => {}} />));
+    click(button("Label reps"));
+    expect(q('section[aria-labelledby="label-reps-heading"]')).toBeNull();
+    act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={() => () => {}} />));
+    expect(modelShown()).toEqual({ overlay: false, chart: false, badges: false });
+    expect(container.textContent).toContain("Label reps for the accuracy study");
+    expect(container.textContent).not.toContain("saved as model-assisted");
+  });
 });

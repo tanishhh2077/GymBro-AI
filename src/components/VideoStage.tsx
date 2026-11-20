@@ -264,7 +264,9 @@ function VideoStagePlayer({
 
           <div className="flex flex-wrap items-center gap-2">
             {clip.pose && showModel && <CoverageBadges clip={clip} />}
-            {playable && (
+            {/* Offered during processing too, so an annotator can choose labeling
+                before any model output appears and stay blind to it. */}
+            {(playable || clip.status === "processing") && (
               <button
                 type="button"
                 aria-expanded={labeling}
