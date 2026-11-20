@@ -96,3 +96,52 @@ it('blocks restore before load and while another write is pending', async () => 
   expect((await store.getState().restoreBackup(backup(), 0)).ok).toBe(false);
   resume(); await pending;
 });
+
+it('recovers a committed restore with a lost acknowledgement without duplicating records', async () => {
+  const store = await opened();
+  const before = store.getState().data;
+  const save = repository.save;
+  vi.spyOn(repository, 'save').mockImplementationOnce(async (...args) => {
+    await save(...args);
+    throw new WorkoutError('storage', 'The save acknowledgement was lost');
+  });
+
+  expect((await store.getState().restoreBackup(backup(), before.revision)).ok).toBe(false);
+  expect(store.getState().data).toBe(before);
+  expect(store.getState().needsReload).toBe(true);
+  expect(await repository.load()).toMatchObject({ revision: 1, history: [{ id: 'imported' }], routines: [{ id: 'routine' }] });
+  expect((await store.getState().restoreBackup(backup(), before.revision)).ok).toBe(false);
+
+  await store.getState().load();
+  const recovered = store.getState().data;
+  expect(await store.getState().restoreBackup(backup(), recovered.revision)).toEqual({ ok: true });
+  expect(store.getState().data).toBe(recovered);
+  expect(repository.save).toHaveBeenCalledTimes(1);
+  expect(await repository.load()).toEqual(recovered);
+});
+
+it('checks a competing save made after restore preparation before committing additions', async () => {
+  const store = await opened();
+  const save = repository.save;
+  let prepared!: () => void, resume!: () => void;
+  const started = new Promise<void>(resolve => { prepared = resolve; });
+  const released = new Promise<void>(resolve => { resume = resolve; });
+  vi.spyOn(repository, 'save').mockImplementationOnce(async (...args) => {
+    prepared(); await released; return save(...args);
+  });
+  const pending = store.getState().restoreBackup(backup(), 0);
+  await started;
+  const competitor = createWorkoutStore(repository);
+  await competitor.getState().load();
+  await competitor.getState().startWorkout('Saved in another tab', 'lb');
+  const competingData = await repository.load();
+  resume();
+
+  expect((await pending).ok).toBe(false);
+  expect(store.getState().needsReload).toBe(true);
+  expect(await repository.load()).toEqual(competingData);
+  expect(store.getState().data.history).toHaveLength(0);
+  await store.getState().load();
+  expect(await store.getState().restoreBackup(backup(), competingData.revision)).toEqual({ ok: true });
+  expect(await repository.load()).toMatchObject({ revision: 2, active: { name: 'Saved in another tab' }, history: [{ id: 'imported' }] });
+});

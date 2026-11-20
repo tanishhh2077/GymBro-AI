@@ -57,6 +57,78 @@ async function choose(value = createWorkoutBackup(data(), 1000)) {
     await loaded;
   });
 }
+
+async function holdBackupRead() {
+  const reads: FileReader[] = [];
+  vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(function (this: FileReader) { reads.push(this); });
+  await act(async () => {
+    const input = container.querySelector('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([createWorkoutBackup(data(), 1000)], 'old-backup.json')] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(container.textContent).toContain('Reading backup');
+  return reads[0];
+}
+
+it('replaces a stalled selection and ignores its late load callback after preview cancellation', async () => {
+  await render(); await click('Backup and restore');
+  const save = vi.spyOn(repository, 'save');
+  const pending = await holdBackupRead();
+  const lateLoad = pending.onload!;
+  const replacement = { ...data(), history: [{ ...workout(), id: 'replacement', name: 'Replacement backup' }] };
+  await choose(createWorkoutBackup(replacement, 2000));
+  expect(pending.onload).toBeNull();
+  expect(pending.onerror).toBeNull();
+  expect(pending.onabort).toBeNull();
+  expect(container.textContent).toContain('Restore preview');
+  await click('Cancel preview');
+  Object.defineProperty(pending, 'result', { value: new TextEncoder().encode(createWorkoutBackup(data(), 1000)).buffer });
+  await act(async () => {
+    pending.addEventListener('load', lateLoad, { once: true });
+    pending.dispatchEvent(new ProgressEvent('load'));
+  });
+  expect(container.textContent).not.toContain('Restore preview');
+  expect(container.textContent).not.toContain('Reading backup');
+  expect(save).not.toHaveBeenCalled();
+  await choose(createWorkoutBackup(replacement, 2000)); await click('Restore additions');
+  expect((await repository.load()).history.map(value => value.name)).toEqual(['Replacement backup']);
+});
+
+it.each(['reload', 'save'] as const)('invalidates a stalled read on library %s and keeps later selections usable', async operation => {
+  await render(); await click('Backup and restore');
+  const pending = await holdBackupRead();
+  const lateLoad = pending.onload!;
+  await act(async () => {
+    if (operation === 'reload') await store.getState().load();
+    else await store.getState().startWorkout('Saved during file read', 'kg');
+  });
+  Object.defineProperty(pending, 'result', { value: new TextEncoder().encode(createWorkoutBackup(data(), 1000)).buffer });
+  await act(async () => {
+    pending.addEventListener('load', lateLoad, { once: true });
+    pending.dispatchEvent(new ProgressEvent('load'));
+  });
+  expect(container.textContent).not.toContain('Restore preview');
+  expect(container.textContent).not.toContain('Reading backup');
+  expect((await repository.load()).history).toHaveLength(0);
+  await choose(); await click('Restore additions');
+  expect((await repository.load()).history).toHaveLength(1);
+  if (operation === 'save') expect((await repository.load()).active?.name).toBe('Saved during file read');
+});
+
+it('shows a stalled-read timeout and permits a new file without saving the failed selection', async () => {
+  await render(); await click('Backup and restore');
+  const save = vi.spyOn(repository, 'save');
+  vi.useFakeTimers();
+  const pending = await holdBackupRead();
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+  expect(container.textContent).toContain('Reading the backup timed out');
+  expect(container.textContent).not.toContain('Restore preview');
+  expect(pending.onload).toBeNull();
+  expect(save).not.toHaveBeenCalled();
+  vi.useRealTimers();
+  await choose(); await click('Restore additions');
+  expect((await repository.load()).history).toHaveLength(1);
+});
 it('opens backup from Home and requests export of saved records without a write', async () => {
   await render(); await click('Backup and restore');
   expect(container.querySelector('h1')?.textContent).toBe('Backup and restore');

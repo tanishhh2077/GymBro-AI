@@ -91,3 +91,59 @@ test('same-revision reload invalidates the preview and long filenames fit phone 
   await page.getByRole('button', { name: 'Cancel preview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Restore preview', exact: true })).toHaveCount(0);
 });
+
+test('a competing tab save blocks a stale restore and recovery preserves both additions', async ({ page, context }) => {
+  await openBackup(page);
+  await choose(page);
+  await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toBeEnabled();
+  const other = await context.newPage();
+  try {
+    await other.goto('/');
+    await expect(other.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+    await other.evaluate(async () => {
+      const path = '/src/store/useWorkoutStore.ts';
+      const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
+      const result = await workoutStore.getState().startWorkout('Synthetic other-tab workout', 'lb');
+      if (!result.ok) throw new Error(result.message);
+    });
+    await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('another tab');
+    await expect(page.getByRole('heading', { name: 'Restore preview', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toHaveCount(0);
+    expect(await other.evaluate(async () => {
+      const path = '/src/store/workoutRepository.ts';
+      const { createWorkoutRepository } = await import(path) as typeof import('../../src/store/workoutRepository');
+      const saved = await createWorkoutRepository(indexedDB).load();
+      return { name: saved.active?.name, history: saved.history.length, revision: saved.revision };
+    })).toEqual({ name: 'Synthetic other-tab workout', history: 0, revision: 1 });
+    await page.getByRole('button', { name: 'Reload saved workouts', exact: true }).click();
+    await expect(page.getByLabel('Choose backup JSON file', { exact: true })).toBeEnabled();
+    await choose(page);
+    await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toContainText('Synthetic other-tab workout');
+    await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+    await expect(page.getByRole('button', { name: /Synthetic upper/ })).toBeVisible();
+  } finally { await other.close(); }
+});
+
+test('replacing a preview with a malformed file clears restore eligibility and permits retry', async ({ page }) => {
+  await openBackup(page);
+  await choose(page);
+  await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toBeEnabled();
+  await choose(page, Buffer.from('{'), 'synthetic-broken.json');
+  await expect(page.getByRole('alert')).toContainText('not valid JSON');
+  await expect(page.getByRole('heading', { name: 'Restore preview', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toHaveCount(0);
+  await choose(page);
+  await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel preview', exact: true }).click();
+  expect(await page.evaluate(async () => {
+    const path = '/src/store/workoutRepository.ts';
+    const { createWorkoutRepository } = await import(path) as typeof import('../../src/store/workoutRepository');
+    return (await createWorkoutRepository(indexedDB).load()).revision;
+  })).toBe(0);
+});

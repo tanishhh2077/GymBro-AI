@@ -55,3 +55,28 @@ it('releases the timeout and listeners after a successful read', async () => {
   expect(clear).toHaveBeenCalled();
   expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
 });
+
+it.each(['error', 'abort'] as const)('releases a failed reader after its %s event and ignores a late load', async event => {
+  vi.useFakeTimers();
+  const reads: FileReader[] = [];
+  vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(function (this: FileReader) { reads.push(this); });
+  const controller = new AbortController();
+  const remove = vi.spyOn(controller.signal, 'removeEventListener');
+  const result = readWorkoutBackup(new File([text()], 'backup.json'), controller.signal);
+  const pending = reads[0];
+  const failure = result.catch(error => error);
+  const lateLoad = pending.onload!;
+  pending.dispatchEvent(new ProgressEvent(event));
+  expect(await failure).toMatchObject(event === 'abort' ? { name: 'AbortError' } : { message: expect.stringMatching(/could not be read/) });
+  expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+  expect(pending.onload).toBeNull();
+  expect(pending.onerror).toBeNull();
+  expect(pending.onabort).toBeNull();
+  expect(vi.getTimerCount()).toBe(0);
+  Object.defineProperty(pending, 'result', { value: new TextEncoder().encode(text()).buffer });
+  pending.addEventListener('load', lateLoad, { once: true });
+  pending.dispatchEvent(new ProgressEvent('load'));
+  controller.abort();
+  expect(await failure).toBe(await result.catch(error => error));
+  expect(vi.getTimerCount()).toBe(0);
+});
