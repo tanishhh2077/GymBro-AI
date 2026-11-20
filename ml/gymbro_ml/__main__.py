@@ -86,6 +86,18 @@ def _cmd_agreement(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_pilot(args: argparse.Namespace) -> int:
+    from .experiments.pilot import DEFAULT_RULE_CONFIG, run_pilot
+
+    report = run_pilot(args.in_dir, args.out, reference_annotator=args.reference_annotator,
+                       exercise_table=args.exercises, rule_config=args.rule_config or DEFAULT_RULE_CONFIG,
+                       checkpoint=args.checkpoint, tolerance_s=args.tolerance)
+    scored, excluded = report["input"]["recordingsScored"], len(report["excluded"])
+    print(f"scored {scored} video(s); left out {excluded} (reasons in the summary)")
+    print(f"wrote {Path(args.out) / 'pilot-summary.md'} and pilot-report.json")
+    return 0
+
+
 def _cmd_annotation_csv(args: argparse.Namespace) -> int:
     from .contracts import Provenance
     from .data.annotation_csv import load_annotation_csv
@@ -195,6 +207,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--anchor", choices=("end", "bottom"), default="end")
     p.add_argument("--out")
     p.set_defaults(func=_cmd_agreement)
+
+    p = sub.add_parser("pilot", help="score the detectors on pose traces and labels saved from the app (see PILOT_GUIDE.md)")
+    p.add_argument("--in", dest="in_dir", required=True, help="folder holding the saved app files (searched recursively)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--reference-annotator", help="whose labels grade the detectors when a video has several")
+    p.add_argument("--exercises", help="CSV with recording_id,exercise for videos saved without an exercise")
+    p.add_argument("--rule-config", help="rule detector config (default: relative-state-machine-v2)")
+    p.add_argument("--checkpoint", help="also score this saved network (needs PyTorch)")
+    p.add_argument("--tolerance", type=float, default=0.5, help="rep-end matching tolerance in seconds")
+    p.set_defaults(func=_cmd_pilot)
 
     p = sub.add_parser("annotation-from-csv", help="convert an annotator's time_s,event[,note] marks to a validated annotation")
     p.add_argument("csv")

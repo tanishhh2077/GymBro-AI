@@ -1,0 +1,427 @@
+"""Score the repetition detectors on files saved from the app's labeling panel.
+
+The pilot (see `ml/PILOT_GUIDE.md`) produces, per video, one pose trace and one
+or more label files, saved from one or more phones into any folder layout. This
+module finds those files by their `format` field rather than their names,
+pairs them by recording ID, and refuses any recording whose files do not fit
+together instead of guessing. The reasons are listed in the report.
+
+For every usable recording it then:
+
+- picks the reference labels: never model-assisted (labels made while the
+  model's overlay was visible can copy the model, so they cannot grade it),
+  and, when several people labeled the video, the annotator named on the
+  command line;
+- runs the rule-based detector and, when a checkpoint is given, the network;
+- scores both with the same per-exercise rules as `exercise_eval.score`;
+- compares every other independent label file with the reference
+  (`agreement.annotation_agreement`), because the detectors cannot be shown
+  more accurate than the labels agree with each other.
+
+Accuracy rates carry a 95% Wilson interval: with few recordings a perfect
+score is still weak evidence, and the report says so in numbers.
+
+Nothing here is a validated accuracy claim or a feasibility gate result.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import math
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+from ..contracts import Annotation, ContractError, PoseTrace, RepPredictions, load_json, write_json
+from ..data.annotations import parse_annotation
+from ..data.privacy import check_input_location, check_output_location
+from ..evaluation.agreement import annotation_agreement
+from ..evaluation.baselines import load_baseline_config
+from ..evaluation.relative import relative_state_machine
+from ..exercises import EXERCISES, Exercise
+from ..features.pose_trace import parse_pose_trace
+from .exercise_eval import EXTRACTORS, EvalItem, score
+
+REPORT_FORMAT = "gymbro.pilot-eval"
+DEFAULT_RULE_CONFIG = Path(__file__).resolve().parent.parent.parent / "configs" / "baselines" / "relative-state-machine-v2.json"
+# Provenance kinds the app writes (consented-private) and test data (synthetic).
+ACCEPTED_KINDS = ("consented-private", "synthetic")
+MAX_FILES = 5000
+MAX_CSV_HEADER_BYTES = 64 * 1024
+# Labels may end a little after the last pose frame (frame spacing, rounding);
+# beyond this they are probably for a different video with the same ID.
+DURATION_SLACK_S = 0.5
+Z_95 = 1.959963984540054
+
+
+def wilson_interval(successes: int, n: int, z: float = Z_95) -> list[float] | None:
+    """95% Wilson score interval for a success rate; None when n is 0."""
+    if n == 0:
+        return None
+    p = successes / n
+    d = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [max(0.0, centre - half), min(1.0, centre + half)]
+
+
+def videos_for_lower_bound(rate: float, z: float = Z_95) -> int:
+    """Fewest videos, all counted right, whose 95% Wilson range starts at
+    `rate` or above. With n of n right the lower end is 1 / (1 + z^2 / n)."""
+    return math.ceil(z * z * rate / (1 - rate) - 1e-9)
+
+
+@dataclass
+class _Recording:
+    traces: list[tuple[Path, PoseTrace]] = field(default_factory=list)
+    annotations: list[tuple[Path, Annotation]] = field(default_factory=list)
+    exercises: list[tuple[str, str]] = field(default_factory=list)  # (exercise id, where it was stated)
+
+
+@dataclass(frozen=True)
+class Collected:
+    recordings: dict[str, _Recording]
+    problems: list[dict[str, str]]  # files that could not be read at all
+    ignored_files: int
+
+
+_ID_LINE = re.compile(r"^#\s*recordingId=(.*?)\s+annotatorId=")
+_EXERCISE_LINE = re.compile(r"^#\s*exerciseId=(.*)$")
+
+
+def _csv_header(path: Path) -> tuple[str | None, str | None]:
+    """(recordingId, exerciseId) from the `#` lines the app writes at the top of
+    a marks CSV. The marks themselves duplicate the label JSON and are not read."""
+    with path.open("rb") as handle:
+        head = handle.read(MAX_CSV_HEADER_BYTES)
+    try:
+        text = head.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ContractError(str(path), "not UTF-8 text") from exc
+    recording = exercise = None
+    for line in text.splitlines():
+        if not line.startswith("#"):
+            break
+        if (m := _ID_LINE.match(line)) is not None:
+            recording = m.group(1).strip()
+        elif (m := _EXERCISE_LINE.match(line)) is not None:
+            exercise = m.group(1).strip()
+    return recording, exercise
+
+
+def read_exercise_table(path: Path | str) -> dict[str, str]:
+    """`recording_id,exercise` rows, for videos whose marks CSV names no exercise."""
+    p = Path(path)
+    table: dict[str, str] = {}
+    try:
+        text = p.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ContractError(str(p), f"cannot read the exercise table ({exc})") from exc
+    rows = csv.reader(io.StringIO(text))
+    header = next(rows, None)
+    if header is None or [h.strip() for h in header] != ["recording_id", "exercise"]:
+        raise ContractError(str(p), "the first row must be exactly: recording_id,exercise")
+    for number, row in enumerate(rows, start=2):
+        if not row or all(not cell.strip() for cell in row):
+            continue
+        if len(row) != 2 or not row[0].strip() or not row[1].strip():
+            raise ContractError(f"{p}:{number}", "each row needs a recording ID and an exercise ID")
+        rid, exercise = row[0].strip(), row[1].strip()
+        if table.get(rid, exercise) != exercise:
+            raise ContractError(f"{p}:{number}", f"recording {rid!r} is listed twice with different exercises")
+        table[rid] = exercise
+    return table
+
+
+def collect(folder: Path | str, exercise_table: Mapping[str, str] | None = None) -> Collected:
+    """Every pose trace, label file and marks-CSV exercise under `folder`
+    (searched recursively), grouped by recording ID."""
+    root = Path(folder)
+    if not root.is_dir():
+        raise ContractError(str(root), "input folder does not exist")
+    files = sorted(p for p in root.rglob("*") if p.is_file())
+    if len(files) > MAX_FILES:
+        raise ContractError(str(root), f"{len(files)} files; limit is {MAX_FILES}. Point --in at the pilot folder only")
+    recordings: dict[str, _Recording] = {}
+    problems: list[dict[str, str]] = []
+    ignored = 0
+    for path in files:
+        suffix = path.suffix.lower()
+        try:
+            if suffix == ".json":
+                obj = load_json(path)
+                kind = obj.get("format") if isinstance(obj, dict) else None
+                if kind == "gymbro.pose-trace":
+                    trace = parse_pose_trace(obj, str(path))
+                    recordings.setdefault(trace.recording_id, _Recording()).traces.append((path, trace))
+                elif kind == "gymbro.annotation":
+                    annotation = parse_annotation(obj, str(path))
+                    recordings.setdefault(annotation.recording_id, _Recording()).annotations.append((path, annotation))
+                else:
+                    ignored += 1
+            elif suffix == ".csv":
+                rid, exercise = _csv_header(path)
+                if rid and exercise:
+                    recordings.setdefault(rid, _Recording()).exercises.append((exercise, path.name))
+                else:
+                    ignored += 1
+            else:
+                ignored += 1
+        except ContractError as exc:
+            problems.append({"file": str(path.relative_to(root)), "reason": str(exc)})
+    for rid, exercise in sorted((exercise_table or {}).items()):
+        if rid in recordings:
+            recordings[rid].exercises.append((exercise, "exercise table"))
+        else:
+            problems.append({"file": "exercise table", "reason": f"recording {rid!r} has no pose trace or labels in the folder"})
+    return Collected(recordings, problems, ignored)
+
+
+@dataclass(frozen=True)
+class Prepared:
+    recording_id: str
+    entry: Exercise
+    trace: PoseTrace
+    reference: Annotation
+    others: tuple[Annotation, ...]
+
+
+def prepare(recording_id: str, rec: _Recording, reference_annotator: str | None) -> Prepared:
+    """One recording ready to score, or ContractError saying in plain words why not."""
+    unique_traces: list[PoseTrace] = []
+    for _, t in rec.traces:
+        if t not in unique_traces:  # the same trace saved twice is one trace
+            unique_traces.append(t)
+    if not unique_traces:
+        raise ContractError(recording_id, "labels but no pose trace; save the pose data from the app too")
+    if len(unique_traces) > 1:
+        raise ContractError(recording_id, f"{len(unique_traces)} different pose traces; keep exactly one per video")
+    trace = unique_traces[0]
+
+    annotations: list[Annotation] = []
+    for _, a in rec.annotations:
+        if a in annotations:
+            continue  # the same labels saved twice
+        if any(a.annotator_id == b.annotator_id for b in annotations):
+            raise ContractError(recording_id, f"annotator {a.annotator_id!r} has two different label files; keep one")
+        annotations.append(a)
+    if not annotations:
+        raise ContractError(recording_id, "pose trace but no labels")
+
+    stated = sorted({e for e, _ in rec.exercises})
+    if not stated:
+        raise ContractError(recording_id, "no exercise: pick one in the app before saving, or add it to --exercises")
+    if len(stated) > 1:
+        raise ContractError(recording_id, f"conflicting exercises {stated}; correct the marks CSV or the table")
+    entry = EXERCISES.get(stated[0])
+    if entry is None:
+        raise ContractError(recording_id, f"exercise {stated[0]!r} is not in the catalog")
+
+    kinds = {trace.provenance.kind, *(a.provenance.kind for a in annotations)}
+    if len(kinds) > 1 or not kinds <= set(ACCEPTED_KINDS):
+        raise ContractError(recording_id, f"provenance kinds {sorted(kinds)}; the pilot accepts files that are all "
+                                          f"{' or all '.join(ACCEPTED_KINDS)}")
+    consents = {trace.provenance.consent_ref, *(a.provenance.consent_ref for a in annotations)}
+    if len(consents) > 1:
+        raise ContractError(recording_id, "the pose trace and labels name different consent references")
+    for a in annotations:
+        if a.coverage.end > trace.duration + DURATION_SLACK_S:
+            raise ContractError(recording_id, f"labels by {a.annotator_id!r} run to {a.coverage.end:.2f} s but the pose "
+                                              f"trace ends at {trace.duration:.2f} s; are they for the same video?")
+
+    usable = [a for a in annotations if not a.model_assisted]
+    if reference_annotator is not None:
+        reference = next((a for a in annotations if a.annotator_id == reference_annotator), None)
+        if reference is None:
+            raise ContractError(recording_id, f"no labels by the reference annotator {reference_annotator!r}")
+        if reference.model_assisted:
+            raise ContractError(recording_id, "the reference labels were made with the model visible, so they cannot grade it")
+    elif not usable:
+        raise ContractError(recording_id, "every label file was made with the model visible, so none can grade it")
+    elif len(usable) > 1:
+        names = sorted(a.annotator_id for a in usable)
+        raise ContractError(recording_id, f"several annotators {names}; choose one with --reference-annotator")
+    else:
+        reference = usable[0]
+    others = tuple(sorted((a for a in annotations if a is not reference), key=lambda a: a.annotator_id))
+    return Prepared(recording_id, entry, trace, reference, others)
+
+
+def _rates(block: dict[str, Any] | None) -> dict[str, Any] | None:
+    if block is None:
+        return None
+    counts = block["counts"]
+    n = counts["recordings"]
+    within = round(counts["offByOneAccuracy"] * n) if n else 0
+    exact = round(counts["exactCountAccuracy"] * n) if n else 0
+    return {**block, "intervals95": {"offByOne": wilson_interval(within, n), "exactCount": wilson_interval(exact, n)},
+            "offByOneRecordings": within, "exactCountRecordings": exact}
+
+
+def _with_intervals(result: dict[str, Any]) -> dict[str, Any]:
+    return {"overall": _rates(result["overall"]),
+            "perExercise": {k: _rates(v) for k, v in result["perExercise"].items()},
+            "perRecording": result["perRecording"]}
+
+
+def agreement_summary(prepared: Sequence[Prepared], tolerance_s: float) -> dict[str, Any]:
+    """Reference labels against every other label file of the same video, per
+    exercise. Only independent pairs (different people, both blind, neither
+    model-assisted, same rubric) enter the rates; the rest are counted."""
+    per: dict[str, dict[str, Any]] = {}
+    for p in prepared:
+        for other in p.others:
+            report = annotation_agreement(p.reference, other, tolerance_s)
+            bucket = per.setdefault(p.entry.id, {"pairs": 0, "notIndependent": 0, "countsWithinOne": 0,
+                                                 "countsExact": 0, "matched": 0, "eventsA": 0, "eventsB": 0})
+            if not report["independence"]["independent"]:
+                bucket["notIndependent"] += 1
+                continue
+            a, b = report["counts"]["a"], report["counts"]["b"]
+            bucket["pairs"] += 1
+            bucket["countsWithinOne"] += abs(a - b) <= 1
+            bucket["countsExact"] += a == b
+            bucket["matched"] += report["matched"]
+            bucket["eventsA"] += a - report["unmatchableA"]
+            bucket["eventsB"] += b - report["unmatchableB"]
+    out = {}
+    for exercise, b in sorted(per.items()):
+        events = b["eventsA"] + b["eventsB"]
+        out[exercise] = {**b, "countsWithinOneRate": b["countsWithinOne"] / b["pairs"] if b["pairs"] else None,
+                         "countsWithinOneInterval95": wilson_interval(b["countsWithinOne"], b["pairs"]),
+                         "eventF1": 2 * b["matched"] / events if events else None}
+    return out
+
+
+def _fmt_rate(k: int, n: int, interval: list[float] | None) -> str:
+    if not n or interval is None:
+        return "-"
+    return f"{k}/{n} ({100 * k / n:.0f}%; 95% range {100 * interval[0]:.0f}-{100 * interval[1]:.0f}%)"
+
+
+def _fmt(x: float | None, digits: int = 2) -> str:
+    return "-" if x is None else f"{x:.{digits}f}"
+
+
+def summary_markdown(report: dict[str, Any]) -> str:
+    lines = ["# Pilot result", "", report["evidenceNote"], ""]
+    for name, method in report["methods"].items():
+        lines += [f"## {name}: {method['configuration']['method']} version {method['configuration']['methodVersion']}", "",
+                  "| Exercise | Videos | Reference reps | Count within 1 | Exact count | Count error | Rep-end F1 | Unavailable |",
+                  "|---|---|---|---|---|---|---|---|"]
+        rows = list(method["perExercise"].items()) + ([("all", method["overall"])] if method["overall"] else [])
+        reference_reps: dict[str, int] = {}
+        for r in method["perRecording"]:
+            reference_reps[r["exercise"]] = reference_reps.get(r["exercise"], 0) + r["referenceCount"]
+        reference_reps["all"] = sum(v for k, v in reference_reps.items())
+        for exercise, block in rows:
+            c, n = block["counts"], block["counts"]["recordings"]
+            lines.append(f"| {exercise} | {n} | {reference_reps.get(exercise, 0)} | "
+                         f"{_fmt_rate(block['offByOneRecordings'], n, block['intervals95']['offByOne'])} | "
+                         f"{_fmt_rate(block['exactCountRecordings'], n, block['intervals95']['exactCount'])} | "
+                         f"{_fmt(c['normalizedCountError'])} | {_fmt(block['events']['rates'].get('f1'))} | "
+                         f"{block['unavailableRecordings']} |")
+        lines.append("")
+    lines += ["## Agreement between annotators", ""]
+    if report["agreement"]:
+        lines += ["| Exercise | Independent pairs | Counts within 1 | Rep-end F1 | Pairs not independent |", "|---|---|---|---|---|"]
+        for exercise, a in report["agreement"].items():
+            lines.append(f"| {exercise} | {a['pairs']} | "
+                         f"{_fmt_rate(a['countsWithinOne'], a['pairs'], a['countsWithinOneInterval95'])} | "
+                         f"{_fmt(a['eventF1'])} | {a['notIndependent']} |")
+    else:
+        lines.append("No video was labeled by a second person, so label reliability is unknown.")
+    lines += ["", "## Videos left out", ""]
+    if report["excluded"]:
+        lines += [f"- `{e['recordingId'] or e['file']}`: {e['reason']}" for e in report["excluded"]]
+    else:
+        lines.append("None.")
+    lines += ["", f"Files ignored (not app pilot files): {report['input']['ignoredFiles']}.", "",
+              "How to read the ranges: with n videos all counted right, the 95% range still starts at about "
+              f"{100 * wilson_interval(10, 10)[0]:.0f}% for 10 videos and {100 * wilson_interval(30, 30)[0]:.0f}% for 30. "
+              f"Showing at least 99% needs {videos_for_lower_bound(0.99)} videos of one exercise with none wrong.", ""]
+    return "\n".join(lines)
+
+
+def evidence_note(synthetic: bool) -> str:
+    if synthetic:
+        return "Synthetic data: mechanics check only, not accuracy."
+    return ("Pilot recordings labeled in the app. Detector settings were not tuned on these videos. Camera views, "
+            "people and gyms are only as varied as the pilot was. This is a measurement on this pilot, not a validated "
+            "accuracy claim and not a feasibility gate result.")
+
+
+def run_pilot(
+    in_dir: Path | str, out_dir: Path | str, *, reference_annotator: str | None = None,
+    exercise_table: Path | str | None = None, rule_config: Path | str = DEFAULT_RULE_CONFIG,
+    checkpoint: Path | str | None = None, tolerance_s: float = 0.5, repo_root: Path | None = None,
+) -> dict[str, Any]:
+    if not math.isfinite(tolerance_s) or tolerance_s < 0:
+        raise ContractError("tolerance", f"must be a finite number >= 0, got {tolerance_s!r}")
+    table = read_exercise_table(exercise_table) if exercise_table is not None else None
+    collected = collect(in_dir, table)
+    excluded = [{"recordingId": None, **p} for p in collected.problems]
+    prepared: list[Prepared] = []
+    for rid in sorted(collected.recordings):
+        try:
+            prepared.append(prepare(rid, collected.recordings[rid], reference_annotator))
+        except ContractError as exc:
+            excluded.append({"recordingId": rid, "file": None, "reason": exc.detail})
+    if not prepared:
+        reasons = "; ".join(f"{e['recordingId'] or e['file']}: {e['reason']}" for e in excluded) or "no pilot files found"
+        raise ContractError(str(in_dir), f"no usable recording ({reasons})")
+
+    synthetic = all(p.trace.provenance.kind == "synthetic" for p in prepared)
+    used_files = [path for rid in (p.recording_id for p in prepared) for path, _ in
+                  collected.recordings[rid].traces + collected.recordings[rid].annotations]
+    input_location = check_input_location(used_files, synthetic, repo_root)
+    output_location = check_output_location(Path(out_dir), synthetic, repo_root)
+
+    methods: dict[str, Any] = {}
+    config = load_baseline_config(rule_config)
+    items = [EvalItem(p.recording_id, p.entry, EXTRACTORS["body-angles-2d"](p.trace), p.reference) for p in prepared]
+    predictions = {i.recording_id: relative_state_machine(i.features, i.entry, config) for i in items}
+    methods["rule"] = {"configuration": {"method": config["method"], "methodVersion": config["methodVersion"],
+                                         "status": config["status"], "params": config["params"],
+                                         "features": "body-angles-2d v1"},
+                       **_with_intervals(score(items, predictions, tolerance_s))}
+    if checkpoint is not None:
+        methods["network"] = _network(prepared, Path(checkpoint), tolerance_s)
+
+    report = {
+        "format": REPORT_FORMAT, "version": 1,
+        "input": {"synthetic": synthetic, "location": input_location, "outputLocation": output_location["location"],
+                  "recordingsFound": len(collected.recordings), "recordingsScored": len(prepared),
+                  "ignoredFiles": collected.ignored_files, "referenceAnnotator": reference_annotator},
+        "toleranceSeconds": tolerance_s, "anchor": "end",
+        "references": [{"recordingId": p.recording_id, "exercise": p.entry.id, "annotator": p.reference.annotator_id,
+                        "blind": p.reference.blind, "rubricVersion": p.reference.rubric_version,
+                        "otherAnnotators": [o.annotator_id for o in p.others]} for p in prepared],
+        "methods": methods,
+        "agreement": agreement_summary(prepared, tolerance_s),
+        "excluded": excluded,
+        "evidenceNote": evidence_note(synthetic),
+    }
+    out = Path(out_dir)
+    write_json(out / "pilot-report.json", report)
+    (out / "pilot-summary.md").write_text(summary_markdown(report), encoding="utf-8", newline="\n")
+    return report
+
+
+def _network(prepared: Sequence[Prepared], checkpoint: Path, tolerance_s: float) -> dict[str, Any]:
+    try:
+        from ..model.cycle_train import load_cycle_checkpoint, predict_cycles
+    except ImportError as exc:  # PyTorch is optional
+        raise ContractError(str(checkpoint), "scoring a network needs PyTorch; see ml/README.md") from exc
+    model, config = load_cycle_checkpoint(checkpoint)
+    extract: Callable[[PoseTrace], Any] | None = EXTRACTORS.get(config.spec.feature_set)
+    if extract is None:
+        raise ContractError(str(checkpoint), f"feature set {config.spec.feature_set!r} is not supported")
+    items = [EvalItem(p.recording_id, p.entry, extract(p.trace), p.reference) for p in prepared]
+    predictions: dict[str, RepPredictions] = {i.recording_id: predict_cycles(model, config, i.features) for i in items}
+    first = next(iter(predictions.values()))
+    return {"configuration": {"method": first.method, "methodVersion": first.method_version,
+                              "status": config.raw["status"], "config": config.name, "checkpoint": checkpoint.name,
+                              "features": f"{config.spec.feature_set} v{config.spec.feature_version}"},
+            **_with_intervals(score(items, predictions, tolerance_s))}

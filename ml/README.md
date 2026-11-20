@@ -38,6 +38,7 @@ cd ml
 .venv/Scripts/python -m gymbro_ml synth --out runs/dataset       # only write the synthetic dataset
 .venv/Scripts/python -m gymbro_ml validate --manifest runs/dataset/manifest.json [--split runs/demo/split.json]
 .venv/Scripts/python -m gymbro_ml agreement A.json B.json --tolerance 0.25
+.venv/Scripts/python -m gymbro_ml pilot --in <app files> --out <results> [--reference-annotator A] [--checkpoint C]
 .venv/Scripts/python -m gymbro_ml annotation-from-csv marks.csv --out a.json --recording-id R --annotator-id A `
     --rubric-version draft-x --provenance-kind consented-private --source S --blind --no-model-assisted
 .venv/Scripts/python -m gymbro_ml sampling --manifest M --split runs/demo/split.json --out runs/sampling
@@ -264,7 +265,10 @@ test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
 
 ## Running the labeling pilot with the app (D-063)
 
-1. On the app's Analysis screen, process a side-view bench video, choose
+[PILOT_GUIDE.md](PILOT_GUIDE.md) is the recording plan and the per-exercise
+labeling rubric (`draft-exercise-reps-0`) for all 31 catalog exercises.
+
+1. On the app's Analysis screen, process a video, pick its exercise, choose
    **Label reps**, and mark each rep with the buttons or S/B/N/E/H keys. The
    pose overlay and elbow chart stay hidden while labeling; showing them saves
    the labels as model-assisted.
@@ -272,10 +276,15 @@ test-only formats `gymbro.golden.elbow-parity` and `gymbro.golden.features`.
    version and the consent reference, then save the labels (JSON or CSV) and,
    once per recording, the pose data. Files download or go to the share sheet;
    nothing is uploaded.
-3. Move the files into `ml/private/<dataset>/` (`traces/<id>.json`,
-   `annotations/<annotator>/<id>.json`), write a manifest there, and run
-   `validate` and `agreement` (or `pipeline --manifest`). Two annotators label
-   the same recordings independently before comparing.
+3. Copy each phone's files into its own subfolder of one folder outside the
+   repository (or under the ignored `ml/private/`) and run `pilot`. It finds
+   the files by content, pairs them by recording ID, takes the exercise from
+   the marks CSV header (or `--exercises`), leaves out and lists videos whose
+   files do not fit together, and never grades with model-assisted labels. It
+   scores the rule detector (and a network given by `--checkpoint`) per
+   exercise with 95% Wilson ranges, compares other annotators' independent
+   labels with the reference, and writes `pilot-summary.md` and
+   `pilot-report.json`.
 
 `fixtures/app/` holds byte-for-byte goldens of both app exporters; tests in
 TypeScript and Python read the same files, so the formats cannot drift apart.

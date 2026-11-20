@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from ..contracts import ContractError, DatasetManifest, Provenance, RecordingEntry
 from .manifest import resolve_path
@@ -199,6 +199,26 @@ def check_dataset_location(
         "location": _classify(files[0][1], roots, _DATA_PLACES),
         "checkedFiles": len(files),
     }
+
+
+def check_input_location(paths: Sequence[Path], synthetic: bool, repo_root: Path | None = None) -> str:
+    """Refuse non-synthetic input files (for example pilot exports read without a
+    manifest) inside a tracked part of any checkout, on the same rules as
+    check_dataset_location. Returns the location of the first file."""
+    if not paths:
+        raise ContractError("input", "no input files to check")
+    roots = _roots_or_error(repo_root, str(paths[0]))
+    resolved = [Path(path).resolve() for path in paths]
+    if not synthetic:
+        tracked = [path for path in resolved if _classify(path, roots, _DATA_PLACES) == "inside-repo"]
+        if tracked:
+            places = str(roots[0].joinpath(*PRIVATE_DIR)) + " (only while ml/.gitignore lists private/)"
+            raise ContractError(
+                str(tracked[0]),
+                f"{len(tracked)} non-synthetic input file(s) inside a Git repository where they could be committed. "
+                f"Move them outside every checkout or under ml/private/ (ignored by Git): {places}.",
+            )
+    return _classify(resolved[0], roots, _DATA_PLACES)
 
 
 def check_output_location(out_dir: Path, synthetic: bool, repo_root: Path | None = None) -> dict[str, Any]:

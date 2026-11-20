@@ -1,0 +1,219 @@
+# Pilot guide: record, label and score your own sets
+
+This guide is the labeling rubric `draft-exercise-reps-0` (the default the app
+fills in) and the recording plan for the pilot. A pilot is a small first round
+of real recordings. It shows where the repetition detectors fail on your own
+phone videos before anyone spends weeks collecting more.
+
+The pilot measures two things:
+
+- how often each detector counts a set correctly, per exercise;
+- how well two people agree when they label the same video. People never
+  agree perfectly, so this agreement is the ceiling for any accuracy the
+  pilot can show.
+
+Nothing here is a validated accuracy claim. The camera advice below is
+unvalidated; the pilot is how it gets tested.
+
+## Words used here
+
+- **Repetition (rep):** one full movement cycle. It runs from the rest
+  position, through the turnaround, and back to the rest position.
+- **Rest position:** where each repetition starts and ends, for example
+  standing tall in a squat.
+- **Turnaround:** the moment the movement reverses, for example the lowest
+  point of a squat. In the app this is the **Bottom** button, even when the
+  turnaround is at the top (a pull-up's turnaround is chin over the bar).
+- **Blind labeling:** labeling with the app's skeleton overlay and chart
+  hidden. The overlay is the model's own output. A label copied from it
+  cannot grade the model, because it would agree by construction.
+- **Pose trace:** the per-frame body landmark positions the app computes on
+  the phone. It contains no video pixels, but it still describes a person's
+  body and movement, so treat it as personal data.
+
+## Privacy and consent
+
+- Film yourself first. Use the consent reference `self` for your own videos.
+- Film another person only after they agree to be filmed for this test. Write
+  down a consent reference such as `consent-2026-11-21-a`, the date and what
+  they agreed to. Keep that note outside the repository. Never type real
+  names into the app; use nicknames for annotators.
+- Videos stay on the phone. The app saves only the three small files listed
+  below, and only when you tap Save.
+- Move the saved files to the PC by cable, AirDrop or Nearby Share. A cloud
+  drive or email uploads them to a company's servers; that is your decision
+  to make, not a default.
+- Keep the files in a folder **outside every checkout of this repository**,
+  for example `D:\Programming\summer 2026 projects\gymbro-private-data\pilot\`.
+  The ignored `ml/private/` folder also works. The scoring command refuses
+  non-synthetic files anywhere else inside the repository.
+
+## How many videos
+
+One video holds one set. The pilot runs in two rounds:
+
+1. **Round one, to find what breaks:** pick 6 exercises you actually train.
+   Record 10 sets of each (60 videos). Two people label 10 of those 60.
+2. **Round two, to decide:** for the exercises that looked promising, reach
+   30 videos each. Two people label at least 10 per exercise.
+
+Expect the numbers to stay uncertain. Each accuracy comes with a 95% range,
+a span that the true rate is likely to fall in given how few videos there
+are:
+
+| Videos of one exercise, all counted right | 95% range starts at |
+|---|---|
+| 10 | 72% |
+| 30 | 89% |
+| 100 | 96% |
+| 381 | 99% |
+
+So a claim of 99% needs about 381 videos of that one exercise with none
+counted wrong. The pilot cannot show that. It shows which exercises are worth
+that effort.
+
+Vary the sets within each exercise: different days, light and heavy weight,
+slow and fast reps, 4 to 15 reps per set, and more than one person if you can.
+Ten nearly identical sets measure one situation ten times.
+
+## Filming
+
+- Use the camera view in the table below. A **side** view means the phone
+  looks at your side, roughly at right angles to the direction you face. A
+  **front** view means the phone faces you.
+- Put the phone on a stand at about hip or chest height, about 2 to 4 metres
+  away, and keep it still.
+- Keep your whole body in the frame for the whole set, including hands, feet
+  and the weight. Keep other people out of the frame where you can; the pose
+  model may follow them instead of you.
+- Start recording before the first rep and stop after you rack or put down
+  the weight.
+- For exercises done one side at a time (dumbbell row, lunge, alternating
+  curls), do all reps of a video on one side, with that side facing the
+  phone. The detector follows one side of the body.
+
+## Labeling each video
+
+Do this in the app's Analysis screen. Each annotator labels on their own
+phone without seeing the other person's marks.
+
+1. Pick the video, **pick the exercise**, and process it. The exercise you
+   pick is saved with the marks; without it the scoring command needs a
+   separate table (see below).
+2. Open **Label reps for the accuracy study** as soon as processing ends,
+   before playing the video with the skeleton overlay. Opening the panel
+   hides the overlay. If you reveal it, or close the panel (which shows it
+   again), the labels are saved as model-assisted, and the scoring command
+   will not use them to grade the detectors.
+3. Fill in the details:
+   - **Recording ID:** the same text on every phone for the same video, for
+     example `back-squat-20261121-01` (letters, digits, dots, dashes and
+     underscores only). Files are matched by this ID.
+   - **Annotator:** your nickname, the same in every video.
+   - **Consent reference:** `self`, or the reference you wrote down.
+   - **Rubric version:** leave `draft-exercise-reps-0`.
+   - Tick **I have not seen anyone else's labels** only if that is true.
+   - **Did you watch the pose overlay or angle chart before labeling?**
+     Answer honestly. "Yes" saves the labels as model-assisted.
+4. Scrub through the video and mark, for every repetition, using the table
+   below:
+   - **Rep start:** the moment you leave the rest position.
+   - **Bottom:** the turnaround, or **Bottom not visible** if you cannot see
+     it.
+   - **Rep end:** back at the rest position. When reps follow without a
+     pause, the end of one rep and the start of the next can be the same
+     moment.
+5. Mark **Can't label from here** and **Can label again** around any stretch
+   you cannot judge: the body out of frame, a person walking in front, or a
+   failed rep that never returns to the rest position. Add a short note such
+   as `failed rep` or `out of frame`.
+6. Save all three files: **Save pose data (JSON)** (`<id>.pose-trace.json`),
+   **Save labels (JSON)** (`<id>.annotation.json`) and **Save marks (CSV)**
+   (`<id>.marks.csv`).
+
+Count a repetition only when it starts at the rest position, reaches the
+turnaround and returns. Do not count setup movements, unracking or re-racking.
+
+## Rep definitions per exercise
+
+The camera column repeats the app's unvalidated filming advice. "Main joint"
+is the joint the detector watches.
+
+| Exercise | ID | Camera | Main joint | Rest position (rep start and end) | Turnaround (the Bottom button) | Watch out for |
+|---|---|---|---|---|---|---|
+| Bench press | `bench-press` | side | elbow | arms straight, bar above the shoulders | bar at or near the chest | plates hide the far arm; film the near side at bench height |
+| Incline bench press | `incline-bench-press` | side | elbow | arms straight, bar above the shoulders | bar at the upper chest | same as bench press |
+| Dumbbell bench press | `dumbbell-bench-press` | side | elbow | arms straight | dumbbells lowest | |
+| Machine chest press | `machine-chest-press` | side | elbow | arms extended | handles closest to the chest | the machine frame may hide the elbow |
+| Push-up | `push-up` | side | elbow | arms straight, body in a plank | chest lowest | |
+| Chest fly | `chest-fly` | front | shoulder | arms open wide | hands meet in front of the chest | use a cable or machine fly facing the phone |
+| Pull-up or chin-up | `pull-up` | front | elbow | hanging, arms straight | chin highest | |
+| Lat pulldown | `lat-pulldown` | front | elbow | arms straight up | bar lowest, at the upper chest | the machine may hide the elbows |
+| Barbell row | `barbell-row` | side | elbow | arms hanging straight | bar highest, near the torso | |
+| Seated cable row | `seated-cable-row` | side | elbow | arms straight forward | handle at the torso | |
+| Dumbbell row | `dumbbell-row` | side | elbow | working arm hanging straight | dumbbell highest | one arm per video, working side toward the phone |
+| Deadlift | `deadlift` | side | hip | bar on the floor | standing tall, hips locked out | a rep that never leaves the floor is not a rep |
+| Overhead press | `overhead-press` | side | elbow | bar at the shoulders | arms locked overhead | |
+| Dumbbell shoulder press | `dumbbell-shoulder-press` | front | elbow | dumbbells at the shoulders | arms straight overhead | |
+| Lateral raise | `lateral-raise` | front | shoulder | arms at the sides | arms highest | |
+| Face pull | `face-pull` | side | elbow | arms straight toward the cable | rope at the face | |
+| Biceps curl | `biceps-curl` | side | elbow | arms straight down | weight highest | both arms together, or one arm per video |
+| Hammer curl | `hammer-curl` | side | elbow | arms straight down | weight highest | both arms together, or one arm per video |
+| Triceps pushdown | `triceps-pushdown` | side | elbow | elbows bent, handle at chest height | arms straight down | |
+| Overhead triceps extension | `overhead-triceps-extension` | side | elbow | weight behind the head, elbows bent | arms straight overhead | |
+| Dip | `dip` | side | elbow | arms straight at the top | body lowest | |
+| Back squat | `back-squat` | side | knee | standing tall | hips lowest | |
+| Leg press | `leg-press` | side | knee | legs extended | sled lowest, knees most bent | the machine may hide the knee |
+| Lunge | `lunge` | side | knee | standing tall | lowest point of the step | one leg per video, that leg toward the phone |
+| Romanian deadlift | `romanian-deadlift` | side | hip | standing tall | bar lowest, hips furthest back | |
+| Leg extension | `leg-extension` | side | knee | knees bent | legs straight | the machine may hide the knee |
+| Leg curl | `leg-curl` | side | knee | legs straight | heels closest to the body | the machine may hide the knee |
+| Hip thrust | `hip-thrust` | side | hip | hips low | hips highest, body flat | |
+| Calf raise | `calf-raise` | side | ankle | heels down | heels highest | the movement is small; keep the feet large in the frame |
+| Sit-up or crunch | `sit-up` | side | hip | lying back | torso highest | |
+| Hanging leg raise | `hanging-leg-raise` | side | hip | hanging straight | legs highest | |
+
+## Scoring
+
+Copy each phone's saved files into its own subfolder of the pilot folder, for
+example `pilot\phone-a\` and `pilot\phone-b\`. File names may repeat across
+subfolders; the command reads the recording ID, annotator and exercise from
+inside the files. Then, from `ml/` (setup in `README.md`):
+
+```text
+.venv/Scripts/python -m gymbro_ml pilot --in <pilot folder> --out <results folder> --reference-annotator <your nickname>
+```
+
+- `--reference-annotator` names whose labels grade the detectors when a video
+  has labels from several people. The other people's labels are compared
+  with the reference to measure agreement.
+- `--exercises table.csv` supplies exercises for videos saved without one.
+  The file has the header `recording_id,exercise` and one row per video. A
+  table that contradicts a marks CSV is an error, not an override.
+- `--checkpoint <file>` also scores a saved network. A network trained on
+  unlicensed research data stays a private test tool.
+- Write results outside the repository too, or under the ignored `ml/runs/`.
+
+The command writes `pilot-summary.md` (tables to read) and
+`pilot-report.json` (every number, per video). It leaves out any video whose
+files do not fit together and says why. Typical reasons are a missing
+trace, no exercise, two phones disagreeing about the exercise, labels made
+with the model visible, or labels longer than the video (which usually means
+two different videos got the same recording ID). Fix the files and run it
+again; the command does not change your files.
+
+## Reading the result
+
+- **Count within 1:** the share of videos whose counted reps are at most one
+  away from the reference. The repetition-counting literature reports this.
+- **Exact count:** the share counted exactly right. This is what a lifter
+  notices.
+- **Count error:** the average of |counted − reference| / reference.
+- **Rep-end F1:** whether each counted rep ends within 0.5 s of a labeled rep
+  end, combining missed and extra reps into one number between 0 and 1.
+- **Unavailable:** videos where the detector declined to count, for example
+  because the main joint was hidden most of the time. They count as zero
+  reps.
+- **Agreement between annotators:** the same measures between two people.
+  If two people agree on 9 of 10 videos, no detector can be shown better than
+  about that on these videos.
