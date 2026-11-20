@@ -10,6 +10,48 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-19 - Multi-person pose extraction does not recover bench press (D-068)
+
+Claude Code (Opus 5.5) on `feat/ml-multi-person-extract`, own worktree, by the
+user's go-ahead for the experiment recommended by the 2026-11-17 diagnosis.
+Train and dev only; test unread; nothing retrained. The branch is left
+unmerged and is not proposed for integration.
+
+- Added on that branch only: `extract/person_select.py` (link detections into
+  tracks by torso-centre distance, keep the track whose limbs move most
+  relative to its torso length; the rule was fixed before evaluation) and a
+  `num_poses` option (1-3, default 1 unchanged) in `extract/video.py` and the
+  batch tool, with tests.
+- Dev comparison on the same 88 recordings (one validation video failed
+  extraction), no retraining: main-joint observation fell from a median 0.97
+  to 0.70, and both detectors got worse on every exercise (rule off-by-one
+  0.50 to 0.44, network 0.52 to 0.44; bench rule 0.38 to 0.23).
+- Cause, measured without labels on 12 dev videos: the pose model still found
+  someone in 84-99% of frames, but the rule split people into many tracks and
+  its score favoured small, jittery background people, so the chosen track
+  kept 11-100% of detected frames. Changing the linking did not fix it.
+- Deciding check on the 17 train and dev bench recordings whose one-person
+  trace was mostly upright (a likely bystander): asked for up to three people,
+  the model found a second person in under 16% of labelled frames in 13 of
+  them, and a non-upright person with a visible arm in at least 80% of frames
+  in only 2. The model mostly does not detect the lying lifter at all, so no
+  selection rule can recover it; at most about 2 of 101 bench recordings
+  could gain. Not pursued further, and train videos were not re-extracted.
+- Privacy finding (from a read-only investigation by a subagent): MediaPipe
+  Python 0.10.35 attempts to upload usage metadata to Google on every
+  landmarker session. Every extraction run on this project, including the
+  earlier single-person ones, was subject to it; a run on 2026-11-19 printed
+  one refused attempt. Its schema has no image, landmark or file-content
+  field; there is no supported switch to disable it (MediaPipe issue #6291).
+  The app's bundled WebAssembly runtime contains none of this code. Wording
+  in `ml/README.md` is corrected. Blocking the host, pinning an older
+  version or building from source is the user's decision; extraction should
+  wait for it.
+- Checks: extraction and person-selection tests passed on the branch. The
+  independent review of the branch code was stopped once the code was not
+  going to be integrated, so that code is unreviewed. Documentation diff
+  checked.
+
 ### 2026-11-19 - Preserve session events over stale account startup outcomes
 
 The user finished using Fable and authorized continued hard tasks in Codex.

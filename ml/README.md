@@ -298,7 +298,8 @@ and `--consent-ref REF`; `public-licensed` is also supported. Describe the
 actual source with `--source`. Human traces must go outside every checkout or
 under this checkout's ignored `ml/private/` or `ml/runs/`; the existing privacy
 guard runs before extraction. An output that aliases the input video is refused.
-No input, trace or frame is uploaded. Do not relabel human video as synthetic.
+This tooling uploads no input, trace or frame; see Privacy for the library's own
+usage reporting. Do not relabel human video as synthetic.
 
 Pins: `mediapipe==0.10.35` exactly matches the app's Tasks Vision version;
 `av==16.1.0` supplies the tested Python 3.12 Windows decoder/encoder wheel with
@@ -392,3 +393,13 @@ refuses human data or its outputs anywhere else in any checkout of the
 repository, and refuses files whose provenance contradicts the manifest. Committed fixtures are
 synthetic and say so in their provenance. Generated outputs go to `ml/runs/`
 (ignored). Pose sequences are personal data even without video.
+
+MediaPipe Python 0.10.35 itself attempts to upload usage metadata to Google
+(`https://play.googleapis.com/log`): task name, running mode, latency, counts,
+platform and versions, once per landmarker session. Its message format has no
+field for images, landmarks or file contents, and Google says input data is
+never sent, but the PC's IP address reaches Google on any upload that gets
+through. There is no supported switch to turn it off (MediaPipe issue #6291).
+Blocking the host, pinning an older version or building from source are the
+options, and choosing one is the user's decision. The app's bundled
+`public/wasm` runtime 0.10.35 contains no such code.
