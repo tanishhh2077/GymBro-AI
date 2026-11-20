@@ -44,6 +44,40 @@ no app/test source changed, so its existing check evidence applies. Diff/local
 documentation links checked; handoff updated. Next: supported app triage; the
 phone/E1/E2 pilot still requires the user.
 
+### 2026-11-20 - Pilot kit: recording guide and one-command scoring of app files
+
+Claude Code (Opus 5.5) on `feat/ml-pilot-eval`, own worktree, at the user's
+choice of "pilot readiness". No real data read; test split untouched.
+
+- `ml/PILOT_GUIDE.md`: recording plan (two rounds; the 95% range table shows
+  381 flawless videos per exercise are needed to show 99%), privacy and
+  consent steps, filming advice, labeling steps, and rep definitions (rest
+  position and turnaround) for all 31 catalog exercises, checked by a test
+  against each entry's view, main joint and turnaround direction.
+- `gymbro_ml pilot --in --out`: finds app-saved traces, labels and marks
+  CSVs by content, pairs them by recording ID, takes the exercise from the
+  marks CSV header or `--exercises`, refuses and lists inconsistent videos,
+  never grades with model-assisted labels, scores the rule (and an optional
+  `--checkpoint` network) with `exercise_eval.score`, adds Wilson 95%
+  ranges and annotator agreement. Non-synthetic files anywhere in the input
+  folder, and outputs, are refused inside tracked parts of the repository.
+- App: "Label reps" is offered while a clip is processing, so labeling can
+  start before any model output is shown (`VideoStage.tsx`).
+- Review: one fresh independent review (Claude subagent) found no blocking
+  issue and four important ones (shorter-video ID collision, privacy check
+  scope, two-phone pose traces always differing, guide order exposing the
+  chart); all fixed with regression tests, plus the minor wording items.
+  Not done: a cross-language golden for the CSV `#` header lines (Python
+  tests write the header themselves); unused bench-only `MARK_EVENTS`
+  descriptions in `annotationMarks.ts` remain (never shown).
+- Checks: full ml pytest passes (including a trained-checkpoint case);
+  npm test 2129 passed / 3 skipped, lint and build pass; browser suite 60
+  passed, 1 failed: `exercise-library.spec.ts` (routines step, "New routine"
+  never appears), which fails the same way on master without this change
+  and is left to the session auditing the workout app.
+- Limits: synthetic stand-ins and app goldens only; nothing proves accuracy
+  on real footage until the user records and labels the pilot.
+
 ### 2026-11-19 - Multi-person pose extraction does not recover bench press (D-068)
 
 Claude Code (Opus 5.5) on `feat/ml-multi-person-extract`, own worktree, by the

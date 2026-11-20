@@ -101,6 +101,9 @@ accuracy or a gate result; details and the review disposition are in STATUS.
 Next ML step is the user's: footage filmed with the app's own camera advice
 (the E1/E2 pilot) is what would show whether a detector is worth an app
 design; a one-time test-split check of version 2 is available on request.
+The pilot is ready to run (2026-11-20): `ml/PILOT_GUIDE.md` is the recording
+plan and rep rubric for all 31 exercises, and `gymbro_ml pilot` scores files
+saved from the app per exercise, with 95% ranges and annotator agreement.
 
 ## Current native lifecycle fix: iOS background handling
 
