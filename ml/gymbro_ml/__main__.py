@@ -92,8 +92,9 @@ def _cmd_pilot(args: argparse.Namespace) -> int:
     report = run_pilot(args.in_dir, args.out, reference_annotator=args.reference_annotator,
                        exercise_table=args.exercises, rule_config=args.rule_config or DEFAULT_RULE_CONFIG,
                        checkpoint=args.checkpoint, tolerance_s=args.tolerance)
-    scored, excluded = report["input"]["recordingsScored"], len(report["excluded"])
-    print(f"scored {scored} video(s); left out {excluded} (reasons in the summary)")
+    found, scored = report["input"]["recordingsFound"], report["input"]["recordingsScored"]
+    unreadable = report["input"]["unreadableFiles"]
+    print(f"scored {scored} of {found} video(s); {unreadable} unreadable file(s) (reasons in the summary)")
     print(f"wrote {Path(args.out) / 'pilot-summary.md'} and pilot-report.json")
     return 0
 

@@ -254,3 +254,58 @@ def test_a_saved_network_is_scored_on_the_same_videos(dataset, tmp_path):
         direct = predict_cycles(run.model, run.config, EXTRACTORS["body-pose-2d"](traces[row["recordingId"]]))
         assert row["predictedCount"] == len(direct.repetitions)
     assert "## network" in (tmp_path / "out" / "pilot-summary.md").read_text(encoding="utf-8")
+
+
+def test_labels_shorter_than_the_trace_are_refused(dataset, tmp_path):
+    # A different, shorter video saved under the same recording ID.
+    rid = dataset[0][0]["recordingId"]
+    folder = export_folder(dataset, tmp_path / "in", annotators=("a",))
+    edit_json(folder / "phone-a" / f"{rid}.annotation.json",
+              lambda x: (x["coverage"].update(end=2.0), x.update(repetitions=[], unknown=[])))
+    assert "are they for the same video" in reasons(run_pilot(folder, tmp_path / "out"))[rid]
+
+
+def test_a_reference_annotator_missing_from_some_videos_leaves_only_those_out(dataset, tmp_path):
+    ids = [r["recordingId"] for r in dataset[0]]
+    folder = export_folder(dataset, tmp_path / "in")
+    (folder / "phone-a" / f"{ids[0]}.annotation.json").unlink()
+    report = run_pilot(folder, tmp_path / "out", reference_annotator="syn-annotator-a")
+    assert reasons(report) == {ids[0]: "no labels by the reference annotator 'syn-annotator-a'"}
+    assert report["input"]["recordingsScored"] == len(ids) - 1
+
+
+def test_a_recording_known_only_from_a_marks_csv_says_so(dataset, tmp_path):
+    folder = export_folder(dataset, tmp_path / "in", annotators=("a",))
+    (folder / "phone-a" / "lonely.marks.csv").write_text(csv_header("lonely", "a", None), encoding="utf-8")
+    assert "only a marks CSV" in reasons(run_pilot(folder, tmp_path / "out"))["lonely"]
+
+
+def test_private_files_inside_a_repository_are_refused_even_when_they_cannot_be_scored(dataset, tmp_path):
+    ids = [r["recordingId"] for r in dataset[0]]
+    repo = fake_repo(tmp_path / "repo")
+    folder = export_folder(dataset, repo / "pilot", annotators=("a",))
+    # One private recording that would be left out (no exercise); the rest are synthetic.
+    edit_json(folder / "phone-a" / f"{ids[0]}.pose-trace.json",
+              lambda x: x.update(provenance={"kind": "consented-private", "source": "app", "consentRef": "self"}))
+    (folder / "phone-a" / f"{ids[0]}.marks.csv").unlink()
+    with pytest.raises(ContractError, match="non-synthetic input file"):
+        run_pilot(folder, tmp_path / "out", repo_root=repo)
+    assert not (tmp_path / "out").exists()
+
+    # A file that cannot be read cannot prove it is synthetic either.
+    clean = export_folder(dataset, repo / "pilot2", annotators=("a",))
+    (clean / "broken.json").write_text("{", encoding="utf-8")
+    with pytest.raises(ContractError, match="non-synthetic input file"):
+        run_pilot(clean, tmp_path / "out2", repo_root=repo)
+
+
+def test_the_app_written_golden_files_are_recognised(tmp_path):
+    from gymbro_ml.experiments.pilot import collect
+
+    app = Path(__file__).resolve().parents[2] / "fixtures" / "app"
+    for name in ("pose-trace-golden.json", "annotation-golden.json", "annotation-golden.csv"):
+        shutil.copy(app / name, tmp_path / name)
+    collected = collect(tmp_path)
+    assert collected.problems == []
+    assert [len(r.traces) for r in collected.recordings.values() if r.traces] == [1]
+    assert [len(r.annotations) for r in collected.recordings.values() if r.annotations] == [1]

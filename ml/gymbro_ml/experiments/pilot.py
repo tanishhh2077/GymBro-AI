@@ -77,6 +77,7 @@ class _Recording:
     traces: list[tuple[Path, PoseTrace]] = field(default_factory=list)
     annotations: list[tuple[Path, Annotation]] = field(default_factory=list)
     exercises: list[tuple[str, str]] = field(default_factory=list)  # (exercise id, where it was stated)
+    marks: list[Path] = field(default_factory=list)  # marks CSVs naming this recording
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,15 @@ class Collected:
     recordings: dict[str, _Recording]
     problems: list[dict[str, str]]  # files that could not be read at all
     ignored_files: int
+    files: list[Path]  # every file found, read or not
+
+    @property
+    def synthetic(self) -> bool:
+        """True only when every file proves it is synthetic: each trace and label
+        file says so and nothing failed to read. Marks CSVs carry no provenance,
+        so they follow their recording's files."""
+        found = [x for rec in self.recordings.values() for _, x in rec.traces + rec.annotations]
+        return bool(found) and not self.problems and all(x.provenance.kind == "synthetic" for x in found)
 
 
 _ID_LINE = re.compile(r"^#\s*recordingId=(.*?)\s+annotatorId=")
@@ -162,20 +172,25 @@ def collect(folder: Path | str, exercise_table: Mapping[str, str] | None = None)
                     ignored += 1
             elif suffix == ".csv":
                 rid, exercise = _csv_header(path)
-                if rid and exercise:
-                    recordings.setdefault(rid, _Recording()).exercises.append((exercise, path.name))
+                if rid:
+                    rec = recordings.setdefault(rid, _Recording())
+                    rec.marks.append(path)
+                    if exercise:
+                        rec.exercises.append((exercise, path.name))
                 else:
                     ignored += 1
             else:
                 ignored += 1
         except ContractError as exc:
-            problems.append({"file": str(path.relative_to(root)), "reason": str(exc)})
+            problems.append({"file": str(path.relative_to(root)), "reason": exc.detail})
+        except OSError as exc:
+            problems.append({"file": str(path.relative_to(root)), "reason": f"cannot read file ({exc.strerror})"})
     for rid, exercise in sorted((exercise_table or {}).items()):
         if rid in recordings:
             recordings[rid].exercises.append((exercise, "exercise table"))
         else:
             problems.append({"file": "exercise table", "reason": f"recording {rid!r} has no pose trace or labels in the folder"})
-    return Collected(recordings, problems, ignored)
+    return Collected(recordings, problems, ignored, files)
 
 
 @dataclass(frozen=True)
@@ -194,9 +209,12 @@ def prepare(recording_id: str, rec: _Recording, reference_annotator: str | None)
         if t not in unique_traces:  # the same trace saved twice is one trace
             unique_traces.append(t)
     if not unique_traces:
+        if not rec.annotations:
+            raise ContractError(recording_id, "only a marks CSV; save the pose data and labels (JSON) from the app too")
         raise ContractError(recording_id, "labels but no pose trace; save the pose data from the app too")
     if len(unique_traces) > 1:
-        raise ContractError(recording_id, f"{len(unique_traces)} different pose traces; keep exactly one per video")
+        raise ContractError(recording_id, f"{len(unique_traces)} different pose traces; keep the pose data from only one "
+                                          "phone per video (each phone's pose estimate differs slightly)")
     trace = unique_traces[0]
 
     annotations: list[Annotation] = []
@@ -226,9 +244,12 @@ def prepare(recording_id: str, rec: _Recording, reference_annotator: str | None)
     if len(consents) > 1:
         raise ContractError(recording_id, "the pose trace and labels name different consent references")
     for a in annotations:
-        if a.coverage.end > trace.duration + DURATION_SLACK_S:
-            raise ContractError(recording_id, f"labels by {a.annotator_id!r} run to {a.coverage.end:.2f} s but the pose "
-                                              f"trace ends at {trace.duration:.2f} s; are they for the same video?")
+        # The app's labels always cover the whole clip, so a different length
+        # means a different video saved under the same recording ID.
+        if a.coverage.start > DURATION_SLACK_S or abs(a.coverage.end - trace.duration) > DURATION_SLACK_S:
+            raise ContractError(recording_id, f"labels by {a.annotator_id!r} cover {a.coverage.start:.2f}-"
+                                              f"{a.coverage.end:.2f} s but the pose trace lasts {trace.duration:.2f} s; "
+                                              "are they for the same video?")
 
     usable = [a for a in annotations if not a.model_assisted]
     if reference_annotator is not None:
@@ -361,6 +382,15 @@ def run_pilot(
         raise ContractError("tolerance", f"must be a finite number >= 0, got {tolerance_s!r}")
     table = read_exercise_table(exercise_table) if exercise_table is not None else None
     collected = collect(in_dir, table)
+    # Before anything is judged or written: every file found (read or not) and
+    # the table, so private files in the repository are reported even when
+    # none of them can be scored.
+    synthetic = collected.synthetic
+    checked = collected.files + ([Path(exercise_table)] if exercise_table is not None else [])
+    if not checked:
+        raise ContractError(str(in_dir), "no files found")
+    input_location = check_input_location(checked, synthetic, repo_root)
+    output_location = check_output_location(Path(out_dir), synthetic, repo_root)
     excluded = [{"recordingId": None, **p} for p in collected.problems]
     prepared: list[Prepared] = []
     for rid in sorted(collected.recordings):
@@ -372,11 +402,6 @@ def run_pilot(
         reasons = "; ".join(f"{e['recordingId'] or e['file']}: {e['reason']}" for e in excluded) or "no pilot files found"
         raise ContractError(str(in_dir), f"no usable recording ({reasons})")
 
-    synthetic = all(p.trace.provenance.kind == "synthetic" for p in prepared)
-    used_files = [path for rid in (p.recording_id for p in prepared) for path, _ in
-                  collected.recordings[rid].traces + collected.recordings[rid].annotations]
-    input_location = check_input_location(used_files, synthetic, repo_root)
-    output_location = check_output_location(Path(out_dir), synthetic, repo_root)
 
     methods: dict[str, Any] = {}
     config = load_baseline_config(rule_config)
@@ -393,6 +418,7 @@ def run_pilot(
         "format": REPORT_FORMAT, "version": 1,
         "input": {"synthetic": synthetic, "location": input_location, "outputLocation": output_location["location"],
                   "recordingsFound": len(collected.recordings), "recordingsScored": len(prepared),
+                  "unreadableFiles": len(collected.problems),
                   "ignoredFiles": collected.ignored_files, "referenceAnnotator": reference_annotator},
         "toleranceSeconds": tolerance_s, "anchor": "end",
         "references": [{"recordingId": p.recording_id, "exercise": p.entry.id, "annotator": p.reference.annotator_id,

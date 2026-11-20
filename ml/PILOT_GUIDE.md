@@ -9,8 +9,9 @@ The pilot measures two things:
 
 - how often each detector counts a set correctly, per exercise;
 - how well two people agree when they label the same video. People never
-  agree perfectly, so this agreement is the ceiling for any accuracy the
-  pilot can show.
+  agree perfectly, and every disagreement is uncertainty in the reference
+  itself, so this agreement limits how precisely the detectors' accuracy
+  can be known.
 
 Nothing here is a validated accuracy claim. The camera advice below is
 unvalidated; the pilot is how it gets tested.
@@ -38,8 +39,9 @@ unvalidated; the pilot is how it gets tested.
   down a consent reference such as `consent-2026-11-21-a`, the date and what
   they agreed to. Keep that note outside the repository. Never type real
   names into the app; use nicknames for annotators.
-- Videos stay on the phone. The app saves only the three small files listed
-  below, and only when you tap Save.
+- Videos stay on your phones. For a second person to label a video, copy it
+  to their phone by cable, AirDrop or Nearby Share. The app saves only the
+  small files listed below, and only when you tap Save.
 - Move the saved files to the PC by cable, AirDrop or Nearby Share. A cloud
   drive or email uploads them to a company's servers; that is your decision
   to make, not a default.
@@ -53,9 +55,10 @@ unvalidated; the pilot is how it gets tested.
 One video holds one set. The pilot runs in two rounds:
 
 1. **Round one, to find what breaks:** pick 6 exercises you actually train.
-   Record 10 sets of each (60 videos). Two people label 10 of those 60.
+   Record 10 sets of each (60 videos). You label all 60; a second person
+   also labels 10 of them.
 2. **Round two, to decide:** for the exercises that looked promising, reach
-   30 videos each. Two people label at least 10 per exercise.
+   30 videos each, with a second person labeling at least 10 per exercise.
 
 Expect the numbers to stay uncertain. Each accuracy comes with a 95% range,
 a span that the true rate is likely to fall in given how few videos there
@@ -97,20 +100,22 @@ Ten nearly identical sets measure one situation ten times.
 Do this in the app's Analysis screen. Each annotator labels on their own
 phone without seeing the other person's marks.
 
-1. Pick the video, **pick the exercise**, and process it. The exercise you
-   pick is saved with the marks; without it the scoring command needs a
-   separate table (see below).
-2. Open **Label reps for the accuracy study** as soon as processing ends,
-   before playing the video with the skeleton overlay. Opening the panel
-   hides the overlay. If you reveal it, or close the panel (which shows it
-   again), the labels are saved as model-assisted, and the scoring command
-   will not use them to grade the detectors.
+1. **Pick the exercise**, then pick the video. The exercise is saved with
+   the marks; without it the scoring command needs a separate table (see
+   below).
+2. While the video is still processing, press **Label reps** under the
+   video. The skeleton overlay and angle chart then stay hidden when
+   processing ends, and the panel **Label reps for the accuracy study**
+   opens. If you saw the overlay or chart anyway, or reveal it, or close the
+   panel (which shows it again), the labels are model-assisted, and the
+   scoring command will not use them to grade the detectors.
 3. Fill in the details:
    - **Recording ID:** the same text on every phone for the same video, for
      example `back-squat-20261121-01` (letters, digits, dots, dashes and
      underscores only). Files are matched by this ID.
    - **Annotator:** your nickname, the same in every video.
-   - **Consent reference:** `self`, or the reference you wrote down.
+   - **Consent reference:** `self`, or the reference you wrote down. Type
+     the same text on every phone for the same video.
    - **Rubric version:** leave `draft-exercise-reps-0`.
    - Tick **I have not seen anyone else's labels** only if that is true.
    - **Did you watch the pose overlay or angle chart before labeling?**
@@ -127,9 +132,11 @@ phone without seeing the other person's marks.
    you cannot judge: the body out of frame, a person walking in front, or a
    failed rep that never returns to the rest position. Add a short note such
    as `failed rep` or `out of frame`.
-6. Save all three files: **Save pose data (JSON)** (`<id>.pose-trace.json`),
-   **Save labels (JSON)** (`<id>.annotation.json`) and **Save marks (CSV)**
-   (`<id>.marks.csv`).
+6. Save **Save labels (JSON)** (`<id>.annotation.json`) and **Save marks
+   (CSV)** (`<id>.marks.csv`). Save **Save pose data (JSON)**
+   (`<id>.pose-trace.json`) on **one phone only** per video: each phone's
+   pose estimate differs slightly, and the scoring command refuses a video
+   with two different pose traces rather than guess which one to use.
 
 Count a repetition only when it starts at the rest position, reaches the
 turnaround and returns. Do not count setup movements, unracking or re-racking.
@@ -198,9 +205,10 @@ The command writes `pilot-summary.md` (tables to read) and
 `pilot-report.json` (every number, per video). It leaves out any video whose
 files do not fit together and says why. Typical reasons are a missing
 trace, no exercise, two phones disagreeing about the exercise, labels made
-with the model visible, or labels longer than the video (which usually means
-two different videos got the same recording ID). Fix the files and run it
-again; the command does not change your files.
+with the model visible, two different pose traces, or labels of a different
+length than the video (which usually means two different videos got the same
+recording ID). Fix the files and run it again; the command does not change
+your files.
 
 ## Reading the result
 
@@ -215,5 +223,6 @@ again; the command does not change your files.
   because the main joint was hidden most of the time. They count as zero
   reps.
 - **Agreement between annotators:** the same measures between two people.
-  If two people agree on 9 of 10 videos, no detector can be shown better than
-  about that on these videos.
+  If two people disagree on 1 of 10 videos, the reference itself is wrong
+  about that often, so differences between detectors smaller than that are
+  not meaningful on these videos.
