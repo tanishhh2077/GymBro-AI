@@ -3,6 +3,21 @@
 Updated 2026-11-19, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
 
+## Current backup interruption verification
+
+User approved all three investigation/verification steps. No product defect was
+reproduced; runtime code is unchanged. Eight new unit/component cases and two
+browser cases cover stale reads, timeout/error/abort cleanup, lost restore
+acknowledgements and competing saves before commit, with recovery preserving data.
+Codex implemented; fresh independent review found no significant issues.
+Checks: 41 focused cases, full 2128 passed/3 existing skips/142 files, lint/build,
+and all five backup browser cases passed. Two-tab checks use real local IndexedDB;
+controlled callbacks do not establish phone/provider behavior or crash durability.
+No native sync rerun, full browser suite, phones or ML checks; runtime/native
+packaging evidence remains the prior source-identical run. Nothing pushed.
+Next: supported app triage; user-owned phone/E1/E2 work remains.
+Teaching: user authorized the bounded investigation; D-024 explain-and-proceed.
+
 ## Current account startup safety and provider handover
 
 The user finished using Fable and authorized continued hard tasks in Codex.

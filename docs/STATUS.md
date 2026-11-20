@@ -10,6 +10,40 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-19 - Verify interrupted backup reads and stale restore recovery
+
+User approved investigating stale previews, cancelled/failed reads and delayed
+operations, fixing supported defects and verifying/integrating the result.
+Codex (exact runtime model identifier not exposed) used isolated branch
+`test/restore-interruption-safety` from 2113f8c. No product defect was reproduced;
+only tests and continuity documentation changed. Eight new unit/component cases
+cover late read callbacks after cancellation/reload/save, timeout/error/abort
+cleanup and retry, a committed restore followed by an injected acknowledgement
+failure, and a competing save between restore preparation and transaction start.
+Two new browser cases use actual shared IndexedDB across tabs to check stale
+restore rejection/reload/retry and malformed replacement-file cancellation.
+
+Setup: Node 22.23.2 per process, locked install (493 packages/35 s), owned checked-
+free dev port 4183 returned HTTP 200 and was stopped. Baseline 33 cases/4 files;
+final focused 41 cases/4 files. Temporarily removing read invalidation caused two
+expected stale-preview failures; original runtime source was restored unchanged.
+Fresh independent read-only Codex review found no significant issues and passed
+36 cases across the three changed unit-test files. Final full suite passed
+**2128/3 existing skips/142 files** (177.67 s). Lint and complete build/type checks
+passed after correcting test-helper lint and event-type errors; affected 41 cases
+were rerun. The first new browser case raced reload; readiness wait and Home
+locator were corrected. All five backup browser cases then passed (13.9 s).
+
+Controlled FileReader callbacks and injected acknowledgement failure establish
+recovery contracts, not phone file-provider behavior or crash durability. Native
+sync was not repeated: runtime/dependencies/native sources are unchanged from the
+prior verified packaging run. No full browser suite, native compilation, phones,
+hosted services or ML checks run. No private data/media used or uploaded; nothing
+pushed. Latest master's separate ML documentation update was merged and preserved;
+no app/test source changed, so its existing check evidence applies. Diff/local
+documentation links checked; handoff updated. Next: supported app triage; the
+phone/E1/E2 pilot still requires the user.
+
 ### 2026-11-19 - Multi-person pose extraction does not recover bench press (D-068)
 
 Claude Code (Opus 5.5) on `feat/ml-multi-person-extract`, own worktree, by the
