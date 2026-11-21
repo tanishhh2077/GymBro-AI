@@ -157,8 +157,9 @@ store still owns abort, decoder cleanup and delayed URL revocation. Completed
 clips remain in memory; foreground events do not resume media or work. Browser
 sessions register no native listener. Registration/removal failures are caught
 and emit fixed diagnostics without video information; native behavior still needs
-device verification. CSS consumes Capacitor's Android safe-area variables or iOS
-environment values; MainActivity enables edge-to-edge rendering.
+physical-device verification. CSS accepts platform safe-area environment values
+or custom variables. Android SystemBars uses native inset handling and
+MainActivity enables edge-to-edge rendering.
 
 ## Current ownership
 

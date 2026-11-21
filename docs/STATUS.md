@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-19 (America/Chicago).
+Updated: 2026-11-21 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,42 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-21 - Android emulator developer smoke
+
+Codex (runtime model identifier not exposed) implemented isolated branch
+`test/android-emulator-smoke`, incorporating local master through 2c36f74.
+`tests/android/` and separate `test:android` drive the real debug APK with
+Playwright Android, filtering ADB inventory before discovery so only 5556 is
+probed. The user approved downloading the pinned Android driver; no npm
+dependencies were added. Native inset handling and a bundled favicon reference
+fix reproduced startup console errors (`capacitor.config.ts`, `index.html`).
+
+Final report: ignored `test-results/android-smoke/2026-11-21T06-45-20-266Z/`.
+Scenarios 1/2/3/4/6 passed: Home/startup console, actual local model/WASM
+initialization, native-picker SHA-checked black fixture/no-person outcome,
+two UI-created sets surviving force-stop, and Dark after two seconds background
+then force-stop/relaunch. Model and WASM responses were 200; zero remote/write
+attempts were observed through the documented WebView instrumentation.
+Scenario 5 is partial: backup (479 bytes), labels (509) and marks (261) produced
+new cache files/native chooser intents, reached chooser focus and were cancelled.
+Pose export was unexercised because the approved no-person fixture has no pose.
+All six scenario screenshots are ignored; exit 2 reports the coverage gap.
+
+Limits: immediate force-stop lost the newly written appearance value (`dark`
+to null); ordinary reload and backgrounded restart retained it. Repeated WebGL
+GL_INVALID_OPERATION messages occurred despite completed empty-fixture inference.
+A software-rendered exploration exited during inference; host graphics completed.
+These observations do not establish positive-pose accuracy, recipient access,
+camera behavior, real phone speed/heat/battery, iOS or release readiness.
+SDK/platform 36, build-tools 36.0.0, JDK 21 and Node 22.23.2 compiled the debug APK.
+Checks: 2154 app tests passed/3 existing skips/143 files; six isolated helper
+tests, lint, build/mobile sync (27 files/platform), and assembleDebug passed.
+Fresh independent Codex review found no significant remaining findings.
+The owned emulator was shut down; no operation targeted the user's emulator,
+no human media or real workouts were used, and nothing was pushed or merged
+into master. Next: separately authorized positive-pose export coverage and the
+user-owned phone pilot; [run instructions](../tests/android/README.md).
 
 ### 2026-11-19 - Verify interrupted backup reads and stale restore recovery
 

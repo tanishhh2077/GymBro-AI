@@ -1,7 +1,23 @@
 # GymBro AI current handoff
 
-Updated 2026-11-19, America/Chicago. Read root/scoped AGENTS.md first.
+Updated 2026-11-21, America/Chicago. Read root/scoped AGENTS.md first.
 Follow D-024/D-036. Detailed evidence is in [STATUS.md](STATUS.md).
+
+## Current Android emulator developer check
+
+Branch `test/android-emulator-smoke` is unmerged/unpushed. `test:android` drives
+the real debug APK on isolated `GymBro_Codex` / emulator-5556; see the
+[suite guide](../tests/android/README.md). Startup inset/icon errors were fixed.
+Final run: scenarios 1/2/3/4/6 passed; 5 partial (backup/labels/marks native
+handoffs passed; no pose exists to export). Exit 2 means that coverage gap.
+Local model/WASM responses were 200; no remote/write attempts observed.
+Immediate-stop appearance loss and WebGL warnings remain explicit limits;
+normal background/relaunch passed. Emulator shut down; user's device untouched.
+Checks: 2154 passed/3 existing skips, six helper tests, lint, build/sync, debug
+compilation; fresh independent Codex review found no significant issues.
+Next: separately authorized positive-pose export coverage and user-owned phone
+pilot; camera, phone performance/heat/battery and iOS remain unvalidated.
+Teaching: user authorized this suite/driver download; D-024 explain-and-proceed.
 
 ## Current backup interruption verification
 
