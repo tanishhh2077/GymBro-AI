@@ -10,6 +10,7 @@ import {
   type MarkEvent,
 } from "@/core/annotationMarks";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
+import { fingerprintVideo } from "@/core/videoFingerprint";
 import { saveStudyFile } from "@/mobile/workoutBackupExport";
 import { useUnsavedChanges } from "./unsavedChanges";
 
@@ -32,9 +33,13 @@ interface AnnotationPanelProps {
   onShowModel: () => void;
   onHideModel: () => void;
   save?: typeof saveStudyFile;
+  /** The clip's selected file; its fingerprint suggests the recording ID. */
+  videoFile?: Blob;
+  fingerprint?: (file: Blob, signal: AbortSignal) => Promise<string>;
 }
 
 const RECORDING_ID = /^[A-Za-z0-9._-]{1,80}$/;
+const FILLED_HINT = "Filled from the video file, so the same copied video gets the same ID on every phone. You can change it.";
 const SHORTCUTS: Record<string, MarkEvent | "hidden"> = { s: "rep_start", b: "bottom", n: "bottom_unobservable", e: "rep_end", h: "hidden" };
 const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }> = [
   { key: "S", event: "rep_start", label: MARK_EVENTS.rep_start.label },
@@ -46,9 +51,37 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
-export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
+export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile, videoFile, fingerprint = fingerprintVideo }: AnnotationPanelProps) {
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [recordingId, setRecordingId] = useState("");
+  const [recordingId, setRecordingIdState] = useState("");
+  // The ID suggested from the video file; the hint shows only while it is unedited.
+  const [filledId, setFilledId] = useState<string | null>(null);
+  const recordingIdTouched = useRef(false);
+  const setRecordingId = (value: string) => {
+    recordingIdTouched.current = true;
+    setRecordingIdState(value);
+  };
+  // Computed once per clip (the panel remounts per clip) after the panel first opens.
+  // Closing the panel keeps it running; unmounting cancels it, and StrictMode's
+  // replay cancels and restarts it, so a result is applied at most once.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  const fingerprintDone = useRef(false);
+  useEffect(() => {
+    if (!opened || !videoFile || fingerprintDone.current) return;
+    const controller = new AbortController();
+    // A failed read just leaves the field for the annotator to fill, as before.
+    fingerprint(videoFile, controller.signal).then((id) => {
+      if (controller.signal.aborted) return;
+      fingerprintDone.current = true;
+      if (recordingIdTouched.current || !RECORDING_ID.test(id)) return;
+      setRecordingIdState(id);
+      setFilledId(id);
+    }, () => {
+      if (!controller.signal.aborted) fingerprintDone.current = true;
+    });
+    return () => controller.abort();
+  }, [opened, videoFile, fingerprint]);
   const [annotatorId, setAnnotatorId] = useState("");
   const [rubricVersion, setRubricVersion] = useState("draft-exercise-reps-0");
   const [consentRef, setConsentRef] = useState("");
@@ -198,24 +231,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   return (
     <section hidden={!open} aria-labelledby="label-reps-heading" className="border-t border-white/5 px-4 py-4 text-sm text-slate-300">
       <h3 id="label-reps-heading" className="font-semibold text-white">Label reps for the accuracy study</h3>
-      <p className="mt-1 text-slate-400">
-        Mark when each rep starts, reaches the turnaround (the bottom mark) and returns to the start position. These are your labels,
-        not an analysis by GymBro AI. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
-      </p>
-
-      <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
-        {modelVisible ? (
-          <p>The pose overlay and angle chart are visible, so these labels will be saved as model-assisted.{" "}
-            <button type="button" className="underline underline-offset-4" onClick={onHideModel}>Hide them</button></p>
-        ) : (
-          <p>The pose overlay and angle chart are hidden so your labels come from the video alone.{" "}
-            <button type="button" className="underline underline-offset-4" onClick={onShowModel}>Show them (marks the labels as model-assisted)</button></p>
-        )}
-        {revealedDuringLabeling && !modelVisible && <p className="mt-1 text-warn">The overlay was shown while labeling, so these labels are saved as model-assisted.</p>}
-        <p className="mt-1 text-xs text-slate-500">Closing this panel keeps your marks but shows the overlay again, which also counts as model-assisted.</p>
-      </div>
-
-      <div role="group" aria-label="Add a mark at the current video time" className="mt-3 flex flex-wrap gap-2">
+      {/* Mark buttons come first so a phone shows them together with the paused video. */}
+      <div role="group" aria-label="Add a mark at the current video time" className="mt-2 flex flex-wrap gap-2">
         {BUTTONS.map((b) => (
           <button key={b.key} type="button" className="btn-ghost" aria-keyshortcuts={b.key} disabled={!(duration > 0)}
             onClick={() => addMark(b.event)}>
@@ -224,9 +241,26 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
         ))}
         <button type="button" className="btn-ghost" onClick={undo} disabled={marks.length === 0}>Undo last mark</button>
       </div>
-      <p className="mt-1 text-xs text-slate-500">Pause on the exact moment, then press the button or its key. Use H (“Can’t label from here”, then “Can label again”) for stretches where the movement cannot be seen.</p>
 
       <p role="status" aria-live="polite" className="mt-2 min-h-[1.25rem] text-slate-300">{status}</p>
+
+      <p className="mt-1 text-slate-400">
+        Mark when each rep starts, reaches the turnaround (the bottom mark) and returns to the start position. These are your labels,
+        not an analysis by GymBro AI. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
+      </p>
+
+      <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
+        {modelVisible ? (
+          <p>The pose overlay and angle chart are visible, so these labels will be saved as model-assisted.{" "}
+            <button type="button" className="inline-flex min-h-11 min-w-11 items-center text-left underline underline-offset-4" onClick={onHideModel}>Hide them</button></p>
+        ) : (
+          <p>The pose overlay and angle chart are hidden so your labels come from the video alone.{" "}
+            <button type="button" className="inline-flex min-h-11 min-w-11 items-center text-left underline underline-offset-4" onClick={onShowModel}>Show them (marks the labels as model-assisted)</button></p>
+        )}
+        {revealedDuringLabeling && !modelVisible && <p className="mt-1 text-warn">The overlay was shown while labeling, so these labels are saved as model-assisted.</p>}
+        <p className="mt-1 text-xs text-slate-500">Closing this panel keeps your marks but shows the overlay again, which also counts as model-assisted.</p>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">Pause on the exact moment, then press the button or its key. Use H (“Can’t label from here”, then “Can label again”) for stretches where the movement cannot be seen.</p>
 
       {sorted.length > 0 && (
         <ol aria-label="Marks in time order" className="mt-2 space-y-1">
@@ -234,13 +268,13 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
             const issue = markIssues.find((i) => i.markId === m.id);
             return (
               <li key={m.id} className="flex flex-wrap items-center gap-2">
-                <button type="button" className="font-mono tabular-nums underline underline-offset-4" onClick={() => onSeek(m.time)}
+                <button type="button" className="inline-flex min-h-11 min-w-11 items-center font-mono tabular-nums underline underline-offset-4" onClick={() => onSeek(m.time)}
                   aria-label={`Go to ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>{fmt(m.time)}</button>
                 <span>{MARK_EVENTS[m.event].label}</span>
                 {issue && <span className="text-warn">Problem: {issue.message}</span>}
-                <button type="button" className="text-xs text-slate-400 underline underline-offset-4" onClick={() => removeMark(m.id)}
+                <button type="button" className="inline-flex min-h-11 min-w-11 items-center px-1 text-xs text-slate-400 underline underline-offset-4" onClick={() => removeMark(m.id)}
                   aria-label={`Remove ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Remove</button>
-                <button type="button" className="text-xs text-slate-300 underline underline-offset-4" disabled={busy || edit !== null}
+                <button type="button" className="inline-flex min-h-11 min-w-11 items-center px-1 text-xs text-slate-300 underline underline-offset-4" disabled={busy || edit !== null}
                   onClick={e => { editReturn.current = e.currentTarget; setEdit({ id: m.id, time: String(m.time) }); setEditError(""); }}
                   aria-label={`Edit ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Edit time</button>
                 {edit?.id === m.id && <form noValidate aria-label={`Edit ${MARK_EVENTS[m.event].label} time`}
@@ -266,7 +300,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
 
       <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
         <legend className="mb-1 font-semibold text-white">Details saved with the labels</legend>
-        <Field label="Recording ID" value={recordingId} onChange={setRecordingId} hint="For example p01-exercise-1. No names." />
+        <Field label="Recording ID" value={recordingId} onChange={setRecordingId}
+          hint={filledId !== null && recordingId === filledId ? FILLED_HINT : "For example p01-exercise-1. No names."} />
         <Field label="Annotator nickname" value={annotatorId} onChange={setAnnotatorId} hint="Pseudonym only, for example annotator-a." />
         <Field label="Rubric version" value={rubricVersion} onChange={setRubricVersion} hint="The labeling guide you followed." />
         <Field label="Consent reference" value={consentRef} onChange={setConsentRef} hint="Where the filmed person's consent is recorded, or self." />

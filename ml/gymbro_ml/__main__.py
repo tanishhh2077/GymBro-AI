@@ -99,6 +99,17 @@ def _cmd_pilot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_pilot_progress(args: argparse.Namespace) -> int:
+    from .experiments.pilot import pilot_progress, progress_markdown
+
+    report = pilot_progress(args.in_dir, out_dir=args.out, reference_annotator=args.reference_annotator,
+                            exercise_table=args.exercises)
+    print(progress_markdown(report))
+    if args.out:
+        print(f"wrote {Path(args.out) / 'pilot-progress.md'}")
+    return 0
+
+
 def _cmd_annotation_csv(args: argparse.Namespace) -> int:
     from .contracts import Provenance
     from .data.annotation_csv import load_annotation_csv
@@ -218,6 +229,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--checkpoint", help="also score this saved network (needs PyTorch)")
     p.add_argument("--tolerance", type=float, default=0.5, help="rep-end matching tolerance in seconds")
     p.set_defaults(func=_cmd_pilot)
+
+    p = sub.add_parser("pilot-progress", help="count pilot videos and labels per exercise without scoring (see PILOT_GUIDE.md)")
+    p.add_argument("--in", dest="in_dir", required=True, help="folder holding the saved app files (searched recursively)")
+    p.add_argument("--out", help="also write pilot-progress.md here")
+    p.add_argument("--reference-annotator", help="report videos missing this annotator's usable labels")
+    p.add_argument("--exercises", help="CSV with recording_id,exercise for videos saved without an exercise")
+    p.set_defaults(func=_cmd_pilot_progress)
 
     p = sub.add_parser("annotation-from-csv", help="convert an annotator's time_s,event[,note] marks to a validated annotation")
     p.add_argument("csv")

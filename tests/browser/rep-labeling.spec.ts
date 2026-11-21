@@ -93,3 +93,37 @@ test('labels reps blind on a real processed clip and saves study files locally',
 
   expect(requests).toEqual([]);
 });
+
+test.describe('on a phone-width screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('keeps the video and the mark buttons on screen together with finger-sized controls', async ({ page }) => {
+    await openAnalysis(page);
+    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.locator('input[type=file]').setInputFiles(noPerson);
+    await page.getByRole('button', { name: 'Label reps', exact: true }).tap();
+    await expectNoPose(page);
+    await page.getByRole('button', { name: 'Forward 1 second' }).tap();
+    await page.getByRole('button', { name: /^Rep start/ }).tap();
+
+    // An annotator watches the paused frame and taps a mark without scrolling between them.
+    const fits = await page.evaluate(() => {
+      const video = document.querySelector('video')!;
+      video.scrollIntoView({ block: 'start' });
+      const header = document.querySelector('header')!.getBoundingClientRect().bottom;
+      scrollBy(0, -header);
+      const mark = [...document.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Rep start'))!;
+      return { videoTop: video.getBoundingClientRect().top, markBottom: mark.getBoundingClientRect().bottom, header, height: innerHeight };
+    });
+    expect(fits.videoTop).toBeGreaterThanOrEqual(fits.header - 1);
+    expect(fits.markBottom).toBeLessThanOrEqual(fits.height);
+
+    for (const name of [/^Go to Rep start/, /^Remove Rep start/, /^Edit Rep start/, /^Show them/, '0.25×', '0.5×', '1×', 'Close rep labeling']) {
+      const box = (await page.getByRole('button', { name }).boundingBox())!;
+      expect.soft(box.height, `${name} height`).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width, `${name} width`).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByRole('region', { name: 'Estimated 2D knee angles' })).toHaveCount(0);
+  });
+});

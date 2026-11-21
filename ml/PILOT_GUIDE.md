@@ -110,9 +110,16 @@ phone without seeing the other person's marks.
    panel (which shows it again), the labels are model-assisted, and the
    scoring command will not use them to grade the detectors.
 3. Fill in the details:
-   - **Recording ID:** the same text on every phone for the same video, for
-     example `back-squat-20261121-01` (letters, digits, dots, dashes and
-     underscores only). Files are matched by this ID.
+   - **Recording ID:** the same text on every phone for the same video
+     (letters, digits, dots, dashes and underscores only). Files are matched
+     by this ID. The app fills it from the video file itself, for example
+     `vid-3f9a1c0b7e2d`, so an exact copy of the video gets the same ID on
+     every phone without typing. Copy videos by cable, AirDrop or Nearby
+     Share, which keep the file unchanged; a messaging app that re-encodes
+     the video changes the ID, and an iPhone may re-export a video picked
+     from Photos, which changes it too. If the IDs on two phones differ,
+     type the same one on both. You can also replace it with your own, for example
+     `back-squat-20261121-01`.
    - **Annotator:** your nickname, the same in every video.
    - **Consent reference:** `self`, or the reference you wrote down. Type
      the same text on every phone for the same video.
@@ -179,6 +186,24 @@ is the joint the detector watches.
 | Calf raise | `calf-raise` | side | ankle | heels down | heels highest | the movement is small; keep the feet large in the frame |
 | Sit-up or crunch | `sit-up` | side | hip | lying back | torso highest | |
 | Hanging leg raise | `hanging-leg-raise` | side | hip | hanging straight | legs highest | |
+
+## Checking progress while you record
+
+While the rounds are under way, check what you have so far without scoring
+anything (copy the files to the pilot folder as described under Scoring):
+
+```text
+.venv/Scripts/python -m gymbro_ml pilot-progress --in <pilot folder>
+```
+
+It prints, per exercise, how many usable videos there are against the round
+one and round two targets, how many a second person labeled independently,
+how many were labeled only with the model visible, and which videos are left
+out and why. It runs no detector and shows no accuracy. Seeing early scores
+could lead you, without meaning to, to film the remaining sets in ways that
+suit the detector, which would make the final result look better than it
+is. Add `--out
+<folder>` to also save the table as `pilot-progress.md`.
 
 ## Scoring
 

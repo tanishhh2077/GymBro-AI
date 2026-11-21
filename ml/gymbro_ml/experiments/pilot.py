@@ -204,6 +204,15 @@ class Prepared:
 
 def prepare(recording_id: str, rec: _Recording, reference_annotator: str | None) -> Prepared:
     """One recording ready to score, or ContractError saying in plain words why not."""
+    entry, trace, annotations = _check(recording_id, rec)
+    reference = _choose_reference(recording_id, annotations, reference_annotator)
+    others = tuple(sorted((a for a in annotations if a is not reference), key=lambda a: a.annotator_id))
+    return Prepared(recording_id, entry, trace, reference, others)
+
+
+def _check(recording_id: str, rec: _Recording) -> tuple[Exercise, PoseTrace, list[Annotation]]:
+    """The recording's files fit together: one trace, distinct annotators, one
+    catalog exercise, matching provenance, consent and length."""
     unique_traces: list[PoseTrace] = []
     for _, t in rec.traces:
         if t not in unique_traces:  # the same trace saved twice is one trace
@@ -250,7 +259,11 @@ def prepare(recording_id: str, rec: _Recording, reference_annotator: str | None)
             raise ContractError(recording_id, f"labels by {a.annotator_id!r} cover {a.coverage.start:.2f}-"
                                               f"{a.coverage.end:.2f} s but the pose trace lasts {trace.duration:.2f} s; "
                                               "are they for the same video?")
+    return entry, trace, annotations
 
+
+def _choose_reference(recording_id: str, annotations: Sequence[Annotation], reference_annotator: str | None) -> Annotation:
+    """The labels that grade the detectors; never model-assisted."""
     usable = [a for a in annotations if not a.model_assisted]
     if reference_annotator is not None:
         reference = next((a for a in annotations if a.annotator_id == reference_annotator), None)
@@ -265,8 +278,7 @@ def prepare(recording_id: str, rec: _Recording, reference_annotator: str | None)
         raise ContractError(recording_id, f"several annotators {names}; choose one with --reference-annotator")
     else:
         reference = usable[0]
-    others = tuple(sorted((a for a in annotations if a is not reference), key=lambda a: a.annotator_id))
-    return Prepared(recording_id, entry, trace, reference, others)
+    return reference
 
 
 def _rates(block: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -373,13 +385,8 @@ def evidence_note(synthetic: bool) -> str:
             "accuracy claim and not a feasibility gate result.")
 
 
-def run_pilot(
-    in_dir: Path | str, out_dir: Path | str, *, reference_annotator: str | None = None,
-    exercise_table: Path | str | None = None, rule_config: Path | str = DEFAULT_RULE_CONFIG,
-    checkpoint: Path | str | None = None, tolerance_s: float = 0.5, repo_root: Path | None = None,
-) -> dict[str, Any]:
-    if not math.isfinite(tolerance_s) or tolerance_s < 0:
-        raise ContractError("tolerance", f"must be a finite number >= 0, got {tolerance_s!r}")
+def _gather(in_dir: Path | str, exercise_table: Path | str | None, repo_root: Path | None) -> tuple[Collected, bool, str]:
+    """Collected files, whether they are all synthetic, and where they are."""
     table = read_exercise_table(exercise_table) if exercise_table is not None else None
     collected = collect(in_dir, table)
     # Before anything is judged or written: every file found (read or not) and
@@ -389,7 +396,124 @@ def run_pilot(
     checked = collected.files + ([Path(exercise_table)] if exercise_table is not None else [])
     if not checked:
         raise ContractError(str(in_dir), "no files found")
-    input_location = check_input_location(checked, synthetic, repo_root)
+    return collected, synthetic, check_input_location(checked, synthetic, repo_root)
+
+
+# Collection targets from ml/PILOT_GUIDE.md "How many videos".
+ROUND_ONE = {"exercises": 6, "videosPerExercise": 10, "doubleLabeledTotal": 10}
+ROUND_TWO = {"videosPerExercise": 30, "doubleLabeledPerExercise": 10}
+
+
+def _double_labeled(annotations: Sequence[Annotation]) -> bool:
+    """At least two people labeled the video independently: blind, without the
+    model visible, with the same rubric (as `annotation_agreement` requires)."""
+    by_rubric: dict[str, int] = {}
+    for a in annotations:
+        if a.blind and not a.model_assisted:
+            by_rubric[a.rubric_version] = by_rubric.get(a.rubric_version, 0) + 1
+    return any(n >= 2 for n in by_rubric.values())
+
+
+def pilot_progress(
+    in_dir: Path | str, *, out_dir: Path | str | None = None, reference_annotator: str | None = None,
+    exercise_table: Path | str | None = None, repo_root: Path | None = None,
+) -> dict[str, Any]:
+    """How far the pilot collection has got, per exercise, without running any
+    detector: counting videos is safe to repeat while recording, and seeing no
+    scores avoids adjusting the recordings to the detector."""
+    collected, synthetic, input_location = _gather(in_dir, exercise_table, repo_root)
+    output_location = check_output_location(Path(out_dir), synthetic, repo_root) if out_dir is not None else None
+    excluded = [{"recordingId": None, **p} for p in collected.problems]
+    per: dict[str, dict[str, int]] = {}
+    for rid in sorted(collected.recordings):
+        try:
+            entry, _, annotations = _check(rid, collected.recordings[rid])
+        except ContractError as exc:
+            excluded.append({"recordingId": rid, "file": None, "reason": exc.detail})
+            continue
+        counts = per.setdefault(entry.id, {"usable": 0, "doubleLabeled": 0, "modelAssistedOnly": 0})
+        counts["modelAssistedOnly"] += all(a.model_assisted for a in annotations)
+        try:
+            # Several annotators without a named reference is fine for counting.
+            if reference_annotator is not None or all(a.model_assisted for a in annotations):
+                _choose_reference(rid, annotations, reference_annotator)
+        except ContractError as exc:
+            excluded.append({"recordingId": rid, "file": None, "reason": exc.detail})
+            continue
+        counts["usable"] += 1
+        counts["doubleLabeled"] += _double_labeled(annotations)
+
+    per_exercise = {}
+    for exercise, c in sorted(per.items()):
+        per_exercise[exercise] = {
+            **c,
+            "roundOne": {"videos": min(c["usable"], ROUND_ONE["videosPerExercise"]),
+                         "target": ROUND_ONE["videosPerExercise"]},
+            "roundTwo": {"videos": min(c["usable"], ROUND_TWO["videosPerExercise"]),
+                         "target": ROUND_TWO["videosPerExercise"],
+                         "doubleLabeled": min(c["doubleLabeled"], ROUND_TWO["doubleLabeledPerExercise"]),
+                         "doubleLabeledTarget": ROUND_TWO["doubleLabeledPerExercise"]},
+        }
+    usable = sum(c["usable"] for c in per.values())
+    double = sum(c["doubleLabeled"] for c in per.values())
+    report = {
+        "synthetic": synthetic, "location": input_location,
+        "outputLocation": output_location["location"] if output_location else None,
+        "referenceAnnotator": reference_annotator,
+        "perExercise": per_exercise,
+        "totals": {"recordingsFound": len(collected.recordings), "usable": usable, "doubleLabeled": double,
+                   "leftOut": sum(e["recordingId"] is not None for e in excluded),
+                   "unreadableFiles": len(collected.problems), "ignoredFiles": collected.ignored_files},
+        "roundOne": {"exercisesWithTenVideos": sum(c["usable"] >= ROUND_ONE["videosPerExercise"] for c in per.values()),
+                     "exercisesTarget": ROUND_ONE["exercises"],
+                     "doubleLabeled": min(double, ROUND_ONE["doubleLabeledTotal"]),
+                     "doubleLabeledTarget": ROUND_ONE["doubleLabeledTotal"]},
+        "excluded": excluded,
+    }
+    if out_dir is not None:
+        out = Path(out_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "pilot-progress.md").write_text(progress_markdown(report), encoding="utf-8", newline="\n")
+    return report
+
+
+def progress_markdown(report: dict[str, Any]) -> str:
+    one, t = report["roundOne"], report["totals"]
+    lines = ["# Pilot progress", "",
+             "Counts only: no detector was run and nothing was scored.", "",
+             f"Round one: {one['exercisesWithTenVideos']} of {one['exercisesTarget']} exercises have "
+             f"{ROUND_ONE['videosPerExercise']} usable videos; a second person has labeled "
+             f"{one['doubleLabeled']} of {one['doubleLabeledTarget']} videos.", "",
+             f"Round two: {ROUND_TWO['videosPerExercise']} videos per exercise, at least "
+             f"{ROUND_TWO['doubleLabeledPerExercise']} of them labeled by a second person.", ""]
+    if report["perExercise"]:
+        lines += ["| Exercise | Usable videos | Round one | Round two | Labeled by two people (round two) | "
+                  "Labeled only with the model visible |", "|---|---|---|---|---|---|"]
+        for exercise, r in report["perExercise"].items():
+            two = r["roundTwo"]
+            lines.append(f"| {exercise} | {r['usable']} | {r['roundOne']['videos']}/{r['roundOne']['target']} | "
+                         f"{two['videos']}/{two['target']} | {two['doubleLabeled']}/{two['doubleLabeledTarget']} | "
+                         f"{r['modelAssistedOnly']} |")
+    else:
+        lines.append("No usable video yet.")
+    lines += ["", "## Videos left out", ""]
+    if report["excluded"]:
+        lines += [f"- `{e['recordingId'] or e['file']}`: {e['reason']}" for e in report["excluded"]]
+    else:
+        lines.append("None.")
+    lines += ["", f"Videos found: {t['recordingsFound']}. Unreadable files: {t['unreadableFiles']}. "
+              f"Files ignored (not app pilot files): {t['ignoredFiles']}.", ""]
+    return "\n".join(lines)
+
+
+def run_pilot(
+    in_dir: Path | str, out_dir: Path | str, *, reference_annotator: str | None = None,
+    exercise_table: Path | str | None = None, rule_config: Path | str = DEFAULT_RULE_CONFIG,
+    checkpoint: Path | str | None = None, tolerance_s: float = 0.5, repo_root: Path | None = None,
+) -> dict[str, Any]:
+    if not math.isfinite(tolerance_s) or tolerance_s < 0:
+        raise ContractError("tolerance", f"must be a finite number >= 0, got {tolerance_s!r}")
+    collected, synthetic, input_location = _gather(in_dir, exercise_table, repo_root)
     output_location = check_output_location(Path(out_dir), synthetic, repo_root)
     excluded = [{"recordingId": None, **p} for p in collected.problems]
     prepared: list[Prepared] = []

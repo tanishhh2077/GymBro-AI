@@ -231,7 +231,7 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
         job = current;
         set({
           clips: [{
-            id, name: file.name, source: "upload", angle: "side", url, status: "processing",
+            id, name: file.name, source: "upload", angle: "side", url, file, status: "processing",
             ...(request ? { link: { workoutId: request.link.workoutId, exerciseId: request.link.exerciseId, setId: request.link.setId },
               linkedExerciseName: request.exerciseName } : {}),
           }],

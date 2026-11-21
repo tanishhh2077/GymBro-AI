@@ -132,6 +132,14 @@ describe("session store: one clip, owned job, leased media", () => {
     vi.useRealTimers();
   });
 
+  it("keeps the selected file on the clip for this session only, for slice reads", () => {
+    const { store, createObjectURL } = setup();
+    const file = mp4();
+    expect(store.getState().startClip(file)).toBeNull();
+    expect(store.getState().clips[0].file).toBe(file);
+    expect(createObjectURL).toHaveBeenCalledWith(file);
+  });
+
   it("admits one valid MP4 without assuming an exercise", async () => {
     const { store, createObjectURL, revokeObjectURL, videos } = setup();
 

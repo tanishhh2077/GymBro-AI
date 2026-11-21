@@ -44,6 +44,35 @@ no app/test source changed, so its existing check evidence applies. Diff/local
 documentation links checked; handoff updated. Next: supported app triage; the
 phone/E1/E2 pilot still requires the user.
 
+### 2026-11-20 - Phone labeling: step buttons, ID from the video, layout, progress
+
+Claude Code (Opus 5.5) with Claude subagents in their own worktrees. No real
+data read; test split untouched; nothing pushed.
+
+- `a08ec1a`: on-screen -1/-0.1/+0.1/+1 s step buttons while labeling (pause
+  first, clamped); phones have no arrow keys.
+- `7f0a626`: `gymbro_ml pilot-progress` counts usable and independently
+  double-labeled videos per exercise against the guide's round targets and
+  lists left-out videos; runs no detector (tested with failing stand-ins).
+- `2ec273e`, `5a75ad9`: the Recording ID is pre-filled as `vid-<12 hex>`, a
+  SHA-256 of the file size and its first and last 4 MiB, from the selected
+  `File` kept on the session-only clip; never overwrites typed text;
+  cancelled on unmount. Fresh independent review (Claude subagent) found the
+  first version read the whole video through `fetch(blob:)` (could exhaust
+  iOS WebView memory and lose unsaved marks); fixed with slice-only tests.
+  Unverified on devices: whether iOS re-exports Photos picks (different ID)
+  and whether `crypto.subtle` exists in the iOS WebView (field stays empty).
+- `7102431`: phone-width audit (360x740, 390x844); mark buttons now sit
+  beside the video without scrolling; mark-list, overlay-reveal, speed and
+  close controls are at least 44 px; new phone-viewport browser test.
+  Backlog: 42 px ghost buttons, small details-form inputs and radios, 32 px
+  "Remove clip", "Close rep labeling" wrapping at 360 px.
+- Checks: npm test 2154 passed / 3 skipped; lint and build pass; labeling
+  browser specs 5/5 (full suite 62/62 on the layout branch); ml pytest passes.
+- Follow-up: `workoutRepository.test.ts` (revision rollover) and
+  `WarmupSuggestion.test.tsx` time out at 5 s when the machine is loaded;
+  both pass alone. Timing-sensitive tests, not product defects.
+
 ### 2026-11-20 - Pilot follow-ups, routines browser test and Android emulator
 
 Claude Code (Opus 5.5) with Claude subagents in their own worktrees, at the

@@ -22,6 +22,13 @@ interface VideoStageProps {
 }
 
 const SPEEDS = [0.25, 0.5, 1] as const;
+// Same amounts as the position slider's arrow keys (Shift for 1 s).
+const STEPS = [
+  { delta: -1, label: "Back 1 second", text: "−1s" },
+  { delta: -0.1, label: "Back 0.1 seconds", text: "−0.1s" },
+  { delta: 0.1, label: "Forward 0.1 seconds", text: "+0.1s" },
+  { delta: 1, label: "Forward 1 second", text: "+1s" },
+] as const;
 
 export function VideoStage(props: VideoStageProps) {
   return <VideoStagePlayer key={`${props.clip.id}:${props.clip.url}`} {...props} />;
@@ -144,6 +151,17 @@ function VideoStagePlayer({
     setTime(value);
   };
 
+  // Phones have no arrow keys, so labeling gets on-screen steps. Pausing first keeps
+  // the marked moment where the annotator stepped to; the step starts from the
+  // element's own time because the `time` state lags behind a playing video.
+  const step = (delta: number) => {
+    const v = videoRef.current;
+    if (!v) return;
+    playAttempt.current++;
+    v.pause();
+    scrub(Math.min(displayDuration, Math.max(0, v.currentTime + delta)));
+  };
+
   return (
     <div role="region" aria-label="Video player" className="overflow-hidden rounded-2xl border border-white/5 bg-ink-900">
       <div className="flex w-full justify-center bg-black">
@@ -239,6 +257,22 @@ function VideoStagePlayer({
           </span>
         </div>
 
+        {labeling && playable && (
+          <div role="group" aria-label="Step video for labeling" className="grid grid-cols-4 gap-2">
+            {STEPS.map(({ delta, label, text }) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={label}
+                onClick={() => step(delta)}
+                className="min-h-11 rounded-md bg-white/5 px-1 font-mono text-sm tabular-nums text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label="Playback speed" className="flex items-center gap-1.5">
             <span className="text-[11px] uppercase tracking-wider text-slate-400">
@@ -251,7 +285,7 @@ function VideoStagePlayer({
                 onClick={() => setSpeed(s)}
                 aria-pressed={speed === s}
                 disabled={!playable}
-                className={`rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                className={`min-h-11 min-w-11 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                   speed === s
                     ? "bg-accent/20 text-accent-100"
                     : "bg-white/5 text-slate-400 hover:bg-white/10"
@@ -271,7 +305,7 @@ function VideoStagePlayer({
                 type="button"
                 aria-expanded={labeling}
                 onClick={() => { setLabeling((v) => !v); setLabelingStarted(true); setModelShownWhileLabeling(false); }}
-                className="rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="min-h-11 rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 {labeling ? "Close rep labeling" : "Label reps"}
               </button>
@@ -293,6 +327,7 @@ function VideoStagePlayer({
           modelVisible={showModel}
           onShowModel={() => setModelShownWhileLabeling(true)}
           onHideModel={() => setModelShownWhileLabeling(false)}
+          videoFile={clip.file}
         />
       )}
     </div>
