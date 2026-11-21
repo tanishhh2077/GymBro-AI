@@ -110,9 +110,15 @@ phone without seeing the other person's marks.
    panel (which shows it again), the labels are model-assisted, and the
    scoring command will not use them to grade the detectors.
 3. Fill in the details:
-   - **Recording ID:** the same text on every phone for the same video, for
-     example `back-squat-20261121-01` (letters, digits, dots, dashes and
-     underscores only). Files are matched by this ID.
+   - **Recording ID:** the same text on every phone for the same video
+     (letters, digits, dots, dashes and underscores only). Files are matched
+     by this ID. The app fills it from the video file itself, for example
+     `vid-3f9a1c0b7e2d`, so an exact copy of the video gets the same ID on
+     every phone without typing. Copy videos by cable, AirDrop or Nearby
+     Share, which keep the file unchanged; a messaging app that re-encodes
+     the video changes the ID. If the IDs on two phones differ, type the
+     same one on both. You can also replace it with your own, for example
+     `back-squat-20261121-01`.
    - **Annotator:** your nickname, the same in every video.
    - **Consent reference:** `self`, or the reference you wrote down. Type
      the same text on every phone for the same video.

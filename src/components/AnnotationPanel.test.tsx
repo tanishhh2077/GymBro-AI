@@ -1,4 +1,4 @@
-import { act } from "react";
+import { StrictMode, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PoseResult } from "@/types";
@@ -312,4 +312,71 @@ it("drops the editor when undo removes its mark", async () => {
   await click(button("Undo last mark"));
   expect(container.querySelector('input[aria-label="Mark time (seconds)"]')).toBeNull();
   expect(marks()).toHaveLength(2);
+});
+
+describe("AnnotationPanel recording ID from the video file", () => {
+  const HINT = "Filled from the video file, so the same copied video gets the same ID on every phone. You can change it.";
+  const hintShown = () => container.textContent?.includes(HINT) ?? false;
+  async function settle() { await act(async () => { await Promise.resolve(); await Promise.resolve(); }); }
+
+  it("fills an empty Recording ID from the clip once the panel opens", async () => {
+    const fingerprint = vi.fn(async () => "vid-0123456789ab");
+    render({ open: false, videoUrl: "blob:local/clip", fingerprint });
+    expect(fingerprint).not.toHaveBeenCalled();
+    render({ open: true });
+    await settle();
+    expect(fingerprint).toHaveBeenCalledTimes(1);
+    expect(fingerprint).toHaveBeenCalledWith("blob:local/clip");
+    expect(input("Recording ID").value).toBe("vid-0123456789ab");
+    expect(hintShown()).toBe(true);
+    render({ open: false }); render({ open: true });
+    await settle();
+    expect(fingerprint).toHaveBeenCalledTimes(1);
+  });
+
+  it("never overwrites an ID the annotator typed, even if the fingerprint arrives later", async () => {
+    let resolve!: (id: string) => void;
+    const fingerprint = vi.fn(() => new Promise<string>((r) => { resolve = r; }));
+    render({ videoUrl: "blob:local/clip", fingerprint });
+    type("Recording ID", "p01-squat-1");
+    await act(async () => { resolve("vid-0123456789ab"); });
+    expect(input("Recording ID").value).toBe("p01-squat-1");
+    expect(hintShown()).toBe(false);
+  });
+
+  it("hides the hint once the filled ID is edited", async () => {
+    render({ videoUrl: "blob:local/clip", fingerprint: async () => "vid-0123456789ab" });
+    await settle();
+    type("Recording ID", "vid-0123456789ab-b");
+    expect(hintShown()).toBe(false);
+  });
+
+  it("leaves the field empty and quiet when the file cannot be read", async () => {
+    render({ videoUrl: "blob:local/clip", fingerprint: async () => { throw new Error("revoked"); } });
+    await settle();
+    expect(input("Recording ID").value).toBe("");
+    expect(hintShown()).toBe(false);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe("AnnotationPanel recording ID across closing and StrictMode", () => {
+  it("still fills the ID when the panel closes before the fingerprint arrives", async () => {
+    let resolve!: (id: string) => void;
+    render({ videoUrl: "blob:local/clip", fingerprint: () => new Promise<string>((r) => { resolve = r; }) });
+    render({ open: false });
+    await act(async () => { resolve("vid-0123456789ab"); });
+    render({ open: true });
+    expect(input("Recording ID").value).toBe("vid-0123456789ab");
+  });
+
+  it("fills the ID under StrictMode's effect replay", async () => {
+    const fingerprint = vi.fn(async () => "vid-0123456789ab");
+    act(() => root.render(
+      <StrictMode><UnsavedChangesContext.Provider value={registry}>
+        <AnnotationPanel {...props} videoUrl="blob:local/clip" fingerprint={fingerprint} />
+      </UnsavedChangesContext.Provider></StrictMode>));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(input("Recording ID").value).toBe("vid-0123456789ab");
+  });
 });

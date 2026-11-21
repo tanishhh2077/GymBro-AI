@@ -10,6 +10,7 @@ import {
   type MarkEvent,
 } from "@/core/annotationMarks";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
+import { fingerprintVideoUrl } from "@/core/videoFingerprint";
 import { saveStudyFile } from "@/mobile/workoutBackupExport";
 import { useUnsavedChanges } from "./unsavedChanges";
 
@@ -32,9 +33,13 @@ interface AnnotationPanelProps {
   onShowModel: () => void;
   onHideModel: () => void;
   save?: typeof saveStudyFile;
+  /** The clip's local object URL; its file fingerprint suggests the recording ID. */
+  videoUrl?: string;
+  fingerprint?: (url: string) => Promise<string>;
 }
 
 const RECORDING_ID = /^[A-Za-z0-9._-]{1,80}$/;
+const FILLED_HINT = "Filled from the video file, so the same copied video gets the same ID on every phone. You can change it.";
 const SHORTCUTS: Record<string, MarkEvent | "hidden"> = { s: "rep_start", b: "bottom", n: "bottom_unobservable", e: "rep_end", h: "hidden" };
 const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }> = [
   { key: "S", event: "rep_start", label: MARK_EVENTS.rep_start.label },
@@ -46,9 +51,34 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
-export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile }: AnnotationPanelProps) {
+export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile, videoUrl, fingerprint = fingerprintVideoUrl }: AnnotationPanelProps) {
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [recordingId, setRecordingId] = useState("");
+  const [recordingId, setRecordingIdState] = useState("");
+  // The ID suggested from the video file; the hint shows only while it is unedited.
+  const [filledId, setFilledId] = useState<string | null>(null);
+  const recordingIdTouched = useRef(false);
+  const setRecordingId = (value: string) => {
+    recordingIdTouched.current = true;
+    setRecordingIdState(value);
+  };
+  // Started once per clip (the panel remounts per clip); the result is dropped only
+  // after unmount, so closing the panel or StrictMode's effect replay cannot lose it.
+  const fingerprintStarted = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    if (!open || !videoUrl || fingerprintStarted.current) return;
+    fingerprintStarted.current = true;
+    // A failed read just leaves the field for the annotator to fill, as before.
+    fingerprint(videoUrl).then((id) => {
+      if (!mounted.current || recordingIdTouched.current || !RECORDING_ID.test(id)) return;
+      setRecordingIdState(id);
+      setFilledId(id);
+    }, () => {});
+  }, [open, videoUrl, fingerprint]);
   const [annotatorId, setAnnotatorId] = useState("");
   const [rubricVersion, setRubricVersion] = useState("draft-exercise-reps-0");
   const [consentRef, setConsentRef] = useState("");
@@ -266,7 +296,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
 
       <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
         <legend className="mb-1 font-semibold text-white">Details saved with the labels</legend>
-        <Field label="Recording ID" value={recordingId} onChange={setRecordingId} hint="For example p01-exercise-1. No names." />
+        <Field label="Recording ID" value={recordingId} onChange={setRecordingId}
+          hint={filledId !== null && recordingId === filledId ? FILLED_HINT : "For example p01-exercise-1. No names."} />
         <Field label="Annotator nickname" value={annotatorId} onChange={setAnnotatorId} hint="Pseudonym only, for example annotator-a." />
         <Field label="Rubric version" value={rubricVersion} onChange={setRubricVersion} hint="The labeling guide you followed." />
         <Field label="Consent reference" value={consentRef} onChange={setConsentRef} hint="Where the filmed person's consent is recorded, or self." />
