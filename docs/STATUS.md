@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-21 (America/Chicago).
+Updated: 2026-11-22 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -45,6 +45,100 @@ The owned emulator was shut down; no operation targeted the user's emulator,
 no human media or real workouts were used, and nothing was pushed or merged
 into master. Next: separately authorized positive-pose export coverage and the
 user-owned phone pilot; [run instructions](../tests/android/README.md).
+
+### 2026-11-20 - Rule-v2 failure signatures before the phone pilot
+
+Codex (exact model identifier unavailable), authorized trace-only analysis.
+Unchanged `relative-state-machine-v2.json`, `body-angles-2d` v1, `exercise_eval`;
+retained authors' labels, 0.5 s end tolerance, source 832eead, config SHA-256 prefix
+`2650e4daf0221751`. No inference, extraction, training or parameter search.
+One unlicensed dataset, not accuracy claims/gate results: recording-only splits,
+uncontrolled views; converted squats are not verified weighted back squats.
+
+**Measured dev scores:** 27/89 exact, 44/89 within one, NCE 0.371653, F1 0.497930;
+62 miscounts (44 under/18 over), five unavailable clips; 942 reference/749 predicted
+reps. NCE averages absolute error divided by reference count per clip. Of 421
+matched events, 105 overlapped unobserved input: matching does not prove visibility.
+
+| Exercise | Clips | Exact | Within one | NCE | End F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Back squat | 13 | 5 | 8 | 0.309323 | 0.649842 |
+| Bench press | 13 | 2 | 5 | 0.419560 | 0.420601 |
+| Front raise | 19 | 6 | 13 | 0.259494 | 0.357895 |
+| Pull-up | 11 | 5 | 5 | 0.351640 | 0.510460 |
+| Push-up | 17 | 5 | 8 | 0.345038 | 0.606218 |
+| Sit-up | 16 | 4 | 5 | 0.558599 | 0.349693 |
+
+**Failure groups are overlapping signatures, not causal shares.** Cells count
+miscounted clips, against the row's failure denominator; do not add columns.
+Unvalidated diagnostic cutoffs were fixed before counting:
+
+- **O/G:** main angle observed in <80% of sampled labelled-rep frames / actual
+  in-progress cycle reset by a gap inside a label.
+- **R/L:** global 25-degree range gate / label range <25 degrees with >=80%
+  observations. **F/T:** global eight-sample gate / adequately observed label
+  missing normalized rest 0.75 or turnaround 0.30 threshold.
+- **D:** machine window rejected below 0.4 s anywhere, including possible setup/
+  noise. Zero dev windows rejected above 15 s.
+- **S/M:** multiple predicted turnarounds in a label / multiple label ends in a
+  prediction. **E:** unmatched edge label within 0.5 s of clip boundary, lacking
+  rest threshold at first/last observed labelled sample. These are candidates,
+  not confirmed double/merged/partial reps.
+
+| Exercise | Failures | O/G | R/L | F/T | D | S/M | E | No flag |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Back squat | 8 | 2/1 | 0/1 | 1/3 | 3 | 2/0 | 2 | 1 |
+| Bench press | 11 | 3/3 | 1/2 | 0/3 | 8 | 4/2 | 3 | 1 |
+| Front raise | 13 | 3/3 | 0/3 | 0/7 | 6 | 2/1 | 1 | 1 |
+| Pull-up | 6 | 0/2 | 0/1 | 0/3 | 4 | 5/1 | 1 | 0 |
+| Push-up | 12 | 3/1 | 0/1 | 0/4 | 7 | 2/2 | 5 | 2 |
+| Sit-up | 12 | 6/3 | 1/4 | 2/5 | 6 | 4/3 | 3 | 0 |
+
+**Measured versus inferred:** estimated torso vertical/length >=0.8 in >=80% of
+usable samples occurs in 3/13 bench clips (2/11 failures, one exact success).
+Wrong-person tracking is a *hypothesis*, unidentifiable from single-person traces.
+Of 248 short-window rejections, rejected ends match missed labels within 0.5 s
+in 6/11 bench failures (17 candidates): median window 0.166667 s versus labelled
+cycle 1.833333 s. Trajectory/window fragmentation is suggested, not fast lifters.
+Eleven multi-label intervals in nine failed clips span no label shorter than
+0.4 s; fast merging is unestablished. No turnaround labels exist to adjudicate
+physical double/partial reps. Flags also occur on exact-count clips.
+
+**Round-one implications for [PILOT_GUIDE](../ml/PILOT_GUIDE.md):**
+
+- **Back squat:** no unique dominant cause: threshold/short flags tie at 3/8.
+  Side/full-body view and pre/post recording target missing knees/edges, not
+  fixed gates. Matched ends: median 0.291958 s early (103 pairs).
+- **Bench:** short rejection is the most frequent flagged signature (8/11;
+  compatible ends 6/11), not a confirmed physical cause. Near-side/bench-height
+  filming and excluding others target obstruction/identity, not fixed gates or
+  guaranteed tracking. Matched ends: median 0.200000 s early (49 pairs).
+- **Biceps curl:** zero train/dev manifest records; dominant cause unknown.
+  Hypothesis: alternating arms/hidden elbow. Side view, both arms together/one
+  arm per video target these, not normalization/duration gates.
+- **Overhead press:** zero records; dominant cause unknown. Hypotheses: hidden
+  elbow at lockout, short windows/incomplete return. Side view, hands in frame
+  and whole-set recording target visibility/edges, not fixed gates.
+- **Deadlift:** zero records; dominant cause unknown. Hypotheses: small projected
+  hip range, hidden joints/setup. Side/full-body view and floor-to-floor rubric
+  target these, without guaranteeing 25-degree range or setup exclusion.
+- **Lat pulldown:** zero records; dominant cause unknown. Front view/clear elbows
+  target machine obstruction; no evidence here proves sufficiency or permits
+  transferring pull-up failure rates.
+
+Train corroboration, not independent validation: miscounts squat 50/95, bench
+77/88, front raise 61/92, pull-up 64/89, push-up 58/82, sit-up 63/87; total 373/533
+(274 under/99 over). Bench short/low-observation/gap flags: 54/77, 40/77, 36/77;
+squat short/edge flags each 15/50. Phone dominant causes still require the pilot.
+
+**Checks/limits:** Python 3.12.10; 62 focused tests passed; instrumented/plain
+predictions equal on all 622 records, dev equals official scorer. Fresh independent
+Codex review confirmed totals/partition isolation; auxiliary boundary count fixed/
+rerun, scores unchanged. Audits: exactly 622 train/dev traces + 622 annotations;
+secondary check 89 dev annotations; zero test-content opens (global reads only
+assignment/path metadata). One-off scripts in ignored `ml/runs/rule-failures/`;
+scripts/per-recording evidence/audits retained in private external research runs.
+Only aggregate STATUS committed; no detector/config edits, master merge or push.
 
 ### 2026-11-19 - Verify interrupted backup reads and stale restore recovery
 
