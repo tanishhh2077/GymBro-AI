@@ -285,7 +285,7 @@ function VideoStagePlayer({
                 onClick={() => setSpeed(s)}
                 aria-pressed={speed === s}
                 disabled={!playable}
-                className={`rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                className={`min-h-11 min-w-11 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                   speed === s
                     ? "bg-accent/20 text-accent-100"
                     : "bg-white/5 text-slate-400 hover:bg-white/10"
@@ -305,7 +305,7 @@ function VideoStagePlayer({
                 type="button"
                 aria-expanded={labeling}
                 onClick={() => { setLabeling((v) => !v); setLabelingStarted(true); setModelShownWhileLabeling(false); }}
-                className="rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="min-h-11 rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 {labeling ? "Close rep labeling" : "Label reps"}
               </button>
