@@ -1,0 +1,392 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile, open } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { _android } from 'playwright';
+import { expect } from '@playwright/test';
+import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
+import { tapWhenReady } from './native-ui.mjs';
+
+// This runner owns only the named test AVD. Discovery is filtered BEFORE
+// Playwright can probe devices; filtering devices() afterwards is unsafe.
+const root = fileURLToPath(new URL('../../', import.meta.url));
+process.chdir(root);
+const pkg = 'com.gymbroai.app';
+const args = new Set(process.argv.slice(2));
+assert([...args].every(arg => ['--attach', '--skip-build'].includes(arg)), 'Unknown argument');
+assert(Number(process.versions.node.split('.')[0]) >= 22, 'Use Node 22 or newer per process');
+console.log(`Node ${process.version}; target ${SERIAL}, AVD ${AVD}`);
+const sdk = process.env.ANDROID_HOME;
+assert(sdk && process.env.ANDROID_AVD_HOME && process.env.JAVA_HOME,
+  'Set ANDROID_HOME, ANDROID_AVD_HOME and JAVA_HOME for this process');
+const adbPath = path.join(sdk, 'platform-tools', 'adb.exe');
+const env = { ...process.env, ANDROID_SERIAL: SERIAL, VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' };
+const output = path.join(root, 'test-results', 'android-smoke', new Date().toISOString().replace(/[:.]/g, '-'));
+await mkdir(output, { recursive: true });
+const report = { target: SERIAL, avd: AVD, node: process.version, scenarios: [], errors: [], requests: [], resources: [], warnings: [] };
+let device, filter, page, emulator, owned = false, cleanupPromise;
+const adb = (...command) => {
+  const result = spawnSync(adbPath, ['-s', SERIAL, ...command], { env, encoding: 'utf8', timeout: command[0] === 'install' ? 120000 : 30000, windowsHide: true });
+  if (result.error || result.status !== 0 || /Error while accessing provider|Exception:/.test(result.stderr)) throw result.error ?? new Error(result.stderr || `adb ${command[0]} failed`);
+  return result.stdout.trim();
+};
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+function cleanup() {
+  return cleanupPromise ??= (async () => {
+    try { await device?.close(); } catch (error) { report.warnings.push(error.message); }
+    await filter?.close();
+    if (!owned) return;
+    try {
+      assert.match(adb('emu', 'avd', 'name'), /^GymBro_Codex\r+\nOK$/);
+      adb('emu', 'kill'); report.emulatorStopped = true;
+    } catch (error) {
+      await pause(100); // Allow an already-exited owned child to deliver its exit event.
+      if (emulator && (emulator.exitCode !== null || emulator.signalCode !== null)) {
+        report.emulatorStopped = true;
+        report.warnings.push('Owned emulator exited before cleanup');
+        return;
+      }
+      if (emulator?.pid && emulator.exitCode === null && emulator.signalCode === null) {
+        // Only a live child started by THIS invocation, never a discovered PID.
+        const killed = spawnSync('taskkill.exe', ['/PID', String(emulator.pid), '/T', '/F'], { windowsHide: true, encoding: 'utf8' });
+        if (killed.status === 0) report.emulatorStopped = true;
+        else report.cleanupError = killed.stderr || error.message;
+      } else report.cleanupError = error.message;
+    }
+  })();
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => {
+  void cleanup().then(async () => {
+    report.interrupted = signal;
+    await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+    process.exit(130);
+  });
+});
+async function poll(fn, timeout = 30000) {
+  const end = Date.now() + timeout;
+  let error;
+  do { try { const value = await fn(); if (value) return value; } catch (e) { error = e; } await pause(500); } while (Date.now() < end);
+  throw error ?? new Error('Condition did not become true before timeout');
+}
+async function command(executable, commandArgs, cwd = root, input) {
+  await new Promise((resolve, reject) => {
+    const child = spawn(executable, commandArgs, { cwd, env, stdio: input === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'], windowsHide: true });
+    if (input !== undefined) child.stdin.end(input);
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error(`${path.basename(executable)} exited ${code}`)));
+  });
+}
+async function attachPage() {
+  const view = await device.webView({ pkg }, { timeout: 60000 });
+  page = await view.page();
+  page.setDefaultTimeout(30000);
+  page.on('console', message => { if (message.type() === 'error') report.errors.push(message.text()); });
+  page.on('pageerror', error => report.errors.push(error.message));
+  await page.context().route('**/*', async route => {
+    const request = route.request(), url = request.url();
+    if (/^https?:/.test(url) && (new URL(url).origin !== 'https://localhost' || !['GET', 'HEAD'].includes(request.method()))) {
+      report.requests.push({ url, method: request.method() });
+      await route.abort();
+    } else await route.continue();
+  });
+  page.on('response', response => {
+    report.resources.push({ url: response.url(), status: response.status() });
+  });
+  // Android's local asset interception does not consistently emit DevTools
+  // network events. Observe the genuine fetch/XHR responses as well, without
+  // replacing media/model responses or injecting any analysis output.
+  await page.evaluate(() => {
+    const records = [];
+    window.__androidSmokeNetwork = records;
+    const observe = (url, method) => {
+      const entry = { url: new URL(url, location.href).href, method: String(method).toUpperCase() };
+      records.push(entry);
+      entry.blocked = /^https?:/.test(entry.url) && (new URL(entry.url).origin !== location.origin || !['GET', 'HEAD'].includes(entry.method));
+      if (entry.blocked) throw new Error('Android smoke blocked a remote or write request');
+      return entry;
+    };
+    const fetchOriginal = window.fetch;
+    window.fetch = function (input, init) {
+      let entry;
+      try { entry = observe(input instanceof Request ? input.url : String(input), init?.method ?? (input instanceof Request ? input.method : 'GET')); }
+      catch (error) { return Promise.reject(error); }
+      return fetchOriginal.call(this, input, init).then(response => { entry.status = response.status; return response; });
+    };
+    const openOriginal = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+      const entry = observe(String(url), method);
+      this.addEventListener('loadend', () => { entry.status = this.status; }, { once: true });
+      return openOriginal.call(this, method, url, ...rest);
+    };
+  });
+  return page;
+}
+async function collectNetwork() {
+  if (!page || page.isClosed()) return;
+  const entries = await page.evaluate(() => {
+    const records = window.__androidSmokeNetwork?.splice(0) ?? [];
+    for (const resource of performance.getEntriesByType('resource')) records.push({ url: resource.name, method: 'GET', status: resource.responseStatus });
+    return records;
+  });
+  for (const entry of entries) {
+    if (entry.blocked || (/^https?:/.test(entry.url) && new URL(entry.url).origin !== 'https://localhost')) report.requests.push(entry);
+    else report.resources.push(entry);
+  }
+}
+async function launch() {
+  await device.shell(`am start -W -n ${pkg}/.MainActivity`);
+  await attachPage();
+  const skip = page.getByRole('button', { name: 'Skip intro', exact: true });
+  if (await skip.count()) await skip.click();
+  await expect(page.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+  await recoverSystemUi();
+}
+async function recoverSystemUi() {
+  const windows = (await device.shell('dumpsys window windows')).toString();
+  if (!windows.includes('Application Not Responding: com.android.systemui')) return false;
+  report.warnings.push('Android System UI ANR dismissed with native Wait; emulator environment unstable');
+  await device.screenshot({ path: path.join(output, `system-ui-anr-${report.warnings.length}.png`) });
+  await tapWhenReady(device, { text: 'Wait', pkg: 'android' }, { timeout: 15000 });
+  return true;
+}
+async function nativeTap(selector) {
+  await tapWhenReady(device, selector);
+}
+async function relaunch() {
+  await collectNetwork();
+  await device.shell(`am force-stop ${pkg}`);
+  await launch();
+}
+async function home() { await page.getByRole('button', { name: 'Home', exact: true }).click(); }
+async function scenario(number, name, run) {
+  const result = { number, name, status: 'passed' };
+  try { const detail = await run(); if (detail) Object.assign(result, detail); }
+  catch (error) { result.status = 'failed'; result.error = error.stack ?? String(error); }
+  try { await collectNetwork(); } catch (error) { report.warnings.push(`Network evidence unavailable: ${error.message}`); }
+  try { await device.screenshot({ path: path.join(output, `${number}.png`) }); }
+  catch (error) { result.screenshotError = error.message; result.status = 'failed'; }
+  report.scenarios.push(result);
+  console.log(`${number}: ${result.status} — ${name}${result.error ? `\n${result.error}` : ''}`);
+  await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+}
+async function share(button, stem) {
+  const before = (await device.shell(`run-as ${pkg} ls cache/gymbro-exports`)).toString();
+  await button.click();
+  const files = await poll(async () => {
+    const listing = (await device.shell(`run-as ${pkg} ls cache/gymbro-exports`)).toString();
+    const added = listing.split(/\s+/).filter(file => file && !before.split(/\s+/).includes(file));
+    return added.length ? added : null;
+  });
+  const intents = await poll(async () => {
+    await recoverSystemUi();
+    const dump = (await device.shell('dumpsys activity activities')).toString();
+    return /android.intent.action.(SEND|CHOOSER)/.test(dump) && /mFocusedWindow=Window\{[^\n]*(?:intentresolver|ChooserActivity|ResolverActivity)/.test(dump) ? dump : null;
+  });
+  await writeFile(path.join(output, `${stem}-intent.txt`), intents);
+  assert.match(intents, /android.intent.action.(SEND|CHOOSER)/, 'Native share intent must be visible');
+  assert(files.every(file => /^[\w.-]+$/.test(file)), 'Unexpected cache filename');
+  const content = (await device.shell(`run-as ${pkg} cat cache/gymbro-exports/${files[0]}`)).toString();
+  assert(content.length > 0, 'Export file is empty');
+  await device.screenshot({ path: path.join(output, `${stem}-share.png`) });
+  await device.input.press('Back');
+  return { files, bytes: Buffer.byteLength(content), shareIntent: true };
+}
+
+try {
+  const fixture = await readFile('tests/fixtures/no-person.mp4');
+  assert.equal(createHash('sha256').update(fixture).digest('hex'), '1c2088bb6706fd6e4594d3951f8187a2c7cedacedf321628fce539193773b802');
+  if (!args.has('--skip-build')) {
+    assert(process.env.npm_execpath, 'Run using npm run test:android');
+    await command(process.execPath, [process.env.npm_execpath, 'run', 'mobile:sync']);
+    await command('cmd.exe', ['/d', '/c', 'gradlew.bat assembleDebug --console=plain'], path.join(root, 'android'));
+  }
+  const apk = path.join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
+  report.apkSha256 = createHash('sha256').update(await readFile(apk)).digest('hex');
+  let connected = false;
+  try { connected = adb('get-state') === 'device'; } catch { /* An unused target port is expected. */ }
+  if (args.has('--attach')) {
+    assert(connected, '--attach requires a running test AVD');
+    assert.match(adb('emu', 'avd', 'name'), /^GymBro_Codex\r+\nOK$/);
+    owned = true;
+  } else {
+    // Refuse offline/occupied targets too; never take over someone else's process.
+    const inventory = spawnSync(adbPath, ['devices'], { env, encoding: 'utf8', windowsHide: true });
+    assert.equal(inventory.status, 0, 'Cannot read cached ADB inventory');
+    assert(!inventory.stdout.includes(SERIAL), `${SERIAL} occupied; use --attach only for ${AVD}`);
+    try { await readFile(path.join(process.env.ANDROID_AVD_HOME, `${AVD}.ini`)); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      await command(path.join(process.env.JAVA_HOME, 'bin/java.exe'), ['-classpath', path.join(sdk, 'cmdline-tools/latest/lib/avdmanager-classpath.jar'), 'com.android.sdklib.tool.AvdManagerCli', 'create', 'avd', '--name', AVD, '--device', 'pixel_8', '--package', 'system-images;android-36;google_apis;x86_64'], root, 'no\n');
+    }
+    const log = await open(path.join(output, 'emulator.log'), 'a');
+    emulator = spawn(path.join(sdk, 'emulator/emulator.exe'), ['-avd', AVD, '-port', '5556', '-no-snapshot-save', '-no-snapshot-load', '-no-window', '-no-audio', '-no-boot-anim', '-gpu', 'host', '-feature', '-Vulkan', '-memory', '3072', '-cores', '1'], { env, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
+    emulator.on('error', error => report.warnings.push(error.message));
+    emulator.on('exit', (code, signal) => { report.emulatorExit = { code, signal }; });
+    owned = true;
+    console.log('Waiting for dedicated emulator cold boot (up to 6 minutes)');
+    await poll(() => adb('shell', 'getprop', 'sys.boot_completed') === '1', 360000);
+    assert.match(adb('emu', 'avd', 'name'), /^GymBro_Codex\r+\nOK$/);
+    await log.close();
+  }
+  console.log('Waiting for Android package manager');
+  await poll(() => adb('shell', 'pm', 'path', 'android').includes('package:'), 90000);
+  // Android reports boot complete before cold-start services have settled.
+  // This prepares the emulator; it is outside every measured app scenario.
+  await pause(15000);
+  console.log('Installing debug APK on emulator-5556');
+  adb('install', '-r', apk);
+  assert.match(adb('shell', 'pm', 'clear', pkg), /Success/);
+  filter = await startAdbFilter();
+  const devices = await _android.devices({ port: filter.port });
+  assert.equal(devices.length, 1);
+  [device] = devices;
+  assert.equal(device.serial(), SERIAL);
+  device.setDefaultTimeout(30000);
+  // Initialize native automation and prepare media before attaching DevTools.
+  // Driver/package setup and scanner activity can interrupt a cold WebView's
+  // debug connection; neither belongs inside the app/inference scenarios.
+  await device.input.press('Home');
+  await device.push('tests/fixtures/no-person.mp4', '/sdcard/Download/gymbro-smoke-no-person.mp4');
+  await device.shell('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/gymbro-smoke-no-person.mp4');
+  await recoverSystemUi();
+  await device.shell(`am force-stop ${pkg}`);
+  adb('logcat', '-c');
+  report.webview = adb('shell', 'dumpsys', 'webviewupdate');
+  await scenario(1, 'launch and Home without console errors', async () => {
+    await launch();
+    await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+    const log = adb('logcat', '-d', '-s', 'Capacitor/Console:E', '*:S');
+    await writeFile(path.join(output, 'startup-console.txt'), log);
+    assert(!/ E Capacitor\/Console/.test(log), log);
+    assert.deepEqual(report.errors, []);
+  });
+  let analyzed = false;
+  await scenario(2, 'local pose model and WASM initialize', async () => {
+    await home();
+    await page.getByRole('button', { name: 'Analyze video', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.locator('input[type=file]').evaluate(input => {
+      // React clears input.files in its handler. Observe the actual native File
+      // in capture phase, before that cleanup; never substitute a synthetic File.
+      window.__androidSmokeSelection = null;
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) { window.__androidSmokeSelection = { error: 'No selected File' }; return; }
+        try {
+          const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+          window.__androidSmokeSelection = { name: file.name, sha256: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') };
+        } catch (error) { window.__androidSmokeSelection = { error: String(error) }; }
+      }, { capture: true, once: true });
+    });
+    await page.getByRole('button', { name: 'Choose video', exact: true }).click();
+    await pause(1500);
+    await recoverSystemUi();
+    await nativeTap({ desc: /^More(?: options)?$/ });
+    await nativeTap({ text: /Browse.*/ });
+    await nativeTap({ desc: 'Show roots' });
+    await nativeTap({ text: 'Downloads' });
+    await device.screenshot({ path: path.join(output, 'native-picker.png') });
+    await nativeTap({ text: 'gymbro-smoke-no-person.mp4', pkg: 'com.google.android.documentsui' });
+    await page.waitForFunction(() => window.__androidSmokeSelection !== null);
+    const selected = await page.evaluate(() => { const result = window.__androidSmokeSelection; delete window.__androidSmokeSelection; return result; });
+    assert.deepEqual(selected, { name: 'gymbro-smoke-no-person.mp4', sha256: createHash('sha256').update(fixture).digest('hex') }, 'Real picker must select the approved synthetic fixture');
+    await expect(page.getByRole('status').filter({ hasText: 'No pose detected' })).toBeVisible({ timeout: 180000 });
+    analyzed = true;
+    const runtimeLog = adb('logcat', '-d', '-s', 'chromium', 'Capacitor/Console', 'Capacitor', '*:S');
+    await writeFile(path.join(output, 'native-runtime.txt'), runtimeLog);
+    if (/GL_INVALID_OPERATION/.test(runtimeLog)) report.warnings.push('WebGL GL_INVALID_OPERATION messages occurred during synthetic inference; positive-pose correctness is not established');
+    await collectNetwork();
+    for (const pattern of [/\/models\/pose_landmarker_full\.task$/, /\/wasm\/.*\.wasm$/]) {
+      assert(report.resources.some(resource => pattern.test(resource.url) && resource.status === 200), `Missing successful local resource ${pattern}`);
+    }
+    assert.deepEqual(report.requests, [], 'Remote/write requests attempted');
+    return { initializationEvidence: 'real synthetic video inference completed; no pose detected' };
+  });
+  await scenario(3, 'native picker video produces honest no-person outcome', async () => {
+    assert(analyzed, 'Blocked by scenario 2; native video processing did not complete');
+    await expect(page.getByRole('status').filter({ hasText: 'No pose detected' })).toBeVisible();
+    return { fixture: 'first-party solid black, 4 seconds' };
+  });
+  let shareResults = {};
+  // Export labels before navigation discards the deliberately session-only video.
+  if (analyzed) {
+    try {
+      await page.getByRole('button', { name: 'Label reps', exact: true }).click();
+      const slider = page.getByRole('slider', { name: 'Video position', exact: true });
+      for (const [time, key] of [['1', 's'], ['1.5', 'b'], ['2', 'e']]) { await slider.fill(time); await slider.press(key); }
+      await page.getByLabel('Recording ID').fill('syn-android-1');
+      await page.getByLabel('Annotator nickname').fill('syn-android');
+      await page.getByLabel('Consent reference').fill('synthetic-no-person-fixture');
+      await page.getByLabel("I have not seen anyone else's labels for this video.").check();
+      await page.getByRole('radio', { name: 'No', exact: true }).check();
+      shareResults.labels = await share(page.getByRole('button', { name: 'Save labels (JSON)', exact: true }), 'labels');
+      shareResults.marks = await share(page.getByRole('button', { name: 'Save marks (CSV)', exact: true }), 'marks');
+      await expect(page.getByRole('button', { name: 'Save pose data (JSON)', exact: true })).toHaveCount(0);
+      shareResults.pose = 'not exercised: no pose exists for the approved no-person fixture';
+    } catch (error) { shareResults.error = error.stack; }
+  }
+  await scenario(4, 'two manually logged sets survive force-stop', async () => {
+    await relaunch();
+    await home();
+    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await page.getByLabel('Workout name', { exact: true }).fill('Synthetic Android smoke');
+    await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
+    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
+    await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    for (const [reps, weight] of [['8', '60.5'], ['6', '62.5']]) {
+      await page.getByLabel('Reps', { exact: true }).fill(reps);
+      await page.getByLabel('Weight (kg)', { exact: true }).fill(weight);
+      await page.getByRole('button', { name: 'Log set', exact: true }).click();
+      await expect(page.getByRole('cell', { name: new RegExp(`^${weight.replace('.', '\\.') } kg`) })).toBeVisible();
+    }
+    await relaunch();
+    await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Synthetic Android smoke', exact: true })).toBeVisible();
+    for (const weight of ['60.5', '62.5']) await expect(page.getByRole('cell', { name: new RegExp(`^${weight.replace('.', '\\.') } kg`) })).toBeVisible();
+    await expect(page.getByRole('row')).toHaveCount(3);
+  });
+  await scenario(5, 'native backup, labels, marks and pose export coverage', async () => {
+    await home();
+    await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
+    shareResults.backup = await share(page.getByRole('button', { name: 'Export backup', exact: true }), 'backup');
+    assert(analyzed, 'Labels/marks blocked by failed video processing');
+    assert(!shareResults.error, shareResults.error);
+    assert(shareResults.labels && shareResults.marks, 'Label exports were not exercised');
+    return { status: 'partial', ...shareResults };
+  });
+  await scenario(6, 'Dark mode survives background and relaunch', async () => {
+    await home();
+    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    report.appearanceDiagnostic = { beforeStop: await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance')) };
+    await relaunch();
+    report.appearanceDiagnostic.afterImmediateStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
+    report.appearanceDiagnostic.immediateForceStop = report.appearanceDiagnostic.afterImmediateStop === 'dark' ? 'passed' : 'failed';
+    if (report.appearanceDiagnostic.afterImmediateStop !== 'dark') {
+      // Diagnostics do not change the failing result of the immediate-stop case.
+      await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+      await page.reload();
+      report.appearanceDiagnostic.afterOrdinaryReload = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
+    }
+    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+    await device.shell('input keyevent KEYCODE_HOME');
+    await pause(2000);
+    await relaunch();
+    report.appearanceDiagnostic.afterBackgroundedStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
+    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+  assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');
+} catch (error) { report.fatal = error.stack ?? String(error); console.error(report.fatal); }
+finally {
+  await cleanup();
+  report.coverageComplete = report.scenarios.length === 6 && report.scenarios.every(s => s.status === 'passed');
+  report.exitCode = report.fatal || report.cleanupError || report.scenarios.some(s => s.status === 'failed') ? 1 : report.coverageComplete ? 0 : 2;
+  await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+  console.log(`Report: ${path.relative(root, output)}/report.json`);
+  // Partial means an explicit coverage gap, never a false all-green result.
+  process.exitCode = report.exitCode;
+}

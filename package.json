@@ -19,6 +19,7 @@
     "mobile:open:ios": "cap open ios",
     "mobile:open:android": "cap open android",
     "test:browser": "playwright test",
+    "test:android": "node tests/android/smoke.mjs",
     "test:sync-db": "node scripts/test-sync-db.mjs"
   },
   "dependencies": {
