@@ -62,19 +62,19 @@ export type MarksCheck = { ok: true; annotation: AnnotationJson } | { ok: false;
 export const MARK_EVENTS: Record<MarkEvent, { label: string; description: string }> = {
   rep_start: {
     label: 'Rep start',
-    description: 'The bar leaves the top (arms locked out) to begin a repetition.',
+    description: 'You leave the rest position to begin a repetition.',
   },
   bottom: {
     label: 'Bottom',
-    description: 'The bar turns around at the bottom of the current repetition.',
+    description: 'The movement reverses (the turnaround), even when that is at the top, as in a pull-up.',
   },
   bottom_unobservable: {
     label: 'Bottom not visible',
-    description: 'Use instead of Bottom when you cannot see where the bar turns around.',
+    description: 'Use instead of Bottom when you cannot see the turnaround.',
   },
   rep_end: {
     label: 'Rep end',
-    description: 'The bar is back at the top. Needs a Bottom or Bottom not visible mark first.',
+    description: 'Back at the rest position. Needs a Bottom or Bottom not visible mark first.',
   },
   unknown_start: {
     label: "Can't label from here",
