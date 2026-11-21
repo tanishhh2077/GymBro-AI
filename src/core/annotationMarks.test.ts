@@ -224,4 +224,17 @@ describe('golden files shared with ml/', () => {
       { start: 5.2, end: 5.6 },
     ]);
   });
+
+  // The pilot scoring command (ml/gymbro_ml/experiments/pilot.py) reads the
+  // recording and exercise from these `#` lines; ml/tests/data/test_app_annotation.py
+  // reads these exact files, so a header change here fails there too.
+  it.each([
+    ['marks-golden.csv', 'back-squat'],
+    ['marks-golden-no-exercise.csv', null],
+  ] as const)('matches the committed marks CSV %s with its detail lines', (name, exerciseId) => {
+    const url = new URL(`../../ml/fixtures/app/${name}`, import.meta.url);
+    const csv = marksToCsv(GOLDEN_MARKS, DURATION, META, exerciseId);
+    if (process.env.UPDATE_ANNOTATION_GOLDEN === '1') writeFileSync(url, csv, 'utf8');
+    expect(readFileSync(url, 'utf8')).toBe(csv);
+  });
 });

@@ -54,3 +54,59 @@ def test_app_csv_reads_back_to_the_same_annotation():
         model_assisted=expected.model_assisted,
     )
     assert from_csv == expected
+
+
+# marks-golden.csv and marks-golden-no-exercise.csv are the same marks as
+# annotation-golden.csv, written with the `#` detail lines the app's panel saves
+# (same TypeScript test). The pilot command reads the recording and exercise from
+# those lines; nothing in ml/ parses the annotator, rubric or blind flags, so the
+# header is checked line by line against the JSON the app wrote with it.
+def _header(name: str) -> list[str]:
+    lines = (APP / name).read_text(encoding="utf-8").splitlines()
+    return [line for line in lines if line.startswith("#")]
+
+
+def test_app_marks_csv_header_matches_the_app_json():
+    a = load_annotation(APP / "annotation-golden.json")
+    base = [
+        "# GymBro AI app labeling v1",
+        f"# recordingId={a.recording_id} annotatorId={a.annotator_id} rubricVersion={a.rubric_version}",
+        f"# blind={str(a.blind).lower()} modelAssisted={str(a.model_assisted).lower()}",
+    ]
+    assert (a.recording_id, a.annotator_id, a.rubric_version, a.blind, a.model_assisted) == (
+        "syn-app-r1", "syn-app-annotator", "draft-synthetic-0", True, False,
+    )
+    assert _header("marks-golden.csv") == base + ["# exerciseId=back-squat"]
+    assert _header("marks-golden-no-exercise.csv") == base
+
+
+def test_pilot_reads_recording_and_exercise_from_the_app_marks_csv(tmp_path):
+    from gymbro_ml.experiments.pilot import _csv_header, collect
+
+    assert _csv_header(APP / "marks-golden.csv") == ("syn-app-r1", "back-squat")
+    assert _csv_header(APP / "marks-golden-no-exercise.csv") == ("syn-app-r1", None)
+    for name in ("annotation-golden.json", "marks-golden.csv"):
+        (tmp_path / name).write_bytes((APP / name).read_bytes())
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "marks-golden.csv").write_bytes((APP / "marks-golden-no-exercise.csv").read_bytes())
+    collected = collect(tmp_path)
+    assert collected.problems == [] and collected.ignored_files == 0
+    rec = collected.recordings["syn-app-r1"]
+    assert len(rec.annotations) == 1 and len(rec.marks) == 2
+    assert rec.exercises == [("back-squat", "marks-golden.csv")]
+
+
+def test_app_marks_csv_body_reads_back_to_the_same_annotation():
+    # The offline CSV reader skips the detail lines and finds the same marks.
+    expected = load_annotation(APP / "annotation-golden.json")
+    for name in ("marks-golden.csv", "marks-golden-no-exercise.csv"):
+        from_csv = load_annotation_csv(
+            APP / name,
+            recording_id=expected.recording_id,
+            annotator_id=expected.annotator_id,
+            rubric_version=expected.rubric_version,
+            provenance=expected.provenance,
+            blind=expected.blind,
+            model_assisted=expected.model_assisted,
+        )
+        assert from_csv == expected
