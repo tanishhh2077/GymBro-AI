@@ -180,6 +180,24 @@ is the joint the detector watches.
 | Sit-up or crunch | `sit-up` | side | hip | lying back | torso highest | |
 | Hanging leg raise | `hanging-leg-raise` | side | hip | hanging straight | legs highest | |
 
+## Checking progress while you record
+
+While the rounds are under way, check what you have so far without scoring
+anything (copy the files to the pilot folder as described under Scoring):
+
+```text
+.venv/Scripts/python -m gymbro_ml pilot-progress --in <pilot folder>
+```
+
+It prints, per exercise, how many usable videos there are against the round
+one and round two targets, how many a second person labeled independently,
+how many were labeled only with the model visible, and which videos are left
+out and why. It runs no detector and shows no accuracy. Seeing early scores
+could lead you, without meaning to, to film the remaining sets in ways that
+suit the detector, which would make the final result look better than it
+is. Add `--out
+<folder>` to also save the table as `pilot-progress.md`.
+
 ## Scoring
 
 Copy each phone's saved files into its own subfolder of the pilot folder, for
