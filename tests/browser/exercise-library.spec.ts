@@ -36,6 +36,11 @@ test('selects built-in and custom exercises in workouts and routines at phone wi
   await expect(page.getByRole('region', { name: 'Bench press', exact: true })).toHaveCount(1);
   await expect(page.getByRole('region', { name: custom, exact: true })).toHaveCount(1);
 
+  // The chosen name was never added, so leaving asks to discard it; accept on purpose.
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toBe('Discard unsaved changes?');
+    void dialog.accept();
+  });
   await page.getByRole('button', { name: 'Routines', exact: true }).click();
   await page.getByRole('button', { name: 'New routine', exact: true }).click();
   await page.getByLabel('Routine name', { exact: true }).fill('Synthetic library routine');
