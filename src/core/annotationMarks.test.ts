@@ -153,6 +153,8 @@ describe('checkMarks: labeling slips', () => {
     for (const { label, description } of Object.values(MARK_EVENTS)) {
       expect(label.length).toBeGreaterThan(0);
       expect(description.length).toBeGreaterThan(10);
+      // Labeling covers the whole exercise catalog, not only barbell lifts.
+      expect(description).not.toMatch(/\bbar\b|lockout|locked out/i);
     }
   });
 });

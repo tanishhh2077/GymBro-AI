@@ -104,6 +104,9 @@ design; a one-time test-split check of version 2 is available on request.
 The pilot is ready to run (2026-11-20): `ml/PILOT_GUIDE.md` is the recording
 plan and rep rubric for all 31 exercises, and `gymbro_ml pilot` scores files
 saved from the app per exercise, with 95% ranges and annotator agreement.
+A browser rehearsal and shared CSV goldens confirm the app's files fit the
+command. An Android emulator (`D:\Android\Sdk`, AVD `GymBro_Pixel`) runs the
+debug app on this PC for developer checks; iOS needs a Mac or the macOS CI job.
 
 ## Current native lifecycle fix: iOS background handling
 

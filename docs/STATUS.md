@@ -44,6 +44,35 @@ no app/test source changed, so its existing check evidence applies. Diff/local
 documentation links checked; handoff updated. Next: supported app triage; the
 phone/E1/E2 pilot still requires the user.
 
+### 2026-11-20 - Pilot follow-ups, routines browser test and Android emulator
+
+Claude Code (Opus 5.5) with Claude subagents in their own worktrees, at the
+user's request. No real data read; test split untouched; nothing pushed.
+
+- Rehearsal: files saved by the real labeling panel (browser developer run,
+  synthetic no-person video plus an injected synthetic squat trace) were
+  accepted and scored by `gymbro_ml pilot` with no mismatch. This proves the
+  file path only, not accuracy, native saving or pose detection.
+- `e1b7cb6`: shared goldens `ml/fixtures/app/marks-golden*.csv` pin the marks
+  CSV `#` header lines; the app must write them byte for byte and the pilot
+  reader must read them. The two sides already agreed.
+- `faccd7b`: `exercise-library.spec.ts` failed since `eb3127a` (an unadded
+  exercise name now asks "Discard unsaved changes?" on leaving, and
+  Playwright dismisses dialogs). The test now accepts the prompt on purpose;
+  no app change.
+- `63dc80c`: `MARK_EVENTS` and the ml CSV template describe rest position and
+  turnaround for every exercise instead of the bar; never shown in the UI or
+  exported files.
+- Android emulator (developer check, not phone validation): SDK at
+  `D:\Android\Sdk` (platform/build-tools 36, google_apis x86_64 image), AVD
+  `GymBro_Pixel`; WHPX acceleration needed no Windows change. The debug APK
+  built from master installed and opened on it. iOS Simulator cannot run on
+  Windows; the existing `mobile-builds.yml` macOS job builds and starts it
+  after a push.
+- Checks: browser suite 61/61; npm test 2131 passed / 3 skipped; lint and
+  build pass; ml pytest passes. Codex was handed a separate Android emulator
+  smoke-suite task and a rule-detector failure study.
+
 ### 2026-11-20 - Pilot kit: recording guide and one-command scoring of app files
 
 Claude Code (Opus 5.5) on `feat/ml-pilot-eval`, own worktree, at the user's

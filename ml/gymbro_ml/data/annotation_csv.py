@@ -49,10 +49,10 @@ MAX_CSV_BYTES = 1024 * 1024
 EVENTS: dict[str, str] = {
     "coverage_start": "first moment you watched and labeled (usually 0); exactly once, before every other mark",
     "coverage_end": "last moment you watched and labeled; exactly once, after every other mark",
-    "rep_start": "the bar leaves the top (lockout) to begin a repetition",
-    "bottom": "the turnaround at the bottom of the open repetition",
+    "rep_start": "you leave the rest position to begin a repetition",
+    "bottom": "the turnaround of the open repetition, even when it is at the top (pull-up)",
     "bottom_unobservable": "use instead of bottom when the turnaround cannot be seen; its time is not used",
-    "rep_end": "the bar is back at the top; needs a bottom or bottom_unobservable first",
+    "rep_end": "back at the rest position; needs a bottom or bottom_unobservable first",
     "unknown_start": "start of a span you cannot label (occluded, out of frame); not inside a repetition",
     "unknown_end": "end of that span",
 }

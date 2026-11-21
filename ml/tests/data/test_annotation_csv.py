@@ -2,6 +2,7 @@
 rows while scrubbing a video; each test feeds a realistic slip (a forgotten
 bottom, a doubled mark, a typo) and expects an error naming the line."""
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -154,6 +155,11 @@ def test_template_explains_every_event_and_parses_once_filled():
     assert lines == ["time_s,event,note"]
     filled = t + wrap((1.0, "rep_start"), (1.4, "bottom"), (2.0, "rep_end"))
     assert len(csv_to_annotation(filled, where="t", **META).repetitions) == 1
+
+
+def test_template_describes_events_for_any_exercise():
+    # The rubric covers the whole exercise catalog, not only barbell lifts.
+    assert not re.search(r"\bbar\b|lockout", annotation_template_csv(), re.IGNORECASE)
 
 
 NOTE_HEADER = "time_s,event,note\n"
