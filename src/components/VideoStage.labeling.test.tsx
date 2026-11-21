@@ -74,6 +74,48 @@ describe("rep labeling in the video player", () => {
     expect(container.textContent).toContain("The overlay was shown while labeling");
   });
 
+  it("offers touch step buttons only while labeling, sized for a finger", () => {
+    expect(q('[aria-label="Step video for labeling"]')).toBeNull();
+    click(button("Label reps"));
+    const group = q('[aria-label="Step video for labeling"]')!;
+    const names = [...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Back 1 second", "Back 0.1 seconds", "Forward 0.1 seconds", "Forward 1 second"]);
+    for (const b of group.querySelectorAll("button")) expect(b.className).toMatch(/min-h-11/);
+    click(button("Close rep labeling"));
+    expect(q('[aria-label="Step video for labeling"]')).toBeNull();
+  });
+
+  it("pauses, then steps from the video's current time and clamps to the clip", () => {
+    const video = q("video") as HTMLVideoElement;
+    let current = 2;
+    Object.defineProperty(video, "currentTime", { get: () => current, set: (t: number) => { current = t; }, configurable: true });
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause);
+    click(button("Label reps"));
+    const step = (name: string) => click(q(`button[aria-label="${name}"]`) as HTMLElement);
+    pause.mockClear();
+    step("Forward 0.1 seconds");
+    expect(pause).toHaveBeenCalled();
+    expect(current).toBeCloseTo(2.1, 6);
+    step("Back 1 second");
+    expect(current).toBeCloseTo(1.1, 6);
+    step("Back 1 second");
+    step("Back 1 second");
+    expect(current).toBe(0);
+    current = 4.95;
+    step("Forward 1 second");
+    expect(current).toBe(5);
+    expect(q('[aria-label="Video position"]')!.getAttribute("aria-valuenow")).toBe("5");
+  });
+
+  it("keeps model output hidden and the labels blind when stepping", () => {
+    click(button("Label reps"));
+    click(q('button[aria-label="Forward 1 second"]') as HTMLElement);
+    click(q('button[aria-label="Back 0.1 seconds"]') as HTMLElement);
+    expect(modelShown()).toEqual({ overlay: false, chart: false, badges: false });
+    expect(container.textContent).not.toContain("saved as model-assisted");
+    expect(container.textContent).not.toContain("The overlay was shown while labeling");
+  });
+
   it("lets labeling start during processing so no model output is shown when it finishes", () => {
     const processing: Clip = { ...clip(), status: "processing", pose: undefined };
     act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={processing} retainMedia={() => () => {}} />));
