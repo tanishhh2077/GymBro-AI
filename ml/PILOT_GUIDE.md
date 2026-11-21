@@ -116,8 +116,9 @@ phone without seeing the other person's marks.
      `vid-3f9a1c0b7e2d`, so an exact copy of the video gets the same ID on
      every phone without typing. Copy videos by cable, AirDrop or Nearby
      Share, which keep the file unchanged; a messaging app that re-encodes
-     the video changes the ID. If the IDs on two phones differ, type the
-     same one on both. You can also replace it with your own, for example
+     the video changes the ID, and an iPhone may re-export a video picked
+     from Photos, which changes it too. If the IDs on two phones differ,
+     type the same one on both. You can also replace it with your own, for example
      `back-squat-20261121-01`.
    - **Annotator:** your nickname, the same in every video.
    - **Consent reference:** `self`, or the reference you wrote down. Type

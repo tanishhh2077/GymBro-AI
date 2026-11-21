@@ -10,7 +10,7 @@ import {
   type MarkEvent,
 } from "@/core/annotationMarks";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
-import { fingerprintVideoUrl } from "@/core/videoFingerprint";
+import { fingerprintVideo } from "@/core/videoFingerprint";
 import { saveStudyFile } from "@/mobile/workoutBackupExport";
 import { useUnsavedChanges } from "./unsavedChanges";
 
@@ -33,9 +33,9 @@ interface AnnotationPanelProps {
   onShowModel: () => void;
   onHideModel: () => void;
   save?: typeof saveStudyFile;
-  /** The clip's local object URL; its file fingerprint suggests the recording ID. */
-  videoUrl?: string;
-  fingerprint?: (url: string) => Promise<string>;
+  /** The clip's selected file; its fingerprint suggests the recording ID. */
+  videoFile?: Blob;
+  fingerprint?: (file: Blob, signal: AbortSignal) => Promise<string>;
 }
 
 const RECORDING_ID = /^[A-Za-z0-9._-]{1,80}$/;
@@ -51,7 +51,7 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
-export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile, videoUrl, fingerprint = fingerprintVideoUrl }: AnnotationPanelProps) {
+export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile, videoFile, fingerprint = fingerprintVideo }: AnnotationPanelProps) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [recordingId, setRecordingIdState] = useState("");
   // The ID suggested from the video file; the hint shows only while it is unedited.
@@ -61,24 +61,27 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
     recordingIdTouched.current = true;
     setRecordingIdState(value);
   };
-  // Started once per clip (the panel remounts per clip); the result is dropped only
-  // after unmount, so closing the panel or StrictMode's effect replay cannot lose it.
-  const fingerprintStarted = useRef(false);
-  const mounted = useRef(true);
+  // Computed once per clip (the panel remounts per clip) after the panel first opens.
+  // Closing the panel keeps it running; unmounting cancels it, and StrictMode's
+  // replay cancels and restarts it, so a result is applied at most once.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  const fingerprintDone = useRef(false);
   useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-  useEffect(() => {
-    if (!open || !videoUrl || fingerprintStarted.current) return;
-    fingerprintStarted.current = true;
+    if (!opened || !videoFile || fingerprintDone.current) return;
+    const controller = new AbortController();
     // A failed read just leaves the field for the annotator to fill, as before.
-    fingerprint(videoUrl).then((id) => {
-      if (!mounted.current || recordingIdTouched.current || !RECORDING_ID.test(id)) return;
+    fingerprint(videoFile, controller.signal).then((id) => {
+      if (controller.signal.aborted) return;
+      fingerprintDone.current = true;
+      if (recordingIdTouched.current || !RECORDING_ID.test(id)) return;
       setRecordingIdState(id);
       setFilledId(id);
-    }, () => {});
-  }, [open, videoUrl, fingerprint]);
+    }, () => {
+      if (!controller.signal.aborted) fingerprintDone.current = true;
+    });
+    return () => controller.abort();
+  }, [opened, videoFile, fingerprint]);
   const [annotatorId, setAnnotatorId] = useState("");
   const [rubricVersion, setRubricVersion] = useState("draft-exercise-reps-0");
   const [consentRef, setConsentRef] = useState("");

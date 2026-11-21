@@ -327,7 +327,7 @@ function VideoStagePlayer({
           modelVisible={showModel}
           onShowModel={() => setModelShownWhileLabeling(true)}
           onHideModel={() => setModelShownWhileLabeling(false)}
-          videoUrl={clip.url}
+          videoFile={clip.file}
         />
       )}
     </div>

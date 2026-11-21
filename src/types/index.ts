@@ -106,6 +106,11 @@ export interface Clip {
   angle: CameraAngle;
   /** Object URL for the underlying video element. */
   url: string;
+  /**
+   * The selected file, kept for this session only so its bytes can be read in
+   * slices (the object URL already keeps it alive). Never persisted or sent.
+   */
+  file?: Blob;
   status: ClipStatus;
   /** Populated once processing completes, including when no pose was detected. */
   pose?: PoseResult;

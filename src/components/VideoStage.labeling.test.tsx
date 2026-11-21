@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Clip } from "@/types";
 import { analysisExercise } from "@/core/analysisExercises";
+import { fingerprintVideo } from "@/core/videoFingerprint";
 import { VideoStage } from "./VideoStage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -125,5 +126,19 @@ describe("rep labeling in the video player", () => {
     expect(modelShown()).toEqual({ overlay: false, chart: false, badges: false });
     expect(container.textContent).toContain("Label reps for the accuracy study");
     expect(container.textContent).not.toContain("saved as model-assisted");
+  });
+});
+
+describe("recording ID from the clip's file", () => {
+  it("passes the selected file to the labeling panel, which fills the ID by slicing it, never fetching", async () => {
+    const file = new Blob([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])], { type: "video/mp4" });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => { throw new Error("no fetch"); });
+    act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={{ ...clip(), file }} retainMedia={() => () => {}} />));
+    click(button("Label reps"));
+    const expected = await fingerprintVideo(file);
+    const field = () => [...container.querySelectorAll("label")].find((l) => l.textContent?.startsWith("Recording ID"))!.querySelector("input")!;
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(field().value).toBe(expected);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

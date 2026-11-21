@@ -314,6 +314,8 @@ it("drops the editor when undo removes its mark", async () => {
   expect(marks()).toHaveLength(2);
 });
 
+const VIDEO = new Blob([new Uint8Array(16)], { type: "video/mp4" });
+
 describe("AnnotationPanel recording ID from the video file", () => {
   const HINT = "Filled from the video file, so the same copied video gets the same ID on every phone. You can change it.";
   const hintShown = () => container.textContent?.includes(HINT) ?? false;
@@ -321,12 +323,14 @@ describe("AnnotationPanel recording ID from the video file", () => {
 
   it("fills an empty Recording ID from the clip once the panel opens", async () => {
     const fingerprint = vi.fn(async () => "vid-0123456789ab");
-    render({ open: false, videoUrl: "blob:local/clip", fingerprint });
+    act(() => root.unmount());
+    root = createRoot(container);
+    render({ open: false, videoFile: VIDEO, fingerprint });
     expect(fingerprint).not.toHaveBeenCalled();
     render({ open: true });
     await settle();
     expect(fingerprint).toHaveBeenCalledTimes(1);
-    expect(fingerprint).toHaveBeenCalledWith("blob:local/clip");
+    expect(fingerprint).toHaveBeenCalledWith(VIDEO, expect.any(AbortSignal));
     expect(input("Recording ID").value).toBe("vid-0123456789ab");
     expect(hintShown()).toBe(true);
     render({ open: false }); render({ open: true });
@@ -337,7 +341,7 @@ describe("AnnotationPanel recording ID from the video file", () => {
   it("never overwrites an ID the annotator typed, even if the fingerprint arrives later", async () => {
     let resolve!: (id: string) => void;
     const fingerprint = vi.fn(() => new Promise<string>((r) => { resolve = r; }));
-    render({ videoUrl: "blob:local/clip", fingerprint });
+    render({ videoFile: VIDEO, fingerprint });
     type("Recording ID", "p01-squat-1");
     await act(async () => { resolve("vid-0123456789ab"); });
     expect(input("Recording ID").value).toBe("p01-squat-1");
@@ -345,14 +349,14 @@ describe("AnnotationPanel recording ID from the video file", () => {
   });
 
   it("hides the hint once the filled ID is edited", async () => {
-    render({ videoUrl: "blob:local/clip", fingerprint: async () => "vid-0123456789ab" });
+    render({ videoFile: VIDEO, fingerprint: async () => "vid-0123456789ab" });
     await settle();
     type("Recording ID", "vid-0123456789ab-b");
     expect(hintShown()).toBe(false);
   });
 
   it("leaves the field empty and quiet when the file cannot be read", async () => {
-    render({ videoUrl: "blob:local/clip", fingerprint: async () => { throw new Error("revoked"); } });
+    render({ videoFile: VIDEO, fingerprint: async () => { throw new Error("revoked"); } });
     await settle();
     expect(input("Recording ID").value).toBe("");
     expect(hintShown()).toBe(false);
@@ -363,7 +367,7 @@ describe("AnnotationPanel recording ID from the video file", () => {
 describe("AnnotationPanel recording ID across closing and StrictMode", () => {
   it("still fills the ID when the panel closes before the fingerprint arrives", async () => {
     let resolve!: (id: string) => void;
-    render({ videoUrl: "blob:local/clip", fingerprint: () => new Promise<string>((r) => { resolve = r; }) });
+    render({ videoFile: VIDEO, fingerprint: () => new Promise<string>((r) => { resolve = r; }) });
     render({ open: false });
     await act(async () => { resolve("vid-0123456789ab"); });
     render({ open: true });
@@ -374,9 +378,25 @@ describe("AnnotationPanel recording ID across closing and StrictMode", () => {
     const fingerprint = vi.fn(async () => "vid-0123456789ab");
     act(() => root.render(
       <StrictMode><UnsavedChangesContext.Provider value={registry}>
-        <AnnotationPanel {...props} videoUrl="blob:local/clip" fingerprint={fingerprint} />
+        <AnnotationPanel {...props} videoFile={VIDEO} fingerprint={fingerprint} />
       </UnsavedChangesContext.Provider></StrictMode>));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(input("Recording ID").value).toBe("vid-0123456789ab");
+  });
+});
+
+describe("AnnotationPanel recording ID release", () => {
+  it("cancels the fingerprint and applies nothing when the clip's panel unmounts mid-hash", async () => {
+    let signal!: AbortSignal;
+    let resolve!: (id: string) => void;
+    const fingerprint = vi.fn((_file: Blob, s: AbortSignal) => { signal = s; return new Promise<string>((r) => { resolve = r; }); });
+    const error = vi.spyOn(console, "error");
+    render({ videoFile: VIDEO, fingerprint });
+    expect(signal.aborted).toBe(false);
+    act(() => root.unmount());
+    expect(signal.aborted).toBe(true);
+    await act(async () => { resolve("vid-0123456789ab"); });
+    expect(error).not.toHaveBeenCalled();
+    root = createRoot(container);
   });
 });

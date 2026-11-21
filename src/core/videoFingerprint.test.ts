@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { FINGERPRINT_CHUNK_BYTES, VideoFingerprintError, fingerprintVideo, fingerprintVideoUrl } from "./videoFingerprint";
+import { FINGERPRINT_CHUNK_BYTES, VideoFingerprintError, fingerprintVideo } from "./videoFingerprint";
 
 const MiB = 1024 * 1024;
 
@@ -67,23 +67,43 @@ describe("fingerprintVideo", () => {
   });
 });
 
-describe("fingerprintVideoUrl", () => {
-  it("reads the clip's local object URL into a Blob and fingerprints it", async () => {
-    const data = bytes(2048, 9);
-    // jsdom's Blob cannot back Node's Response, so only blob() is provided.
-    const fetchImpl = vi.fn(async () => ({ blob: async () => new Blob([data]) }) as Response);
-    expect(await fingerprintVideoUrl("blob:local/clip", fetchImpl)).toBe(expected(data));
-    expect(fetchImpl).toHaveBeenCalledWith("blob:local/clip");
+describe("fingerprintVideo reads, cancels and fails safely", () => {
+  it("never reads a large file whole and never fetches", async () => {
+    const data = bytes(9 * MiB, 11);
+    const blob = new Blob([data]);
+    const whole = vi.spyOn(blob, "arrayBuffer");
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => { throw new Error("no fetch"); });
+    await fingerprintVideo(blob);
+    expect(whole).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 
-  it("only reads local object URLs, never the network", async () => {
-    const fetchImpl = vi.fn();
-    await expect(fingerprintVideoUrl("https://example.com/v.mp4", fetchImpl)).rejects.toMatchObject({ kind: "invalid" });
-    expect(fetchImpl).not.toHaveBeenCalled();
+  it("stops before reading when already cancelled", async () => {
+    const blob = new Blob([bytes(3000, 1)]);
+    const slice = vi.spyOn(blob, "slice");
+    const whole = vi.spyOn(blob, "arrayBuffer");
+    await expect(fingerprintVideo(blob, AbortSignal.abort())).rejects.toMatchObject({ kind: "aborted" });
+    expect(slice).not.toHaveBeenCalled();
+    expect(whole).not.toHaveBeenCalled();
   });
 
-  it("reports a failed read as a typed error", async () => {
-    const fetchImpl = vi.fn(async () => { throw new TypeError("revoked"); });
-    await expect(fingerprintVideoUrl("blob:local/gone", fetchImpl)).rejects.toMatchObject({ kind: "read" });
+  it("does not hash when cancelled while reading", async () => {
+    const controller = new AbortController();
+    const blob = new Blob([bytes(3000, 1)]);
+    vi.spyOn(blob, "arrayBuffer").mockImplementation(async () => { controller.abort(); return new ArrayBuffer(3000); });
+    const digest = vi.spyOn(globalThis.crypto.subtle, "digest");
+    await expect(fingerprintVideo(blob, controller.signal)).rejects.toMatchObject({ kind: "aborted" });
+    expect(digest).not.toHaveBeenCalled();
+    digest.mockRestore();
+  });
+
+  it("reports a failed read and a failed hash as typed errors", async () => {
+    const unreadable = new Blob([bytes(10, 1)]);
+    vi.spyOn(unreadable, "arrayBuffer").mockRejectedValue(new Error("revoked"));
+    await expect(fingerprintVideo(unreadable)).rejects.toMatchObject({ name: "VideoFingerprintError", kind: "read" });
+    const digest = vi.spyOn(globalThis.crypto.subtle, "digest").mockRejectedValue(new Error("OperationError"));
+    await expect(fingerprintVideo(new Blob([bytes(10, 1)]))).rejects.toMatchObject({ name: "VideoFingerprintError", kind: "digest" });
+    digest.mockRestore();
   });
 });
