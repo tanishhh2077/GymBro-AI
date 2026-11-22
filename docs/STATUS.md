@@ -10,6 +10,34 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-22 - Save all study files at once; dependency audit
+
+Claude Code (Opus 5.5) with Claude subagents. Nothing pushed.
+
+- `bc00f09`: "Save all files" shares labels JSON and marks CSV (plus the pose
+  trace only when the unpersisted, default-off "Include pose data (save it on
+  one phone only)" box is ticked) through one `Share.share({ files })` call;
+  browser falls back to separate downloads; names and contents identical to
+  single saves; validation before any write; failed writes or shares delete
+  every attempted cache copy. `49d22f4`: a closed share sheet now says the
+  files may not have been saved (Android reports "Share canceled" for some
+  targets that did deliver). Fresh independent review (Claude subagent):
+  approve, no Critical or Important findings.
+- Backlog from review: Android resolves a share as success if the app was
+  stopped while the sheet was open (marks then count as saved; pre-existing);
+  a declined multi-download prompt in desktop browsers still counts as saved;
+  `ACTION_SEND_MULTIPLE` with `*/*` may be refused by some Android targets;
+  none of the cancel or multi-file behaviour is checked on a device.
+- Dependency audit (read-only): `npm audit --omit=dev` finds nothing in the
+  shipped app; 19 advisories (5 high) are dev/build-only (vite dev server,
+  postcss, nanoid, browserslist, source-map-js, lint and asset tools), all
+  fixable by `npm audit fix` without `--force` within existing ranges. Not
+  applied: changing the public lockfile is the user's decision. ml/ has no
+  known vulnerabilities; the venv's setuptools 78.1.0 has advisories (fixed
+  in 84.1.0), unused at run time.
+- Checks: npm test 2169 passed / 3 skipped; lint and build pass; browser
+  suite 63/63; pilot guide test passes; no device or emulator run.
+
 ### 2026-11-22 - Undercount causes (train only) and iOS readiness
 
 Claude Code (Opus 5.5) with Claude subagents. Test split unread; dev not
