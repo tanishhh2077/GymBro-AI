@@ -9,9 +9,11 @@
  * different one. Nothing is stored or sent.
  */
 
+import { Sha256 } from "./sha256";
+
 export const FINGERPRINT_CHUNK_BYTES = 4 * 1024 * 1024;
 
-export type VideoFingerprintErrorKind = "invalid" | "empty" | "read" | "unavailable" | "digest" | "aborted";
+export type VideoFingerprintErrorKind = "invalid" | "empty" | "read" | "digest" | "aborted";
 
 export class VideoFingerprintError extends Error {
   readonly kind: VideoFingerprintErrorKind;
@@ -29,8 +31,9 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 export async function fingerprintVideo(file: Blob, signal?: AbortSignal): Promise<string> {
   if (!(file instanceof Blob)) throw new VideoFingerprintError("invalid", "Expected a video file.");
   if (file.size === 0) throw new VideoFingerprintError("empty", "The video file is empty.");
+  // A WebView whose page is not a secure context has no crypto.subtle; the
+  // built-in SHA-256 then gives the same digest, so IDs still match across phones.
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw new VideoFingerprintError("unavailable", "This device cannot compute a file fingerprint here.");
   throwIfAborted(signal);
 
   const parts: Blob[] = file.size <= 2 * FINGERPRINT_CHUNK_BYTES
@@ -44,6 +47,7 @@ export async function fingerprintVideo(file: Blob, signal?: AbortSignal): Promis
   }
   throwIfAborted(signal);
   const header = new TextEncoder().encode(`${file.size}\n`);
+  if (!subtle) return idFrom(fallbackDigest(header, buffers));
   const input = new Uint8Array(header.length + buffers.reduce((n, b) => n + b.byteLength, 0));
   input.set(header, 0);
   let offset = header.length;
@@ -58,5 +62,20 @@ export async function fingerprintVideo(file: Blob, signal?: AbortSignal): Promis
     throw new VideoFingerprintError("digest", "The video file's fingerprint could not be computed.");
   }
   throwIfAborted(signal);
+  return idFrom(digest);
+}
+
+function idFrom(digest: Uint8Array): string {
   return `vid-${Array.from(digest.subarray(0, 6), (x) => x.toString(16).padStart(2, "0")).join("")}`;
+}
+
+// The same bytes as the Web Crypto path, hashed in place without joining the slices.
+function fallbackDigest(header: Uint8Array, buffers: ArrayBuffer[]): Uint8Array {
+  try {
+    const hash = new Sha256().update(header);
+    for (const b of buffers) hash.update(new Uint8Array(b));
+    return hash.digest();
+  } catch {
+    throw new VideoFingerprintError("digest", "The video file's fingerprint could not be computed.");
+  }
 }

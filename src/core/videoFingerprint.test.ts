@@ -98,6 +98,27 @@ describe("fingerprintVideo reads, cancels and fails safely", () => {
     digest.mockRestore();
   });
 
+  it("gives the same ID without Web Crypto, as when crypto.subtle is missing in a WebView", async () => {
+    const small = bytes(3000, 9);
+    const large = bytes(9 * MiB + 17, 4);
+    const withSubtle = [await fingerprintVideo(new Blob([small])), await fingerprintVideo(new Blob([large]))];
+    vi.stubGlobal("crypto", {});
+    try {
+      const blob = new Blob([large]);
+      const whole = vi.spyOn(blob, "arrayBuffer");
+      expect(await fingerprintVideo(new Blob([small]))).toBe(withSubtle[0]);
+      expect(await fingerprintVideo(blob)).toBe(withSubtle[1]);
+      expect(withSubtle).toEqual([expected(small), expected(large)]);
+      expect(whole).not.toHaveBeenCalled();
+      const controller = new AbortController();
+      const cancelled = new Blob([small]);
+      vi.spyOn(cancelled, "arrayBuffer").mockImplementation(async () => { controller.abort(); return new ArrayBuffer(3000); });
+      await expect(fingerprintVideo(cancelled, controller.signal)).rejects.toMatchObject({ kind: "aborted" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reports a failed read and a failed hash as typed errors", async () => {
     const unreadable = new Blob([bytes(10, 1)]);
     vi.spyOn(unreadable, "arrayBuffer").mockRejectedValue(new Error("revoked"));
