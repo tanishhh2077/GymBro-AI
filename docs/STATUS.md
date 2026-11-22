@@ -10,6 +10,34 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-22 - Undercount causes (train only) and iOS readiness
+
+Claude Code (Opus 5.5) with Claude subagents. Test split unread; dev not
+opened (seen twice: v2, v3); nothing pushed.
+
+- Train-only classification of the 3,387 reference reps rule v2 misses
+  (533 recordings; 274 under, 99 over, 160 exact), first matching cause:
+  unobserved main joint 19%, range too small 17%, threshold placement 29%
+  (477 never start from rest 0.75, 278 never return, 235 never reach the 0.30
+  turnaround), merged 0%, end timing over 0.5 s 11%, other 24% (mostly phase
+  offsets, lost tracking, and short reps with no prediction). Shares vary by
+  exercise: threshold placement 47% of push-up misses; unobserved 32% of
+  bench; range 31% of sit-up. Normalisation squeeze ruled out: recording
+  range over median labelled rep range is 0.99-1.18 for undercounted
+  recordings (5th-95th percentile scaling). The pre-registered criterion
+  (one cause at least 35% of misses in at least 3 exercises) was not met,
+  so no v4 was built and dev was not evaluated. Implication: a fix must be
+  per-exercise or learned, not one global rule change. Category cutoffs are
+  diagnostic, not validated; one unlicensed dataset.
+- `77635d8`: iOS `Info.plist` now declares camera and microphone purposes;
+  the video input offers "Take Video" on iOS, which terminates an app without
+  them. Test added. Android shows only a file chooser (no `capture`), so it
+  needs no camera permission. Source review found the iOS share/save path,
+  non-SIMD MediaPipe fallback and safe-area handling sound; device-only
+  unknowns: Photos re-encoding (recording ID, pose quality), `crypto.subtle`
+  under `capacitor://`, and unsaved marks lost if iOS kills the page.
+- Checks: npm test 2155 passed / 3 skipped; lint, build and mobile sync pass.
+
 ### 2026-11-22 - Rule v3 negative result, touch targets, load-sensitive tests
 
 Claude Code (Opus 5.5) with Claude subagents in their own worktrees; Codex's
