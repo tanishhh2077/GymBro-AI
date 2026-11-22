@@ -29,7 +29,6 @@ function button(name: string, scope: ParentNode = container) {
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
 async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); }
-async function settle() { for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); await idle(); }); }
 function field(name: string, scope: ParentNode = container) {
   const label = [...scope.querySelectorAll('label')].find(el => el.textContent?.trim() === name);
   const input = label && document.getElementById(label.htmlFor) as HTMLInputElement | HTMLSelectElement;
@@ -55,9 +54,13 @@ async function submit(name: string) {
 }
 function section(name: string) { return container.querySelector<HTMLElement>(`section[aria-label="${name}"]`)!; }
 async function draft(...exercises: string[]) {
-  await render(); await click('Start workout'); await fill('Workout name', 'Upper body');
-  await fill('Weight unit', 'kg'); await submit('Start a workout');
-  for (const name of exercises) { await fill('Exercise name', name); await submit('Add an exercise'); }
+  // Arrange prerequisites through the real store/repository so these cases
+  // spend their UI work on detail controls. Workout creation UI is covered
+  // by App.workouts.test.tsx.
+  await store.getState().load();
+  expect(await store.getState().startWorkout('Upper body', 'kg')).toEqual({ ok: true });
+  for (const name of exercises) expect(await store.getState().addExercise(name)).toEqual({ ok: true });
+  await render(); await click('Workout');
 }
 async function log(exercise: string, reps: string, weight: string, rpe = '') {
   const scope = section(exercise);
@@ -139,7 +142,7 @@ it('shows RPE, bodyweight, supersets and alternate units in the summary, history
   expect((field('Exercise 1 set 1 RPE') as HTMLInputElement).value).toBe('8');
   expect(field('Exercise 2 set 1 added weight (kg)')).toMatchObject({ min: '-1000' });
   await fill('Exercise 1 set 1 RPE', ''); await fill('Exercise 2 set 1 RPE', '9.5');
-  await click('Save corrections'); await settle();
+  await click('Save corrections');
   const [bench, pull] = store.getState().data.history[0].exercises;
   expect(bench.sets[0]).not.toHaveProperty('rpe'); expect(pull.sets[0]).toMatchObject({ weight: -20, rpe: 9.5 });
 });

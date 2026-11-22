@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { WorkoutError } from '@/core/workouts';
+import { emptyWorkoutData, WorkoutError } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
@@ -51,6 +51,15 @@ async function draft() {
   await fill('Exercise 1 name', 'Bench press'); await fill('Target sets for exercise 1', '3'); await fill('Target reps for exercise 1', '8');
   await click('Add routine exercise'); await fill('Exercise 2 name', 'Row'); await fill('Target reps for exercise 2', '12');
 }
+async function savedRoutine() {
+  // These edit/start cases need an existing record. Creation and failed-save
+  // cases below still enter every field through the UI; use the real repository
+  // here instead of repeating that unrelated form work before each edit.
+  await repository.save(0, { ...emptyWorkoutData(), routines: [{ id: 'routine', name: 'Upper day', unit: 'kg', exercises: [
+    { id: 'bench', name: 'Bench press', targetSets: 3, targetReps: 8 }, { id: 'row', name: 'Row', targetReps: 12 },
+  ] }] });
+  await render(); await click('Routines');
+}
 it('creates ordered targets and starts a workout with no completed sets or fabricated Home counts', async () => {
   await draft(); await click('Move exercise 2 up');
   expect((document.getElementById([...container.querySelectorAll('label')].find(e => e.textContent === 'Exercise 1 name')!.htmlFor) as HTMLInputElement).value).toBe('Row');
@@ -67,7 +76,7 @@ it('creates ordered targets and starts a workout with no completed sets or fabri
   }
 });
 it('edits and confirms deletion without rewriting the active snapshot or resetting its timer', async () => {
-  await draft(); await submit(); await click('Start routine Upper day');
+  await savedRoutine(); await click('Start routine Upper day');
   await click('Start rest timer'); await click('Pause timer');
   const active = structuredClone(store.getState().data.active);
   await click('Routines'); expect(button('Start routine Upper day').disabled).toBe(true);
@@ -87,7 +96,7 @@ it('retains all entered routine fields after a failed save and permits safe new-
   expect(store.getState().data.routines![0].name).toBe('Upper day'); expect(button('New routine')).toBeTruthy();
 });
 it('preserves a stale edit but refuses to overwrite the newly loaded routine after reload', async () => {
-  await draft(); await submit(); await click('Edit routine Upper day'); await fill('Routine name', 'My stale edit');
+  await savedRoutine(); await click('Edit routine Upper day'); await fill('Routine name', 'My stale edit');
   const other = createWorkoutStore(repository); await other.getState().load();
   const saved = other.getState().data.routines![0];
   await other.getState().updateRoutine(saved.id, other.getState().data.revision, { name: 'Other tab edit', unit: saved.unit, exercises: saved.exercises.map(({name}) => ({name})) });
