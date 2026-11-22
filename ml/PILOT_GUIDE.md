@@ -62,8 +62,8 @@ and stop; it is cheaper to fix now than after 60 videos.
    uploaded. The app must not close.
 2. **Same video, same ID:** pick the same video once from **Photos** and
    once from **Files**, open **Label reps** each time and compare the
-   Recording ID. If the two differ, Photos re-encoded the copy; pick pilot
-   videos from Files from then on.
+   Recording ID. If the two differ, Photos most likely re-encoded or
+   converted the copy; pick pilot videos from Files from then on.
 3. **ID fills in:** the Recording ID field should fill in by itself with a
    `vid-` code. If it stays empty, type an ID yourself, and say so when you
    report back.

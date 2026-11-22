@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { Sha256 } from './sha256';
 
@@ -32,6 +33,15 @@ describe('Sha256', () => {
     const whole = hex(new Sha256().update(data).digest());
     for (const cut of [1, 55, 56, 63, 64, 65, 128, 299]) {
       expect(hex(new Sha256().update(data.subarray(0, cut)).update(data.subarray(cut)).digest())).toBe(whole);
+    }
+  });
+
+  // Every padding case (55, 56, 63, 64 bytes and beyond) against an independent implementation.
+  it('matches Node crypto for every length from 0 to 130 bytes', () => {
+    const data = new Uint8Array(130).map((_, i) => (i * 101 + 7) & 0xff);
+    for (let n = 0; n <= data.length; n++) {
+      const part = data.subarray(0, n);
+      expect(hex(new Sha256().update(part).digest())).toBe(createHash('sha256').update(part).digest('hex'));
     }
   });
 
