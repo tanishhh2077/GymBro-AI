@@ -1,12 +1,20 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, SystemBars } from '@capacitor/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { isAppearancePreference } from '@/store/useAppearance';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
+
+vi.mock('@capacitor/core', async importOriginal => ({
+  ...await importOriginal<typeof import('@capacitor/core')>(),
+  SystemBars: { setStyle: vi.fn() },
+}));
+vi.mock('@capacitor/app', () => ({
+  App: { addListener: vi.fn(async () => ({ remove: vi.fn(async () => {}) })) },
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -17,6 +25,7 @@ let meta: HTMLMetaElement;
 const listeners = new Set<() => void>();
 beforeEach(() => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+  vi.mocked(SystemBars.setStyle).mockReset().mockResolvedValue();
   localStorage.clear(); systemDark = false; listeners.clear();
   vi.stubGlobal('matchMedia', () => ({
     get matches() { return systemDark; }, media: '(prefers-color-scheme: dark)', onchange: null,
@@ -63,6 +72,26 @@ it('defaults to the device appearance and applies it to the root and browser chr
   await system(true);
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(meta.content).toBe('#05070d');
+});
+
+it('keeps native status and navigation content in contrast with resolved app appearance', async () => {
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+  await render();
+  expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'LIGHT' });
+  await system(true);
+  expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+  await choose('light');
+  expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'LIGHT' });
+  const calls = vi.mocked(SystemBars.setStyle).mock.calls.length;
+  await system(false); await system(true);
+  expect(SystemBars.setStyle).toHaveBeenCalledTimes(calls);
+  await choose('system');
+  expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+});
+
+it('keeps browser appearance independent of native system bar APIs', async () => {
+  await render(); await choose('dark'); await choose('light');
+  expect(SystemBars.setStyle).not.toHaveBeenCalled();
 });
 
 it('keeps a manual override through system changes and resumes following System when selected', async () => {

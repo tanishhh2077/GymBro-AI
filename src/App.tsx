@@ -12,6 +12,7 @@ import { AppearanceControl } from '@/components/AppearanceControl';
 import { connectNativeLifecycle } from '@/mobile/nativeLifecycle';
 import { ensureSharedFolderNote } from '@/mobile/iosSharedFolder';
 import { Filesystem } from '@capacitor/filesystem';
+import { useNativeAppearance } from '@/mobile/useNativeAppearance';
 import { WorkoutHome } from '@/components/WorkoutHome';
 import { WorkoutEditor } from '@/components/WorkoutEditor';
 import { WorkoutHistory } from '@/components/WorkoutHistory';
@@ -47,6 +48,7 @@ type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest' }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string } = {}) {
   const appearance = useAppearance();
+  useNativeAppearance(appearance.resolved);
   const restSettings = useExerciseRest(restScope);
   const intro = useFirstRunIntro();
   useEffect(() => connectNativeLifecycle({

@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- Activity-only overlays keep native inset padding in the app's theme. -->
+    <style name="GymBroSystemBarsLight" parent="">
+        <item name="android:windowBackground">#f5f7fb</item>
+    </style>
+    <style name="GymBroSystemBarsDark" parent="">
+        <item name="android:windowBackground">#05070d</item>
+    </style>
+
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
         <!-- Customize your theme here. -->
