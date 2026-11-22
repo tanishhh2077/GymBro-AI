@@ -39,12 +39,22 @@ unvalidated; the pilot is how it gets tested.
   down a consent reference such as `consent-2026-11-21-a`, the date and what
   they agreed to. Keep that note outside the repository. Never type real
   names into the app; use nicknames for annotators.
-- Videos stay on your phones. For a second person to label a video, copy it
-  to their phone by cable, AirDrop or Nearby Share. The app saves only the
-  small files listed below, and only when you tap Save.
-- Move the saved files to the PC by cable, AirDrop or Nearby Share. A cloud
-  drive or email uploads them to a company's servers; that is your decision
-  to make, not a default.
+- Videos stay on your phones. For a second person to label a video on their
+  own phone, copy it to them by cable, AirDrop (iPhone to iPhone) or Nearby
+  Share (Android to Android). A second person can also label on your iPhone
+  with their own annotator nickname. The app saves only the small files
+  listed below, and only when you tap Save.
+- Move the saved files to the PC without a cloud upload:
+  - **iPhone and a Windows PC (recommended):** save into **On My iPhone >
+    GymBro AI** in the share sheet's "Save to Files". Connect the iPhone to
+    the PC with a cable, open Apple's free **Apple Devices** app (Microsoft
+    Store), choose **Files > GymBro AI**, select the files and click
+    **Save**. AirDrop does not reach Windows.
+  - **Optional:** a local-network transfer app that you install on both
+    devices, such as LocalSend, copies over your own Wi-Fi without a cloud
+    service. It is not required.
+  - A cloud drive or email uploads the files to a company's servers; that
+    is your decision to make, not a default.
 - Keep the files in a folder **outside every checkout of this repository**,
   for example `D:\Programming\summer 2026 projects\gymbro-private-data\pilot\`.
   The ignored `ml/private/` folder also works. The scoring command refuses
@@ -168,13 +178,15 @@ phone without seeing the other person's marks.
    as `failed rep` or `out of frame`.
 6. Press **Save all files**. One share sheet opens with the labels
    (`<id>.annotation.json`) and the marks (`<id>.marks.csv`); choose
-   "Save to Files" (iPhone) or a folder (Android). On **one phone only** per
+   "Save to Files > On My iPhone > GymBro AI" (iPhone) or a folder
+   (Android). On **one phone only** per
    video, tick **Include pose data (save it on one phone only)** first, so
    the same share sheet also holds the pose trace (`<id>.pose-trace.json`):
    each phone's pose estimate differs slightly, and the scoring command
    refuses a video with two different pose traces rather than guess which
    one to use. If you close the share sheet without saving, the app says
-   "Not saved" and keeps your marks. The separate Save buttons still save one
+   "Share sheet closed; the files may not have been saved." and keeps your
+   marks. The separate Save buttons still save one
    file at a time.
 
 Count a repetition only when it starts at the rest position, reaches the
@@ -240,7 +252,10 @@ is. Add `--out
 ## Scoring
 
 Copy each phone's saved files into its own subfolder of the pilot folder, for
-example `pilot\phone-a\` and `pilot\phone-b\`. File names may repeat across
+example `pilot\phone-a\` and `pilot\phone-b\`. When two people label on the
+same iPhone, their label files have the same names, so each person saves
+into their own folder inside GymBro AI (for example `annotator-b`) and you
+copy each folder to its own subfolder on the PC. File names may repeat across
 subfolders; the command reads the recording ID, annotator and exercise from
 inside the files. Then, from `ml/` (setup in `README.md`):
 
