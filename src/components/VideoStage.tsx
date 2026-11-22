@@ -305,7 +305,7 @@ function VideoStagePlayer({
                 type="button"
                 aria-expanded={labeling}
                 onClick={() => { setLabeling((v) => !v); setLabelingStarted(true); setModelShownWhileLabeling(false); }}
-                className="min-h-11 rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="min-h-11 whitespace-nowrap rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 {labeling ? "Close rep labeling" : "Label reps"}
               </button>

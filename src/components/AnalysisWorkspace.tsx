@@ -216,7 +216,7 @@ export function AnalysisWorkspace({
                         <button
                           type="button"
                           onClick={() => handleRemove(clip.id)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-slate-400 transition-colors hover:bg-danger/15 hover:text-danger"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/5 text-slate-400 transition-colors hover:bg-danger/15 hover:text-danger"
                           aria-label={
                             clip.status === "processing"
                               ? "Cancel processing and remove clip"

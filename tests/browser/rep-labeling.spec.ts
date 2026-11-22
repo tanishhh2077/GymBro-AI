@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import type { Download, Page } from '@playwright/test';
+import type { Download, Locator, Page } from '@playwright/test';
 import { test, expect, expectNoPose, openAnalysis } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
@@ -123,6 +123,50 @@ test.describe('on a phone-width screen', () => {
       expect.soft(box.height, `${name} height`).toBeGreaterThanOrEqual(44);
       expect.soft(box.width, `${name} width`).toBeGreaterThanOrEqual(44);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(page.getByRole('region', { name: 'Estimated 2D knee angles' })).toHaveCount(0);
+  });
+});
+
+test.describe('on the narrowest common phone screen', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+
+  test('makes every labeling control finger-sized without wrapping or sideways scrolling', async ({ page }) => {
+    await openAnalysis(page);
+    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.locator('input[type=file]').setInputFiles(noPerson);
+    await page.getByRole('button', { name: 'Label reps', exact: true }).tap();
+    await expectNoPose(page);
+    await page.getByRole('button', { name: 'Forward 1 second' }).tap();
+    await page.getByRole('button', { name: /^Rep start/ }).tap();
+
+    const fingerSized = async (name: string, target: Locator) => {
+      const box = (await target.boundingBox())!;
+      expect.soft(box.height, `${name} height`).toBeGreaterThanOrEqual(44);
+      expect.soft(box.width, `${name} width`).toBeGreaterThanOrEqual(44);
+    };
+    for (const name of [/^Rep start S$/, /^Bottom B$/, /^Bottom not visible N$/, /^Rep end E$/]) {
+      await fingerSized(String(name), page.getByRole('button', { name }));
+    }
+    for (const name of ['Undo last mark', 'Save labels (JSON)', 'Save marks (CSV)', 'Remove clip']) {
+      await fingerSized(name, page.getByRole('button', { name, exact: true }));
+    }
+    for (const label of ['Recording ID', 'Annotator nickname', 'Rubric version', 'Consent reference']) {
+      await fingerSized(label, page.getByRole('textbox', { name: label }));
+    }
+    await fingerSized('independence checkbox', page.locator('label', { has: page.getByRole('checkbox') }));
+    for (const answer of ['Yes', 'No']) {
+      await fingerSized(`${answer} answer`, page.locator('label', { has: page.getByRole('radio', { name: answer, exact: true }) }));
+    }
+
+    await page.getByRole('button', { name: /^Edit Rep start/ }).tap();
+    await fingerSized('mark time', page.getByRole('spinbutton', { name: 'Mark time (seconds)' }));
+    await fingerSized('Save time', page.getByRole('button', { name: 'Save time', exact: true }));
+    await fingerSized('Cancel edit', page.getByRole('button', { name: 'Cancel edit', exact: true }));
+    await page.getByRole('button', { name: 'Cancel edit', exact: true }).tap();
+
+    // One line of text: the label must not break inside the button.
+    expect((await page.getByRole('button', { name: 'Close rep labeling' }).boundingBox())!.height).toBeLessThanOrEqual(46);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(page.getByRole('region', { name: 'Estimated 2D knee angles' })).toHaveCount(0);
   });

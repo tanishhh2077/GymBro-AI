@@ -234,12 +234,12 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       {/* Mark buttons come first so a phone shows them together with the paused video. */}
       <div role="group" aria-label="Add a mark at the current video time" className="mt-2 flex flex-wrap gap-2">
         {BUTTONS.map((b) => (
-          <button key={b.key} type="button" className="btn-ghost" aria-keyshortcuts={b.key} disabled={!(duration > 0)}
+          <button key={b.key} type="button" className="btn-ghost min-h-11" aria-keyshortcuts={b.key} disabled={!(duration > 0)}
             onClick={() => addMark(b.event)}>
             {b.event === "hidden" ? MARK_EVENTS[openHidden ? "unknown_end" : "unknown_start"].label : b.label} <kbd className="ml-1 text-xs text-slate-500">{b.key}</kbd>
           </button>
         ))}
-        <button type="button" className="btn-ghost" onClick={undo} disabled={marks.length === 0}>Undo last mark</button>
+        <button type="button" className="btn-ghost min-h-11" onClick={undo} disabled={marks.length === 0}>Undo last mark</button>
       </div>
 
       <p role="status" aria-live="polite" className="mt-2 min-h-[1.25rem] text-slate-300">{status}</p>
@@ -285,10 +285,10 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
                     <input ref={editInput} aria-label="Mark time (seconds)" type="number" inputMode="decimal" step="any" min={0} max={duration}
                       value={edit.time} aria-invalid={!!editError} aria-describedby={editError ? editErrorId : undefined}
                       onChange={e => { setEdit({ ...edit, time: e.target.value }); setEditError(""); }}
-                      className="w-36 rounded-lg border border-white/15 bg-ink-950 px-2 py-2 text-white" />
+                      className="min-h-11 w-36 rounded-lg border border-white/15 bg-ink-950 px-2 py-2 text-white" />
                   </label>
-                  <button type="submit" className="btn-ghost">Save time</button>
-                  <button type="button" className="btn-ghost" onClick={() => { setEdit(null); setEditError(""); }}>Cancel edit</button>
+                  <button type="submit" className="btn-ghost min-h-11">Save time</button>
+                  <button type="button" className="btn-ghost min-h-11" onClick={() => { setEdit(null); setEditError(""); }}>Cancel edit</button>
                   {editError && <p id={editErrorId} role="alert" className="w-full text-warn">{editError}</p>}
                 </form>}
               </li>
@@ -305,14 +305,14 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
         <Field label="Annotator nickname" value={annotatorId} onChange={setAnnotatorId} hint="Pseudonym only, for example annotator-a." />
         <Field label="Rubric version" value={rubricVersion} onChange={setRubricVersion} hint="The labeling guide you followed." />
         <Field label="Consent reference" value={consentRef} onChange={setConsentRef} hint="Where the filmed person's consent is recorded, or self." />
-        <label className="flex items-start gap-2 sm:col-span-2">
-          <input type="checkbox" checked={independent} onChange={(e) => setIndependent(e.target.checked)} className="mt-1" />
+        <label className="flex min-h-11 items-center gap-3 sm:col-span-2">
+          <input type="checkbox" checked={independent} onChange={(e) => setIndependent(e.target.checked)} className="h-5 w-5 shrink-0" />
           <span>I have not seen anyone else's labels for this video.</span>
         </label>
         <div role="radiogroup" aria-label="Did you watch the pose overlay or angle chart for this video before labeling?" className="sm:col-span-2">
           <p>Did you watch the pose overlay or angle chart for this video before labeling?</p>
-          <label className="mr-4"><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "yes"} onChange={() => setSawOverlayBefore("yes")} /> Yes</label>
-          <label><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "no"} onChange={() => setSawOverlayBefore("no")} /> No</label>
+          <label className={CHOICE}><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "yes"} onChange={() => setSawOverlayBefore("yes")} className="h-5 w-5" /> Yes</label>
+          <label className={CHOICE}><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "no"} onChange={() => setSawOverlayBefore("no")} className="h-5 w-5" /> No</label>
         </div>
       </fieldset>
 
@@ -323,21 +323,24 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       </p>
       {edit && <p className="mt-2 text-xs text-slate-400">Save or cancel the time edit before exporting labels.</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" disabled={busy || edit !== null} onClick={saveLabels}>Save labels (JSON)</button>
-        <button type="button" className="btn-ghost" disabled={busy || edit !== null} onClick={saveCsv}>Save marks (CSV)</button>
-        {pose && <button type="button" className="btn-ghost" disabled={busy} onClick={savePose}>Save pose data (JSON)</button>}
+        <button type="button" className="btn-ghost min-h-11" disabled={busy || edit !== null} onClick={saveLabels}>Save labels (JSON)</button>
+        <button type="button" className="btn-ghost min-h-11" disabled={busy || edit !== null} onClick={saveCsv}>Save marks (CSV)</button>
+        {pose && <button type="button" className="btn-ghost min-h-11" disabled={busy} onClick={savePose}>Save pose data (JSON)</button>}
       </div>
       {error && <p role="alert" className="mt-2 text-warn">{error}</p>}
     </section>
   );
 }
 
+// The whole label is the tap target, so a small native radio still gets a finger-sized area.
+const CHOICE = "mr-2 inline-flex min-h-11 min-w-11 items-center gap-2 pr-3";
+
 function Field({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint: string }) {
   return (
     <label className="flex flex-col gap-1">
       <span>{label}</span>
       <input type="text" value={value} onChange={(e) => onChange(e.target.value)} maxLength={120}
-        className="rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-white" autoComplete="off" spellCheck={false} />
+        className="min-h-11 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-white" autoComplete="off" spellCheck={false} />
       <span className="text-xs text-slate-500">{hint}</span>
     </label>
   );
