@@ -24,6 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>GymBro AI opens the camera only when you choose Take Video to record a set for on-device analysis. Videos are not uploaded.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Recording a set with Take Video also records sound. GymBro AI does not analyze it, and videos are not uploaded.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
