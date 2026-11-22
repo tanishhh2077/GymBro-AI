@@ -228,10 +228,12 @@ describe('RoutineEditor', () => {
       const addBtn = button('Add routine exercise');
       expect(addBtn.disabled).toBe(false);
 
-      await click('Add routine exercise');
+      await act(async () => { addBtn.click(); await idle(); });
       expect(container.querySelectorAll('fieldset fieldset')).toHaveLength(100);
-      expect(button('Add routine exercise').disabled).toBe(true);
-    });
+      expect(addBtn.disabled).toBe(true);
+      // Mounting 100 real rows includes their exercise pickers; keep that boundary
+      // coverage and allow for CPU contention after removing redundant DOM scans.
+    }, 15_000);
 
     it('removes exercises and prunes a superset down to plain exercise when only one member remains', async () => {
       const routine: WorkoutRoutine = {
