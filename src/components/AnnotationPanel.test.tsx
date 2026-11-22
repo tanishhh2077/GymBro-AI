@@ -458,7 +458,7 @@ describe("Save all files", () => {
     saveAll.mockRejectedValueOnce(new Error("Share canceled"));
     await click(button("Save all files"));
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector('[role="status"]')?.textContent).toBe("Not saved — share was cancelled.");
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Share sheet closed; the files may not have been saved.");
     expect(registry.forms.size).toBe(1);
   });
 });
@@ -468,6 +468,6 @@ it("reports a cancelled single save neutrally too", async () => {
   save.mockRejectedValueOnce(new Error("Share canceled"));
   await click(button("Save labels"));
   expect(container.querySelector('[role="alert"]')).toBeNull();
-  expect(container.querySelector('[role="status"]')?.textContent).toBe("Not saved — share was cancelled.");
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("Share sheet closed; the files may not have been saved.");
   expect(registry.forms.size).toBe(1);
 });

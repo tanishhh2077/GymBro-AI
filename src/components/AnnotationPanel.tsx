@@ -201,7 +201,7 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       setStatus(how === "share" ? `${what} handed to the share sheet.` : `${what} saved to your downloads.`);
     } catch (e) {
       // Dismissing the share sheet is a choice, not a failure; the marks stay unsaved.
-      if (isShareCancel(e)) setStatus("Not saved — share was cancelled.");
+      if (isShareCancel(e)) setStatus("Share sheet closed; the files may not have been saved.");
       else setError(e instanceof Error ? e.message : `${what} could not be saved.`);
     } finally {
       setBusy(false);
