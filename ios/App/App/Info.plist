@@ -24,6 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>GymBro AI opens the camera only when you choose Take Video to record a set for on-device analysis. Videos are not uploaded.</string>
 	<key>NSMicrophoneUsageDescription</key>

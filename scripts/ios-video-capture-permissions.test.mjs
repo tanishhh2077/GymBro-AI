@@ -18,3 +18,14 @@ it('declares camera and microphone purpose strings for the video picker', () => 
     expect(match[1]).toMatch(/not uploaded/);
   }
 });
+
+// The user's only phone is an iPhone and the PC runs Windows, where AirDrop does
+// not reach. With both keys the app's Documents folder appears in Files ("On My
+// iPhone > GymBro AI") and in Apple Devices for Windows, so pilot files move to
+// the PC by cable without a cloud upload.
+it('shares the app Documents folder with Files and Apple Devices', () => {
+  const plist = read('ios/App/App/Info.plist');
+  for (const key of ['UIFileSharingEnabled', 'LSSupportsOpeningDocumentsInPlace']) {
+    expect(plist, key).toMatch(new RegExp(`<key>${key}</key>\\s*<true/>`));
+  }
+});

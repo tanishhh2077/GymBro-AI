@@ -1,0 +1,43 @@
+import { Directory, Encoding } from "@capacitor/filesystem";
+
+export const SHARED_FOLDER_NOTE = "About this folder.txt";
+
+const NOTE_TEXT = `GymBro AI folder
+
+Files you save here with "Save to Files > On My iPhone > GymBro AI" stay on
+this iPhone. To copy them to a Windows PC without any cloud upload, connect
+the iPhone by cable, open the Apple Devices app, choose Files > GymBro AI and
+save them to a folder on the PC.
+
+Files in this folder are not uploaded by GymBro AI. Deleting the app deletes
+this folder and everything in it.
+`;
+
+export interface SharedFolderOptions {
+  isNative: boolean;
+  platform: string;
+  fs: {
+    stat(options: { path: string; directory: Directory }): Promise<unknown>;
+    writeFile(options: { path: string; directory: Directory; data: string; encoding: Encoding }): Promise<unknown>;
+  };
+  onError?: (message: string) => void;
+}
+
+// Files lists an app's folder under On My iPhone only while its Documents folder
+// holds at least one file (Apple DTS, developer forums thread 765329). Without it
+// the pilot's "Save to Files" sheet could never offer the GymBro AI folder.
+export async function ensureSharedFolderNote(options: SharedFolderOptions): Promise<void> {
+  if (!options.isNative || options.platform !== "ios") return;
+  const report = options.onError ?? ((message: string) => console.warn(message));
+  try {
+    await options.fs.stat({ path: SHARED_FOLDER_NOTE, directory: Directory.Documents });
+    return;
+  } catch {
+    // Missing: write it below.
+  }
+  try {
+    await options.fs.writeFile({ path: SHARED_FOLDER_NOTE, directory: Directory.Documents, data: NOTE_TEXT, encoding: Encoding.UTF8 });
+  } catch {
+    report("Could not write the GymBro AI folder note; the folder may not appear in Files until a file is saved there.");
+  }
+}

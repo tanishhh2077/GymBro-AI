@@ -10,6 +10,8 @@ import { useAppearance } from '@/store/useAppearance';
 import { useExerciseRest } from '@/store/useExerciseRest';
 import { AppearanceControl } from '@/components/AppearanceControl';
 import { connectNativeLifecycle } from '@/mobile/nativeLifecycle';
+import { ensureSharedFolderNote } from '@/mobile/iosSharedFolder';
+import { Filesystem } from '@capacitor/filesystem';
 import { WorkoutHome } from '@/components/WorkoutHome';
 import { WorkoutEditor } from '@/components/WorkoutEditor';
 import { WorkoutHistory } from '@/components/WorkoutHistory';
@@ -50,6 +52,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   useEffect(() => connectNativeLifecycle({
     isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
+  useEffect(() => { void ensureSharedFolderNote({ isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), fs: Filesystem }); }, []);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
   const [view, setView] = useState<View>('home');
