@@ -50,6 +50,33 @@ unvalidated; the pilot is how it gets tested.
   The ignored `ml/private/` folder also works. The scoring command refuses
   non-synthetic files anywhere else inside the repository.
 
+## First check on your iPhone (10 minutes)
+
+The app has been tested in a desktop browser and an Android emulator, but
+not yet on an iPhone. Before filming round one, use one short video of
+yourself and check these six things. If one fails, write down what you saw
+and stop; it is cheaper to fix now than after 60 videos.
+
+1. **Camera:** in Analysis, choose a file and pick **Take Video**. The
+   camera should open after a permission message that says videos are not
+   uploaded. The app must not close.
+2. **Same video, same ID:** pick the same video once from **Photos** and
+   once from **Files**, open **Label reps** each time and compare the
+   Recording ID. If the two differ, Photos re-encoded the copy; pick pilot
+   videos from Files from then on.
+3. **ID fills in:** the Recording ID field should fill in by itself with a
+   `vid-` code. If it stays empty, type an ID yourself, and say so when you
+   report back.
+4. **Saving:** label a few reps, press **Save all files** and choose **Save
+   to Files**. Check that both files arrive in the Files app. Then press it
+   again and close the share sheet without choosing anything; the panel
+   should say "Share sheet closed; the files may not have been saved."
+5. **Processing:** process a video of about 2 minutes. Note roughly how long
+   it takes and whether the skeleton overlay appears afterwards.
+6. **Switching apps:** while labeling, switch to another app for 30 seconds
+   and come back. Note whether your marks are still there. Marks live only
+   on the screen until you save them, so always save before switching apps.
+
 ## How many videos
 
 One video holds one set. The pilot runs in two rounds:
