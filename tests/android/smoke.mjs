@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { _android } from 'playwright';
 import { expect } from '@playwright/test';
 import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
-import { attemptVerified, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
+import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
 import { countChooserStarts, sharedFileCount } from './share-evidence.mjs';
+import { readNativeBarAppearance, readNativeBarBackgrounds, readNativeBarForegrounds } from './native-appearance.mjs';
 
 // This runner owns only the named test AVD. Discovery is filtered BEFORE
 // Playwright can probe devices; filtering devices() afterwards is unsafe.
@@ -16,7 +17,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 process.chdir(root);
 const pkg = 'com.gymbroai.app';
 const args = new Set(process.argv.slice(2));
-assert([...args].every(arg => ['--attach', '--skip-build'].includes(arg)), 'Unknown argument');
+assert([...args].every(arg => ['--attach', '--skip-build', '--only-appearance'].includes(arg)), 'Unknown argument');
 assert(Number(process.versions.node.split('.')[0]) >= 22, 'Use Node 22 or newer per process');
 console.log(`Node ${process.version}; target ${SERIAL}, AVD ${AVD}`);
 const sdk = process.env.ANDROID_HOME;
@@ -145,11 +146,12 @@ async function launch() {
   await recoverSystemUi();
 }
 async function recoverSystemUi() {
-  const windows = (await device.shell('dumpsys window windows')).toString();
-  if (!windows.includes('Application Not Responding: com.android.systemui')) return false;
-  report.warnings.push('Android System UI ANR dismissed with native Wait; emulator environment unstable');
+  const windows = (await device.shell('dumpsys window')).toString();
+  if (!hasFocusedSystemUiAnr(windows)) return false;
+  report.warnings.push('Focused Android System UI ANR detected; emulator environment unstable');
   await device.screenshot({ path: path.join(output, `system-ui-anr-${report.warnings.length}.png`) });
   await tapWhenReady(device, { text: 'Wait', pkg: 'android' }, { timeout: 15000 });
+  report.warnings.push('Android System UI ANR dismissed with native Wait');
   return true;
 }
 async function nativeTap(selector) {
@@ -162,6 +164,10 @@ async function relaunch() {
 }
 async function home() { await page.getByRole('button', { name: 'Home', exact: true }).click(); }
 async function scenario(number, name, run) {
+  if (args.has('--only-appearance') && ![1, 6].includes(number)) {
+    report.scenarios.push({ number, name, status: 'not-run' });
+    return;
+  }
   const result = { number, name, status: 'passed' };
   try { const detail = await run(); if (detail) Object.assign(result, detail); }
   catch (error) { result.status = 'failed'; result.error = error.stack ?? String(error); }
@@ -171,6 +177,28 @@ async function scenario(number, name, run) {
   report.scenarios.push(result);
   console.log(`${number}: ${result.status} — ${name}${result.error ? `\n${result.error}` : ''}`);
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
+}
+async function assertNativeBarContrast(theme) {
+  return await poll(async () => {
+    const dump = (await device.shell('dumpsys window windows')).toString();
+    await writeFile(path.join(output, `6-${theme}-window.txt`), dump);
+    const { appearance, statusDark, navigationDark } = readNativeBarAppearance(dump);
+    assert.equal(statusDark, theme === 'light', `Native status bar contrast for ${theme}; appearance=${appearance}`);
+    assert.equal(navigationDark, theme === 'light', `Native navigation bar contrast for ${theme}; appearance=${appearance}`);
+    const color = await page.locator('meta[name=theme-color]').getAttribute('content');
+    assert(/^#[0-9a-f]{6}$/i.test(color), 'Expected the app theme color');
+    const expected = [1, 3, 5].map(offset => Number.parseInt(color.slice(offset, offset + 2), 16));
+    await recoverSystemUi();
+    const capture = await device.shell('screencap');
+    const backgrounds = readNativeBarBackgrounds(capture);
+    for (const [bar, rgb] of Object.entries(backgrounds)) {
+      assert(rgb.every((channel, index) => Math.abs(channel - expected[index]) <= 2), `Native ${bar} background must match ${theme}: ${rgb} versus ${expected}`);
+    }
+    const foregrounds = readNativeBarForegrounds(capture);
+    assert(foregrounds.status >= 20, `Native status text/icons must visibly contrast with ${theme}: ${foregrounds.status} pixels`);
+    assert(foregrounds.navigation >= 20, `Native gesture pill must visibly contrast with ${theme}: ${foregrounds.navigation} pixels`);
+    return { appearance, statusDark, navigationDark, backgrounds, foregrounds };
+  }, 30000);
 }
 async function share(button, stem) {
   const before = (await device.shell(`run-as ${pkg} ls cache/gymbro-exports`)).toString();
@@ -251,7 +279,8 @@ try {
       await command(path.join(process.env.JAVA_HOME, 'bin/java.exe'), ['-classpath', path.join(sdk, 'cmdline-tools/latest/lib/avdmanager-classpath.jar'), 'com.android.sdklib.tool.AvdManagerCli', 'create', 'avd', '--name', AVD, '--device', 'pixel_8', '--package', 'system-images;android-36;google_apis;x86_64'], root, 'no\n');
     }
     const log = await open(path.join(output, 'emulator.log'), 'a');
-    emulator = spawn(path.join(sdk, 'emulator/emulator.exe'), ['-avd', AVD, '-port', '5556', '-no-snapshot-save', '-no-snapshot-load', '-no-window', '-no-audio', '-no-boot-anim', '-gpu', 'host', '-feature', '-Vulkan', '-memory', '3072', '-cores', '1'], { env, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
+    report.emulatorGraphics = args.has('--only-appearance') ? 'swiftshader' : 'host';
+    emulator = spawn(path.join(sdk, 'emulator/emulator.exe'), ['-avd', AVD, '-port', '5556', '-no-snapshot-save', '-no-snapshot-load', '-no-window', '-no-audio', '-no-boot-anim', '-gpu', report.emulatorGraphics, '-feature', '-Vulkan', '-memory', '3072', '-cores', '1'], { env, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
     emulator.on('error', error => report.warnings.push(error.message));
     emulator.on('exit', (code, signal) => { report.emulatorExit = { code, signal }; });
     owned = true;
@@ -277,17 +306,19 @@ try {
   // Initialize native automation and prepare media before attaching DevTools.
   // Driver/package setup and scanner activity can interrupt a cold WebView's
   // debug connection; neither belongs inside the app/inference scenarios.
-  await device.input.press('Home');
-  await device.push('tests/fixtures/no-person.mp4', '/sdcard/Download/gymbro-smoke-no-person.mp4');
-  await device.shell('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/gymbro-smoke-no-person.mp4');
-  // Android 10+ may ignore that broadcast, and the picker lists Downloads from the
-  // media index, so an unindexed fixture leaves the folder empty. Wait for the index.
-  await poll(async () => {
-    const rows = String(await device.shell("content query --uri content://media/external/downloads --projection _display_name --where \"_display_name='gymbro-smoke-no-person.mp4'\""));
-    if (rows.includes('gymbro-smoke-no-person.mp4')) return true;
-    await device.shell('cmd media_provider scan-volume external_primary').catch(() => {});
-    return false;
-  }, 90000).catch(() => { throw new Error('The synthetic fixture never appeared in the Android media index'); });
+  if (!args.has('--only-appearance')) {
+    await device.input.press('Home');
+    await device.push('tests/fixtures/no-person.mp4', '/sdcard/Download/gymbro-smoke-no-person.mp4');
+    await device.shell('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/gymbro-smoke-no-person.mp4');
+    // Android 10+ may ignore that broadcast, and the picker lists Downloads from the
+    // media index, so an unindexed fixture leaves the folder empty. Wait for the index.
+    await poll(async () => {
+      const rows = String(await device.shell("content query --uri content://media/external/downloads --projection _display_name --where \"_display_name='gymbro-smoke-no-person.mp4'\""));
+      if (rows.includes('gymbro-smoke-no-person.mp4')) return true;
+      await device.shell('cmd media_provider scan-volume external_primary').catch(() => {});
+      return false;
+    }, 90000).catch(() => { throw new Error('The synthetic fixture never appeared in the Android media index'); });
+  }
   await recoverSystemUi();
   await device.shell(`am force-stop ${pkg}`);
   adb('logcat', '-c');
@@ -425,8 +456,16 @@ try {
     assert(shareResults.labels && shareResults.marks, 'Label exports were not exercised');
     return { status: 'partial', ...shareResults };
   });
-  await scenario(6, 'Dark mode survives background and relaunch', async () => {
+  await scenario(6, 'native bars follow appearance and Dark survives relaunch', async () => {
     await home();
+    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    report.nativeBarContrast = { light: await assertNativeBarContrast('light') };
+    await device.screenshot({ path: path.join(output, '6-light.png') });
+    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('system');
+    const systemTheme = await page.locator('html').getAttribute('data-theme');
+    assert(['light', 'dark'].includes(systemTheme));
+    report.nativeBarContrast.system = { theme: systemTheme, ...await assertNativeBarContrast(systemTheme) };
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     report.appearanceDiagnostic = { beforeStop: await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance')) };
@@ -446,6 +485,8 @@ try {
     report.appearanceDiagnostic.afterBackgroundedStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
     await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    report.nativeBarContrast.dark = await assertNativeBarContrast('dark');
+    await device.screenshot({ path: path.join(output, '6-dark.png') });
   });
   assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');
 } catch (error) { report.fatal = error.stack ?? String(error); console.error(report.fatal); }

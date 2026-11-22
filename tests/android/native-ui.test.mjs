@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attemptVerified, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
+import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
 
 test('reads a native control once it is drawn and returns its info', async () => {
   let calls = 0;
@@ -11,6 +11,14 @@ test('reads a native control once it is drawn and returns its info', async () =>
   } };
   assert.deepEqual(await infoWhenReady(device, { text: /^Sharing/ }, { timeout: 1000, interval: 1 }), { text: 'Sharing 2 files' });
   assert.equal(calls, 2);
+});
+
+test('only recovers a focused System UI error dialog, not retained hidden windows', () => {
+  const retained = 'Window #3 Window{68baffe u0 Application Not Responding: com.android.systemui}:\n';
+  assert.equal(hasFocusedSystemUiAnr(retained + 'mCurrentFocus=Window{abc u0 com.android.launcher3/.Launcher}'), false);
+  assert.equal(hasFocusedSystemUiAnr(retained + 'mCurrentFocus=null'), false);
+  assert.equal(hasFocusedSystemUiAnr('mCurrentFocus=Window{68baffe u0 Application Not Responding: com.android.systemui}'), true);
+  assert.equal(hasFocusedSystemUiAnr('mCurrentFocus=Window{abc u0 Application Not Responding: com.gymbroai.app}'), false);
 });
 
 test('waits for a native selector to appear and reacquires stale references', async () => {

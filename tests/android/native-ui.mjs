@@ -1,3 +1,7 @@
+export function hasFocusedSystemUiAnr(dump) {
+  return /mCurrentFocus=Window\{[^\n}]*Application Not Responding: com\.android\.systemui\}/.test(dump);
+}
+
 /** Playwright 1.64's Android protocol drops timeout from driver command params.
  * The driver therefore does a zero-wait lookup even when an outer API deadline
  * exists. Reacquire native controls while they appear/animate, without patching
