@@ -70,7 +70,7 @@ export const KNOWN_A11Y_VIOLATIONS: readonly AllowlistEntry[] = [
   },
 ];
 
-function getAccessibleName(el: HTMLElement): string {
+function getAccessibleName(el: HTMLElement, labelText: ReadonlyMap<string, string>): string {
   // 1. aria-labelledby
   const labelledBy = el.getAttribute('aria-labelledby');
   if (labelledBy) {
@@ -92,8 +92,7 @@ function getAccessibleName(el: HTMLElement): string {
     return wrappingLabel.textContent.trim();
   }
   if (el.id) {
-    const labels = [...document.querySelectorAll('label')].filter(l => l.htmlFor === el.id);
-    const text = labels.map(l => l.textContent?.trim() ?? '').filter(Boolean).join(' ');
+    const text = labelText.get(el.id);
     if (text) return text;
   }
 
@@ -120,7 +119,7 @@ function getAccessibleName(el: HTMLElement): string {
   return '';
 }
 
-function hasAssociatedLabelOrAria(el: HTMLElement): boolean {
+function hasAssociatedLabelOrAria(el: HTMLElement, labelText: ReadonlyMap<string, string>): boolean {
   // 1. aria-label
   const ariaLabel = el.getAttribute('aria-label');
   if (ariaLabel && ariaLabel.trim()) return true;
@@ -139,8 +138,7 @@ function hasAssociatedLabelOrAria(el: HTMLElement): boolean {
   // 3. Associated label (wrapping or htmlFor)
   if (el.closest('label')?.textContent?.trim()) return true;
   if (el.id) {
-    const labels = [...document.querySelectorAll('label')].filter(l => l.htmlFor === el.id);
-    const text = labels.map(l => l.textContent?.trim() ?? '').filter(Boolean).join(' ');
+    const text = labelText.get(el.id);
     if (text) return true;
   }
 
@@ -161,10 +159,17 @@ function assertScreenAccessibility(screen: AllowlistEntry['screen']) {
   const screenAllowlist = KNOWN_A11Y_VIOLATIONS.filter(v => v.screen === screen);
   const usedAllowlist = new Set<AllowlistEntry>();
   const violations: Violation[] = [];
+  // Preserve document order and combined labels, scanning the document once
+  // instead of twice for every form control in a large screen.
+  const labelText = new Map<string, string>();
+  for (const label of document.querySelectorAll('label')) {
+    const text = label.textContent?.trim();
+    if (label.htmlFor && text) labelText.set(label.htmlFor, [labelText.get(label.htmlFor), text].filter(Boolean).join(' '));
+  }
 
   for (const el of elements) {
     const tag = el.tagName.toLowerCase();
-    const accessibleName = getAccessibleName(el);
+    const accessibleName = getAccessibleName(el, labelText);
     const reasons: string[] = [];
 
     if (!accessibleName) {
@@ -172,7 +177,7 @@ function assertScreenAccessibility(screen: AllowlistEntry['screen']) {
     }
 
     if (tag === 'input' || tag === 'select' || tag === 'textarea') {
-      if (!hasAssociatedLabelOrAria(el)) {
+      if (!hasAssociatedLabelOrAria(el, labelText)) {
         reasons.push('form-field-missing-label');
       }
     }
@@ -271,11 +276,11 @@ async function clickButton(name: string) {
 }
 
 async function settleLazy() {
-  for (let i = 0; i < 1000 && !container.textContent?.includes('Choose video'); i++) {
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 10));
-    });
-  }
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(container.textContent).toContain('Choose video');
+    expect(container.querySelector('input[type="file"][accept=".mp4,video/mp4"]')).not.toBeNull();
+  }, { timeout: 10_000, interval: 20 });
 }
 
 describe('Accessible labels smoke test', () => {
@@ -339,5 +344,7 @@ describe('Accessible labels smoke test', () => {
     await clickNav('Analyze');
     await settleLazy();
     assertScreenAccessibility('Analyze');
-  });
+    // Keep the real lazy analysis module: a cold transform/import must finish
+    // before auditing its controls, including when other workers occupy the CPU.
+  }, 15_000);
 });
