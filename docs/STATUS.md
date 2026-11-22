@@ -10,6 +10,33 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-22 - iPhone readiness: hash fallback, first check, Save all on Android
+
+Claude Code (Opus 5.5) with Claude subagents. Nothing pushed.
+
+- `b925aea`, `4d1173c`: a dependency-free incremental SHA-256
+  (`src/core/sha256.ts`) computes the Recording ID only when `crypto.subtle`
+  is missing; same bytes and order as Web Crypto, so devices agree. Tested
+  with NIST vectors, every length 0-130 against Node crypto, and split
+  boundaries; the reviewer also matched 0-300 bytes, 8 MiB and 600 MiB.
+  Fresh independent review (Claude subagent): approve. Evidence that
+  `capacitor://` is a secure context on recent iOS is indirect (WebKit bugs
+  222861, 220184); the fallback may never run. Backlog: the fallback hashes
+  on the UI thread (about 0.2-0.5 s estimated for 8 MiB on an iPhone 12,
+  unmeasured) and cannot be cancelled mid-hash.
+- `55e0ce1`: ml/PILOT_GUIDE.md opens with "First check on your iPhone (10
+  minutes)": Take Video, Photos versus Files Recording ID, Save all files and
+  cancel wording, a 2-minute processing run, and marks after switching apps.
+- `c465b5f`: Android emulator smoke covers Save all: one chooser titled
+  "Sharing 2 files" with Quick Share, Drive, Messages and Photos offered,
+  two cache files, cancel status, and the leave guard still active. The
+  existing native picker step flaked once in three runs (tapped Downloads
+  while the drawer was moving).
+- `9d22b16`: HANDOFF compacted from 383 to 119 lines; details stay here.
+- Checks: npm test 2176 passed / 3 skipped (the known load-sensitive a11y
+  test timed out once and passes alone); lint and build pass; Android helper
+  tests 9/9; pilot guide test passes.
+
 ### 2026-11-22 - Save all study files at once; dependency audit
 
 Claude Code (Opus 5.5) with Claude subagents. Nothing pushed.
