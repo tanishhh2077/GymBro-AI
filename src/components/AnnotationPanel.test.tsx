@@ -400,3 +400,74 @@ describe("AnnotationPanel recording ID release", () => {
     root = createRoot(container);
   });
 });
+
+describe("Save all files", () => {
+  type SaveAllFn = (files: ReadonlyArray<{ text: string; filename: string; format: "json" | "csv" }>) => Promise<"download" | "share">;
+  let saveAll: ReturnType<typeof vi.fn<SaveAllFn>>;
+  const poseBox = () => input("Include pose data");
+  beforeEach(() => {
+    saveAll = vi.fn<SaveAllFn>(async () => "share");
+    render({ saveAll });
+  });
+
+  it("saves the same labels and marks as the single buttons in one call, without pose data by default", async () => {
+    markOneRep(); fillDetails();
+    expect(poseBox().checked).toBe(false);
+    await click(button("Save labels"));
+    await click(button("Save marks"));
+    await click(button("Save all files"));
+    expect(saveAll).toHaveBeenCalledTimes(1);
+    expect(saveAll.mock.calls[0][0]).toEqual([
+      { text: save.mock.calls[0][0], filename: "p01-bench-1.annotation.json", format: "json" },
+      { text: save.mock.calls[1][0], filename: "p01-bench-1.marks.csv", format: "csv" },
+    ]);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Labels and marks handed to the share sheet.");
+  });
+
+  it("adds the pose trace only when the annotator ticks it", async () => {
+    markOneRep(); fillDetails();
+    act(() => { poseBox().click(); });
+    await click(button("Save pose data"));
+    await click(button("Save all files"));
+    const files = saveAll.mock.calls[0][0];
+    expect(files.map((f) => f.filename)).toEqual(["p01-bench-1.annotation.json", "p01-bench-1.marks.csv", "p01-bench-1.pose-trace.json"]);
+    expect(files[2].text).toBe(save.mock.calls[0][0]);
+  });
+
+  it("offers no pose option without a pose result", () => {
+    render({ pose: undefined });
+    expect([...container.querySelectorAll("label")].some((l) => l.textContent?.startsWith("Include pose data"))).toBe(false);
+  });
+
+  it("refuses invalid marks or details before saving anything", async () => {
+    at(1); key("e");
+    await click(button("Save all files"));
+    expect(saveAll).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/Recording ID/);
+  });
+
+  it("clears the leave guard after saving all files", async () => {
+    markOneRep(); fillDetails();
+    expect(registry.forms.size).toBe(1);
+    await click(button("Save all files"));
+    expect(registry.forms.size).toBe(0);
+  });
+
+  it("reports a cancelled share sheet neutrally and keeps the marks unsaved", async () => {
+    markOneRep(); fillDetails();
+    saveAll.mockRejectedValueOnce(new Error("Share canceled"));
+    await click(button("Save all files"));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Not saved — share was cancelled.");
+    expect(registry.forms.size).toBe(1);
+  });
+});
+
+it("reports a cancelled single save neutrally too", async () => {
+  markOneRep(); fillDetails();
+  save.mockRejectedValueOnce(new Error("Share canceled"));
+  await click(button("Save labels"));
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("Not saved — share was cancelled.");
+  expect(registry.forms.size).toBe(1);
+});

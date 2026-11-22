@@ -74,6 +74,21 @@ test('labels reps blind on a real processed clip and saves study files locally',
   expect(csv.text).toContain('1.65,bottom,');
   expect(csv.text.split('\n').slice(2, 5)).toEqual(['# blind=true modelAssisted=false', '# exerciseId=back-squat', 'time_s,event,note']);
 
+  // Save all files falls back to one download per file in a browser, with the same contents.
+  const all: Array<{ name: string; text: string }> = [];
+  page.on('download', async (download) => {
+    const entry = { name: download.suggestedFilename(), text: '' };
+    all.push(entry);
+    entry.text = await readFile(await download.path(), 'utf8');
+    await download.delete();
+  });
+  await page.getByRole('button', { name: 'Save all files' }).click();
+  await expect.poll(() => all.filter((d) => d.text).length).toBe(2);
+  page.removeAllListeners('download');
+  expect(all.map((d) => d.name)).toEqual(['syn-browser-1.annotation.json', 'syn-browser-1.marks.csv']);
+  expect(all[0].text).toBe(labels.text);
+  expect(all[1].text).toBe(csv.text);
+
   // Revealing model output during labeling is recorded on the next save.
   await page.getByRole('button', { name: /Show them/ }).click();
   const assisted = await take(page, () => page.getByRole('button', { name: 'Save labels (JSON)' }).click());
@@ -148,7 +163,7 @@ test.describe('on the narrowest common phone screen', () => {
     for (const name of [/^Rep start S$/, /^Bottom B$/, /^Bottom not visible N$/, /^Rep end E$/]) {
       await fingerSized(String(name), page.getByRole('button', { name }));
     }
-    for (const name of ['Undo last mark', 'Save labels (JSON)', 'Save marks (CSV)', 'Remove clip']) {
+    for (const name of ['Undo last mark', 'Save all files', 'Save labels (JSON)', 'Save marks (CSV)', 'Remove clip']) {
       await fingerSized(name, page.getByRole('button', { name, exact: true }));
     }
     for (const label of ['Recording ID', 'Annotator nickname', 'Rubric version', 'Consent reference']) {

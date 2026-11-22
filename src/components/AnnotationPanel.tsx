@@ -11,7 +11,7 @@ import {
 } from "@/core/annotationMarks";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
 import { fingerprintVideo } from "@/core/videoFingerprint";
-import { saveStudyFile } from "@/mobile/workoutBackupExport";
+import { isShareCancel, saveStudyFile, saveStudyFiles, type StudyFile } from "@/mobile/workoutBackupExport";
 import { useUnsavedChanges } from "./unsavedChanges";
 
 /** Labels for the accuracy study (D-063). Marks live only in this component, so
@@ -33,6 +33,7 @@ interface AnnotationPanelProps {
   onShowModel: () => void;
   onHideModel: () => void;
   save?: typeof saveStudyFile;
+  saveAll?: typeof saveStudyFiles;
   /** The clip's selected file; its fingerprint suggests the recording ID. */
   videoFile?: Blob;
   fingerprint?: (file: Blob, signal: AbortSignal) => Promise<string>;
@@ -51,7 +52,7 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
-export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile, videoFile, fingerprint = fingerprintVideo }: AnnotationPanelProps) {
+export function AnnotationPanel({ exerciseId = null, open, getTime, duration, pose, onSeek, modelVisible, onShowModel, onHideModel, save = saveStudyFile, saveAll = saveStudyFiles, videoFile, fingerprint = fingerprintVideo }: AnnotationPanelProps) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [recordingId, setRecordingIdState] = useState("");
   // The ID suggested from the video file; the hint shows only while it is unedited.
@@ -91,6 +92,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Off by default: pose data is saved on one phone only (PILOT_GUIDE.md), never persisted.
+  const [includePose, setIncludePose] = useState(false);
   // The marks as last saved; differing marks count as unsaved work for the app's leave guard.
   const [savedSignature, setSavedSignature] = useState("[]");
   const nextId = useRef(1);
@@ -197,7 +200,9 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       onSaved?.();
       setStatus(how === "share" ? `${what} handed to the share sheet.` : `${what} saved to your downloads.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : `${what} could not be saved.`);
+      // Dismissing the share sheet is a choice, not a failure; the marks stay unsaved.
+      if (isShareCancel(e)) setStatus("Not saved — share was cancelled.");
+      else setError(e instanceof Error ? e.message : `${what} could not be saved.`);
     } finally {
       setBusy(false);
     }
@@ -213,19 +218,35 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   };
   const markSaved = () => setSavedSignature(signature);
 
+  type Ready = NonNullable<ReturnType<typeof labelsReady>>;
+  const labelsFile = (ready: Ready): StudyFile =>
+    ({ text: `${JSON.stringify(ready.annotation, null, 2)}\n`, filename: `${recordingId}.annotation.json`, format: "json" });
+  const csvFile = (ready: Ready): StudyFile =>
+    ({ text: marksToCsv(sorted, duration, ready.meta, exerciseId), filename: `${recordingId}.marks.csv`, format: "csv" });
+  const poseFile = (result: PoseResult): StudyFile =>
+    ({ text: traceToText(poseResultToTrace(result, { recordingId, consentRef: consentRef.trim() })), filename: `${recordingId}.pose-trace.json`, format: "json" });
+  const saveOne = (file: StudyFile) => save(file.text, file.filename, file.format);
+
   const saveLabels = () => {
     const ready = labelsReady();
-    if (ready) void run("Labels", () => save(`${JSON.stringify(ready.annotation, null, 2)}\n`, `${recordingId}.annotation.json`, "json"), markSaved);
+    if (ready) void run("Labels", () => saveOne(labelsFile(ready)), markSaved);
   };
   const saveCsv = () => {
     const ready = labelsReady();
-    if (ready) void run("Marks CSV", () => save(marksToCsv(sorted, duration, ready.meta, exerciseId), `${recordingId}.marks.csv`, "csv"), markSaved);
+    if (ready) void run("Marks CSV", () => saveOne(csvFile(ready)), markSaved);
   };
   const savePose = () => {
     if (!pose) return;
     const poseIssues = detailIssues.filter((i) => i.startsWith("Recording ID") || i.startsWith("Consent reference"));
     if (poseIssues.length) { setError(poseIssues.join(" ")); return; }
-    void run("Pose data", async () => save(traceToText(poseResultToTrace(pose, { recordingId, consentRef: consentRef.trim() })), `${recordingId}.pose-trace.json`, "json"));
+    void run("Pose data", () => saveOne(poseFile(pose)));
+  };
+  const saveEverything = () => {
+    const ready = labelsReady();
+    if (!ready) return;
+    const files = [labelsFile(ready), csvFile(ready)];
+    if (includePose && pose) files.push(poseFile(pose));
+    void run(files.length === 3 ? "Labels, marks and pose data" : "Labels and marks", () => saveAll(files), markSaved);
   };
 
   return (
@@ -322,7 +343,14 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
         nothing is uploaded.
       </p>
       {edit && <p className="mt-2 text-xs text-slate-400">Save or cancel the time edit before exporting labels.</p>}
+      {pose && (
+        <label className="mt-2 flex min-h-11 items-center gap-3">
+          <input type="checkbox" checked={includePose} onChange={(e) => setIncludePose(e.target.checked)} className="h-5 w-5 shrink-0" />
+          <span>Include pose data (save it on one phone only)</span>
+        </label>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className="btn-ghost min-h-11 font-semibold" disabled={busy || edit !== null} onClick={saveEverything}>Save all files</button>
         <button type="button" className="btn-ghost min-h-11" disabled={busy || edit !== null} onClick={saveLabels}>Save labels (JSON)</button>
         <button type="button" className="btn-ghost min-h-11" disabled={busy || edit !== null} onClick={saveCsv}>Save marks (CSV)</button>
         {pose && <button type="button" className="btn-ghost min-h-11" disabled={busy} onClick={savePose}>Save pose data (JSON)</button>}

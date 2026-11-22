@@ -139,11 +139,16 @@ phone without seeing the other person's marks.
    you cannot judge: the body out of frame, a person walking in front, or a
    failed rep that never returns to the rest position. Add a short note such
    as `failed rep` or `out of frame`.
-6. Save **Save labels (JSON)** (`<id>.annotation.json`) and **Save marks
-   (CSV)** (`<id>.marks.csv`). Save **Save pose data (JSON)**
-   (`<id>.pose-trace.json`) on **one phone only** per video: each phone's
-   pose estimate differs slightly, and the scoring command refuses a video
-   with two different pose traces rather than guess which one to use.
+6. Press **Save all files**. One share sheet opens with the labels
+   (`<id>.annotation.json`) and the marks (`<id>.marks.csv`); choose
+   "Save to Files" (iPhone) or a folder (Android). On **one phone only** per
+   video, tick **Include pose data (save it on one phone only)** first, so
+   the same share sheet also holds the pose trace (`<id>.pose-trace.json`):
+   each phone's pose estimate differs slightly, and the scoring command
+   refuses a video with two different pose traces rather than guess which
+   one to use. If you close the share sheet without saving, the app says
+   "Not saved" and keeps your marks. The separate Save buttons still save one
+   file at a time.
 
 Count a repetition only when it starts at the rest position, reaches the
 turnaround and returns. Do not count setup movements, unracking or re-racking.

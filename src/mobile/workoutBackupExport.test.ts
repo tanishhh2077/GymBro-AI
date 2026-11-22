@@ -1,10 +1,10 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkoutBackup } from '@/core/workoutBackup';
 import { emptyWorkoutData } from '@/core/workouts';
-import { saveRoutineFile, saveStudyFile, saveWorkoutBackup, saveWorkoutCsv } from './workoutBackupExport';
+import { isShareCancel, saveRoutineFile, saveStudyFile, saveStudyFiles, saveWorkoutBackup, saveWorkoutCsv } from './workoutBackupExport';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encoding: { UTF8: 'utf8' },
   Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
@@ -274,4 +274,88 @@ it('removes only the failed export while retaining previous successful handoffs'
   expect(Filesystem.deleteFile).toHaveBeenCalledExactlyOnceWith({ path: failed, directory: Directory.Cache });
   expect(await saveRoutineFile(routineText)).toBe('share');
   expect(Filesystem.deleteFile).toHaveBeenCalledTimes(1);
+});
+
+describe('saving several study files at once', () => {
+  const files = [
+    { text: '{"a":1}\n', filename: 'p01.annotation.json', format: 'json' as const },
+    { text: 'time_s,event,note\n', filename: 'p01.marks.csv', format: 'csv' as const },
+    { text: '{"t":1}\n', filename: 'p01.pose-trace.json', format: 'json' as const },
+  ];
+  const native = () => {
+    vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+    vi.mocked(Filesystem.writeFile).mockImplementation(async ({ path }) => ({ uri: `file:///cache/${path}` }));
+  };
+
+  it('writes every file and hands them to one share sheet in order', async () => {
+    native();
+    expect(await saveStudyFiles(files)).toBe('share');
+    const writes = vi.mocked(Filesystem.writeFile).mock.calls.map(([call]) => call);
+    expect(writes.map((w) => w.data)).toEqual(files.map((f) => f.text));
+    expect(writes.map((w) => w.path)).toEqual([
+      expect.stringMatching(/^gymbro-exports\/p01\.annotation-[0-9a-f]{32}\.json$/),
+      expect.stringMatching(/^gymbro-exports\/p01\.marks-[0-9a-f]{32}\.csv$/),
+      expect.stringMatching(/^gymbro-exports\/p01\.pose-trace-[0-9a-f]{32}\.json$/),
+    ]);
+    expect(Share.share).toHaveBeenCalledOnce();
+    expect(vi.mocked(Share.share).mock.calls[0][0].files).toEqual(writes.map((w) => `file:///cache/${w.path}`));
+    expect(Filesystem.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it('removes every written copy when the share sheet is cancelled', async () => {
+    native();
+    vi.mocked(Share.share).mockRejectedValueOnce(new Error('Share canceled'));
+    await expect(saveStudyFiles(files)).rejects.toThrow('Share canceled');
+    const written = vi.mocked(Filesystem.writeFile).mock.calls.map(([call]) => call.path);
+    expect(vi.mocked(Filesystem.deleteFile).mock.calls.map(([call]) => call.path)).toEqual(written);
+    expect(await saveStudyFiles(files)).toBe('share');
+  });
+
+  it('removes earlier copies and shares nothing when a later write fails', async () => {
+    native();
+    vi.mocked(Filesystem.writeFile)
+      .mockImplementationOnce(async ({ path }) => ({ uri: `file:///cache/${path}` }))
+      .mockRejectedValueOnce(new Error('Disk full'));
+    vi.mocked(Filesystem.deleteFile).mockResolvedValueOnce().mockRejectedValueOnce(Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' }));
+    await expect(saveStudyFiles(files)).rejects.toThrow('Disk full');
+    expect(Share.share).not.toHaveBeenCalled();
+    expect(Filesystem.deleteFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a copy that could not be removed after a failure', async () => {
+    native();
+    vi.mocked(Share.share).mockRejectedValueOnce(new Error('Share canceled'));
+    vi.mocked(Filesystem.deleteFile).mockRejectedValueOnce(new Error('locked'));
+    await expect(saveStudyFiles(files)).rejects.toThrow('temporary cache copy could not be removed');
+  });
+
+  it('refuses bad names, mismatched formats, duplicates or an empty list before writing anything', async () => {
+    native();
+    await expect(saveStudyFiles([])).rejects.toThrow();
+    await expect(saveStudyFiles([{ ...files[0], filename: '../x.json' }])).rejects.toThrow('not valid');
+    await expect(saveStudyFiles([{ ...files[1], format: 'json' }])).rejects.toThrow('not valid');
+    await expect(saveStudyFiles([files[0], files[0]])).rejects.toThrow();
+    expect(Filesystem.writeFile).not.toHaveBeenCalled();
+    expect(Share.share).not.toHaveBeenCalled();
+  });
+
+  it('falls back to one download per file in the browser and releases every URL', async () => {
+    vi.useFakeTimers();
+    const downloads: string[] = [];
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementation(function (this: HTMLAnchorElement) { downloads.push(this.download); });
+    expect(await saveStudyFiles(files)).toBe('download');
+    expect(downloads).toEqual(files.map((f) => f.filename));
+    const blobs = vi.mocked(URL.createObjectURL).mock.calls.map(([b]) => b as Blob);
+    expect(await Promise.all(blobs.map((b) => b.text()))).toEqual(files.map((f) => f.text));
+    expect(blobs[1].type).toContain('text/csv');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(3);
+    expect(document.querySelector('a')).toBeNull();
+  });
+});
+
+it('recognises only the share sheet cancellation as a cancel', () => {
+  expect(isShareCancel(new Error('Share canceled'))).toBe(true);
+  expect(isShareCancel(new Error('Disk full'))).toBe(false);
+  expect(isShareCancel('Share canceled')).toBe(false);
 });
