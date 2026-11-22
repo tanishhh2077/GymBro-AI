@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { _android } from 'playwright';
 import { expect } from '@playwright/test';
 import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
-import { infoWhenReady, tapWhenReady } from './native-ui.mjs';
+import { attemptVerified, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
 import { countChooserStarts, sharedFileCount } from './share-evidence.mjs';
 
 // This runner owns only the named test AVD. Discovery is filtered BEFORE
@@ -280,6 +280,14 @@ try {
   await device.input.press('Home');
   await device.push('tests/fixtures/no-person.mp4', '/sdcard/Download/gymbro-smoke-no-person.mp4');
   await device.shell('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/gymbro-smoke-no-person.mp4');
+  // Android 10+ may ignore that broadcast, and the picker lists Downloads from the
+  // media index, so an unindexed fixture leaves the folder empty. Wait for the index.
+  await poll(async () => {
+    const rows = String(await device.shell("content query --uri content://media/external/downloads --projection _display_name --where \"_display_name='gymbro-smoke-no-person.mp4'\""));
+    if (rows.includes('gymbro-smoke-no-person.mp4')) return true;
+    await device.shell('cmd media_provider scan-volume external_primary').catch(() => {});
+    return false;
+  }, 90000).catch(() => { throw new Error('The synthetic fixture never appeared in the Android media index'); });
   await recoverSystemUi();
   await device.shell(`am force-stop ${pkg}`);
   adb('logcat', '-c');
@@ -315,10 +323,18 @@ try {
     await recoverSystemUi();
     await nativeTap({ desc: /^More(?: options)?$/ });
     await nativeTap({ text: /Browse.*/ });
-    await nativeTap({ desc: 'Show roots' });
-    await nativeTap({ text: 'Downloads' });
+    // The roots drawer slides in; a tap during the animation can miss Downloads
+    // and leave the picker on Recent. Tap only once the item stops moving, then
+    // confirm the fixture is listed before choosing it.
+    const fixtureRow = { text: 'gymbro-smoke-no-person.mp4', pkg: 'com.google.android.documentsui' };
+    await attemptVerified(async () => {
+      await nativeTap({ desc: 'Show roots' });
+      const downloads = await stableInfo(device, { text: 'Downloads' });
+      const { x, y, width, height } = downloads.bounds;
+      await device.input.tap({ x: Math.round(x + width / 2), y: Math.round(y + height / 2) });
+    }, async () => infoWhenReady(device, fixtureRow, { timeout: 8000 }).then(() => true, () => false), { what: 'The Downloads folder with the synthetic fixture' });
     await device.screenshot({ path: path.join(output, 'native-picker.png') });
-    await nativeTap({ text: 'gymbro-smoke-no-person.mp4', pkg: 'com.google.android.documentsui' });
+    await nativeTap(fixtureRow);
     await page.waitForFunction(() => window.__androidSmokeSelection !== null);
     const selected = await page.evaluate(() => { const result = window.__androidSmokeSelection; delete window.__androidSmokeSelection; return result; });
     assert.deepEqual(selected, { name: 'gymbro-smoke-no-person.mp4', sha256: createHash('sha256').update(fixture).digest('hex') }, 'Real picker must select the approved synthetic fixture');

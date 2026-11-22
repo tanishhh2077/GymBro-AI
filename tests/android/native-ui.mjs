@@ -22,3 +22,30 @@ async function whenReady(action, { timeout = 30000, interval = 250 } = {}) {
     }
   }
 }
+
+/** Returns a control's info once it is on screen and its bounds are equal in two
+ * consecutive reads, so a tap does not land while a drawer is still animating.
+ * A drawer item exists off screen (negative x) before the drawer opens.
+ */
+export async function stableInfo(device, selector, { timeout = 15000, interval = 150 } = {}) {
+  const end = Date.now() + timeout;
+  let previous = null;
+  for (;;) {
+    const info = await infoWhenReady(device, selector, { timeout: Math.max(1, end - Date.now()), interval });
+    const { x, y, width, height } = info.bounds;
+    const key = x >= 0 && y >= 0 && width > 0 && height > 0 ? JSON.stringify(info.bounds) : null;
+    if (key !== null && key === previous) return info;
+    previous = key;
+    if (Date.now() >= end) throw new Error(`Native control ${String(selector.text ?? selector.desc ?? '')} did not stop moving`);
+    await new Promise(resolve => setTimeout(resolve, interval));
+  }
+}
+
+/** Runs a native navigation and checks its result; tries once more, then names what never appeared. */
+export async function attemptVerified(attempt, verify, { what, attempts = 2 }) {
+  for (let n = 1; n <= attempts; n++) {
+    await attempt();
+    if (await verify()) return n;
+  }
+  throw new Error(`${what} was not shown after ${attempts} attempts`);
+}
