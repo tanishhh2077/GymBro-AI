@@ -13,7 +13,7 @@ Android 36 system image. The installed command-line tools must be under `latest`
 
 ```powershell
 node -v
-node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs tests/android/share-evidence.test.mjs
+node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs tests/android/share-evidence.test.mjs tests/android/native-appearance.test.mjs
 npm run test:android
 ```
 
@@ -30,6 +30,18 @@ For iteration on an APK already built from the intended source:
 ```powershell
 npm run test:android -- --skip-build
 ```
+
+For a focused native appearance check on the intended debug APK:
+
+```powershell
+npm run test:android -- --skip-build --only-appearance
+```
+
+This runs real cases 1 and 6, marks 2–5 `not-run`, and exits 2 when the selected
+cases pass. It uses SwiftShader for appearance rendering; the full inference
+suite retains host graphics. It still installs the pinned native driver and
+clears only the owned AVD's synthetic app data. It supplies no model, picker,
+workout-persistence or export evidence.
 
 `--attach` accepts only an already-running `GymBro_Codex` on emulator-5556 and
 still stops it afterwards. Occupied targets are otherwise refused. Never attach
@@ -67,7 +79,17 @@ pose to make that path pass. Labels and marks describe synthetic time marks only
 The appearance case separately records immediate-force-stop durability, then
 tests backgrounding for two seconds followed by force-stop/relaunch. A failure of
 the immediate diagnostic remains visible even if normal relaunch passes.
-System UI ANRs and native Wait recoveries remain explicit environment warnings.
+It also checks Light, the current resolved System theme, and Dark after relaunch:
+app-window icon flags plus raw screenshot samples of both native bar backgrounds
+must agree with the resolved theme. At least 20 pixels with 3:1 contrast must also
+appear in each fixed clock/icons and gesture-pill region, so requested flags
+alone cannot pass while System UI still draws the wrong color. Those regions are
+specific to the dedicated Pixel 8 portrait display; another resolution fails.
+Dumps and Light/Dark screenshots are retained.
+The SDK 36 reader recognizes `apr` and its omitted-zero representation only in a
+complete app window attributes block; unknown/incomplete output fails.
+System UI ANRs are recovered only when their dialog has focus; Android retains
+hidden error windows. Detection and successful native Wait taps are separate warnings.
 The owned emulator uses one virtual CPU, host graphics and disabled Vulkan;
 software-rendered exploration exited during inference. Repeated WebGL warnings
 are recorded even when the empty-fixture check completes.

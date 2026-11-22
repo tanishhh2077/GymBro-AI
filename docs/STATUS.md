@@ -37,6 +37,45 @@ Claude Code (Opus 5.5) with Claude subagents. Nothing pushed.
   test timed out once and passes alone); lint and build pass; Android helper
   tests 9/9; pilot guide test passes.
 
+### 2026-11-22 - Native appearance synchronization and stricter smoke evidence
+
+Codex implemented; a fresh independent Codex reviewer found no material issues
+(exact model identifiers were not exposed). Branch `fix/native-theme-bars`,
+unmerged/unpushed: `62a61d6` app fix, `3452318` smoke checks. Includes local master
+through `9d22b16`; its last change was documentation only.
+
+- `src/mobile/useNativeAppearance.ts`, its bounded Android plugin/overlays and
+  App wiring apply the resolved theme to native padding and icon style in order.
+  Queued obsolete updates are skipped; configuration changes restore the overlay.
+  No OS setting, dependency, workout format, preference-storage or media change.
+- Tests cover resolved System/manual choices, browser/iOS boundaries, ordering,
+  superseded work, unmount and bridge failures. Full source check with
+  `npm test -- --pool=threads --maxWorkers=2 --testTimeout=15000`: **2179 passed,
+  3 existing skips, 145 files**. Also passed: 15 separate Android helper tests,
+  lint, production build/mobile sync (28 files/platform), `assembleDebug`
+  (184 tasks). Earlier loaded runs had worker/time-limit failures; these are the
+  completed final checks, not a claim that default parallelism is reliable.
+- `tests/android/` adds explicit appearance-only coverage, app-window flag
+  parsing, native background samples and visible foreground contrast in fixed
+  Pixel 8 portrait regions. A flags/background-only run was rejected after its
+  screenshot still showed white Light-mode status text; requested flags alone
+  are insufficient. Unknown/truncated dumps fail. Hidden retained ANR windows
+  no longer trigger recovery; detection and successful Wait taps are separate.
+- Final real APK run (`2026-11-22T20-53-22-835Z`, ignored smoke output): **1 passed,
+  6 failed, 2–5 not run**, report exit 1. No console errors or observed remote/write
+  requests. Case 6 measured status RGB **98/99/100**, expected **245/247/251**,
+  while a focused `Application Not Responding: system` dialog dimmed/covered the
+  app (`6.png`, `environment-window.txt`). Earlier attempts also had System UI
+  ANRs. This obstructs rendering evidence; it does not establish an app defect
+  or a native contrast pass. The final APK hash matched the report.
+- Owned emulator shutdown was confirmed; the user's emulator was untouched.
+  Next: rerun the strict appearance check on a stable owned AVD before integration.
+  No full native suite/browser suite, configuration-change runtime check, camera,
+  physical-phone performance/heat/battery, iOS or release validation here. The
+  earlier immediate-stop preference-loss limit remains; storage was not changed.
+  Architecture, scoped guidance and suite instructions now describe ownership
+  and these limits. Teaching: continued development authorized; D-024 proceed.
+
 ### 2026-11-22 - Save all study files at once; dependency audit
 
 Claude Code (Opus 5.5) with Claude subagents. Nothing pushed.

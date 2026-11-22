@@ -67,6 +67,12 @@ in the app. Videos are never uploaded.
 - **Native:** iOS declares camera/microphone use for "Take Video" (the picker
   offers it); Android shows only a file chooser. Android uses native inset
   handling. iOS background processing cancels on real backgrounding.
+  Unmerged/unpushed `fix/native-theme-bars` (`62a61d6`, `3452318`) synchronizes
+  native backgrounds/icons with resolved appearance and strengthens smoke proof.
+  Checks: 2179 passed/3 existing skips, 15 helpers, lint, build/sync, Android debug
+  compilation. Final native check: launch passed; contrast failed under a focused
+  Android system ANR dialog; cases 2–5 not run. Rendering remains unverified.
+  Owned emulator stopped. Fresh Codex review found no material source issues.
 
 ## Open decisions for the user
 
@@ -117,3 +123,6 @@ in the app. Videos are never uploaded.
 The next step belongs to the user: decide item 1 and record pilot round one.
 Without that, useful agent work is limited to app defects, test reliability
 and reviews of open branches.
+Before integrating the native appearance branch, rerun its strict
+`--only-appearance` check on a stable owned emulator. D-024 teaching applies;
+continued development was authorized. Phones and OS settings remain user-owned.

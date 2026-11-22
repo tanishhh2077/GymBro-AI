@@ -161,6 +161,15 @@ physical-device verification. CSS accepts platform safe-area environment values
 or custom variables. Android SystemBars uses native inset handling and
 MainActivity enables edge-to-edge rendering.
 
+`src/mobile/useNativeAppearance.ts` serializes native bar updates from the resolved
+app theme and skips superseded queued writes. On Android, the local
+`NativeAppearancePlugin` first applies an Activity-only window-background overlay;
+the bundled SystemBars API then sets contrasting status/navigation icons. This
+also colors native padding outside older WebViews. Configuration changes restore
+the overlay without changing the OS theme or recreating the Activity. iOS uses
+the bundled style API; browsers make no native calls. Bridge failures produce a
+fixed diagnostic, and this boundary writes no preference, workout or media data.
+
 ## Current ownership
 
 | Area | Responsibility |
