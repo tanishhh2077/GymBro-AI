@@ -10,6 +10,38 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-22 - Rule v3 negative result, touch targets, load-sensitive tests
+
+Claude Code (Opus 5.5) with Claude subagents in their own worktrees; Codex's
+Android smoke suite (a9d06c7) and rule-v2 failure study (06c9201) were
+reviewed and fast-forwarded. Test split unread; nothing pushed.
+
+- Rule v3 (`feat/ml-rule-v3-defragment`, 29f1851, NOT merged): pre-registered
+  `merge_short_continuations` (a sub-0.4 s cycle starting within 0.4 s of an
+  accepted rep end extends that rep; no new parameter). Train diagnosis: the
+  short cycles are mostly the return briefly re-crossing the top threshold
+  (median 4 frames), and 1% of labelled reps are under 0.30 s, which ruled out
+  smoothing. Dev, once: counts identical to v2 (27/89 exact, 44/89 within
+  one, 44 under / 18 over); end F1 0.4979 to 0.5015, mixed by exercise; train
+  counts identical. Merging can only move ends, not add reps, so the
+  short-window signature does not explain undercounting; remaining candidates
+  are low observation, small range and threshold misses. Left unmerged and
+  unreviewed; v2 remains the detector.
+- `2abcdd5`: every labeling control is at least 44 px at 360x740 (mark,
+  undo, save, edit, details inputs, checkbox/radio rows, Remove clip);
+  "Close rep labeling" no longer wraps; shared `btn-ghost` left unchanged.
+- `332c44d`: the repository rollover test builds its 1 MB fixture with a
+  running size total (0.4-0.7 s alone, was up to 5.2 s); the warm-up tests
+  waited a fixed 20 ms for sequential saves (a test race) and now wait for
+  the editor's completion message. Both pass five loaded full runs and still
+  fail when the guarded behaviour is broken.
+- Follow-up: under heavy CPU load other heavy tests still time out (body log,
+  training detail and workout notes size caps, 100-row RoutineEditor,
+  App.routines, App.training-detail, a11y "Screen 7: Analyze",
+  generate-web-icons); one loaded run crashed a test file.
+- Checks: npm test 2154 passed / 3 skipped; lint and build pass; browser
+  suite 63/63 on the touch-target branch; ml pytest passes.
+
 ### 2026-11-21 - Android emulator developer smoke
 
 Codex (runtime model identifier not exposed) implemented isolated branch
