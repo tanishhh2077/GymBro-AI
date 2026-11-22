@@ -44,12 +44,21 @@ unvalidated; the pilot is how it gets tested.
   Share (Android to Android). A second person can also label on your iPhone
   with their own annotator nickname. The app saves only the small files
   listed below, and only when you tap Save.
-- Move the saved files to the PC without a cloud upload:
+- Move the saved files to the PC. GymBro AI itself uploads nothing:
   - **iPhone and a Windows PC (recommended):** save into **On My iPhone >
     GymBro AI** in the share sheet's "Save to Files". Connect the iPhone to
     the PC with a cable, open Apple's free **Apple Devices** app (Microsoft
     Store), choose **Files > GymBro AI**, select the files and click
-    **Save**. AirDrop does not reach Windows.
+    **Save**. AirDrop does not reach Windows. This is expected to work but
+    has not yet been tried on a device; the first iPhone check below tests
+    it. If GymBro AI is missing from On My iPhone, open the app once more
+    and look again.
+  - **Then delete the files from the GymBro AI folder on the iPhone.** iOS
+    includes that folder in iCloud Backup when iCloud Backup is on, which it
+    is for most iPhones, so files left there can reach Apple's servers.
+    Alternatively, turn off iCloud Backup for GymBro AI in Settings > [your
+    name] > iCloud > Manage Account Storage > Backups > [this iPhone]
+    ([Apple Support](https://support.apple.com/en-us/108922)).
   - **Optional:** a local-network transfer app that you install on both
     devices, such as LocalSend, copies over your own Wi-Fi without a cloud
     service. It is not required.
@@ -64,7 +73,7 @@ unvalidated; the pilot is how it gets tested.
 
 The app has been tested in a desktop browser and an Android emulator, but
 not yet on an iPhone. Before filming round one, use one short video of
-yourself and check these six things. If one fails, write down what you saw
+yourself and check these seven things. If one fails, write down what you saw
 and stop; it is cheaper to fix now than after 60 videos.
 
 1. **Camera:** in Analysis, choose a file and pick **Take Video**. The
@@ -78,12 +87,18 @@ and stop; it is cheaper to fix now than after 60 videos.
    `vid-` code. If it stays empty, type an ID yourself, and say so when you
    report back.
 4. **Saving:** label a few reps, press **Save all files** and choose **Save
-   to Files**. Check that both files arrive in the Files app. Then press it
-   again and close the share sheet without choosing anything; the panel
-   should say "Share sheet closed; the files may not have been saved."
-5. **Processing:** process a video of about 2 minutes. Note roughly how long
+   to Files > On My iPhone > GymBro AI**. Check that both files arrive in
+   the Files app. Then press it again and close the share sheet without
+   choosing anything; the panel should say "Share sheet closed; the files
+   may not have been saved."
+5. **Copying to the PC:** in the GymBro AI folder, also make a subfolder
+   such as `annotator-b` holding one copy of a file. Connect the iPhone by
+   cable, open Apple Devices on the PC, choose **Files > GymBro AI** and
+   save the files to the PC. Note whether the subfolder can be copied too.
+   Then delete the copied files from the GymBro AI folder on the iPhone.
+6. **Processing:** process a video of about 2 minutes. Note roughly how long
    it takes and whether the skeleton overlay appears afterwards.
-6. **Switching apps:** while labeling, switch to another app for 30 seconds
+7. **Switching apps:** while labeling, switch to another app for 30 seconds
    and come back. Note whether your marks are still there. Marks live only
    on the screen until you save them, so always save before switching apps.
 
@@ -255,7 +270,11 @@ Copy each phone's saved files into its own subfolder of the pilot folder, for
 example `pilot\phone-a\` and `pilot\phone-b\`. When two people label on the
 same iPhone, their label files have the same names, so each person saves
 into their own folder inside GymBro AI (for example `annotator-b`) and you
-copy each folder to its own subfolder on the PC. File names may repeat across
+copy each folder to its own subfolder on the PC. If the first iPhone check
+shows that Apple Devices cannot copy subfolders, copy the first person's
+files to the PC and delete them from the iPhone before the second person
+saves, then copy the second person's files into another PC subfolder.
+File names may repeat across
 subfolders; the command reads the recording ID, annotator and exercise from
 inside the files. Then, from `ml/` (setup in `README.md`):
 

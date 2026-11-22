@@ -21,6 +21,7 @@ describe('ensureSharedFolderNote', () => {
     expect(call.path).toBe(SHARED_FOLDER_NOTE);
     expect(call.directory).toBe('DOCUMENTS');
     expect(call.data).toMatch(/Apple Devices/);
+    expect(call.data).toMatch(/iCloud Backup/);
     expect(call.data).toMatch(/not uploaded/);
   });
 

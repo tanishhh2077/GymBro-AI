@@ -4,13 +4,14 @@ export const SHARED_FOLDER_NOTE = "About this folder.txt";
 
 const NOTE_TEXT = `GymBro AI folder
 
-Files you save here with "Save to Files > On My iPhone > GymBro AI" stay on
-this iPhone. To copy them to a Windows PC without any cloud upload, connect
-the iPhone by cable, open the Apple Devices app, choose Files > GymBro AI and
-save them to a folder on the PC.
+Files you save here with "Save to Files > On My iPhone > GymBro AI" are kept
+on this iPhone. To copy them to a Windows PC by cable, open the Apple Devices
+app on the PC, choose Files > GymBro AI and save them to a folder on the PC.
 
-Files in this folder are not uploaded by GymBro AI. Deleting the app deletes
-this folder and everything in it.
+Files in this folder are not uploaded by GymBro AI. But iOS includes this
+folder in iCloud Backup when iCloud Backup is on, so delete the files here
+once they are on the PC. Deleting the app deletes this folder and everything
+in it.
 `;
 
 export interface SharedFolderOptions {
@@ -23,6 +24,10 @@ export interface SharedFolderOptions {
   onError?: (message: string) => void;
 }
 
+// UIFileSharingEnabled makes Documents user-visible, and iOS backs it up to
+// iCloud (Caches is excluded). Capacitor iOS also maps Directory.Data, External,
+// ExternalStorage and ExternalCache to Documents, so only this note may write
+// there; scripts/ios-video-capture-permissions.test.mjs enforces that.
 // Files lists an app's folder under On My iPhone only while its Documents folder
 // holds at least one file (Apple DTS, developer forums thread 765329). Without it
 // the pilot's "Save to Files" sheet could never offer the GymBro AI folder.
