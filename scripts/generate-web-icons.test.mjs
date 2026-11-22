@@ -30,6 +30,10 @@ describe("web icon generation", () => {
   it.each(WEB_ICONS)("keeps the committed $file regenerated from the current logo", ({ file, size }) => {
     const png = readFileSync(`${root}${file}`);
     expect(statSync(`${root}${file}`).size).toBeLessThan(16 * 1024);
-    expect(decodeOwnPng(png)).toEqual({ width: size, height: size, rgb: renderLogo(logo, size) });
+    const decoded = decodeOwnPng(png);
+    expect(decoded.width).toBe(size);
+    expect(decoded.height).toBe(size);
+    // Compare every byte without Vitest allocating an entry pair per RGB byte.
+    expect(decoded.rgb.equals(renderLogo(logo, size))).toBe(true);
   }, 30_000);
 });
