@@ -13,7 +13,7 @@ Android 36 system image. The installed command-line tools must be under `latest`
 
 ```powershell
 node -v
-node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs
+node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs tests/android/share-evidence.test.mjs
 npm run test:android
 ```
 
@@ -56,6 +56,10 @@ picker/no-person outcome, two UI-created sets surviving force-stop, native expor
 handoffs, and appearance relaunch. The runner waits for the native chooser window
 to receive focus before capturing and cancelling it; no recipient is
 selected. Export proof is a new nonempty cache file plus a native share intent.
+"Save all files" must raise exactly one chooser whose heading reads "Sharing 2
+files" (labels JSON and marks CSV; `dumpsys` hides the inner intent's URIs),
+show the closed-sheet status after Back, and keep the marks unsaved so leaving
+still asks to discard (checked in-page with confirm answered "no").
 Pose export is **partial coverage**: the approved black fixture has no pose data,
 so the app intentionally hides its pose export button. This suite does not fake a
 pose to make that path pass. Labels and marks describe synthetic time marks only.

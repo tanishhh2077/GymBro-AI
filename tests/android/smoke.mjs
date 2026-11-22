@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { _android } from 'playwright';
 import { expect } from '@playwright/test';
 import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
-import { tapWhenReady } from './native-ui.mjs';
+import { infoWhenReady, tapWhenReady } from './native-ui.mjs';
+import { countChooserStarts, sharedFileCount } from './share-evidence.mjs';
 
 // This runner owns only the named test AVD. Discovery is filtered BEFORE
 // Playwright can probe devices; filtering devices() afterwards is unsafe.
@@ -193,6 +194,35 @@ async function share(button, stem) {
   await device.input.press('Back');
   return { files, bytes: Buffer.byteLength(content), shareIntent: true };
 }
+async function shareAll(button, stem) {
+  const list = async () => (await device.shell(`run-as ${pkg} ls cache/gymbro-exports`)).toString().split(/\s+/).filter(Boolean);
+  const before = await list();
+  adb('logcat', '-c');
+  await button.click();
+  await poll(async () => ((await list()).filter(file => !before.includes(file)).length >= 2 ? true : null));
+  const dump = await poll(async () => {
+    await recoverSystemUi();
+    const text = (await device.shell('dumpsys activity activities')).toString();
+    return /mFocusedWindow=Window\{[^\n]*(?:intentresolver|ChooserActivity|ResolverActivity)/.test(text) ? text : null;
+  });
+  // dumpsys hides the chooser's inner intent and URIs, so the chooser's own
+  // heading shows how many files it received.
+  const heading = (await infoWhenReady(device, { text: /^Sharing \d+ files?$/, pkg: 'com.android.intentresolver' })).text;
+  // Every file of one share is written before the sheet opens; nothing more may follow.
+  const files = (await list()).filter(file => !before.includes(file));
+  const starts = adb('logcat', '-d', '-s', 'ActivityTaskManager', '*:S');
+  await writeFile(path.join(output, `${stem}-intent.txt`), dump);
+  await writeFile(path.join(output, `${stem}-starts.txt`), starts);
+  await device.screenshot({ path: path.join(output, `${stem}-share.png`) });
+  const sizes = {};
+  for (const file of files) {
+    assert.match(file, /^[\w.-]+$/, 'Unexpected cache filename');
+    sizes[file] = Buffer.byteLength((await device.shell(`run-as ${pkg} cat cache/gymbro-exports/${file}`)).toString());
+    assert(sizes[file] > 0, `Export file ${file} is empty`);
+  }
+  await device.input.press('Back');
+  return { files, sizes, heading, fileCount: sharedFileCount(heading), chooserStarts: countChooserStarts(starts) };
+}
 
 try {
   const fixture = await readFile('tests/fixtures/no-person.mp4');
@@ -325,6 +355,28 @@ try {
       shareResults.marks = await share(page.getByRole('button', { name: 'Save marks (CSV)', exact: true }), 'marks');
       await expect(page.getByRole('button', { name: 'Save pose data (JSON)', exact: true })).toHaveCount(0);
       shareResults.pose = 'not exercised: no pose exists for the approved no-person fixture';
+      await expect(page.getByLabel('Include pose data (save it on one phone only)')).toHaveCount(0);
+      const all = await shareAll(page.getByRole('button', { name: 'Save all files', exact: true }), 'save-all');
+      shareResults.saveAll = all;
+      assert.equal(all.chooserStarts, 1, 'Save all must open exactly one chooser');
+      assert.equal(all.fileCount, 2, `Chooser must receive labels and marks: ${all.heading}`);
+      assert.equal(all.files.length, 2, `Expected two new cache files: ${all.files}`);
+      assert(all.files.some(file => /^syn-android-1\.annotation-[0-9a-f]{32}\.json$/.test(file)), 'Labels JSON missing from Save all');
+      assert(all.files.some(file => /^syn-android-1\.marks-[0-9a-f]{32}\.csv$/.test(file)), 'Marks CSV missing from Save all');
+      await expect(page.getByRole('status').filter({ hasText: 'Share sheet closed; the files may not have been saved.' })).toBeVisible();
+      // A cancelled share leaves the marks unsaved, so leaving must still ask.
+      // The confirm is answered "no" in-page to stay on the panel; this checks
+      // the app's leave guard, not the native dialog.
+      const discardAsked = await page.evaluate(() => {
+        const original = window.confirm;
+        const asked = [];
+        window.confirm = message => { asked.push(message); return false; };
+        try { [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Home')?.click(); }
+        finally { window.confirm = original; }
+        return asked;
+      });
+      assert.deepEqual(discardAsked, ['Discard unsaved changes?'], 'Leaving after a cancelled Save all must ask to discard');
+      await expect(page.getByRole('button', { name: 'Save all files', exact: true })).toBeVisible();
     } catch (error) { shareResults.error = error.stack; }
   }
   await scenario(4, 'two manually logged sets survive force-stop', async () => {

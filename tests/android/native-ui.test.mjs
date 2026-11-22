@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tapWhenReady } from './native-ui.mjs';
+import { infoWhenReady, tapWhenReady } from './native-ui.mjs';
+
+test('reads a native control once it is drawn and returns its info', async () => {
+  let calls = 0;
+  const device = { info: async () => {
+    calls++;
+    if (calls === 1) throw new Error('Timed out waiting for selector');
+    return { text: 'Sharing 2 files' };
+  } };
+  assert.deepEqual(await infoWhenReady(device, { text: /^Sharing/ }, { timeout: 1000, interval: 1 }), { text: 'Sharing 2 files' });
+  assert.equal(calls, 2);
+});
 
 test('waits for a native selector to appear and reacquires stale references', async () => {
   let calls = 0;

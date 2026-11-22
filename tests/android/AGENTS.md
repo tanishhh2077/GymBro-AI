@@ -13,4 +13,4 @@ Inherit [test guidance](../AGENTS.md) and [native guidance](../../android/AGENTS
 - Always stop the owned emulator, including startup failure and interruption.
   Never kill the shared ADB server or change global SDK/JDK/Node settings.
 - `test:android` stays separate from Vitest and browser suites. Run isolation
-  tests with `node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs`.
+  tests with `node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs tests/android/share-evidence.test.mjs`.
