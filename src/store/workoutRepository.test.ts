@@ -63,11 +63,20 @@ describe('transactional workout repository', () => {
       startedAt: 1, finishedAt: 2, exercises: [{ id: `e-${index}`, name: 'E',
         sets: Array.from({ length: 100 }, (_, i) => ({ id: `s-${i}`, reps: 1, weight: 1 })) }] });
     const data = { version: 1, revision: 9, active: null, history: [record(0)] };
-    while (JSON.stringify(data).length < 1_000_000) data.history.push(record(data.history.length));
+    // Track the serialized length as items are added or removed (each array
+    // element after the first adds one comma). Re-serializing the growing 1 MB
+    // library on every step made this setup quadratic and slow under load; the
+    // exact-size assertion below still checks the arithmetic.
+    let length = JSON.stringify(data).length;
+    while (length < 1_000_000) {
+      const added = record(data.history.length); data.history.push(added); length += JSON.stringify(added).length + 1;
+    }
     let last = data.history[data.history.length - 1];
-    while (JSON.stringify(data).length > 1_000_000 && last.exercises[0].sets.length > 1) last.exercises[0].sets.pop();
-    if (JSON.stringify(data).length > 1_000_000) { data.history.pop(); last = data.history[data.history.length - 1]; }
-    let remaining = 1_000_000 - JSON.stringify(data).length;
+    while (length > 1_000_000 && last.exercises[0].sets.length > 1) length -= JSON.stringify(last.exercises[0].sets.pop()).length + 1;
+    if (length > 1_000_000) {
+      length -= JSON.stringify(data.history.pop()).length + 1; last = data.history[data.history.length - 1];
+    }
+    let remaining = 1_000_000 - length;
     const pad = (value: string) => {
       const padding = Math.min(80 - value.length, remaining); remaining -= padding;
       return value + 'x'.repeat(padding);
@@ -77,14 +86,17 @@ describe('transactional workout repository', () => {
     expect(JSON.stringify(data).length).toBe(1_000_000);
     await raw(data);
     const repository = createWorkoutRepository(factory);
-    expect((await repository.load()).revision).toBe(9);
-    expect((await repository.load()).version).toBe(6);
+    const loaded = await repository.load();
+    expect(loaded.revision).toBe(9);
+    expect(loaded.version).toBe(6);
     expect((await raw() as { version: number }).version).toBe(1);
     const result = await repository.save(9, data).then(() => ({ ok: true }), (error: unknown) => ({ ok: false, kind: (error as { kind: string }).kind }));
     expect(result).toEqual({ ok: false, kind: 'validation' });
     expect((await repository.load()).revision).toBe(9);
     expect(JSON.stringify(await raw()).length).toBe(1_000_000);
-  });
+    // Inherently heavy: a 1 MB library passes through fake-indexeddb's structured
+    // clone and full validation several times, so allow for a busy machine.
+  }, 15_000);
   it('never replaces an unknown stored schema on read or write', async () => {
     const future = { version: 99, private: 'sentinel' }; await raw(future);
     const repository = createWorkoutRepository(factory);

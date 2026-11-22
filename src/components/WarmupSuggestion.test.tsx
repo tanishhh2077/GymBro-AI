@@ -30,7 +30,15 @@ async function type(el: HTMLInputElement, value: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); });
 }
 const click = (name: string) => act(async () => { btn(name).click(); });
-const settle = () => act(async () => { await new Promise(r => setTimeout(r, 20)); });
+// The sets are saved one after another through IndexedDB, so a fixed short pause
+// missed the later saves on a busy machine. Wait for the editor's own completion
+// message instead, bounded so a missing message still fails the assertions below.
+async function settleUntil(text: string, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!container.textContent?.includes(text) && Date.now() < deadline) {
+    await act(async () => { await new Promise(r => setTimeout(r, 10)); });
+  }
+}
 const bench = (): Workout['exercises'] => [{ id: 'e', name: 'Bench press', sets: [] }];
 
 it('prefills the heaviest Regular set, edits rows and logs them in order as Warm-up sets', async () => {
@@ -42,7 +50,7 @@ it('prefills the heaviest Regular set, edits rows and logs them in order as Warm
   expect(['Warm-up 1 weight (lb)', 'Warm-up 2 weight (lb)', 'Warm-up 3 weight (lb)'].map(l => input(l).value)).toEqual(['90', '135', '180']);
   await type(input('Warm-up 1 weight (lb)'), '95');
   await click('Remove warm-up row 2 for Bench press');
-  await click('Add these warm-up sets'); await settle();
+  await click('Add these warm-up sets'); await settleUntil('Added 2 warm-up sets.');
   const sets = store.getState().data.active!.exercises[0].sets;
   expect(sets.map(s => [s.reps, s.weight, s.kind])).toEqual([[5, 95, 'warmup'], [2, 180, 'warmup']]);
   expect(container.querySelector('form[aria-label="Warm-up suggestion for Bench press"]')).toBeNull();
@@ -67,7 +75,7 @@ it('stops at the first store failure, keeping logged sets and the remaining rows
   await type(input('Working weight (lb)'), '100');
   await click('Build suggestion');
   await type(input('Warm-up 2 reps'), '0');
-  await click('Add these warm-up sets'); await settle();
+  await click('Add these warm-up sets'); await settleUntil('before the problem.');
   expect(store.getState().data.active!.exercises[0].sets).toHaveLength(1);
   expect(container.querySelector('[role="alert"]')!.textContent).toBeTruthy();
   expect(container.textContent).toContain('Added 1 warm-up set before the problem.');
