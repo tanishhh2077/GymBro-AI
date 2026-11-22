@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { fillLegacySizeCap } from '../../tests/legacySizeCap';
 import type { BodyEntry } from '@/types/body';
 import type { WorkoutData } from '@/types/workout';
 import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, validateWorkoutData } from './workouts';
@@ -111,16 +112,15 @@ it('reads strict schema5 by changing only its version digit, including at the ex
   const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg', startedAt: 1, finishedAt: 2, note: 'n',
     exercises: [{ id: `e-${index}`, name: 'E', sets: Array.from({ length: 100 }, (_, i) => ({ id: `s-${i}`, reps: 1, weight: 1, rpe: 8 })) }] });
   const full = { version: 5, revision: 9, active: null, history: [record(0)] };
-  while (JSON.stringify(full).length < 1_000_000) full.history.push(record(full.history.length));
-  while (JSON.stringify(full).length > 1_000_000) full.history[full.history.length - 1].exercises[0].sets.pop();
-  const last = full.history[full.history.length - 1];
-  last.name += 'x'.repeat(Math.min(79, 1_000_000 - JSON.stringify(full).length));
-  last.exercises[0].name += 'x'.repeat(Math.min(79, 1_000_000 - JSON.stringify(full).length));
+  fillLegacySizeCap(full, record);
   expect(JSON.stringify(full).length).toBe(1_000_000);
   const normalized = validateWorkoutData(full);
   expect(normalized.version).toBe(6);
   expect(JSON.stringify(normalized).length).toBe(1_000_000);
   expect(full.version).toBe(5);
+  full.history[0].name += 'x';
+  expect(JSON.stringify(full).length).toBe(1_000_001);
+  expect(() => validateWorkoutData(full)).toThrow();
 });
 
 it('charts one stored unit at a time, sorted by date, and lists other-unit entries with a reason', () => {

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { fillLegacySizeCap } from '../../tests/legacySizeCap';
 import type { Workout, WorkoutData, WorkoutRoutine } from '@/types/workout';
 import { emptyWorkoutData, validateWorkoutData } from './workouts';
 import { createWorkoutBackup, mergeWorkoutBackup, parseWorkoutBackup } from './workoutBackup';
@@ -61,16 +62,15 @@ it('reads strict schema3 by changing only its version digit, including at the ex
   const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg', startedAt: 1, finishedAt: 2,
     exercises: [{ id: `e-${index}`, name: 'E', sets: Array.from({ length: 100 }, (_, i) => ({ id: `s-${i}`, reps: 1, weight: 1, kind: 'warmup' })) }] });
   const full = { version: 3, revision: 9, active: null, history: [record(0)] };
-  while (JSON.stringify(full).length < 1_000_000) full.history.push(record(full.history.length));
-  while (JSON.stringify(full).length > 1_000_000) full.history[full.history.length - 1].exercises[0].sets.pop();
-  const last = full.history[full.history.length - 1];
-  last.name += 'x'.repeat(Math.min(79, 1_000_000 - JSON.stringify(full).length));
-  last.exercises[0].name += 'x'.repeat(Math.min(79, 1_000_000 - JSON.stringify(full).length));
+  fillLegacySizeCap(full, record);
   expect(JSON.stringify(full).length).toBe(1_000_000);
   const normalized = validateWorkoutData(full);
   expect(normalized.version).toBe(6);
   expect(JSON.stringify(normalized).length).toBe(1_000_000);
   expect(full.version).toBe(3);
+  full.history[0].name += 'x';
+  expect(JSON.stringify(full).length).toBe(1_000_001);
+  expect(() => validateWorkoutData(full)).toThrow();
 });
 it('keeps target weights out of actual-set progress', () => {
   const group = buildWorkoutProgress([workout()])[0];
