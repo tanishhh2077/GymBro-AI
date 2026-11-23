@@ -43,6 +43,12 @@ suite retains host graphics. It still installs the pinned native driver and
 clears only the owned AVD's synthetic app data. It supplies no model, picker,
 workout-persistence or export evidence.
 
+The owned emulator boots with 4 virtual CPUs and the AVD's animations turned
+off. With 1 CPU, System UI and system-server "Application Not Responding"
+dialogs covered the app during appearance sampling. Before any scenario, the
+suite waits until no such dialog has been focused for 3 reads in a row,
+pressing Wait on each one it sees.
+
 `--attach` accepts only an already-running `GymBro_Codex` on emulator-5556 and
 still stops it afterwards. Occupied targets are otherwise refused. Never attach
 to the user's emulator. Keep the dedicated AVD synthetic-only. The picker browses

@@ -1,5 +1,23 @@
+/** A focused ANR dialog from System UI or the system server (shown as "system")
+ * covers the app; the app's own ANR is a real failure and is not recovered. */
 export function hasFocusedSystemUiAnr(dump) {
-  return /mCurrentFocus=Window\{[^\n}]*Application Not Responding: com\.android\.systemui\}/.test(dump);
+  return /mCurrentFocus=Window\{[^\n}]*Application Not Responding: (?:com\.android\.systemui|system)\}/.test(dump);
+}
+
+/** Boot completion comes before cold-start services settle. Requires `quietReads`
+ * consecutive reads without a focused system ANR, recovering each one seen, and
+ * returns how many reads it took. */
+export async function waitForQuietSystem(hasAnr, recover, { quietReads = 3, interval = 2000, timeout = 180000 } = {}) {
+  const end = Date.now() + timeout;
+  let quiet = 0, reads = 0;
+  while (quiet < quietReads) {
+    if (Date.now() >= end) throw new Error(`Android system did not settle: ANR dialogs kept appearing for ${timeout} ms`);
+    reads++;
+    if (await hasAnr()) { quiet = 0; await recover(); }
+    else quiet++;
+    if (quiet < quietReads) await new Promise(resolve => setTimeout(resolve, interval));
+  }
+  return reads;
 }
 
 /** Playwright 1.64's Android protocol drops timeout from driver command params.

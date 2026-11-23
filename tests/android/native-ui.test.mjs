@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
+import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady, waitForQuietSystem } from './native-ui.mjs';
 
 test('reads a native control once it is drawn and returns its info', async () => {
   let calls = 0;
@@ -19,6 +19,27 @@ test('only recovers a focused System UI error dialog, not retained hidden window
   assert.equal(hasFocusedSystemUiAnr(retained + 'mCurrentFocus=null'), false);
   assert.equal(hasFocusedSystemUiAnr('mCurrentFocus=Window{68baffe u0 Application Not Responding: com.android.systemui}'), true);
   assert.equal(hasFocusedSystemUiAnr('mCurrentFocus=Window{abc u0 Application Not Responding: com.gymbroai.app}'), false);
+});
+
+test('also recovers a focused ANR dialog from the Android system process', () => {
+  assert.equal(hasFocusedSystemUiAnr('mCurrentFocus=Window{1a2b u0 Application Not Responding: system}'), true);
+  assert.equal(hasFocusedSystemUiAnr('mCurrentFocus=Window{1a2b u0 Application Not Responding: systemfoo}'), false);
+});
+
+test('waits until the system has been free of ANR dialogs for several reads in a row', async () => {
+  const dumps = ['anr', 'ok', 'anr', 'ok', 'ok', 'ok', 'ok'];
+  let reads = 0, recovered = 0;
+  const used = await waitForQuietSystem(async () => dumps[reads++] === 'anr', async () => { recovered++; },
+    { quietReads: 3, interval: 1, timeout: 1000 });
+  assert.equal(used, 6);
+  assert.equal(recovered, 2);
+});
+
+test('names the unsettled system when ANR dialogs keep returning', async () => {
+  await assert.rejects(
+    waitForQuietSystem(async () => true, async () => {}, { quietReads: 2, interval: 1, timeout: 20 }),
+    /Android system did not settle/,
+  );
 });
 
 test('waits for a native selector to appear and reacquires stale references', async () => {

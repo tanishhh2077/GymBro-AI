@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { _android } from 'playwright';
 import { expect } from '@playwright/test';
 import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
-import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady } from './native-ui.mjs';
+import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady, waitForQuietSystem } from './native-ui.mjs';
 import { countChooserStarts, sharedFileCount } from './share-evidence.mjs';
 import { readNativeBarAppearance, readNativeBarBackgrounds, readNativeBarForegrounds } from './native-appearance.mjs';
 
@@ -280,7 +280,7 @@ try {
     }
     const log = await open(path.join(output, 'emulator.log'), 'a');
     report.emulatorGraphics = args.has('--only-appearance') ? 'swiftshader' : 'host';
-    emulator = spawn(path.join(sdk, 'emulator/emulator.exe'), ['-avd', AVD, '-port', '5556', '-no-snapshot-save', '-no-snapshot-load', '-no-window', '-no-audio', '-no-boot-anim', '-gpu', report.emulatorGraphics, '-feature', '-Vulkan', '-memory', '3072', '-cores', '1'], { env, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
+    emulator = spawn(path.join(sdk, 'emulator/emulator.exe'), ['-avd', AVD, '-port', '5556', '-no-snapshot-save', '-no-snapshot-load', '-no-window', '-no-audio', '-no-boot-anim', '-gpu', report.emulatorGraphics, '-feature', '-Vulkan', '-memory', '3072', '-cores', '4'], { env, windowsHide: true, stdio: ['ignore', log.fd, log.fd] });
     emulator.on('error', error => report.warnings.push(error.message));
     emulator.on('exit', (code, signal) => { report.emulatorExit = { code, signal }; });
     owned = true;
@@ -294,6 +294,11 @@ try {
   // Android reports boot complete before cold-start services have settled.
   // This prepares the emulator; it is outside every measured app scenario.
   await pause(15000);
+  // Window animations slow System UI on the emulator and are not under test;
+  // this changes only the owned GymBro_Codex AVD's own settings.
+  for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) {
+    adb('shell', 'settings', 'put', 'global', scale, '0');
+  }
   console.log('Installing debug APK on emulator-5556');
   adb('install', '-r', apk);
   assert.match(adb('shell', 'pm', 'clear', pkg), /Success/);
@@ -319,7 +324,10 @@ try {
       return false;
     }, 90000).catch(() => { throw new Error('The synthetic fixture never appeared in the Android media index'); });
   }
-  await recoverSystemUi();
+  // A system ANR dialog left over from a cold start would cover the app during
+  // every measured scenario, so start only once none has shown for 3 reads.
+  console.log('Waiting for the Android system to settle');
+  await waitForQuietSystem(async () => hasFocusedSystemUiAnr((await device.shell('dumpsys window')).toString()), recoverSystemUi);
   await device.shell(`am force-stop ${pkg}`);
   adb('logcat', '-c');
   report.webview = adb('shell', 'dumpsys', 'webviewupdate');
