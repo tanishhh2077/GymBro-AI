@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-22 (America/Chicago).
+Updated: 2026-11-23 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,37 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-23 - iPhone-to-Windows transfer, Codex integrations, UTF-8 labels
+
+Claude Code (Opus 5.5) with Claude subagents. Nothing pushed.
+
+- `6b3857a`, `b448465`, `79871a3`: iOS `UIFileSharingEnabled` and
+  `LSSupportsOpeningDocumentsInPlace` expose the app's Documents folder in
+  Files and in Windows' Apple Devices app (Apple Support 120402), so pilot
+  files move by cable without a cloud service; an "About this folder.txt"
+  note is written at iOS startup because an empty folder is not listed.
+  Fresh independent review: Documents is included in iCloud Backup, so the
+  guide and note now say to delete files after copying (or turn off the
+  app's backup). A guard test fails on any Filesystem directory that maps
+  to Documents on iOS. Unverified on a device: folder visibility and
+  whether Apple Devices copies subfolders.
+- `a684114`: Android smoke picker waits for a stable drawer and for the
+  media index to list the pushed fixture; three consecutive full runs.
+- Codex `test/heavy-tests-under-load` integrated (`dcc2a5a`): npm test 2184
+  passed in three runs under 10 CPU-burning processes, no timeouts. Codex
+  `fix/native-theme-bars` integrated (`98516c8`..`47829d8`): the owned AVD
+  now boots with 4 CPUs and animations off, and the suite dismisses system
+  ANR dialogs and waits for quiet; two consecutive runs measured Light and
+  System bars 245/247/251 and Dark 5/7/13. The startup console error
+  "reading 'triggerEvent'" is Cordova's pause/resume event fired before the
+  bridge loads on a slow boot; the app listens to neither event and it did
+  not recur with 4 CPUs.
+- `e3c7351`: three labels stored as Windows-1252 bytes ("Opening body log…",
+  "Opening routine sharing…", "Name (A–Z)") now valid UTF-8; a test checks
+  every text file under src/, scripts/ and tests/.
+- Checks: npm test 2195 passed / 3 skipped; lint and build pass; Android
+  helper tests 25/25.
 
 ### 2026-11-22 - iPhone readiness: hash fallback, first check, Save all on Android
 
