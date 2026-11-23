@@ -35,6 +35,30 @@ a suitable macOS build path. No signing setup or store release is included here.
 File selection, background cancellation, offline inference and phone performance
 need actual platform/device checks before claiming support.
 
+## Installing on an iPhone without a Mac (unsigned build)
+
+The `ios-device` job in `.github/workflows/mobile-builds.yml` builds an
+**unsigned** iPhone package, `GymBroAI-unsigned-<run number>.ipa`. An IPA is
+the file format iPhones install apps from. "Unsigned" means it carries no Apple
+signature yet, and an iPhone refuses to run an app without one.
+
+- The job runs only on GitHub after a push (or a manual run from the Actions
+  tab). Download the `GymBroAI-ios-unsigned-<run number>` artifact from that
+  run's summary within one day, before it expires.
+- To install it, the IPA must be signed with your own Apple ID by a sideloading
+  tool on Windows. Choosing such a tool, and typing your Apple ID and password
+  into a third-party program, is a trust decision that is yours alone; this
+  project does not vouch for any tool.
+- With a free Apple ID, Apple limits these developer installs: the app stops
+  opening after 7 days until it is signed and installed again, and only a few
+  such apps can be active at once. A paid Apple Developer account removes the
+  7-day limit.
+- On iOS 16 and later, the iPhone must have Developer Mode turned on (Settings,
+  Privacy & Security, Developer Mode) before it opens a developer-signed app.
+- This is a developer install for testing, not a release. The package was
+  compiled and checked on GitHub's Mac, but nothing proves it runs on a phone
+  until you try it; the first check in `ml/PILOT_GUIDE.md` is the test.
+
 Run5 artifacts and inspected image are retained locally in ignored
 `build/artifacts/run-5/`; GitHub artifacts expire after one day.
 

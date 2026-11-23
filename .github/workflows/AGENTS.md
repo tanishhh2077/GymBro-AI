@@ -9,8 +9,10 @@ Inherit [automation guidance](../AGENTS.md).
 
 - Run shared checks before native jobs. Regenerate ignored web/config/plugin
   copies from the locked dependencies, then enforce `mobile:verify`.
-- Compile Android debug APKs and iOS simulator apps only. An iOS simulator app
-  is not an iPhone install/IPA. Do not add release signing or deployment.
+- Compile Android debug APKs, iOS simulator apps and one unsigned iOS device
+  package (`ios-device`). The unsigned IPA cannot run until the user signs it
+  with their own Apple ID outside this repository. Never add signing secrets,
+  certificates, provisioning profiles, Apple IDs, release signing or deployment.
 - Verify final compiled packages contain the shared web assets byte-for-byte.
 - Capture only the simulator's empty startup shell; no imported human videos.
 - Use explicit artifact paths, one-day retention, bounded job time and read-only

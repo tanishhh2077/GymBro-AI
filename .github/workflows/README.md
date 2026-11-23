@@ -32,6 +32,11 @@ Artifacts, retained one day:
   package, not a Play Store release.
 - `GymBroAI-ios-simulator-<run number>`: zipped simulator `.app` plus empty-shell
   startup screenshot when successful. It cannot be installed on a physical iPhone.
+- `GymBroAI-ios-unsigned-<run number>`: `GymBroAI-unsigned-<run number>.ipa`, a
+  Release build for real iPhones (arm64, `iphoneos`) with signing disabled. The job
+  checks the web bundle, bundle id, camera/microphone and file-sharing keys and the
+  architecture, but never launches it. It must be signed by the user before an
+  iPhone will run it; see the [iOS README](../../ios/README.md).
 
 Final package checks use `scripts/verify-native-package.py` to compare native
 web assets against `dist/` byte-for-byte. The exclusion list comes from the mobile

@@ -213,3 +213,60 @@ jobs:
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
+
+  ios-device:
+    name: iOS unsigned device package
+    needs: shared
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run mobile:sync
+      # No Apple identity, team or provisioning profile exists here. The user signs
+      # this package with their own Apple ID before it can run on an iPhone.
+      - name: Compile device app without Apple signing
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Verify the device app
+        run: |
+          app=build/ios-device/Build/Products/Release-iphoneos/App.app
+          python3 scripts/verify-native-package.py --ios-public "$app/public"
+          plist="$app/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw -o - "$plist")" = com.gymbroai.app
+          test "$(plutil -extract DTPlatformName raw -o - "$plist")" = iphoneos
+          for key in NSCameraUsageDescription NSMicrophoneUsageDescription; do
+            plutil -extract "$key" raw -o - "$plist" > /dev/null
+          done
+          for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
+            test "$(plutil -extract "$key" raw -o - "$plist")" = true
+          done
+          archs="$(lipo -archs "$app/App")"
+          echo "Architectures: $archs"
+          [[ " $archs " == *" arm64 "* ]]
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload build/artifacts
+          cp -R build/ios-device/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
+          ipa="build/artifacts/GymBroAI-unsigned-$GITHUB_RUN_NUMBER.ipa"
+          (cd build/ipa && zip -qry "../../$ipa" Payload)
+          unzip -l "$ipa" | grep -q 'Payload/App.app/Info.plist'
+          shasum -a 256 "$ipa"
+      - name: Save unsigned iPhone package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: GymBroAI-ios-unsigned-${{ github.run_number }}
+          path: build/artifacts/GymBroAI-unsigned-*.ipa
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
