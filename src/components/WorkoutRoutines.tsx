@@ -37,7 +37,7 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
     <button type="button" className="btn-ghost" disabled={disabled} onClick={() => setSharing({})}>Import routine file</button>
     {sharing && <section aria-label="Routine sharing" className="space-y-3">
       <button type="button" className="btn-ghost" onClick={() => setSharing(null)}>Close routine sharing</button>
-      <Suspense fallback={<p role="status">Opening routine sharing…</p>}><RoutineShare key={sharing.id ?? 'import'} store={store} routine={routines.find(routine => routine.id === sharing.id)} /></Suspense>
+      <Suspense fallback={<p role="status">Opening routine sharingâ€¦</p>}><RoutineShare key={sharing.id ?? 'import'} store={store} routine={routines.find(routine => routine.id === sharing.id)} /></Suspense>
     </section>}
     {notice && <p role="status" className="text-sm text-accent">{notice}</p>}
     {!state.loaded ? <p className="text-slate-400">Open saved workouts to view routines.</p> : <>
@@ -52,7 +52,7 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
         <div><label htmlFor={`${filterId}-sort`} className="mb-1 block text-sm text-slate-400">Sort routines</label>
           <select id={`${filterId}-sort`} value={sort} onChange={event => setSort(event.target.value)}
             className="w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
-            <option value="creation">Creation order</option><option value="name">Name (A–Z)</option>
+            <option value="creation">Creation order</option><option value="name">Name (Aâ€“Z)</option>
           </select></div>
         <button type="button" className="btn-ghost" onClick={() => { setQuery(''); setSort('creation'); }}>Clear routine filters</button>
         <p className="text-sm text-slate-400">{visibleRoutines.length} of {routines.length} routines match</p>

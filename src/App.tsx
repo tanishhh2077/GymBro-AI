@@ -183,7 +183,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'backup' && <AnalysisBoundary screen="Backup and restore"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening backup…</p>}>
         <WorkoutBackup store={workouts} onHome={() => navigate('home')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'body' && <AnalysisBoundary screen="Body log"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening body log�</p>}>
+      {view === 'body' && <AnalysisBoundary screen="Body log"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening body log…</p>}>
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
       </Suspense></AnalysisBoundary>}
       {view === 'account' && accountPanel}
