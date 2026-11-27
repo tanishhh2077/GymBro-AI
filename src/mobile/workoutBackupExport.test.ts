@@ -359,3 +359,32 @@ it('recognises only the share sheet cancellation as a cancel', () => {
   expect(isShareCancel(new Error('Disk full'))).toBe(false);
   expect(isShareCancel('Share canceled')).toBe(false);
 });
+
+it.each(['', undefined])('keeps Android study exports unconfirmed without a share recipient (%s)', async activityType => {
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+  vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+  vi.mocked(Share.share).mockResolvedValueOnce({ activityType });
+  const files = [
+    { text: '{}', filename: 'synthetic.annotation.json', format: 'json' as const },
+    { text: 'time_s,event,note\n', filename: 'synthetic.marks.csv', format: 'csv' as const },
+  ];
+
+  const outcome = await saveStudyFiles(files).then(value => ({ value }), error => ({ error }));
+
+  expect(outcome).toHaveProperty('error');
+  if (!('error' in outcome)) return;
+  // AnnotationPanel's neutral notice and leave guard use this classification.
+  expect(isShareCancel(outcome.error)).toBe(true);
+  // A lost callback cannot prove that no destination read the files.
+  expect(Filesystem.deleteFile).not.toHaveBeenCalled();
+  vi.mocked(Share.share).mockResolvedValueOnce({ activityType: 'com.android.bluetooth' });
+  expect(await saveStudyFiles(files)).toBe('share');
+});
+
+it('preserves iOS share handoffs without an activity identifier', async () => {
+  vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
+  vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+  vi.mocked(Share.share).mockResolvedValueOnce({ activityType: '' });
+  expect(await saveStudyFile('{}', 'synthetic.annotation.json', 'json')).toBe('share');
+  expect(Filesystem.deleteFile).not.toHaveBeenCalled();
+});

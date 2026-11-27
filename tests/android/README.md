@@ -78,6 +78,10 @@ selected. Export proof is a new nonempty cache file plus a native share intent.
 files" (labels JSON and marks CSV; `dumpsys` hides the inner intent's URIs),
 show the closed-sheet status after Back, and keep the marks unsaved so leaving
 still asks to discard (checked in-page with confirm answered "no").
+It repeats Save all with Settings covering the open chooser, verifies the app's
+activity reached STOPPED, then returns without choosing a recipient. This
+interrupted result must also show the uncertain-save notice and retain the
+unsaved-marks guard. No setting is changed by opening Settings.
 Pose export is **partial coverage**: the approved black fixture has no pose data,
 so the app intentionally hides its pose export button. This suite does not fake a
 pose to make that path pass. Labels and marks describe synthetic time marks only.

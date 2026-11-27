@@ -57,10 +57,13 @@ export async function saveStudyFiles(files: readonly StudyFile[]): Promise<'down
   return saveFiles(files, { title: many ? 'GymBro AI study files' : 'GymBro AI study file', dialogTitle: many ? 'Save your study files' : 'Save your study file' });
 }
 
-/** The share sheet was dismissed without choosing a destination (Capacitor
- * Share rejects with this message on iOS and Android). */
+class UnconfirmedShareError extends Error {
+  constructor() { super('The share destination could not be confirmed.'); }
+}
+
+/** The sheet was dismissed, or Android returned without confirming a recipient. */
 export function isShareCancel(error: unknown): boolean {
-  return error instanceof Error && error.message === 'Share canceled';
+  return error instanceof UnconfirmedShareError || (error instanceof Error && error.message === 'Share canceled');
 }
 
 async function saveWorkoutFile(text: string, exportedAt: number, format: 'json' | 'csv', options?: { filename: string; title: string; dialogTitle: string }): Promise<'download' | 'share'> {
@@ -87,10 +90,16 @@ async function saveFiles(files: readonly StudyFile[], labels: { title: string; d
           attempted.push(path);
           uris.push((await Filesystem.writeFile({ path, data: text, directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true })).uri);
         }
-        await Share.share({ ...labels, files: uris });
+        const result = await Share.share({ ...labels, files: uris });
+        // Capacitor can resolve a cancelled chooser after Activity.onStop with
+        // no chosen component. A resolved call alone does not confirm handoff.
+        if (Capacitor.getPlatform() === 'android' && !result.activityType) throw new UnconfirmedShareError();
         // Android recipients can read after handoff. The OS manages these cache artifacts.
         return 'share';
       } catch (error) {
+        // A missing callback cannot establish whether a recipient read the files.
+        // Retain them for asynchronous reads, but leave the caller's marks unsaved.
+        if (error instanceof UnconfirmedShareError) throw error;
         let cleanupFailed = false;
         for (const path of attempted) {
           try { await Filesystem.deleteFile({ path, directory: Directory.Cache }); }

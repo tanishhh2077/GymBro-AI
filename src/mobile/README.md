@@ -14,6 +14,11 @@ native handoff files stay in OS-managed cache for recipient access. Failed expor
 attempt cleanup. Browser object URLs expire after download admission. Native
 file-saving behavior needs the coordinated physical-phone test.
 
+Android can resolve a cancelled share after the activity stops without naming
+a recipient. That outcome is unconfirmed: the panel shows that files may not
+have been saved and keeps marks unsaved. Its cache files remain available in
+case a recipient did read them; ordinary write/share failures still attempt cleanup.
+
 All native export formats share `Directory.Cache/gymbro-exports/`, creating
 missing parent directories on write. Android's FileProvider allows only this
 subdirectory; iOS uses the same adapter path. Failed exports delete only their

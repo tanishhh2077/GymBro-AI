@@ -222,7 +222,7 @@ async function share(button, stem) {
   await device.input.press('Back');
   return { files, bytes: Buffer.byteLength(content), shareIntent: true };
 }
-async function shareAll(button, stem) {
+async function shareAll(button, stem, interrupt = false) {
   const list = async () => (await device.shell(`run-as ${pkg} ls cache/gymbro-exports`)).toString().split(/\s+/).filter(Boolean);
   const before = await list();
   adb('logcat', '-c');
@@ -248,8 +248,36 @@ async function shareAll(button, stem) {
     sizes[file] = Buffer.byteLength((await device.shell(`run-as ${pkg} cat cache/gymbro-exports/${file}`)).toString());
     assert(sizes[file] > 0, `Export file ${file} is empty`);
   }
-  await device.input.press('Back');
+  if (interrupt) {
+    // Home dismisses the chooser before the app stops on this AVD. Cover it
+    // with Settings instead, keeping it open while MainActivity reaches STOPPED.
+    await device.shell('am start -W -a android.settings.SETTINGS');
+    const stopped = await poll(async () => {
+      await recoverSystemUi();
+      const text = (await device.shell('dumpsys activity activities')).toString();
+      const main = text.split(/\n\s*\* Hist\s+#\d+:/)
+        .find(block => block.includes(`mActivityComponent=${pkg}/.MainActivity`));
+      return main && /\bstate=STOPPED\b/.test(main) ? text : null;
+    });
+    await writeFile(path.join(output, `${stem}-stopped.txt`), stopped);
+    await device.screenshot({ path: path.join(output, `${stem}-stopped.png`) });
+    await device.shell(`am start -W -n ${pkg}/.MainActivity`);
+  } else await device.input.press('Back');
   return { files, sizes, heading, fileCount: sharedFileCount(heading), chooserStarts: countChooserStarts(starts) };
+}
+
+async function assertMarksRemainUnsaved() {
+  // Answer "no" in-page to stay on the panel while checking the leave guard.
+  const asked = await page.evaluate(() => {
+    const original = window.confirm;
+    const messages = [];
+    window.confirm = message => { messages.push(message); return false; };
+    try { [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Home')?.click(); }
+    finally { window.confirm = original; }
+    return messages;
+  });
+  assert.deepEqual(asked, ['Discard unsaved changes?'], 'An unconfirmed Save all must leave the marks unsaved');
+  await expect(page.getByRole('button', { name: 'Save all files', exact: true })).toBeVisible();
 }
 
 try {
@@ -419,19 +447,10 @@ try {
       assert(all.files.some(file => /^syn-android-1\.annotation-[0-9a-f]{32}\.json$/.test(file)), 'Labels JSON missing from Save all');
       assert(all.files.some(file => /^syn-android-1\.marks-[0-9a-f]{32}\.csv$/.test(file)), 'Marks CSV missing from Save all');
       await expect(page.getByRole('status').filter({ hasText: 'Share sheet closed; the files may not have been saved.' })).toBeVisible();
-      // A cancelled share leaves the marks unsaved, so leaving must still ask.
-      // The confirm is answered "no" in-page to stay on the panel; this checks
-      // the app's leave guard, not the native dialog.
-      const discardAsked = await page.evaluate(() => {
-        const original = window.confirm;
-        const asked = [];
-        window.confirm = message => { asked.push(message); return false; };
-        try { [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Home')?.click(); }
-        finally { window.confirm = original; }
-        return asked;
-      });
-      assert.deepEqual(discardAsked, ['Discard unsaved changes?'], 'Leaving after a cancelled Save all must ask to discard');
-      await expect(page.getByRole('button', { name: 'Save all files', exact: true })).toBeVisible();
+      await assertMarksRemainUnsaved();
+      shareResults.interruptedSaveAll = await shareAll(page.getByRole('button', { name: 'Save all files', exact: true }), 'save-all-interrupted', true);
+      await expect(page.getByRole('status').filter({ hasText: 'Share sheet closed; the files may not have been saved.' })).toBeVisible();
+      await assertMarksRemainUnsaved();
     } catch (error) { shareResults.error = error.stack; }
   }
   await scenario(4, 'two manually logged sets survive force-stop', async () => {
