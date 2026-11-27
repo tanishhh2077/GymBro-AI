@@ -145,7 +145,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     <nav aria-label="Main navigation" className="mx-auto flex w-full max-w-5xl gap-1 border-b border-white/10 px-4 py-2 sm:px-6">
       {([['home', 'Home'], ['workout', 'Workout'], ['analysis', 'Analyze'], ['routines', 'Routines']] as const).map(([target, label]) =>
         <button key={target} type="button" aria-current={view === target ? 'page' : undefined}
-          className={`min-w-0 flex-1 rounded-lg px-2 py-2 text-sm font-semibold sm:flex-none sm:px-4 ${view === target ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'}`}
+          className={`min-w-0 flex-1 rounded-lg px-2 py-2 text-sm font-semibold sm:flex-none sm:px-4 transition-colors duration-150 ${view === target ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white active:bg-white/5 active:text-white'}`}
           onClick={() => navigate(target)}>{label}</button>)}
     </nav>
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">

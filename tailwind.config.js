@@ -1,5 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  // iOS keeps :hover on a tapped element until the next tap elsewhere, so hover
+  // colours apply only where a real pointer can hover; touch uses :active.
+  future: { hoverOnlyWhenSupported: true },
   darkMode: 'class',
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
