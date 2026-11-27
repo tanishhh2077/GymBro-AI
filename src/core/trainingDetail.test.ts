@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { fillLegacySizeCap } from '../../tests/legacySizeCap';
+import { fillLegacySizeCap, legacySetId } from '../../tests/legacySizeCap';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import { emptyWorkoutData, validateWorkoutData } from './workouts';
 import { createWorkoutBackup, mergeWorkoutBackup, parseWorkoutBackup } from './workoutBackup';
@@ -101,7 +101,7 @@ it('reads strict schema4 by changing only its version digit, including at the ex
   expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 6 });
   expect(legacy.version).toBe(4);
   const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg', startedAt: 1, finishedAt: 2, note: 'n',
-    exercises: [{ id: `e-${index}`, name: 'E', targetWeight: 1, sets: Array.from({ length: 100 }, (_, i) => ({ id: `s-${i}`, reps: 1, weight: 1, kind: 'warmup' })) }] });
+    exercises: [{ id: `e-${index}`, name: 'E', targetWeight: 1, sets: Array.from({ length: 100 }, (_, i) => ({ id: legacySetId(i), reps: 1, weight: 1, kind: 'warmup' })) }] });
   const full = { version: 4, revision: 9, active: null, history: [record(0)] };
   fillLegacySizeCap(full, record);
   expect(JSON.stringify(full).length).toBe(1_000_000);
