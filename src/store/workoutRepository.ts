@@ -9,13 +9,35 @@ export interface SyncedWorkoutRepository extends WorkoutRepository {
   loadSync: () => Promise<SharedWorkoutSnapshot>;
   saveSync: (expectedRevision: number, next: unknown, shared: SharedWorkoutSnapshot) => Promise<WorkoutData>;
 }
+/**
+ * True when `stored` has exactly the plain-data structure of `known`: same array lengths, same own keys,
+ * plain objects only and Object.is-equal values. Validation sees only that structure, so a record equal to a
+ * validated document passes validation too, without repeating the deep check on every save.
+ */
+function sameData(known: unknown, stored: unknown): boolean {
+  if (Object.is(known, stored)) return true;
+  if (known === null || stored === null || typeof known !== 'object' || typeof stored !== 'object') return false;
+  if (Array.isArray(known)) {
+    if (!Array.isArray(stored) || known.length !== stored.length) return false;
+    for (let index = 0; index < known.length; index += 1) if (!sameData(known[index], stored[index])) return false;
+    return true;
+  }
+  if (Array.isArray(stored) || Object.getPrototypeOf(stored) !== Object.prototype) return false;
+  const keys = Object.keys(known);
+  if (keys.length !== Object.keys(stored).length) return false;
+  return keys.every(key => Object.prototype.hasOwnProperty.call(stored, key) &&
+    sameData((known as Record<string, unknown>)[key], (stored as Record<string, unknown>)[key]));
+}
 export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gymbro-workouts'): SyncedWorkoutRepository {
+  // The last library this repository loaded or committed. It is a validated, deep-frozen snapshot.
+  let known: WorkoutData | undefined;
   function operation(expectedRevision?: number, next?: unknown, shared?: SharedWorkoutSnapshot, readShared = false): Promise<{ data: WorkoutData; shared: SharedWorkoutSnapshot }> {
     return new Promise((resolve, reject) => {
       let settled = false;
       let database: IDBDatabase | undefined;
       let transaction: IDBTransaction | null = null;
       let result: WorkoutData = emptyWorkoutData();
+      let confirmed: WorkoutData | undefined;
       let sharedResult: SharedWorkoutSnapshot = { revision: 0, data: emptyWorkoutData() };
       const fail = (error?: unknown) => {
         if (settled) return;
@@ -57,7 +79,9 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
             transaction.onabort = () => fail();
             transaction.oncomplete = () => {
               if (settled) return;
-              settled = true; clearTimeout(timer); database?.close(); resolve({ data: result, shared: sharedResult });
+              settled = true; clearTimeout(timer); database?.close();
+              if (confirmed) known = confirmed;
+              resolve({ data: result, shared: sharedResult });
             };
             const store = transaction.objectStore('library');
             const read = store.get('current');
@@ -66,20 +90,24 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
               if (settled) return;
               try {
                 let current: WorkoutData;
-                // A load keeps a frozen snapshot that later saves reuse; a save only needs to check the stored record.
-                try { current = read.result === undefined ? emptyWorkoutData() : candidate ? validateWorkoutData(read.result) : workoutSnapshot(read.result); }
+                // A load keeps a frozen snapshot that later saves reuse. A save only checks the stored record:
+                // usually it is still what this repository last confirmed, otherwise it is validated in full.
+                try {
+                  current = read.result === undefined ? emptyWorkoutData() : !candidate ? workoutSnapshot(read.result)
+                    : known && sameData(known, read.result) ? known : validateWorkoutData(read.result);
+                }
                 catch { throw new WorkoutError('storage', 'Saved workout data could not be opened. Reload saved workouts; existing data has not been replaced.'); }
                 if (candidate) {
                   if (current.revision !== expectedRevision) throw new WorkoutError('conflict',
                     'Saved workouts changed in another tab. Reload saved workouts before editing.');
-                  result = candidate;
+                  result = candidate; confirmed = candidate;
                   const write = store.put(candidate, 'current');
                   write.onerror = () => fail();
                   if (sharedCandidate) {
                     const baseline = store.put(sharedCandidate, 'shared');
                     baseline.onerror = () => fail();
                   }
-                } else result = current;
+                } else { result = current; if (read.result !== undefined) confirmed = current; }
                 if (readShared) {
                   const baseline = store.get('shared');
                   baseline.onerror = () => fail();
