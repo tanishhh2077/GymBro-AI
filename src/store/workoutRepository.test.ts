@@ -2,6 +2,7 @@ import { IDBFactory, IDBObjectStore, IDBDatabase } from 'fake-indexeddb';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from './workoutRepository';
+import { fillLegacySizeCap, legacySetId } from '../../tests/legacySizeCap';
 
 let factory: IDBFactory;
 beforeEach(() => { factory = new IDBFactory(); });
@@ -61,28 +62,9 @@ describe('transactional workout repository', () => {
   it('preserves a full valid library when revision rollover would exceed the size limit', async () => {
     const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg' as const,
       startedAt: 1, finishedAt: 2, exercises: [{ id: `e-${index}`, name: 'E',
-        sets: Array.from({ length: 100 }, (_, i) => ({ id: `s-${i}`, reps: 1, weight: 1 })) }] });
+        sets: Array.from({ length: 100 }, (_, i) => ({ id: legacySetId(i), reps: 1, weight: 1 })) }] });
     const data = { version: 1, revision: 9, active: null, history: [record(0)] };
-    // Track the serialized length as items are added or removed (each array
-    // element after the first adds one comma). Re-serializing the growing 1 MB
-    // library on every step made this setup quadratic and slow under load; the
-    // exact-size assertion below still checks the arithmetic.
-    let length = JSON.stringify(data).length;
-    while (length < 1_000_000) {
-      const added = record(data.history.length); data.history.push(added); length += JSON.stringify(added).length + 1;
-    }
-    let last = data.history[data.history.length - 1];
-    while (length > 1_000_000 && last.exercises[0].sets.length > 1) length -= JSON.stringify(last.exercises[0].sets.pop()).length + 1;
-    if (length > 1_000_000) {
-      length -= JSON.stringify(data.history.pop()).length + 1; last = data.history[data.history.length - 1];
-    }
-    let remaining = 1_000_000 - length;
-    const pad = (value: string) => {
-      const padding = Math.min(80 - value.length, remaining); remaining -= padding;
-      return value + 'x'.repeat(padding);
-    };
-    last.name = pad(last.name); last.exercises[0].name = pad(last.exercises[0].name);
-    last.exercises[0].sets[0].id = pad(last.exercises[0].sets[0].id);
+    fillLegacySizeCap(data, record);
     expect(JSON.stringify(data).length).toBe(1_000_000);
     await raw(data);
     const repository = createWorkoutRepository(factory);
@@ -94,9 +76,7 @@ describe('transactional workout repository', () => {
     expect(result).toEqual({ ok: false, kind: 'validation' });
     expect((await repository.load()).revision).toBe(9);
     expect(JSON.stringify(await raw()).length).toBe(1_000_000);
-    // Inherently heavy: a 1 MB library passes through fake-indexeddb's structured
-    // clone and full validation several times, so allow for a busy machine.
-  }, 15_000);
+  });
   it('never replaces an unknown stored schema on read or write', async () => {
     const future = { version: 99, private: 'sentinel' }; await raw(future);
     const repository = createWorkoutRepository(factory);
