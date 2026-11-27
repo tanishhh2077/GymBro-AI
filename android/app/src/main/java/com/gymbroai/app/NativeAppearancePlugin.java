@@ -1,16 +1,53 @@
 package com.gymbroai.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.res.Configuration;
 import android.util.TypedValue;
 import com.getcapacitor.Plugin;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "NativeAppearance")
 public class NativeAppearancePlugin extends Plugin {
+    private static final String PREFERENCES = "gymbro-appearance";
+    private static final String PREFERENCE = "preference";
     private String currentTheme;
+
+    @PluginMethod
+    public void getPreference(PluginCall call) {
+        try {
+            String preference = getContext().getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .getString(PREFERENCE, null);
+            JSObject result = new JSObject();
+            result.put("preference", preference == null ? org.json.JSONObject.NULL : preference);
+            call.resolve(result);
+        } catch (RuntimeException error) {
+            call.reject("Device appearance could not be read.", error);
+        }
+    }
+
+    @PluginMethod
+    public void setPreference(PluginCall call) {
+        String preference = call.getString("preference");
+        if (!"system".equals(preference) && !"light".equals(preference) && !"dark".equals(preference)) {
+            call.reject("Choose system, light or dark appearance.");
+            return;
+        }
+        try {
+            // Capacitor invokes plugin methods on its worker handler. commit()
+            // acknowledges disk persistence; apply() and WebView localStorage
+            // acknowledge memory early and can lose a force-stopped change.
+            boolean saved = getContext().getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .edit().putString(PREFERENCE, preference).commit();
+            if (!saved) call.reject("Device appearance could not be saved.");
+            else call.resolve();
+        } catch (RuntimeException error) {
+            call.reject("Device appearance could not be saved.", error);
+        }
+    }
 
     @PluginMethod
     public void setTheme(PluginCall call) {

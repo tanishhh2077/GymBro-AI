@@ -258,7 +258,7 @@ try {
   if (!args.has('--skip-build')) {
     assert(process.env.npm_execpath, 'Run using npm run test:android');
     await command(process.execPath, [process.env.npm_execpath, 'run', 'mobile:sync']);
-    await command('cmd.exe', ['/d', '/c', 'gradlew.bat assembleDebug --console=plain'], path.join(root, 'android'));
+    await command('cmd.exe', ['/d', '/c', '.\\gradlew.bat assembleDebug --console=plain'], path.join(root, 'android'));
   }
   const apk = path.join(root, 'android/app/build/outputs/apk/debug/app-debug.apk');
   report.apkSha256 = createHash('sha256').update(await readFile(apk)).digest('hex');
@@ -467,26 +467,47 @@ try {
   await scenario(6, 'native bars follow appearance and Dark survives relaunch', async () => {
     await home();
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('light');
+    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     report.nativeBarContrast = { light: await assertNativeBarContrast('light') };
     await device.screenshot({ path: path.join(output, '6-light.png') });
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('system');
+    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('system');
     const systemTheme = await page.locator('html').getAttribute('data-theme');
     assert(['light', 'dark'].includes(systemTheme));
     report.nativeBarContrast.system = { theme: systemTheme, ...await assertNativeBarContrast(systemTheme) };
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
     report.appearanceDiagnostic = { beforeStop: await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance')) };
     await relaunch();
     report.appearanceDiagnostic.afterImmediateStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
-    report.appearanceDiagnostic.immediateForceStop = report.appearanceDiagnostic.afterImmediateStop === 'dark' ? 'passed' : 'failed';
-    if (report.appearanceDiagnostic.afterImmediateStop !== 'dark') {
+    // Startup reads the committed native preference asynchronously. Poll only
+    // after killing/restarting, never delay the force-stop to let WebView flush.
+    try {
+      await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+    } catch (error) {
+      report.appearanceDiagnostic.restorationError = error.message;
+    }
+    report.appearanceDiagnostic.restoredPreference = await page.getByRole('combobox', { name: 'Appearance', exact: true }).inputValue();
+    report.appearanceDiagnostic.immediateForceStop = report.appearanceDiagnostic.restoredPreference === 'dark' ? 'passed' : 'failed';
+    if (report.appearanceDiagnostic.restoredPreference !== 'dark') {
       // Diagnostics do not change the failing result of the immediate-stop case.
       await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
       await page.reload();
       report.appearanceDiagnostic.afterOrdinaryReload = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
     }
+    report.appearanceDiagnostic.otherImmediateChoices = {};
+    for (const preference of ['light', 'system']) {
+      const control = page.getByRole('combobox', { name: 'Appearance', exact: true });
+      await control.selectOption(preference);
+      await expect(control).toHaveValue(preference);
+      await relaunch();
+      await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue(preference);
+      report.appearanceDiagnostic.otherImmediateChoices[preference] = 'passed';
+    }
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
     await device.shell('input keyevent KEYCODE_HOME');
     await pause(2000);
     await relaunch();
@@ -495,6 +516,7 @@ try {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     report.nativeBarContrast.dark = await assertNativeBarContrast('dark');
     await device.screenshot({ path: path.join(output, '6-dark.png') });
+    assert.equal(report.appearanceDiagnostic.immediateForceStop, 'passed', 'A changed appearance must survive immediate force-stop without a background delay');
   });
   assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');
 } catch (error) { report.fatal = error.stack ?? String(error); console.error(report.fatal); }
