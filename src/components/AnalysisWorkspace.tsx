@@ -194,7 +194,8 @@ export function AnalysisWorkspace({
                   {clips.map((clip) => (
                     <motion.div
                       key={clip.id}
-                      layout
+                      // Position only: animating size squashes the video card while it grows.
+                      layout="position"
                       initial={{ opacity: 0, scale: 0.98 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
