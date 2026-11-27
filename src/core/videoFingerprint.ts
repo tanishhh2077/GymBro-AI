@@ -9,8 +9,6 @@
  * different one. Nothing is stored or sent.
  */
 
-import { Sha256 } from "./sha256";
-
 export const FINGERPRINT_CHUNK_BYTES = 4 * 1024 * 1024;
 
 export type VideoFingerprintErrorKind = "invalid" | "empty" | "read" | "digest" | "aborted";
@@ -32,7 +30,7 @@ export async function fingerprintVideo(file: Blob, signal?: AbortSignal): Promis
   if (!(file instanceof Blob)) throw new VideoFingerprintError("invalid", "Expected a video file.");
   if (file.size === 0) throw new VideoFingerprintError("empty", "The video file is empty.");
   // A WebView whose page is not a secure context has no crypto.subtle; the
-  // built-in SHA-256 then gives the same digest, so IDs still match across phones.
+  // local worker then gives the same digest without blocking the UI thread.
   const subtle = globalThis.crypto?.subtle;
   throwIfAborted(signal);
 
@@ -47,7 +45,7 @@ export async function fingerprintVideo(file: Blob, signal?: AbortSignal): Promis
   }
   throwIfAborted(signal);
   const header = new TextEncoder().encode(`${file.size}\n`);
-  if (!subtle) return idFrom(fallbackDigest(header, buffers));
+  if (!subtle) return idFrom(await fallbackDigest(header, buffers, signal));
   const input = new Uint8Array(header.length + buffers.reduce((n, b) => n + b.byteLength, 0));
   input.set(header, 0);
   let offset = header.length;
@@ -69,13 +67,41 @@ function idFrom(digest: Uint8Array): string {
   return `vid-${Array.from(digest.subarray(0, 6), (x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
-// The same bytes as the Web Crypto path, hashed in place without joining the slices.
-function fallbackDigest(header: Uint8Array, buffers: ArrayBuffer[]): Uint8Array {
-  try {
-    const hash = new Sha256().update(header);
-    for (const b of buffers) hash.update(new Uint8Array(b));
-    return hash.digest();
-  } catch {
-    throw new VideoFingerprintError("digest", "The video file's fingerprint could not be computed.");
-  }
+// A worker owns this one hash. Termination can interrupt synchronous SHA-256;
+// an abort message could not be handled until that hash had already finished.
+function fallbackDigest(header: Uint8Array, buffers: ArrayBuffer[], signal?: AbortSignal): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    let worker: Worker | undefined;
+    let settled = false;
+    const finish = (result: Uint8Array | VideoFingerprintError) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", abort);
+      if (worker) {
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.onmessageerror = null;
+        worker.terminate();
+      }
+      if (result instanceof VideoFingerprintError) reject(result);
+      else resolve(result);
+    };
+    const abort = () => finish(new VideoFingerprintError("aborted", "The fingerprint was cancelled."));
+    const fail = () => finish(new VideoFingerprintError("digest", "The video file's fingerprint could not be computed."));
+    if (signal?.aborted) { abort(); return; }
+    try {
+      worker = new Worker(new URL("./videoFingerprint.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (event: MessageEvent<unknown>) => {
+        if (event.data instanceof Uint8Array && event.data.length === 32) finish(event.data);
+        else fail();
+      };
+      worker.onerror = fail;
+      worker.onmessageerror = fail;
+      signal?.addEventListener("abort", abort, { once: true });
+      // Transfer the bounded slices instead of copying another 8 MiB to the worker.
+      worker.postMessage({ header, buffers }, buffers);
+    } catch {
+      fail();
+    }
+  });
 }
