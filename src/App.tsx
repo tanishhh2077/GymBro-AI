@@ -156,6 +156,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       <div role="status" aria-live="polite" className={notice ? 'mb-4 text-sm text-accent' : undefined}>{notice}</div>
       {restSettings.notice && <p role="status" className="mb-4 text-sm text-warn">{restSettings.notice}</p>}
       {state.data.active && <WorkoutRestTimer key={state.data.active.id} ref={restTimer} />}
+      {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
+      <div key={view} className="screen-fade">
       {view === 'home' && <WorkoutHome data={state.data} available={available} busy={state.busy}
         onWorkout={() => navigate('workout')} onAnalyze={() => navigate('analysis')}
         onRoutines={() => navigate('routines')}
@@ -187,6 +189,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
       </Suspense></AnalysisBoundary>}
       {view === 'account' && accountPanel}
+      </div>
     </main>
   </div>{intro.open && <FirstRunIntro onClose={intro.close} />}</UnsavedChangesContext.Provider>;
 }

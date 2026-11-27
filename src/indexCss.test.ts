@@ -21,4 +21,13 @@ describe("index.css card style", () => {
     const own = applied.map((name) => ruleBody(`.${name}`)).filter((body): body is string => body !== undefined);
     for (const body of [card!, ...own]) expect(body).not.toMatch(/backdrop-(blur|filter)/);
   });
+
+  it("fades screens by opacity only, so fixed-position dialogs inside a screen never move", () => {
+    const rule = ruleBody(".screen-fade") ?? "";
+    const name = /animation:\s*([\w-]+)/.exec(rule)?.[1];
+    expect(name).toBeDefined();
+    const frames = new RegExp(`@keyframes ${name}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(css)?.[1] ?? "";
+    expect(frames).toMatch(/opacity/);
+    expect(frames).not.toMatch(/transform|translate|scale/);
+  });
 });

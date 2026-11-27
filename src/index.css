@@ -193,6 +193,16 @@ html[data-text-size="large"] { font-size: 112.5%; }
 html[data-text-size="larger"] { font-size: 125%; }
 
 /* Respect the system "reduce motion" setting: no animated or eased movement. */
+/* Each screen fades in when it opens. Opacity only: a transform would make
+   fixed-position dialogs inside the screen follow the animation. */
+.screen-fade {
+  animation: screen-fade-in 160ms ease-out;
+}
+@keyframes screen-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
