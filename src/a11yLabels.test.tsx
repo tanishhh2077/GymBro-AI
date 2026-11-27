@@ -8,6 +8,10 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutRoutine } from '@/types/workout';
 import App from './App';
+// Load the lazily imported analysis screen with this file, so its one-time
+// transform and import finish before any test's timeout starts. The lazy
+// loading itself is covered by App.lazy.test.tsx.
+import '@/components/AnalysisWorkspace';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -280,7 +284,7 @@ async function settleLazy() {
     await act(async () => {});
     expect(container.textContent).toContain('Choose video');
     expect(container.querySelector('input[type="file"][accept=".mp4,video/mp4"]')).not.toBeNull();
-  }, { timeout: 10_000, interval: 20 });
+  }, { timeout: 4_000, interval: 20 });
 }
 
 describe('Accessible labels smoke test', () => {
@@ -350,7 +354,5 @@ describe('Accessible labels smoke test', () => {
     await clickNav('Analyze');
     await settleLazy();
     assertScreenAccessibility('Analyze');
-    // Keep the real lazy analysis module: a cold transform/import must finish
-    // before auditing its controls, including when other workers occupy the CPU.
-  }, 15_000);
+  });
 });
