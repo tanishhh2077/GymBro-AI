@@ -11,10 +11,26 @@ export interface AppearanceSettings {
 const KEY = 'gymbro-ai:appearance';
 const QUERY = '(prefers-color-scheme: dark)';
 const SESSION_NOTICE = 'Appearance applies for this session. Device settings storage is unavailable.';
+// A missing bridge response must not hold every later preference behind it.
+function boundedPreferenceCall<T>(operation: () => Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    Promise.resolve().then(operation),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Device appearance timed out.')), 2000);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
 export function isAppearancePreference(value: unknown): value is AppearancePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 function initialSelection(): { preference: AppearancePreference; notice: string } {
+  if (Capacitor.getPlatform() === 'android') {
+    try {
+      const startup = (window as Window & { GymBroAppearance?: { getPreference(): unknown } }).GymBroAppearance?.getPreference();
+      if (startup != null) return { preference: isAppearancePreference(startup) ? startup : 'system', notice: '' };
+    } catch { /* The asynchronous bridge read reports failures; use the mirror now. */ }
+  }
   try {
     const saved = window.localStorage.getItem(KEY);
     return { preference: isAppearancePreference(saved) ? saved : 'system', notice: '' };
@@ -39,7 +55,7 @@ export function useAppearance(): AppearanceSettings {
     let current = true;
     const openingRevision = revision.current;
     if (Capacitor.getPlatform() === 'android') {
-      pending.current = import('@/mobile/nativeAppearance').then(({ nativeAppearance }) => nativeAppearance.getPreference()).then(({ preference }) => {
+      pending.current = boundedPreferenceCall(() => import('@/mobile/nativeAppearance').then(({ nativeAppearance }) => nativeAppearance.getPreference())).then(({ preference }) => {
         if (!current || revision.current !== openingRevision) return;
         // Absence preserves existing installs' localStorage choice. Unknown
         // native values use System without rewriting either storage on read.
@@ -76,8 +92,10 @@ export function useAppearance(): AppearanceSettings {
       pending.current = pending.current.then(async () => {
         let notice = '';
         try {
-          const { nativeAppearance } = await import('@/mobile/nativeAppearance');
-          await nativeAppearance.setPreference({ preference });
+          await boundedPreferenceCall(async () => {
+            const { nativeAppearance } = await import('@/mobile/nativeAppearance');
+            await nativeAppearance.setPreference({ preference });
+          });
         } catch { notice = SESSION_NOTICE; }
         if (!notice) {
           try { window.localStorage.setItem(KEY, preference); } catch { /* Native commit owns Android durability. */ }

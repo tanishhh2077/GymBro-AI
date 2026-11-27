@@ -92,6 +92,11 @@ appear in each fixed clock/icons and gesture-pill region, so requested flags
 alone cannot pass while System UI still draws the wrong color. Those regions are
 specific to the dedicated Pixel 8 portrait display; another resolution fails.
 Dumps and Light/Dark screenshots are retained.
+Appearance also deliberately leaves the WebView mirror at Light while native
+storage holds Dark, then samples every animation frame through a page reload.
+Every sampled theme must already use Dark, with a dark computed background once
+React content appears. Frame JSON, a screenshot and a screen recording are
+retained. This checks page first paint, not the Android launch splash.
 The SDK 36 reader recognizes `apr` and its omitted-zero representation only in a
 complete app window attributes block; unknown/incomplete output fails.
 System UI ANRs are recovered only when their dialog has focus; Android retains

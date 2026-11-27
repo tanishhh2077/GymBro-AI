@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.util.TypedValue;
+import android.webkit.JavascriptInterface;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
@@ -15,6 +16,30 @@ public class NativeAppearancePlugin extends Plugin {
     private static final String PREFERENCES = "gymbro-appearance";
     private static final String PREFERENCE = "preference";
     private String currentTheme;
+    private volatile String startupPreference;
+
+    @Override
+    public void load() {
+        try {
+            String saved = getContext().getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .getString(PREFERENCE, null);
+            startupPreference = saved == null ? null :
+                ("light".equals(saved) || "dark".equals(saved) ? saved : "system");
+        } catch (RuntimeException error) {
+            // The asynchronous read still reports storage failures to the UI.
+            startupPreference = null;
+        }
+        // Capacitor loads plugins before navigating the WebView. Expose only
+        // this bounded enum snapshot: no disk access, writes or other app data.
+        getBridge().getWebView().addJavascriptInterface(new StartupAppearance(), "GymBroAppearance");
+    }
+
+    public final class StartupAppearance {
+        @JavascriptInterface
+        public String getPreference() {
+            return startupPreference;
+        }
+    }
 
     @PluginMethod
     public void getPreference(PluginCall call) {
@@ -43,7 +68,10 @@ public class NativeAppearancePlugin extends Plugin {
             boolean saved = getContext().getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().putString(PREFERENCE, preference).commit();
             if (!saved) call.reject("Device appearance could not be saved.");
-            else call.resolve();
+            else {
+                startupPreference = preference;
+                call.resolve();
+            }
         } catch (RuntimeException error) {
             call.reject("Device appearance could not be saved.", error);
         }

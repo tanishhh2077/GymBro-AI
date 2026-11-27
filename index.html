@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#05070d" />
+    <script id="appearance-bootstrap">
+      // Run before styles and React so a stale WebView mirror cannot flash.
+      (() => {
+        let preference;
+        try { preference = window.GymBroAppearance?.getPreference(); } catch { /* Use the mirror. */ }
+        if (preference == null) {
+          try { preference = localStorage.getItem('gymbro-ai:appearance'); } catch { /* Use System. */ }
+        }
+        const theme = preference === 'light' || preference === 'dark' ? preference :
+          (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true) ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f5f7fb' : '#05070d';
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

@@ -28,11 +28,19 @@ beforeEach(() => {
   bridge.setPreference.mockReset().mockResolvedValue(undefined);
   root = createRoot(document.createElement('div'));
 });
-afterEach(async () => { await act(async () => root.unmount()); vi.restoreAllMocks(); });
+afterEach(async () => { await act(async () => root.unmount()); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 async function render() { await act(async () => root.render(<Screen />)); }
 
 it('restores the native committed choice when WebView lost its localStorage write', async () => {
   bridge.getPreference.mockResolvedValue({ preference: 'dark' });
+  await render();
+  expect(settings.preference).toBe('dark');
+  expect(document.documentElement.dataset.theme).toBe('dark');
+});
+it('uses the native startup preference on the first render before the async bridge answers', async () => {
+  localStorage.setItem('gymbro-ai:appearance', 'light');
+  vi.stubGlobal('GymBroAppearance', { getPreference: () => 'dark' });
+  bridge.getPreference.mockReturnValue(new Promise(() => {}));
   await render();
   expect(settings.preference).toBe('dark');
   expect(document.documentElement.dataset.theme).toBe('dark');
@@ -87,6 +95,38 @@ it('reports native read failure without blocking the existing local preference',
   await render();
   expect(settings.preference).toBe('light');
   expect(settings.notice).toContain('this session');
+});
+it.each(['light', null])('bounds a never-answering read and keeps mirror %s usable', async mirror => {
+  vi.useFakeTimers();
+  if (mirror) localStorage.setItem('gymbro-ai:appearance', mirror);
+  const initial = deferred<{ preference: string }>();
+  bridge.getPreference.mockReturnValue(initial.promise);
+  await render();
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(settings.preference).toBe(mirror ?? 'system');
+  expect(settings.notice).toContain('this session');
+  await choose('dark');
+  expect(settings.preference).toBe('dark');
+  await act(async () => initial.resolve({ preference: 'light' }));
+  expect(settings.preference).toBe('dark');
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(vi.getTimerCount()).toBe(0);
+});
+it('bounds a never-answering write without blocking the next choice', async () => {
+  vi.useFakeTimers();
+  const first = deferred<void>();
+  bridge.setPreference.mockReturnValueOnce(first.promise);
+  await render(); await choose('dark');
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(settings.preference).toBe('dark');
+  expect(settings.notice).toContain('this session');
+  await choose('light');
+  expect(settings.preference).toBe('light');
+  expect(settings.notice).toBe('');
+  await act(async () => first.resolve());
+  expect(settings.preference).toBe('light');
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(vi.getTimerCount()).toBe(0);
 });
 it('uses a successful native commit even when the optional WebView mirror fails', async () => {
   await render();

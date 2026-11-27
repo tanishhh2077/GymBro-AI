@@ -491,6 +491,43 @@ try {
     }
     report.appearanceDiagnostic.restoredPreference = await page.getByRole('combobox', { name: 'Appearance', exact: true }).inputValue();
     report.appearanceDiagnostic.immediateForceStop = report.appearanceDiagnostic.restoredPreference === 'dark' ? 'passed' : 'failed';
+    // Reproduce a lost WebView mirror write while the native commit is intact.
+    // Sample each animation frame rather than only the settled React selection.
+    await page.evaluate(() => localStorage.setItem('gymbro-ai:appearance', 'light'));
+    await page.addInitScript(() => {
+      window.__appearanceStartupFrames = [];
+      const start = performance.now();
+      function sample() {
+        window.__appearanceStartupFrames.push({
+          ms: performance.now(), theme: document.documentElement.dataset.theme ?? null,
+          content: Boolean(document.getElementById('root')?.firstChild),
+          background: document.body ? getComputedStyle(document.body).backgroundColor : null,
+        });
+        if (performance.now() - start < 1500) requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+    const startupRecording = spawn(adbPath, ['-s', SERIAL, 'shell', 'screenrecord', '--time-limit', '8', '/sdcard/gymbro-appearance-startup.mp4'],
+      { env, windowsHide: true, stdio: 'ignore' });
+    const startupRecordingExit = new Promise((resolve, reject) => {
+      startupRecording.once('error', reject);
+      startupRecording.once('exit', code => code === 0 ? resolve() : reject(new Error(`Startup screenrecord exited ${code}`)));
+    });
+    // Register rejection handling immediately, even if the page reload fails.
+    void startupRecordingExit.catch(() => {});
+    await pause(500);
+    await page.reload();
+    await pause(2000);
+    const startupFrames = await page.evaluate(() => window.__appearanceStartupFrames);
+    await writeFile(path.join(output, 'appearance-startup-frames.json'), JSON.stringify(startupFrames, null, 2));
+    await device.screenshot({ path: path.join(output, '6-native-startup.png') });
+    await startupRecordingExit;
+    adb('pull', '/sdcard/gymbro-appearance-startup.mp4', path.join(output, 'appearance-startup.mp4'));
+    assert(startupFrames.some(frame => frame.content), 'Startup sampling must include rendered app content');
+    assert(startupFrames.every(frame => frame.theme === 'dark'), 'The native saved theme must apply before the first page frame');
+    assert(startupFrames.filter(frame => frame.content).every(frame => frame.background === 'rgb(5, 7, 13)'),
+      'Rendered app content must use the native saved background');
+    report.appearanceDiagnostic.staleMirrorFirstPaint = 'passed';
     if (report.appearanceDiagnostic.restoredPreference !== 'dark') {
       // Diagnostics do not change the failing result of the immediate-stop case.
       await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
