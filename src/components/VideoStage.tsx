@@ -200,7 +200,7 @@ function VideoStagePlayer({
             type="button"
             onClick={togglePlay}
             disabled={!playable}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-glow transition-transform hover:scale-105 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-glow transition-transform hover:scale-105 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             aria-label={playing ? "Pause" : "Play"}
           >
             {playing ? <PauseIcon width={20} aria-hidden="true" /> : <PlayIcon width={20} aria-hidden="true" />}
@@ -209,7 +209,7 @@ function VideoStagePlayer({
             type="button"
             onClick={() => void startPlayback(true)}
             disabled={!playable}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/5 text-slate-300 transition-colors hover:bg-white/10 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/5 text-slate-300 transition-colors hover:bg-white/10 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             aria-label="Restart"
           >
             <RestartIcon width={18} aria-hidden="true" />

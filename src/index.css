@@ -78,12 +78,38 @@
     color: rgb(var(--subtle-rgb));
   }
 
-  /* Custom range slider for the scrubber */
+  /* Touch targets: every control is at least 44 CSS px (2.75rem at normal
+     text size) so it can be hit reliably with one finger mid-set. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    min-height: 2.75rem;
+  }
+  /* Text-style buttons (underlined links) get a full-height, centred hit area. */
+  button.underline {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  /* A checkbox or radio is tapped through its whole label row. */
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    min-height: 2.75rem;
+  }
+  summary {
+    min-height: 2.75rem;
+    padding-block: 0.75rem;
+  }
+
+  /* Custom range slider for the scrubber; the input box is the hit area, the
+     6px track inside it is only the drawing. */
   input[type="range"].scrubber {
     -webkit-appearance: none;
     appearance: none;
     background: transparent;
     cursor: pointer;
+    height: 2.75rem;
   }
   input[type="range"].scrubber::-webkit-slider-runnable-track {
     height: 6px;
@@ -135,7 +161,7 @@
 
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
-           transition duration-150 select-none active:scale-[0.97] disabled:opacity-40 disabled:pointer-events-none;
+           min-h-11 transition duration-150 select-none active:scale-[0.97] disabled:opacity-40 disabled:pointer-events-none;
   }
   .btn-primary {
     @apply btn bg-accent text-on-accent hover:bg-accent-300 active:bg-accent-300 shadow-glow hover:shadow-glow;

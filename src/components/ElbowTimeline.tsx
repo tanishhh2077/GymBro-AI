@@ -95,10 +95,10 @@ export function ElbowTimeline({ pose, time, onSeek }: ElbowTimelineProps) {
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" aria-label="Previous angle sample" disabled={!previous}
           onClick={() => previous && onSeek(previous.time)}
-          className={`rounded-md bg-white/5 px-3 py-2 text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>Previous sample</button>
+          className={`min-h-11 rounded-md bg-white/5 px-3 py-2 text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>Previous sample</button>
         <button type="button" aria-label="Next angle sample" disabled={!next}
           onClick={() => next && onSeek(next.time)}
-          className={`rounded-md bg-white/5 px-3 py-2 text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>Next sample</button>
+          className={`min-h-11 rounded-md bg-white/5 px-3 py-2 text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>Next sample</button>
       </div>
 
       <ElbowSummaryPanel summary={derived.summary} onSeek={onSeek} />
