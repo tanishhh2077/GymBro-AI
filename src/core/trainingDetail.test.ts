@@ -111,7 +111,8 @@ it('reads strict schema4 by changing only its version digit, including at the ex
   expect(full.version).toBe(4);
   full.history[0].name += 'x';
   expect(JSON.stringify(full).length).toBe(1_000_001);
-  expect(() => validateWorkoutData(full)).toThrow();
+  // The measured byte limit is above the old character cap, so the record may still grow.
+  expect(validateWorkoutData(full).history[0].name).toBe('Wx');
 });
 it('round-trips every schema5 field through backup and treats field-only differences as conflicts', () => {
   const data = library({ history: [workout()], routines: [routine()], goals: [goal()] });

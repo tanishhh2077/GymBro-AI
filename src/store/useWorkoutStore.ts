@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WorkoutError } from '@/core/workouts';
+import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, WorkoutError } from '@/core/workouts';
 import type { RoutineExerciseInput, RoutineInput, SetKind, WeightUnit, Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutGoalInput, WorkoutResult, WorkoutRoutine, WorkoutSet } from '@/types/workout';
 import { createWorkoutRepository, type WorkoutRepository, type SyncedWorkoutRepository } from './workoutRepository';
 import { mergeWorkoutBackup, type WorkoutBackup } from '@/core/workoutBackup';
@@ -167,7 +167,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
     const finishedAt = deps.now();
     if (!draft.exercises.length || draft.exercises.some(e => !e.sets.length)) invalid('Log a set for each exercise, or remove empty exercises before finishing.');
     if (!Number.isSafeInteger(finishedAt) || finishedAt < draft.startedAt) invalid('The device clock is earlier than the workout start. Check the clock and try again.');
-    if (data.history.length >= 1000) invalid('History is full. Delete an old saved workout before finishing another.');
+    if (data.history.length >= 1000) invalid(WORKOUT_LIMIT_MESSAGE);
     return { ...data, active: null, history: [{ ...draft, finishedAt }, ...data.history] };
   }
   return createStore<WorkoutState>()((set, get) => {

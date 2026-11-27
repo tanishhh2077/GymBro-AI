@@ -1,8 +1,9 @@
 import { IDBFactory, IDBObjectStore, IDBDatabase } from 'fake-indexeddb';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyWorkoutData } from '@/core/workouts';
+import { emptyWorkoutData, STORAGE_LIMIT_MESSAGE } from '@/core/workouts';
 import { createWorkoutRepository } from './workoutRepository';
 import { fillLegacySizeCap, legacySetId } from '../../tests/legacySizeCap';
+import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 
 let factory: IDBFactory;
 beforeEach(() => { factory = new IDBFactory(); });
@@ -59,7 +60,7 @@ describe('transactional workout repository', () => {
     expect(rejected?.status === 'rejected' && rejected.reason.kind).toBe('conflict');
     expect((await createWorkoutRepository(factory).load()).revision).toBe(1);
   });
-  it('preserves a full valid library when revision rollover would exceed the size limit', async () => {
+  it('reads a legacy library at the old size cap without rewriting it', async () => {
     const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg' as const,
       startedAt: 1, finishedAt: 2, exercises: [{ id: `e-${index}`, name: 'E',
         sets: Array.from({ length: 100 }, (_, i) => ({ id: legacySetId(i), reps: 1, weight: 1 })) }] });
@@ -67,15 +68,20 @@ describe('transactional workout repository', () => {
     fillLegacySizeCap(data, record);
     expect(JSON.stringify(data).length).toBe(1_000_000);
     await raw(data);
-    const repository = createWorkoutRepository(factory);
-    const loaded = await repository.load();
+    const loaded = await createWorkoutRepository(factory).load();
     expect(loaded.revision).toBe(9);
     expect(loaded.version).toBe(6);
     expect((await raw() as { version: number }).version).toBe(1);
-    const result = await repository.save(9, data).then(() => ({ ok: true }), (error: unknown) => ({ ok: false, kind: (error as { kind: string }).kind }));
-    expect(result).toEqual({ ok: false, kind: 'validation' });
-    expect((await repository.load()).revision).toBe(9);
     expect(JSON.stringify(await raw()).length).toBe(1_000_000);
+  });
+  it('preserves a full valid library when revision rollover would exceed the size limit', async () => {
+    const data = fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout);
+    await raw(data);
+    const repository = createWorkoutRepository(factory);
+    expect((await repository.load()).revision).toBe(9);
+    await expect(repository.save(9, data)).rejects.toMatchObject({ kind: 'validation', message: STORAGE_LIMIT_MESSAGE });
+    expect((await repository.load()).revision).toBe(9);
+    expect(await raw()).toEqual(data);
   });
   it('never replaces an unknown stored schema on read or write', async () => {
     const future = { version: 99, private: 'sentinel' }; await raw(future);

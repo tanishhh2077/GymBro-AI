@@ -1,0 +1,92 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  BACKUP_FILE_BYTES, CLOUD_LIBRARY_BYTES, LEGACY_LIBRARY_CHARACTERS, MAX_COMPLETED_WORKOUTS, MAX_LIBRARY_BYTES,
+  libraryFits, libraryUsage, measureLibraryJson, postgresNumberLength,
+} from './librarySize';
+import { emptyWorkoutData } from './workouts';
+
+const utf8 = (text: string) => new TextEncoder().encode(text).byteLength;
+// The Postgres jsonb text form of these values, checked against PostgreSQL 17 by scripts/test-sync-db.mjs.
+const cloudText = (json: string) => {
+  let out = '', inString = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (inString) { out += c; if (c === '\\') out += json[++i]; else if (c === '"') inString = false; }
+    else if (c === '"') { inString = true; out += c; }
+    else out += c === ':' || c === ',' ? `${c} ` : c;
+  }
+  return out;
+};
+
+describe('library size limits', () => {
+  it('derives one byte limit with headroom below the backup file and cloud limits', () => {
+    expect(BACKUP_FILE_BYTES).toBe(4 * 1024 * 1024);
+    expect(CLOUD_LIBRARY_BYTES).toBe(4_194_304);
+    expect(MAX_LIBRARY_BYTES).toBe(4_194_304 - 64 * 1024);
+    expect(MAX_COMPLETED_WORKOUTS).toBe(1000);
+    expect(LEGACY_LIBRARY_CHARACTERS).toBe(1_000_000);
+  });
+  it('mirrors the cloud size check in every sync migration', () => {
+    const folder = join(process.cwd(), 'supabase', 'migrations');
+    const limits = readdirSync(folder).filter(file => file.endsWith('.sql'))
+      .flatMap(file => [...readFileSync(join(folder, file), 'utf8').matchAll(/octet_length\(value::text\) > (\d+)/g)].map(match => Number(match[1])));
+    expect(limits.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(limits)).toEqual(new Set([CLOUD_LIBRARY_BYTES]));
+  });
+});
+
+describe('measureLibraryJson', () => {
+  it('counts ASCII JSON and the separators Postgres widens', () => {
+    const json = JSON.stringify({ version: 6, revision: 12, active: null, history: [{ a: [1, 2, 3], b: 'x' }] });
+    const size = measureLibraryJson(json);
+    expect(size.backupBytes).toBe(utf8(JSON.stringify({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 8.64e15, data: JSON.parse(json) })));
+    expect(size.cloudBytes).toBe(cloudText(json).length);
+  });
+  it('counts UTF-8 bytes of multi-byte text and ignores separators and escapes inside strings', () => {
+    const value = { n: 'é€😀', note: 'a, b: "c" \\ d\nline\tend', id: '\u0001' };
+    const json = JSON.stringify(value);
+    const size = measureLibraryJson(json);
+    expect(size.cloudBytes).toBe(utf8(cloudText(json)));
+    expect(size.cloudBytes - utf8(json)).toBe(5);
+  });
+  it('counts the decimal form Postgres prints for exponent-form numbers', () => {
+    expect(postgresNumberLength('5e-324')).toBe(326);
+    expect(postgresNumberLength('1.5e-7')).toBe('0.00000015'.length);
+    expect(postgresNumberLength('-1e-7')).toBe('-0.0000001'.length);
+    expect(postgresNumberLength('1e+21')).toBe('1000000000000000000000'.length);
+    expect(postgresNumberLength('1.25e+1')).toBe('12.5'.length);
+    for (const plain of ['0', '-1000', '0.1', '10000', '8640000000000000', '0.30000000000000004']) expect(postgresNumberLength(plain)).toBe(plain.length);
+    const json = JSON.stringify({ w: [5e-324, 1e-7, 2.5, true, false, null] });
+    expect(measureLibraryJson(json).cloudBytes).toBe(cloudText(json).length + (326 - 6) + (9 - 4));
+  });
+});
+
+describe('libraryFits and libraryUsage', () => {
+  it('accepts every record under the old character cap and otherwise compares the measured bytes', () => {
+    // Old-valid tiny weights expand past the cloud limit in Postgres, but stay readable here.
+    const legacy = JSON.stringify({ w: Array.from({ length: 13_000 }, () => 5e-324) });
+    expect(legacy.length).toBeLessThanOrEqual(LEGACY_LIBRARY_CHARACTERS);
+    expect(measureLibraryJson(legacy).cloudBytes).toBeGreaterThan(CLOUD_LIBRARY_BYTES);
+    expect(libraryFits(legacy)).toBe(true);
+    const over = JSON.stringify({ w: Array.from({ length: 170_000 }, () => 5e-324) });
+    expect(over.length).toBeGreaterThan(LEGACY_LIBRARY_CHARACTERS);
+    expect(libraryFits(over)).toBe(false);
+    const big = JSON.stringify({ n: 'x'.repeat(2_000_000) });
+    expect(libraryFits(big)).toBe(true);
+  });
+  it('reports the fuller of the workout count and the storage size', () => {
+    expect(libraryUsage(emptyWorkoutData())).toEqual({ workouts: 0, bytes: expect.any(Number), fraction: expect.any(Number) });
+    const history = Array.from({ length: 900 }, (_, i) => ({ id: `w${i}`, name: 'W', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
+      exercises: [{ id: `e${i}`, name: 'E', sets: [{ id: `s${i}`, reps: 1, weight: 1 }] }] }));
+    const usage = libraryUsage({ ...emptyWorkoutData(), history });
+    expect(usage.workouts).toBe(900);
+    expect(usage.fraction).toBeCloseTo(0.9);
+    const library = { ...emptyWorkoutData(), history: [{ ...history[0], note: '€'.repeat(1000) }],
+      exerciseNotes: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`N${i}`, '€'.repeat(500)])) };
+    const big = libraryUsage(library);
+    expect(big.bytes).toBe(measureLibraryJson(JSON.stringify(library)).cloudBytes);
+    expect(big.fraction).toBeCloseTo(big.bytes / MAX_LIBRARY_BYTES);
+  });
+});

@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
 import type { Workout, WorkoutData, WorkoutRoutine } from '@/types/workout';
-import { emptyWorkoutData, validateWorkoutData } from './workouts';
-import { createWorkoutBackup, mergeWorkoutBackup, parseWorkoutBackup } from './workoutBackup';
+import { emptyWorkoutData } from './workouts';
+import { createWorkoutBackup, MAX_BACKUP_BYTES, mergeWorkoutBackup, parseWorkoutBackup } from './workoutBackup';
+import { measureLibraryJson } from './librarySize';
+import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 
 function workout(id: string, finishedAt: number | null = 20): Workout {
   return { id, name: 'Upper 💪', unit: 'kg', startedAt: 10, finishedAt,
@@ -93,17 +95,21 @@ it('keeps an identical active workout object while adding history', () => {
   expect(result.data.active).toBe(current.active);
   expect(result.duplicates).toBe(1);
 });
-it('rejects aggregate count and final-size overflow', () => {
+it('rejects aggregate count and final-size overflow with a merge explanation', () => {
   const full = library({ history: Array.from({ length: 1000 }, (_, index) => workout(`w-${index}`)) });
-  expect(() => mergeWorkoutBackup(full, backup(library({ history: [workout('new')] })))).toThrow();
-  const largeWorkout = (id: string): Workout => ({ ...workout(id), exercises: Array.from({ length: 100 }, (_, index) => ({
-    id: `e-${index}`, name: 'E'.repeat(80), sets: Array.from({ length: 65 }, (_, set) => ({ id: `s-${index}-${set}`, reps: 1000, weight: 10000 })),
-  })) });
-  const large = library({ history: [largeWorkout('one'), largeWorkout('two')] });
-  validateWorkoutData(large);
-  const incoming = backup(library({ history: [largeWorkout('three'), largeWorkout('four')] }));
-  expect(JSON.stringify({ ...large, history: [...large.history, ...incoming.data.history] }).length).toBeGreaterThan(1_000_000);
-  expect(() => mergeWorkoutBackup(large, incoming)).toThrow();
+  expect(() => mergeWorkoutBackup(full, backup(library({ history: [workout('new')] }))))
+    .toThrow(/Merging these would exceed the limit of 1000 finished workouts\. Nothing was changed\./);
+  const large = fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout) as WorkoutData;
+  const incoming = backup(library({ history: [workout('one-more')] }));
+  expect(() => mergeWorkoutBackup(large, incoming))
+    .toThrow(/Merging these would exceed the workout log's storage limit\. Nothing was changed\./);
+});
+it('exports a library at the size limit to a backup file that restore accepts', () => {
+  const large = fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout) as WorkoutData;
+  const text = createWorkoutBackup(large, 8.64e15);
+  expect(new TextEncoder().encode(text).byteLength).toBe(measureLibraryJson(JSON.stringify(large)).backupBytes);
+  expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(MAX_BACKUP_BYTES);
+  expect(parseWorkoutBackup(text).data).toEqual(large);
 });
 it('rejects aggregate routine overflow and supports maximum numeric values', () => {
   const full = library({ routines: Array.from({ length: 100 }, (_, index) => routine(`r-${index}`)) });

@@ -5,7 +5,7 @@ interface LegacyRecord {
 
 /**
  * A set ID at the 80-character limit. Validation and serialization cost grows
- * with the number of objects, so maximum-length IDs reach the 1 MB cap with
+ * with the number of objects, so maximum-length IDs reach the old 1,000,000-character cap with
  * about a third as many sets as short IDs (about 8,400 instead of 23,000).
  */
 export const legacySetId = (index: number) => `s-${index}-`.padEnd(80, 'x');

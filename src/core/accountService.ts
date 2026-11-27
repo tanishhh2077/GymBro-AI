@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { CLOUD_LIBRARY_BYTES, measureLibraryJson } from './librarySize';
 import { emptyWorkoutData, WorkoutError } from './workouts';
 import { syncSnapshot, validateSharedSnapshot, type WorkoutCloud } from './workoutSync';
 
@@ -109,6 +110,10 @@ export function createAccountService(client: SupabaseClient, namespace: string):
       write: async (expectedRevision, value) => {
         const payload = syncSnapshot(value);
         if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision === Number.MAX_SAFE_INTEGER) fail('The cloud revision is invalid.');
+        // Only a library kept valid by the old character cap can reach this; say why instead of a server refusal.
+        if (measureLibraryJson(JSON.stringify(payload)).cloudBytes > CLOUD_LIBRARY_BYTES) {
+          fail('This workout log is too large for cloud sync. Nothing was changed. Delete old workouts or body log entries, then preview sync again.');
+        }
         const token = await requireAccount(id);
         const { data, error } = await client.rpc('sync_workout_library', { expected_revision: expectedRevision, payload })
           .setHeader('Authorization', `Bearer ${token}`);

@@ -1,5 +1,6 @@
 import type { BodyMeasurementName } from '@/types/body';
 import type { SetKind, WorkoutData } from '@/types/workout';
+import { libraryFits, MAX_COMPLETED_WORKOUTS } from './librarySize';
 
 export const WORKOUT_SCHEMA_VERSION = 6;
 export const MAX_BODY_ENTRIES = 1000;
@@ -14,6 +15,10 @@ export class WorkoutError extends Error {
   }
 }
 export function emptyWorkoutData(): WorkoutData { return { version: 6, revision: 0, active: null, history: [] }; }
+export const WORKOUT_LIMIT_MESSAGE = `Your workout log is full: it holds ${MAX_COMPLETED_WORKOUTS} finished workouts. ` +
+  'This change was not saved and nothing was deleted. Export a backup, then delete old workouts to make room.';
+export const STORAGE_LIMIT_MESSAGE = 'Your workout log is full: it has reached its storage limit. ' +
+  'This change was not saved and nothing was deleted. Export a backup, then delete old workouts or body log entries to make room.';
 /** Restore, guest copy and sync explain that combining two libraries, not one save, crossed a limit. */
 export function requireMergeLimits(bodyEntries: number, exerciseNotes: number): void {
   if (bodyEntries > MAX_BODY_ENTRIES) {
@@ -203,7 +208,8 @@ export function validateWorkoutData(value: unknown): WorkoutData {
     version === 6 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes'] : version === 5 ? ['routines', 'goals']
       : known && version !== 1 ? ['routines'] : []);
   requireValue(known && typeof item.revision === 'number' && Number.isSafeInteger(item.revision) && item.revision >= 0);
-  requireValue(Array.isArray(item.history) && item.history.length <= 1000);
+  requireValue(Array.isArray(item.history));
+  requireValue(item.history.length <= MAX_COMPLETED_WORKOUTS, WORKOUT_LIMIT_MESSAGE);
   const ids = new Set<string>();
   if (item.active !== null) workout(item.active, false, ids, version);
   for (const value of item.history) workout(value, true, ids, version);
@@ -227,7 +233,23 @@ export function validateWorkoutData(value: unknown): WorkoutData {
   if (Object.prototype.hasOwnProperty.call(item, 'goals')) goals(item.goals);
   if (own(item, 'bodyLog')) bodyLog(item.bodyLog);
   if (own(item, 'exerciseNotes')) exerciseNotes(item.exerciseNotes);
-  requireValue(JSON.stringify(value).length <= 1_000_000);
+  // Measured against the backup file and cloud limits; every record within the old cap stays valid.
+  requireValue(libraryFits(JSON.stringify(value)), STORAGE_LIMIT_MESSAGE);
   // No defaults or writes: a valid legacy record at the size cap stays readable.
   return (version === WORKOUT_SCHEMA_VERSION ? value : { ...item, version: WORKOUT_SCHEMA_VERSION }) as WorkoutData;
+}
+/** Restore, guest copy and sync report a combined library that crosses a limit as a merge, not as a full save. */
+export function validateMergedLibrary(value: unknown): WorkoutData {
+  try { return validateWorkoutData(value); }
+  catch (error) {
+    if (error instanceof WorkoutError && error.message === WORKOUT_LIMIT_MESSAGE) {
+      throw new WorkoutError('validation', `Merging these would exceed the limit of ${MAX_COMPLETED_WORKOUTS} finished workouts. ` +
+        'Nothing was changed. Delete old workouts first, then try again.');
+    }
+    if (error instanceof WorkoutError && error.message === STORAGE_LIMIT_MESSAGE) {
+      throw new WorkoutError('validation', "Merging these would exceed the workout log's storage limit. " +
+        'Nothing was changed. Delete old workouts or body log entries first, then try again.');
+    }
+    throw error;
+  }
 }

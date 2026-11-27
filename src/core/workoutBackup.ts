@@ -1,6 +1,6 @@
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
-import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateWorkoutData, WorkoutError } from './workouts';
+import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
 export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 
@@ -114,7 +114,7 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup):
     (incoming.bodyLog?.length ?? 0) - addedBodyEntries + incomingNotes.length - addedExerciseNotes - skippedExerciseNotes;
   requireMergeLimits(bodyLog.length, Object.keys(exerciseNotes).length);
   // An existing empty body log or notes field is kept so a restore never changes its saved shape.
-  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes ? validateWorkoutData({
+  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes ? validateMergedLibrary({
     ...destination, active, history, ...(routines.length ? { routines } : {}), ...(goals.length ? { goals } : {}),
     ...(bodyLog.length || destination.bodyLog ? { bodyLog } : {}),
     ...(addedExerciseNotes || destination.exerciseNotes ? { exerciseNotes } : {}),

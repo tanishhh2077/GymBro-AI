@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWorkoutData } from './workouts';
 import { mergeWorkoutSync, syncSnapshot } from './workoutSync';
+import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import type { Workout, WorkoutData } from '@/types/workout';
 
 function workout(id = 'w', weight = 50, finishedAt: number | null = 20): Workout {
@@ -81,5 +82,13 @@ describe('three-way workout synchronization', () => {
       expect(() => mergeWorkoutSync(args[0], args[1], args[2])).toThrow();
     }
     expect(() => syncSnapshot({ ...library(), history: Array.from({ length: 1001 }, (_, i) => workout(`w${i}`)) })).toThrow();
+  });
+  it('explains when merging device and cloud records would exceed a library limit', () => {
+    const many = Array.from({ length: 1000 }, (_, index) => workout(`w-${index}`));
+    expect(() => mergeWorkoutSync(library(), library(...many), library(workout('cloud'))))
+      .toThrow(/Merging these would exceed the limit of 1000 finished workouts\. Nothing was changed\./);
+    const large = fillToLibraryLimit(worstCaseLibrary(0), worstCaseWorkout) as WorkoutData;
+    expect(() => mergeWorkoutSync(emptyWorkoutData(), large, library(workout('cloud'))))
+      .toThrow(/Merging these would exceed the workout log's storage limit\. Nothing was changed\./);
   });
 });

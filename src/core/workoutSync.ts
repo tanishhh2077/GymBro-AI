@@ -1,6 +1,6 @@
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
-import { requireMergeLimits, validateWorkoutData, WorkoutError } from './workouts';
+import { requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
 export type SyncChoice = 'device' | 'cloud';
 export interface SyncConflict {
@@ -142,7 +142,7 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
   const history = merged.filter(value => value.finishedAt !== null)
     .sort((a, b) => b.finishedAt! - a.finishedAt! || a.id.localeCompare(b.id));
   requireMergeLimits(bodyLog.length, Object.keys(exerciseNotes).length);
-  const data = validateWorkoutData({ ...device, active: active[0] ?? null, history,
+  const data = validateMergedLibrary({ ...device, active: active[0] ?? null, history,
     ...((routines.length || device.routines || cloud.routines) ? { routines } : {}),
     ...((goals.length || device.goals || cloud.goals) ? { goals } : {}),
     ...((bodyLog.length || device.bodyLog || cloud.bodyLog) ? { bodyLog } : {}),

@@ -120,7 +120,8 @@ it('reads strict schema5 by changing only its version digit, including at the ex
   expect(full.version).toBe(5);
   full.history[0].name += 'x';
   expect(JSON.stringify(full).length).toBe(1_000_001);
-  expect(() => validateWorkoutData(full)).toThrow();
+  // The measured byte limit is above the old character cap, so the record may still grow.
+  expect(validateWorkoutData(full).history[0].name).toBe('Wx');
 });
 
 it('charts one stored unit at a time, sorted by date, and lists other-unit entries with a reason', () => {

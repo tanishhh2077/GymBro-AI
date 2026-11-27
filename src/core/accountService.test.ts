@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountConfiguration, createAccountService, deadlineFetch } from './accountService';
-import { emptyWorkoutData } from './workouts';
+import { emptyWorkoutData, validateWorkoutData } from './workouts';
+import { CLOUD_LIBRARY_BYTES, LEGACY_LIBRARY_CHARACTERS, measureLibraryJson } from './librarySize';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const id = '11111111-1111-4111-8111-111111111111';
@@ -62,6 +63,18 @@ it('rejects another account identity and injected media before remote writes', a
   await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/account changed/i);
   expect(client.rpc).not.toHaveBeenCalled();
   await expect(service.cloud('22222222-2222-4222-8222-222222222222').write(0, { ...emptyWorkoutData(), video: 'private' } as never)).rejects.toThrow();
+  expect(client.rpc).not.toHaveBeenCalled();
+});
+it('explains locally when an older library is larger than cloud sync accepts', async () => {
+  // Tiny weights were valid under the old character cap but Postgres prints each as a 326-character decimal.
+  const history = Array.from({ length: 120 }, (_, w) => ({ id: `w${w}`, name: 'W', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
+    exercises: [{ id: 'e', name: 'E', sets: Array.from({ length: 100 }, (_, s) => ({ id: `s${s}`, reps: 1, weight: 5e-324 })) }] }));
+  const data = validateWorkoutData({ ...emptyWorkoutData(), history });
+  expect(JSON.stringify(data).length).toBeLessThanOrEqual(LEGACY_LIBRARY_CHARACTERS);
+  expect(measureLibraryJson(JSON.stringify({ ...data, revision: 0 })).cloudBytes).toBeGreaterThan(CLOUD_LIBRARY_BYTES);
+  const { service, client } = setup();
+  await expect(service.cloud(id).write(0, data)).rejects.toThrow(
+    'This workout log is too large for cloud sync. Nothing was changed. Delete old workouts or body log entries, then preview sync again.');
   expect(client.rpc).not.toHaveBeenCalled();
 });
 it('reports stale server revisions and rejects malformed server responses', async () => {

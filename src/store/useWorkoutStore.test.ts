@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyWorkoutData, WorkoutError } from '@/core/workouts';
+import { emptyWorkoutData, STORAGE_LIMIT_MESSAGE, WORKOUT_LIMIT_MESSAGE, WorkoutError } from '@/core/workouts';
+import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import { createWorkoutRepository, type WorkoutRepository } from './workoutRepository';
 import { createWorkoutStore } from './useWorkoutStore';
 
@@ -189,9 +190,22 @@ it('keeps empty exercises intact when history is full', async () => {
   await repository.save(source.revision, { ...source, history }); await store.getState().load();
   const before = await repository.load(); const save = vi.spyOn(repository, 'save');
   expect((await store.getState().finishWorkoutRemovingEmptyExercises('workout', before.revision)).ok).toBe(false);
-  expect(store.getState().error).toContain('History is full');
+  expect(store.getState().error).toBe(WORKOUT_LIMIT_MESSAGE);
   expect(save).not.toHaveBeenCalled();
   expect(await repository.load()).toEqual(before);
+});
+it('refuses a set that would pass the storage limit, keeps every record and logs again after a deletion', async () => {
+  const full = fillToLibraryLimit(worstCaseLibrary(1), worstCaseWorkout);
+  await repository.save(0, { ...full, revision: 0 });
+  const store = makeStore(); await store.getState().load();
+  const before = await repository.load();
+  const exercise = before.active!.exercises[1].id;
+  expect(await store.getState().addSet(exercise, 1, 0)).toEqual({ ok: false, message: STORAGE_LIMIT_MESSAGE });
+  expect(store.getState()).toMatchObject({ error: STORAGE_LIMIT_MESSAGE, needsReload: false });
+  expect(await repository.load()).toEqual(before);
+  expect((await store.getState().deleteWorkout(before.history[0].id)).ok).toBe(true);
+  expect((await store.getState().addSet(exercise, 1, 0)).ok).toBe(true);
+  expect(store.getState().data.history).toHaveLength(before.history.length - 1);
 });
 
 it('publishes cleanup and completion only after the single save is confirmed', async () => {
