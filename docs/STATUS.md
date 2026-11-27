@@ -37,8 +37,16 @@ reviews (Claude subagents) for both storage branches. Nothing pushed.
   `text-size-light.spec.ts`. Self-reviewed. Left: a faded hint in the
   disabled drop area, Progress table View column needs side-scroll at Larger
   text, the exercise-name placeholder truncates at Larger text.
-- Checks: npm test 2278 passed / 3 skipped (158 files); lint and build pass;
-  browser suite 68/68 (9.1 min). `npm run test:sync-db` passed on the capacity branch.
+- `d23535f`..`a77279b` (self-reviewed): Home checks a library object once
+  for its weekly summary (3.3 -> 0.06 ms per render), the plate calculator
+  body is built only while open (Workout screen 131 -> 62 elements empty),
+  Progress reuses two date formatters. At 4x CPU, long tasks fell about a
+  quarter to a third on Workout tab, Repeat last and Log set; at 1x no action
+  has a long task. Remaining cost is element creation, forced layout from
+  focus calls, and busy-flag re-renders; `content-visibility` is a
+  candidate needing device checks.
+- Checks with all of the above: npm test 2282 passed / 3 skipped (158
+  files); lint and build pass; browser suite 68/68. `npm run test:sync-db` passed on the capacity branch.
 
 ### 2026-11-27 - Smoothness and touch audit, load-stable tests
 
