@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-11-26, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-11-27, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -110,6 +110,11 @@ in the app. Videos are never uploaded.
   MediaPipe GPU path on the emulator (tests/android/README.md); appearance has
   a brief startup flash if localStorage lost a write, and no timeout if the
   native bridge never answers.
+- Saving (for example Log set) validates and rewrites the whole library, so
+  it slows as history grows (64-83 ms with 200 workouts in Chromium, about
+  3x the empty case); fixing it is a storage change needing independent
+  review. No screen transitions exist (screens swap instantly). Touch sizes,
+  hover and pressed states are browser-checked only (2026-11-27 STATUS).
 - Optional Task C muscle diagram stays deferred: verify the MuscleMap and
   dataset licences and add NOTICE credit before any asset integration.
 - [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md)

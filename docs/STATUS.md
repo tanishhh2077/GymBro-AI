@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-26 (America/Chicago).
+Updated: 2026-11-27 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,43 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-27 - Smoothness and touch audit, load-stable tests
+
+Claude Code (Opus 5.5) with two Claude subagents; nothing pushed. Audit
+method: production build in Chromium at iPhone 12 Pro Max size (428x926,
+touch), 200 synthetic workouts restored through the Restore screen, frame
+gaps, long tasks and layout shifts per action at normal speed and with a 4x
+CPU slowdown. Normal speed: tab changes, Progress, History and theme
+switches respond in 35-150 ms with no layout shift. Not phone evidence.
+
+- `59c9b98`: cards no longer use backdrop blur (flat background, no visible
+  pixel change); a Routines scroll dropped 26-61 frames before, 3 after.
+- `a9ccc97`: hover styles apply only on hover-capable pointers (iOS keeps
+  :hover after a tap); `.btn` and tabs get a pressed state. Chromium touch
+  emulation does not trigger :active, so the pressed look is device-unverified.
+- `b6d0173`: the clip card animates position only; framer-motion's size
+  animation squashed the card (caught at 26% height in the dev build).
+- `5f4b1da`: every control on six main screens is at least 44 px at 360 px
+  wide (about 70 were smaller); new browser test `touch-targets.spec.ts`.
+- Subagent, core tests (`c7bdc44`, `7bb9f03`, `19b9227`): icon check samples
+  only edge pixels (output byte-identical; 512 px case 1055 -> 60 ms), size-cap
+  fixtures use 80-character set IDs; raised timeouts removed.
+- Subagent, UI tests (`6143750`, `15706ab`, `8759057`, `7b2bb0e`): the
+  exercise picker builds its library panel only while open (100-row editor
+  9231 -> 2697 DOM nodes, five keystrokes 605-834 -> 156-265 ms in jsdom);
+  Analyze label audit preloads its screen; warm-up waits use store state, not
+  a 3 s deadline. Self-reviewed: no issue found.
+- Each subagent fix was checked by breaking the guarded behaviour; every
+  changed file passed five runs under a CPU burner.
+- Backlog: each save validates the whole library four times and rewrites it;
+  Log set took 20-34 ms with no history and 64-83 ms with 200 workouts at
+  normal speed (503-943 ms at 4x), so it grows with history. A change is a
+  storage-behaviour change and needs its own task and independent review.
+  Restoring a 1000-workout synthetic backup was refused (not investigated).
+  No screen-to-screen transitions exist; screens swap instantly.
+- Checks: npm test 2226 passed / 3 skipped (153 files); lint and build pass;
+  full browser suite 66/66 (8.4 min, port 4179).
 
 ### 2026-11-26 - Rep measurements, turnaround timing, CV result, Codex fixes
 
