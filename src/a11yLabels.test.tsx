@@ -300,6 +300,12 @@ describe('Accessible labels smoke test', () => {
     await store.getState().addExercise('Bench press');
     await renderApp();
     await clickNav('Workout');
+    // The exercise library mounts its search, filter and result controls only
+    // while open, so open it to audit those labels as well.
+    const library = [...container.querySelectorAll('summary')].find(el => el.textContent === 'Browse exercise library');
+    if (!library) throw new Error('Exercise library summary not found');
+    await act(async () => library.click());
+    expect(container.querySelector('input[type="search"]')).not.toBeNull();
     assertScreenAccessibility('Workout');
   });
 

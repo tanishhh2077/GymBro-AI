@@ -16,18 +16,19 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
   const searchId = useId();
   const equipmentId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const details = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(8);
   const [equipment, setEquipment] = useState('');
   const [favorites] = useState(getExerciseFavorites);
   const favoriteState = useSyncExternalStore(favorites.subscribe, favorites.snapshot, favorites.snapshot);
-  const library = useMemo(() => buildExerciseLibrary(data), [data]);
-  const matches = searchExerciseLibrary(library, query, equipment, favoriteState.names);
+  // A routine can hold 100 rows, each with a picker. Building the list only for an
+  // open panel keeps every keystroke from re-rendering 100 hidden result lists.
+  const library = useMemo(() => open ? buildExerciseLibrary(data) : [], [open, data]);
+  const matches = open ? searchExerciseLibrary(library, query, equipment, favoriteState.names) : [];
   const custom = query.trim();
   function choose(name: string) {
-    onChange(name); setQuery(''); setLimit(8);
-    if (details.current) details.current.open = false;
+    onChange(name); setQuery(''); setLimit(8); setOpen(false);
     input.current?.focus();
   }
   return <div className="min-w-0">
@@ -37,9 +38,12 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
         className="min-w-0 flex-1 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white" />
       {children}
     </div>
-    <details ref={details} className="mt-2 rounded-lg border border-white/10 px-3 py-2">
-      <summary className="cursor-pointer py-1 text-sm text-accent">Browse exercise library</summary>
-      <div className="space-y-3 pt-3">
+    {/* The summary click sets the state at once; the native toggle event arrives a task
+        later and only catches openings the browser makes by itself. */}
+    <details open={open} onToggle={event => setOpen(event.currentTarget.open)} className="mt-2 rounded-lg border border-white/10 px-3 py-2">
+      <summary className="cursor-pointer py-1 text-sm text-accent"
+        onClick={event => { event.preventDefault(); setOpen(current => !current); }}>Browse exercise library</summary>
+      {open && <div className="space-y-3 pt-3">
         <div><label htmlFor={searchId} className="text-xs text-slate-400">Search exercise library</label>
           <input id={searchId} type="search" maxLength={80} value={query} placeholder="Name, equipment or muscle group"
             className="mt-1 w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-base text-white"
@@ -72,7 +76,7 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
           aria-label={`Use custom exercise ${custom}`} onClick={() => choose(custom)}>
           <span className="min-w-0 break-words">Use “{custom}” as a custom exercise</span>
         </button>}
-      </div>
+      </div>}
     </details>
   </div>;
 }

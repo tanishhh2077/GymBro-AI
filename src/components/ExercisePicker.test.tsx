@@ -16,6 +16,7 @@ it('favorites without selecting or submitting, filters equipment and exposes ses
   const data = { ...emptyWorkoutData(), routines: [{ id: 'routine', name: 'Plan', unit: 'kg' as const,
     exercises: [{ id: 'one', name: 'My exercise' }] }] };
   act(() => root.render(<ExercisePicker id="exercise" label="Exercise" value="" onChange={change} data={data} />));
+  act(() => container.querySelector('summary')!.click());
   const favorite = container.querySelector<HTMLButtonElement>('[aria-label="Favorite Bench press"]')!;
   expect(favorite).not.toBeNull();
   expect(favorite.type).toBe('button');
@@ -36,4 +37,39 @@ it('favorites without selecting or submitting, filters equipment and exposes ses
   expect(custom).not.toBeNull();
   act(() => custom.click());
   expect(change).toHaveBeenCalledWith('My exercise');
+});
+
+it('mounts the library controls only while the panel is open and keeps the search between openings', () => {
+  const change = vi.fn();
+  act(() => root.render(<ExercisePicker id="exercise" label="Exercise" value="" onChange={change} data={emptyWorkoutData()} />));
+  const details = container.querySelector('details')!;
+  const summary = container.querySelector('summary')!;
+  // A long routine renders one picker per row, so a closed panel must not build its list.
+  expect(details.open).toBe(false);
+  expect(container.querySelector('input[type="search"], select, li')).toBeNull();
+  act(() => summary.click());
+  expect(details.open).toBe(true);
+  const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'bench');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  act(() => summary.click());
+  expect(details.open).toBe(false);
+  expect(container.querySelector('input[type="search"]')).toBeNull();
+  act(() => summary.click());
+  expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('bench');
+  act(() => container.querySelector<HTMLButtonElement>('[aria-label="Use Bench press"]')!.click());
+  expect(change).toHaveBeenCalledWith('Bench press');
+  expect(details.open).toBe(false);
+  expect(container.querySelector('li')).toBeNull();
+  expect(document.activeElement).toBe(container.querySelector('#exercise'));
+});
+
+it('follows an opening the browser makes without a summary click', async () => {
+  act(() => root.render(<ExercisePicker id="exercise" label="Exercise" value="" onChange={vi.fn()} data={emptyWorkoutData()} />));
+  const details = container.querySelector('details')!;
+  details.open = true;
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(container.querySelector('input[type="search"]')).not.toBeNull();
 });
