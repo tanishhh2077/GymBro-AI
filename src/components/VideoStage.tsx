@@ -275,7 +275,7 @@ function VideoStagePlayer({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label="Playback speed" className="flex items-center gap-1.5">
-            <span className="text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="text-[0.6875rem] uppercase tracking-wider text-slate-400">
               Speed
             </span>
             {SPEEDS.map((s) => (
@@ -459,7 +459,7 @@ function CoverageBadges({ clip }: { clip: Clip }) {
   const pose = clip.pose!;
   const rate = Math.round(pose.coverage.detectionRate * 100);
   return (
-    <div role="group" aria-label="Pose coverage summary" className="flex flex-wrap items-center gap-2 text-[11px]">
+    <div role="group" aria-label="Pose coverage summary" className="flex flex-wrap items-center gap-2 text-[0.6875rem]">
       <span className="chip bg-white/5 text-slate-300">
         <CpuIcon width={13} aria-hidden="true" /> {pose.delegate}
       </span>

@@ -53,7 +53,7 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
       <dd aria-label={`${side} ${joint} angle`} className="mt-1 text-lg tabular-nums text-white">{measurement?.degrees != null ? `${Math.round(measurement.degrees)}\u00b0` : 'Unavailable'}</dd>
       {measurement?.reason && <dd className="mt-1 text-xs text-slate-400">{REASONS[measurement.reason]}</dd>}
     </dl>
-    <div aria-hidden="true" className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-1 gap-y-2 text-[11px] text-slate-400">
+    <div aria-hidden="true" className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-1 gap-y-2 text-[0.6875rem] text-slate-400">
       <div className="flex h-32 flex-col justify-between"><span>180&deg;</span><span>90&deg;</span><span>0&deg;</span></div>
       <svg viewBox="0 0 580 104" preserveAspectRatio="none" className="h-32 w-full cursor-pointer overflow-visible"
         onClick={e => {

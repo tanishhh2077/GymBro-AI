@@ -1,5 +1,5 @@
 ﻿// @vitest-environment node
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 const css = readFileSync(new URL('./index.css', import.meta.url), 'utf8');
@@ -12,4 +12,14 @@ it('removes animation and transition time when the system asks for reduced motio
   const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   expect(block).toContain('animation-duration: 0.01ms !important');
   expect(block).toContain('transition-duration: 0.01ms !important');
+});
+it('sizes text in rem so the Large and Larger settings scale every label', () => {
+  // A pixel font size ignores the root size, so that label stays small at Larger.
+  const sources = readdirSync(new URL('./', import.meta.url), { recursive: true, encoding: 'utf8' })
+    .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name));
+  const fixed = sources.flatMap(name => {
+    const text = readFileSync(new URL(`./${name.split('\\').join('/')}`, import.meta.url), 'utf8');
+    return [...text.matchAll(/text-\[\d+(?:\.\d+)?px\]/g)].map(match => `${name}: ${match[0]}`);
+  });
+  expect(fixed).toEqual([]);
 });

@@ -77,7 +77,7 @@ export function ElbowTimeline({ pose, time, onSeek }: ElbowTimelineProps) {
       </dl>
 
       {/* HTML axis labels retain their text size on phones; only the plot scales. */}
-      <div aria-hidden="true" className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-1 gap-y-2 text-[11px] text-slate-400">
+      <div aria-hidden="true" className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-1 gap-y-2 text-[0.6875rem] text-slate-400">
         <div className="flex h-32 flex-col justify-between"><span>180°</span><span>90°</span><span>0°</span></div>
         <svg viewBox="0 0 580 104" preserveAspectRatio="none" className="h-32 w-full overflow-visible">
           {[0, 52, 104].map((y) => <line key={y} x1="0" x2="580" y1={y} y2={y} stroke="currentColor" className="text-white/10" />)}

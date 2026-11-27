@@ -104,7 +104,7 @@ export function WorkoutCalendar({ history, from, to, onSelect }: {
           }}
           onFocus={() => setFocusedDay(d)}
           onKeyDown={e => handleKeyDown(e, d)}
-        ><span className="block">{d}</span><span className="block text-[10px] text-accent" aria-hidden="true">{workouts > 0 ? workouts : '\u00a0'}</span></button>;
+        ><span className="block">{d}</span><span className="block text-[0.625rem] text-accent" aria-hidden="true">{workouts > 0 ? workouts : '\u00a0'}</span></button>;
       })}
     </div>
     {!count && <p className="text-sm text-slate-400">No completed workouts this month.</p>}

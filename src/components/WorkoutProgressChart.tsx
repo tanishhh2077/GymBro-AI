@@ -47,7 +47,7 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
           const alternate = tickAlternate(tick.value, unit, bodyweight);
           return <span key={tick.position} className="absolute right-0 -translate-y-1/2 leading-tight" style={{ top: `${tick.position}%` }}>
             <span className="block">{primary}</span>
-            <span className="block text-[11px] text-slate-400 whitespace-nowrap">≈ {alternate}</span>
+            <span className="block text-[0.6875rem] text-slate-400 whitespace-nowrap">≈ {alternate}</span>
           </span>;
         })}
       </div>

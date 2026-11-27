@@ -204,12 +204,12 @@ function Header() {
             <div className="text-sm font-extrabold tracking-tight text-white">
               GymBro AI
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 text-[0.6875rem] text-slate-500">
               Your second set of eyes.
             </div>
           </div>
         </div>
-        <span className="chip border border-white/5 bg-white/5 text-[11px] text-slate-300">
+        <span className="chip border border-white/5 bg-white/5 text-[0.6875rem] text-slate-300">
           <ShieldIcon width={13} className="text-accent" />
           <span className="hidden sm:inline">On-device processing</span>
           <span className="sm:hidden">On-device</span>
