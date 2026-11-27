@@ -238,18 +238,24 @@ export function validateWorkoutData(value: unknown): WorkoutData {
   // No defaults or writes: a valid legacy record at the size cap stays readable.
   return (version === WORKOUT_SCHEMA_VERSION ? value : { ...item, version: WORKOUT_SCHEMA_VERSION }) as WorkoutData;
 }
-/** Restore, guest copy and sync report a combined library that crosses a limit as a merge, not as a full save. */
-export function validateMergedLibrary(value: unknown): WorkoutData {
+/** Validates a library that is not the saved log, replacing the full-log explanations with ones that fit the source. */
+function validateWithLimitMessages(value: unknown, count: string, storage: string): WorkoutData {
   try { return validateWorkoutData(value); }
   catch (error) {
-    if (error instanceof WorkoutError && error.message === WORKOUT_LIMIT_MESSAGE) {
-      throw new WorkoutError('validation', `Merging these would exceed the limit of ${MAX_COMPLETED_WORKOUTS} finished workouts. ` +
-        'Nothing was changed. Delete old workouts first, then try again.');
-    }
-    if (error instanceof WorkoutError && error.message === STORAGE_LIMIT_MESSAGE) {
-      throw new WorkoutError('validation', "Merging these would exceed the workout log's storage limit. " +
-        'Nothing was changed. Delete old workouts or body log entries first, then try again.');
-    }
+    if (error instanceof WorkoutError && error.message === WORKOUT_LIMIT_MESSAGE) throw new WorkoutError('validation', count);
+    if (error instanceof WorkoutError && error.message === STORAGE_LIMIT_MESSAGE) throw new WorkoutError('validation', storage);
     throw error;
   }
+}
+/** Restore, guest copy and sync report a combined library that crosses a limit as a merge, not as a full save. */
+export function validateMergedLibrary(value: unknown): WorkoutData {
+  return validateWithLimitMessages(value,
+    `Merging these would exceed the limit of ${MAX_COMPLETED_WORKOUTS} finished workouts. Nothing was changed. Delete old workouts first, then try again.`,
+    "Merging these would exceed the workout log's storage limit. Nothing was changed. Delete old workouts or body log entries first, then try again.");
+}
+/** A backup or import file that is over a limit by itself says so, whatever the saved log holds. */
+export function validateFileLibrary(value: unknown): WorkoutData {
+  return validateWithLimitMessages(value,
+    `This file has more than ${MAX_COMPLETED_WORKOUTS} finished workouts, the most a workout log holds. Nothing was changed.`,
+    "This file is larger than the workout log's storage limit. Nothing was changed.");
 }

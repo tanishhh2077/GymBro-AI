@@ -118,3 +118,12 @@ it('rejects aggregate routine overflow and supports maximum numeric values', () 
     sets: [{ id: 's', reps: 1000, weight: 10000 }, { id: 'zero', reps: 1, weight: 0 }] }] };
   expect(backup(library({ history: [extreme] })).data.history[0]).toEqual(extreme);
 });
+it('says a backup file itself is over a limit rather than that the log is full', () => {
+  const wrap = (data: unknown) => JSON.stringify({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 1000, data });
+  const many = library({ history: Array.from({ length: 1001 }, (_, index) => workout(`w-${index}`)) });
+  expect(() => parseWorkoutBackup(wrap(many)))
+    .toThrow('This file has more than 1000 finished workouts, the most a workout log holds. Nothing was changed.');
+  const large = fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout);
+  expect(() => parseWorkoutBackup(wrap({ ...large, revision: 10 })))
+    .toThrow("This file is larger than the workout log's storage limit. Nothing was changed.");
+});

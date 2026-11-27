@@ -66,3 +66,12 @@ it('rejects unverified metric Hevy header variants', () => {
 it('rejects missing Strong duration rather than inventing zero elapsed time', () => {
   expect(() => parseWorkoutImport(strong.replace(',45m,', ',,'), options)).toThrow(/duration/i);
 });
+it('says the file itself is over the workout limit rather than that the log is full', () => {
+  const rows = Array.from({ length: 1001 }, (_, i) => {
+    const date = new Date(Date.UTC(2020, 0, 1) + i * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+    return `${date},Upper,45m,Bench Press,1,60,8,0,0,,,`;
+  });
+  const text = [strong.split('\n')[0], ...rows].join('\n');
+  expect(() => parseWorkoutImport(text, options)).toThrow(
+    'This file has more than 1000 finished workouts, the most a workout log holds. Nothing was changed.');
+});

@@ -1,6 +1,6 @@
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
-import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
+import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
 export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 
@@ -38,7 +38,7 @@ function validateBackup(value: unknown): WorkoutBackup {
     throw new WorkoutError('validation', 'This backup format or version is unsupported. Choose a valid GymBro AI backup.');
   }
   return { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: item.exportedAt,
-    data: validateWorkoutData(item.data) };
+    data: validateFileLibrary(item.data) };
 }
 
 export function createWorkoutBackup(data: WorkoutData, exportedAt: number): string {

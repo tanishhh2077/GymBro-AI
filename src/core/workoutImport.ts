@@ -1,5 +1,5 @@
 import type { WeightUnit, Workout, WorkoutExercise, WorkoutSet } from '@/types/workout';
-import { emptyWorkoutData, validateWorkoutData, WorkoutError } from './workouts';
+import { emptyWorkoutData, validateFileLibrary, WorkoutError } from './workouts';
 import { MAX_BACKUP_BYTES, type WorkoutBackup } from './workoutBackup';
 
 // Format provenance (2026-11-07), headers/data descriptions only, no third-party parser code:
@@ -128,6 +128,6 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     (exercise.sets as WorkoutSet[]).push({ id: id(`${indexKey}/${order}`), reps, weight, kind: kindText === 'warmup' ? 'warmup' : 'regular', ...(rpe ? { rpe: number(rpe, 'RPE') } : {}) });
     sets++;
   }
-  const data = validateWorkoutData({ ...emptyWorkoutData(), history: [...workouts.values()] });
+  const data = validateFileLibrary({ ...emptyWorkoutData(), history: [...workouts.values()] });
   return { format, backup: { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 0, data }, warnings: [...warnings], sets };
 }
