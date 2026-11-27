@@ -111,3 +111,80 @@ as an all-pass result.
 An emulator cannot validate a phone camera, movement accuracy, real phone speed,
 heat, battery consumption, iOS, recipient access after sharing, or a store release.
 Force-stop persistence is narrower than power-loss/crash durability.
+
+## WebGL warning investigation (2026-11-26)
+
+On source baseline `0210bb3`, the warning is reproduced in the MediaPipe GPU
+path on the emulator's graphics stack. It is **non-fatal for the synthetic
+empty fixture**, but its effect on real-person landmark estimates is unknown.
+No production workaround, CPU-only default, dependency or runtime change was
+made: empty output alone cannot establish that GPU results are correct.
+
+Environment: MediaPipe Tasks Vision 0.10.35, Android 16/API 36,
+WebView 133.0.6943.137, emulator 37.3.10.0, host graphics with Vulkan disabled,
+NVIDIA GeForce RTX 4070 Laptop GPU through the Android Emulator OpenGL ES
+Translator (NVIDIA 610.62). This is narrower than physical Android evidence.
+
+The exact native diagnostic was:
+
+```text
+[ERROR:gles2_cmd_decoder.cc(7315)] [.WebGL-<context>]GL ERROR
+:GL_INVALID_OPERATION : glFramebufferTexture2D: <- error from previous GL command
+```
+
+An ignored diagnostic copy of the smoke runner wrapped canvas `getContext`
+and WebGL entrypoints, recording context identity, first-call stacks and call
+counts while forwarding the original arguments/results. It added no
+`getError()` calls, changed no model output and used only the SHA-checked
+first-party black video. After ordinary app inference, it imported the exact
+installed SDK source through a temporary local Blob URL and called the SDK
+directly on the selected video, bypassing `PoseEngine` and the overlay:
+
+| Run | Context | Result | Native warning evidence |
+| --- | --- | --- | --- |
+| App GPU inference | First vendor WebGL2 context | Completed, no pose | Repeated diagnostic above |
+| Direct SDK GPU, three calls | Fresh second context | Three empty pose results | Five native errors, duplicated later in the console |
+| Direct SDK GPU again, three calls | Fresh third context | Three empty pose results | Five native errors, duplicated later in the console |
+| Direct SDK CPU, three calls | Fresh fourth context | Three empty pose results | No new-context errors observed |
+
+All four context-creation stacks originate in MediaPipe's `OffscreenCanvas`
+runtime: `Object.createContext` at `vision_wasm_internal.js:5083`, then
+`_emscripten_webgl_do_create_context` at line 5242 and WASM. The corresponding
+framebuffer call stack enters `_emscripten_glFramebufferTexture2D` at line
+6482 and WASM (`wasm-function[2113]` on GPU). The CPU path also creates a
+WebGL2 context and uses framebuffer operations; selecting CPU does not remove
+all WebGL use.
+
+The [app overlay](../../src/components/SkeletonOverlay.tsx) requests only a
+2D context; it made no context request in this no-person run. The
+[engine](../../src/core/PoseEngine.ts) closes its detector in `finally`.
+The runtime logged successful graph closure and WebGL-context destruction
+after the app run and each direct SDK run. Distinct JavaScript context
+identities and distinct native GPU-warning context IDs reproduce the issue
+without reusing an app canvas or detector. Delayed console copies of GPU
+errors arrived after closure and during the next run; their native context
+IDs still identify the preceding GPU run, not a new CPU error.
+
+This isolates the observed warning to the vendor GPU/emulator graphics path,
+not the app's overlay or reuse of an earlier context. It does **not** identify
+the original failing driver command: Chromium's
+[error-state implementation](https://chromium.googlesource.com/chromium/src/+/e2b55cc55202bd9e34e991931deaeb059fb01f23/gpu/command_buffer/service/error_state.cc)
+uses this message when copying an already pending GL error. The printed
+`glFramebufferTexture2D` name alone cannot identify which earlier operation
+failed, or distinguish a MediaPipe defect from a WebView/emulator/driver
+interaction. Real-person landmark correctness and physical-device behavior
+remain unverified; do not suppress the warning or describe it as harmless.
+
+Diagnostic artifacts are ignored under
+`test-results/android-smoke/2026-11-27T01-13-50-492Z/`: `webgl-app-probe.json`,
+`webgl-probe.json`, `webgl-probe-runtime.txt` and `native-runtime.txt`.
+The temporary probe is not a maintained acceptance command. Use the ordinary
+suite for regression checks; it continues recording this warning explicitly.
+
+The uninstrumented `npm run test:android -- --skip-build` run on the locally
+built APK is recorded in `2026-11-27T01-16-43-718Z/`: cases 1/2/3/4/6 passed,
+case 5 was partial because no pose trace exists, exit 2, and the owned emulator
+was stopped. The same WebGL warning recurred. Baseline checks passed: 2,197
+tests with three existing skips across 149 files, 25 Android helper tests,
+lint, build, mobile sync (28 files per platform) and Android debug compilation.
+These checks do not resolve the real-person or physical-device evidence gaps.
