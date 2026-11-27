@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { WeeklyTrainingSummary } from './WeeklyTrainingSummary';
 import { HelpCenter } from './HelpCenter';
 import { BackupReminder } from './BackupReminder';
+import { LibraryCapacityNote } from './LibraryCapacityNote';
 
 interface Props {
   data: WorkoutData; available: boolean; busy: boolean;
@@ -52,6 +53,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHis
         <div><dt className="text-sm text-slate-400">Workouts saved</dt><dd className="mt-1 text-3xl font-semibold text-white">{data.history.length}</dd></div>
         <div><dt className="text-sm text-slate-400">Sets logged</dt><dd className="mt-1 text-3xl font-semibold text-white">{sets}</dd></div>
       </dl>
+      <LibraryCapacityNote data={data} />
     </section>}
     {onBodyLog && <button type="button" className="btn-ghost" disabled={!available || busy} onClick={onBodyLog}>Body log</button>}
     {available && <WeeklyTrainingSummary data={data} />}
