@@ -88,10 +88,17 @@ export function libraryFits(text: string): boolean {
 export interface LibraryUsage {
   readonly workouts: number;
   readonly bytes: number;
-  /** The fuller of the two limits, from 0; 1 or more means full. */
+  /**
+   * Storage use under the same rule as libraryFits: a log is over the storage
+   * limit only when it is over both the byte limit and the old character cap.
+   */
+  readonly storage: number;
+  /** The fuller of the workout count and storage, from 0; 1 or more means full. */
   readonly fraction: number;
 }
 export function libraryUsage(data: WorkoutData): LibraryUsage {
-  const bytes = measured(measureLibraryJson(JSON.stringify(data)));
-  return { workouts: data.history.length, bytes, fraction: Math.max(data.history.length / MAX_COMPLETED_WORKOUTS, bytes / MAX_LIBRARY_BYTES) };
+  const text = JSON.stringify(data);
+  const bytes = measured(measureLibraryJson(text));
+  const storage = Math.min(bytes / MAX_LIBRARY_BYTES, text.length / LEGACY_LIBRARY_CHARACTERS);
+  return { workouts: data.history.length, bytes, storage, fraction: Math.max(data.history.length / MAX_COMPLETED_WORKOUTS, storage) };
 }

@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import type { WorkoutData } from '@/types/workout';
-import { libraryUsage, MAX_COMPLETED_WORKOUTS, MAX_LIBRARY_BYTES } from '@/core/librarySize';
+import { libraryUsage, MAX_COMPLETED_WORKOUTS } from '@/core/librarySize';
 
 /** A quiet early warning once the workout log reaches 90% of its workout count or storage limit. */
 export function LibraryCapacityNote({ data }: { data: WorkoutData }) {
   const usage = useMemo(() => libraryUsage(data), [data]);
   if (usage.fraction < 0.9) return null;
-  const byCount = usage.workouts / MAX_COMPLETED_WORKOUTS >= usage.bytes / MAX_LIBRARY_BYTES;
+  const byCount = usage.workouts / MAX_COMPLETED_WORKOUTS >= usage.storage;
   const full = usage.fraction >= 1;
   const amount = full ? 'full' : `${Math.floor(usage.fraction * 100)}% full`;
   const limit = byCount ? `it holds up to ${MAX_COMPLETED_WORKOUTS} finished workouts`

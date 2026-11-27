@@ -77,7 +77,7 @@ describe('libraryFits and libraryUsage', () => {
     expect(libraryFits(big)).toBe(true);
   });
   it('reports the fuller of the workout count and the storage size', () => {
-    expect(libraryUsage(emptyWorkoutData())).toEqual({ workouts: 0, bytes: expect.any(Number), fraction: expect.any(Number) });
+    expect(libraryUsage(emptyWorkoutData())).toEqual({ workouts: 0, bytes: expect.any(Number), storage: expect.any(Number), fraction: expect.any(Number) });
     const history = Array.from({ length: 900 }, (_, i) => ({ id: `w${i}`, name: 'W', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
       exercises: [{ id: `e${i}`, name: 'E', sets: [{ id: `s${i}`, reps: 1, weight: 1 }] }] }));
     const usage = libraryUsage({ ...emptyWorkoutData(), history });
@@ -88,5 +88,17 @@ describe('libraryFits and libraryUsage', () => {
     const big = libraryUsage(library);
     expect(big.bytes).toBe(measureLibraryJson(JSON.stringify(library)).cloudBytes);
     expect(big.fraction).toBeCloseTo(big.bytes / MAX_LIBRARY_BYTES);
+  });
+  it('counts a library kept valid by the old character cap as below the storage limit, as saves do', () => {
+    // Tiny weights expand past the byte limit in Postgres, but the old cap still lets this log grow.
+    const history = Array.from({ length: 120 }, (_, w) => ({ id: `w${w}`, name: 'W', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
+      exercises: [{ id: 'e', name: 'E', sets: Array.from({ length: 100 }, (_, s) => ({ id: `s${s}`, reps: 1, weight: 5e-324 })) }] }));
+    const library = { ...emptyWorkoutData(), history };
+    const chars = JSON.stringify(library).length;
+    expect(libraryFits(JSON.stringify(library))).toBe(true);
+    const usage = libraryUsage(library);
+    expect(usage.bytes).toBeGreaterThan(MAX_LIBRARY_BYTES);
+    expect(usage.fraction).toBeCloseTo(chars / LEGACY_LIBRARY_CHARACTERS);
+    expect(usage.fraction).toBeLessThan(1);
   });
 });

@@ -35,6 +35,12 @@ it('reports storage use when the size limit is nearer', async () => {
   await render(fillToLibraryLimit(worstCaseLibrary(0), worstCaseWorkout) as WorkoutData);
   expect(host.textContent).toMatch(/^Your workout log is full: it has reached its storage limit\./);
 });
+it('does not call a log full while the old character cap still lets it save', async () => {
+  const history = Array.from({ length: 120 }, (_, w) => ({ id: `w${w}`, name: 'W', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
+    exercises: [{ id: 'e', name: 'E', sets: Array.from({ length: 100 }, (_, s) => ({ id: `s${s}`, reps: 1, weight: 5e-324 })) }] }));
+  await render({ ...emptyWorkoutData(), history });
+  expect(host.textContent).toBe('');
+});
 it('shows the note with the training totals on Home', async () => {
   const none = () => undefined;
   await act(async () => root.render(<WorkoutHome data={finished(950)} available busy={false} onWorkout={none} onAnalyze={none}
