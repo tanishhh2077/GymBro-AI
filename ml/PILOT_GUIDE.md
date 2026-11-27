@@ -310,6 +310,12 @@ your files.
 - **Count error:** the average of |counted − reference| / reference.
 - **Rep-end F1:** whether each counted rep ends within 0.5 s of a labeled rep
   end, combining missed and extra reps into one number between 0 and 1.
+- **Turnaround timing:** on reps whose ends matched, how far the detector's
+  turnaround lies from your Bottom mark, in seconds (median, the value 90% of
+  reps stay within, and the share within 0.25 s and 0.5 s). Reps marked
+  **Bottom not visible** are skipped and counted. Compare it with the same
+  table between two annotators: a detector cannot be judged more precise than
+  people agree. A method that gives no turnaround shows "Not provided".
 - **Unavailable:** videos where the detector declined to count, for example
   because the main joint was hidden most of the time. They count as zero
   reps.

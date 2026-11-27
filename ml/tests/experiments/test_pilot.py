@@ -19,7 +19,7 @@ from gymbro_ml.evaluation.relative import relative_state_machine
 from gymbro_ml.exercises import EXERCISES
 from gymbro_ml.experiments.exercise_eval import EXTRACTORS
 from gymbro_ml.experiments.pilot import (
-    DEFAULT_RULE_CONFIG, read_exercise_table, run_pilot, videos_for_lower_bound, wilson_interval,
+    DEFAULT_RULE_CONFIG, read_exercise_table, run_pilot, turnaround_timing, videos_for_lower_bound, wilson_interval,
 )
 from gymbro_ml.features.pose_trace import load_pose_trace
 
@@ -102,6 +102,16 @@ def test_scores_every_recording_with_the_rule_and_reports_agreement(dataset, tmp
     summary = (tmp_path / "out" / "pilot-summary.md").read_text(encoding="utf-8")
     assert "| bench-press |" in summary and "Synthetic data" in summary and "381 videos" in summary
     assert load_json(tmp_path / "out" / "pilot-report.json")["format"] == "gymbro.pilot-eval"
+    # Turnaround timing uses the same detector output and reference labels.
+    cases = []
+    for rec in recordings:
+        trace = load_pose_trace(root / rec["poseTrace"])
+        cases.append(("bench-press", load_annotation(root / rec["annotations"][0]),
+                      relative_state_machine(EXTRACTORS["body-angles-2d"](trace), EXERCISES["bench-press"], config)))
+    assert rule["turnaround"] == turnaround_timing(cases, 0.25)
+    assert rule["turnaround"]["provided"] is True and rule["turnaround"]["perExercise"]["bench-press"]["pairs"] > 0
+    assert report["agreementTurnaround"]["bench-press"]["pairs"] > 0
+    assert "### rule: turnaround timing" in summary and "### Annotators: turnaround timing" in summary
 
 
 def test_one_annotator_needs_no_reference_flag(dataset, tmp_path):
@@ -253,7 +263,11 @@ def test_a_saved_network_is_scored_on_the_same_videos(dataset, tmp_path):
     for row in network["perRecording"]:
         direct = predict_cycles(run.model, run.config, EXTRACTORS["body-pose-2d"](traces[row["recordingId"]]))
         assert row["predictedCount"] == len(direct.repetitions)
-    assert "## network" in (tmp_path / "out" / "pilot-summary.md").read_text(encoding="utf-8")
+    summary = (tmp_path / "out" / "pilot-summary.md").read_text(encoding="utf-8")
+    assert "## network" in summary
+    # The cycle network decodes reps without a turnaround, so its timing is not scored.
+    assert network["turnaround"]["provided"] is False
+    assert "Not provided: this method does not report a turnaround" in summary
 
 
 def test_labels_shorter_than_the_trace_are_refused(dataset, tmp_path):

@@ -29,6 +29,7 @@ import csv
 import io
 import math
 import re
+import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -38,6 +39,7 @@ from ..data.annotations import parse_annotation
 from ..data.privacy import check_input_location, check_output_location
 from ..evaluation.agreement import annotation_agreement
 from ..evaluation.baselines import load_baseline_config
+from ..evaluation.metrics import evaluate_recording
 from ..evaluation.relative import relative_state_machine
 from ..exercises import EXERCISES, Exercise
 from ..features.pose_trace import parse_pose_trace
@@ -327,6 +329,82 @@ def agreement_summary(prepared: Sequence[Prepared], tolerance_s: float) -> dict[
     return out
 
 
+# Fixed before any pilot data exists; not validated thresholds of good timing.
+TURNAROUND_WITHIN_S = (0.25, 0.5)
+
+
+def _nearest_rank(sorted_values: list[float], percent: float) -> float:
+    return sorted_values[max(1, math.ceil(percent / 100 * len(sorted_values))) - 1]
+
+
+def _turnaround_block(errors: list[float], skipped_label: int) -> dict[str, Any]:
+    """Signed errors (other minus reference, seconds) of turnarounds on reps
+    already matched by their ends; None (not 0) when there is no pair."""
+    abs_sorted = sorted(abs(e) for e in errors)
+    return {
+        "pairs": len(errors),
+        "skippedUnobservableLabel": skipped_label,
+        "medianAbsSeconds": statistics.median(abs_sorted) if errors else None,
+        "p90AbsSeconds": _nearest_rank(abs_sorted, 90) if errors else None,
+        "medianSignedSeconds": statistics.median(errors) if errors else None,
+        "shareWithin": ({f"{t:g}": sum(1 for e in abs_sorted if e <= t) / len(errors) for t in TURNAROUND_WITHIN_S}
+                        if errors else None),
+    }
+
+
+def turnaround_timing(cases: Sequence[tuple[str, Annotation, RepPredictions]], tolerance_s: float) -> dict[str, Any]:
+    """Detector turnaround ("Bottom") error on reps matched by their ends, per
+    exercise. A matched pair is skipped when the label marked the turnaround
+    not visible, or when the detector gave none; a method that never gives a
+    turnaround is reported as not provided rather than scored."""
+    per: dict[str, dict[str, Any]] = {}
+    everything: dict[str, Any] = {"errors": [], "label": 0, "detector": 0}
+    for exercise, reference, prediction in cases:
+        result = evaluate_recording(reference, prediction, tolerance_s, "end")
+        bucket = per.setdefault(exercise, {"errors": [], "label": 0, "detector": 0})
+        for match in result.details["matches"]:
+            ref_bottom = reference.repetitions[match["referenceIndex"]].bottom
+            pred_bottom = prediction.repetitions[match["predictedIndex"]].bottom
+            key = "label" if ref_bottom is None else "detector" if pred_bottom is None else None
+            for b in (bucket, everything):
+                if key:
+                    b[key] += 1
+                else:
+                    b["errors"].append(pred_bottom - ref_bottom)
+
+    def block(b: dict[str, Any]) -> dict[str, Any]:
+        return {**_turnaround_block(b["errors"], b["label"]), "skippedNoDetectorTurnaround": b["detector"]}
+
+    provided = any(r.bottom is not None for _, _, p in cases for r in p.repetitions)
+    return {"provided": provided, "withinThresholdsSeconds": list(TURNAROUND_WITHIN_S),
+            "overall": block(everything) if cases else None,
+            "perExercise": {k: block(v) for k, v in sorted(per.items())}}
+
+
+def agreement_turnaround(cases: Sequence[tuple[str, Annotation, Sequence[Annotation]]],
+                         tolerance_s: float) -> dict[str, Any]:
+    """Turnaround difference between the reference and each other independent
+    label file, on reps matched by their ends: the human yardstick for the
+    detector's turnaround error. Pairs that are not independent are counted."""
+    per: dict[str, dict[str, Any]] = {}
+    for exercise, reference, others in cases:
+        for other in others:
+            bucket = per.setdefault(exercise, {"errors": [], "label": 0, "notIndependent": 0})
+            report = annotation_agreement(reference, other, tolerance_s)
+            if not report["independence"]["independent"]:
+                bucket["notIndependent"] += 1
+                continue
+            for match in report["matches"]:
+                a = reference.repetitions[match["aIndex"]].bottom
+                b = other.repetitions[match["bIndex"]].bottom
+                if a is None or b is None:
+                    bucket["label"] += 1
+                else:
+                    bucket["errors"].append(b - a)
+    return {k: {**_turnaround_block(v["errors"], v["label"]), "notIndependent": v["notIndependent"]}
+            for k, v in sorted(per.items())}
+
+
 def _fmt_rate(k: int, n: int, interval: list[float] | None) -> str:
     if not n or interval is None:
         return "-"
@@ -335,6 +413,23 @@ def _fmt_rate(k: int, n: int, interval: list[float] | None) -> str:
 
 def _fmt(x: float | None, digits: int = 2) -> str:
     return "-" if x is None else f"{x:.{digits}f}"
+
+
+def _turnaround_lines(title: str, timing: dict[str, Any] | None) -> list[str]:
+    lines = [title, ""]
+    if timing is None or not timing["provided"]:
+        return lines + ["Not provided: this method does not report a turnaround, so it is not scored.", ""]
+    lines += ["How far the turnaround (the Bottom mark) lies from the reference, on reps whose ends matched. "
+              "Reps where the turnaround was marked not visible, or the method gave none, are skipped and counted.", "",
+              "| Exercise | Reps compared | Median error (s) | 90% of errors within (s) | Median bias (s) | "
+              "Within 0.25 s | Within 0.5 s | Skipped: not visible | Skipped: none given |",
+              "|---|---|---|---|---|---|---|---|---|"]
+    for exercise, b in timing["perExercise"].items():
+        within = b["shareWithin"] or {}
+        lines.append(f"| {exercise} | {b['pairs']} | {_fmt(b['medianAbsSeconds'])} | {_fmt(b['p90AbsSeconds'])} | "
+                     f"{_fmt(b['medianSignedSeconds'])} | {_fmt(within.get('0.25'))} | {_fmt(within.get('0.5'))} | "
+                     f"{b['skippedUnobservableLabel']} | {b.get('skippedNoDetectorTurnaround', '-')} |")
+    return lines + [""]
 
 
 def summary_markdown(report: dict[str, Any]) -> str:
@@ -356,6 +451,7 @@ def summary_markdown(report: dict[str, Any]) -> str:
                          f"{_fmt(c['normalizedCountError'])} | {_fmt(block['events']['rates'].get('f1'))} | "
                          f"{block['unavailableRecordings']} |")
         lines.append("")
+        lines += _turnaround_lines(f"### {name}: turnaround timing", method.get("turnaround"))
     lines += ["## Agreement between annotators", ""]
     if report["agreement"]:
         lines += ["| Exercise | Independent pairs | Counts within 1 | Rep-end F1 | Pairs not independent |", "|---|---|---|---|---|"]
@@ -365,6 +461,9 @@ def summary_markdown(report: dict[str, Any]) -> str:
                          f"{_fmt(a['eventF1'])} | {a['notIndependent']} |")
     else:
         lines.append("No video was labeled by a second person, so label reliability is unknown.")
+    if report.get("agreementTurnaround"):
+        lines += [""] + _turnaround_lines("### Annotators: turnaround timing",
+                                          {"provided": True, "perExercise": report["agreementTurnaround"]})[:-1]
     lines += ["", "## Videos left out", ""]
     if report["excluded"]:
         lines += [f"- `{e['recordingId'] or e['file']}`: {e['reason']}" for e in report["excluded"]]
@@ -534,7 +633,9 @@ def run_pilot(
     methods["rule"] = {"configuration": {"method": config["method"], "methodVersion": config["methodVersion"],
                                          "status": config["status"], "params": config["params"],
                                          "features": "body-angles-2d v1"},
-                       **_with_intervals(score(items, predictions, tolerance_s))}
+                       **_with_intervals(score(items, predictions, tolerance_s)),
+                       "turnaround": turnaround_timing(
+                           [(i.entry.id, i.reference, predictions[i.recording_id]) for i in items], tolerance_s)}
     if checkpoint is not None:
         methods["network"] = _network(prepared, Path(checkpoint), tolerance_s)
 
@@ -550,6 +651,8 @@ def run_pilot(
                         "otherAnnotators": [o.annotator_id for o in p.others]} for p in prepared],
         "methods": methods,
         "agreement": agreement_summary(prepared, tolerance_s),
+        "agreementTurnaround": agreement_turnaround([(p.entry.id, p.reference, p.others) for p in prepared],
+                                                    tolerance_s),
         "excluded": excluded,
         "evidenceNote": evidence_note(synthetic),
     }
@@ -574,4 +677,6 @@ def _network(prepared: Sequence[Prepared], checkpoint: Path, tolerance_s: float)
     return {"configuration": {"method": first.method, "methodVersion": first.method_version,
                               "status": config.raw["status"], "config": config.name, "checkpoint": checkpoint.name,
                               "features": f"{config.spec.feature_set} v{config.spec.feature_version}"},
-            **_with_intervals(score(items, predictions, tolerance_s))}
+            **_with_intervals(score(items, predictions, tolerance_s)),
+            "turnaround": turnaround_timing(
+                [(i.entry.id, i.reference, predictions[i.recording_id]) for i in items], tolerance_s)}
