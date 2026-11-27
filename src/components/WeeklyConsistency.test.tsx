@@ -126,3 +126,16 @@ it('says so when the target cannot be read', async () => {
   await render(history());
   expect(container.textContent).toContain('applies for this session');
 });
+it('formats week dates as the locale date text without building a formatter per date', async () => {
+  const original = Date.prototype.toLocaleDateString;
+  const expected = (time: number, year = false) => original.call(new Date(time), undefined, year
+    ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' });
+  const perCall = vi.spyOn(Date.prototype, 'toLocaleDateString');
+  await render([finished('done', now - 1000)]);
+  // Each optioned call builds a new formatter; twelve weeks made 26 of them on every Progress render.
+  expect(perCall.mock.calls.filter(call => call.length > 1)).toHaveLength(0);
+  const last = rows().at(-1)!.querySelector('th')!.textContent!;
+  const weekStart = new Date(2026, 10, 1).getTime();
+  expect(last).toContain(`${expected(weekStart)} – ${expected(new Date(2026, 10, 8).getTime() - 1)}`);
+  expect(container.textContent).toContain(`through ${expected(new Date(2026, 10, 8).getTime() - 1, true)}.`);
+});

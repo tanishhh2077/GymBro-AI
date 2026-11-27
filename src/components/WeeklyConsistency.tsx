@@ -4,13 +4,19 @@ import { weeklyWorkoutCounts } from '@/core/weeklyWorkoutCounts';
 import type { Workout } from '@/types/workout';
 
 const WEEKS = 12;
-const shortDate = (time: number) => new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const longDate = (time: number) => new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+// toLocaleDateString with options builds a new formatter on each call, and the table formats 26 dates per
+// render. Each opening of Progress builds the two formatters once, so it still follows the current locale.
+function dateFormats() {
+  const short = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+  const long = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return { shortDate: (time: number) => short.format(time), longDate: (time: number) => long.format(time) };
+}
 const workouts = (count: number) => `${count} ${count === 1 ? 'workout' : 'workouts'}`;
 
 export function WeeklyConsistency({ history, now }: { history: readonly Workout[]; now: number }) {
   const id = useId();
   const weeks = useMemo(() => weeklyWorkoutCounts(history, now, WEEKS), [history, now]);
+  const [{ shortDate, longDate }] = useState(dateFormats);
   const [setting, setSetting] = useState(() => { const read = readWeeklyTarget(); return { target: read.target, notice: read.readable ? '' : WEEKLY_TARGET_NOTICE }; });
   const { target } = setting;
   const chooseTarget = (value: string) => {
