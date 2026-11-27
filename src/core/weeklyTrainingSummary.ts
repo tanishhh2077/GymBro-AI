@@ -2,8 +2,12 @@ import type { WorkoutData } from '@/types/workout';
 import { WorkoutError, validateWorkoutData } from './workouts';
 import { summarizeWorkout } from './workoutSummary';
 
+// Libraries are immutable: every saved change produces a new object. Home summarizes the same
+// object each time it opens, so a full check of every saved workout is needed only once per object.
+const validLibraries = new WeakSet<object>();
+
 export function summarizeTrainingWeek(data: WorkoutData, to: number) {
-  validateWorkoutData(data);
+  if (!validLibraries.has(data)) { validateWorkoutData(data); validLibraries.add(data); }
   if (!Number.isSafeInteger(to) || to < 0 || to > 8.64e15) {
     throw new WorkoutError('validation', 'The seven-day summary needs a valid current time.');
   }

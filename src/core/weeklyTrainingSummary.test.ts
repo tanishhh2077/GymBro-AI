@@ -1,7 +1,13 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { Workout, WorkoutData } from '@/types/workout';
-import { emptyWorkoutData } from './workouts';
+import { emptyWorkoutData, validateWorkoutData } from './workouts';
 import { summarizeTrainingWeek } from './weeklyTrainingSummary';
+
+// The real validator runs; the spy only counts which objects it was given.
+vi.mock('./workouts', async original => {
+  const actual = await original<typeof import('./workouts')>();
+  return { ...actual, validateWorkoutData: vi.fn(actual.validateWorkoutData) };
+});
 
 const end = Date.UTC(2026, 10, 6, 18);
 const week = 7 * 24 * 60 * 60 * 1000;
@@ -34,4 +40,18 @@ it('rejects malformed data and invalid window clocks', () => {
   for (const value of [NaN, Infinity, -1, 1.5, 8.64e15 + 1]) {
     expect(() => summarizeTrainingWeek(emptyWorkoutData(), value)).toThrow();
   }
+});
+it('validates one library object once, so reopening Home does not recheck every saved workout', () => {
+  const library: WorkoutData = { ...emptyWorkoutData(), history: [workout('old', end - 2 * week)] };
+  const checks = () => vi.mocked(validateWorkoutData).mock.calls.filter(([value]) => value === library).length;
+  summarizeTrainingWeek(library, end);
+  summarizeTrainingWeek(library, end + 1000);
+  expect(checks()).toBe(1);
+  // A changed library is a new object and is checked again; a rejected object is never remembered.
+  const changed = { ...library, revision: 1 };
+  summarizeTrainingWeek(changed, end);
+  expect(vi.mocked(validateWorkoutData).mock.calls.filter(([value]) => value === changed)).toHaveLength(1);
+  const malformed = { ...emptyWorkoutData(), media: 'private' } as never;
+  expect(() => summarizeTrainingWeek(malformed, end)).toThrow();
+  expect(() => summarizeTrainingWeek(malformed, end)).toThrow();
 });

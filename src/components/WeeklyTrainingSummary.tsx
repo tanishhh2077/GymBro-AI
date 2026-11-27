@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { WorkoutData } from '@/types/workout';
 import { summarizeTrainingWeek } from '@/core/weeklyTrainingSummary';
 import { workoutDuration } from '@/core/workoutSummary';
 
 export function WeeklyTrainingSummary({ data }: { data: WorkoutData }) {
   const [enteredAt] = useState(() => Date.now());
-  const summary = summarizeTrainingWeek(data, enteredAt);
+  const summary = useMemo(() => summarizeTrainingWeek(data, enteredAt), [data, enteredAt]);
   const stats = [
     ['Completed workouts', summary.workouts], ['Actual sets', summary.sets],
     ['Elapsed workout time', workoutDuration(summary.durationMs)],
