@@ -84,10 +84,22 @@ function distanceToSegment(px, py, [x1, y1, x2, y2]) {
 export function renderLogo(logo, size) {
   const pixels = Buffer.alloc(size * size * 3);
   const unit = logo.size / size;
+  // Every sample lies within `reach` of its pixel centre, and the distance to
+  // the strokes changes by at most that much between two points that close.
+  // A centre farther than `reach` outside or inside every stroke edge therefore
+  // has all 16 samples on one side, so only edge pixels are fully sampled. The
+  // margin absorbs floating-point rounding so the output stays byte-identical.
+  const reach = Math.SQRT2 * ((SAMPLES - 1) / (2 * SAMPLES)) * unit;
+  const margin = 1e-9 * logo.size;
   for (let row = 0; row < size; row++) {
     for (let column = 0; column < size; column++) {
       let covered = 0;
-      for (let sy = 0; sy < SAMPLES; sy++) {
+      let nearest = Infinity;
+      for (const segment of logo.segments) {
+        nearest = Math.min(nearest, distanceToSegment((column + 0.5) * unit, (row + 0.5) * unit, segment));
+      }
+      if (nearest + reach + margin < logo.radius) covered = SAMPLES * SAMPLES;
+      else if (nearest <= logo.radius + reach + margin) for (let sy = 0; sy < SAMPLES; sy++) {
         for (let sx = 0; sx < SAMPLES; sx++) {
           const px = (column + (sx + 0.5) / SAMPLES) * unit;
           const py = (row + (sy + 0.5) / SAMPLES) * unit;
