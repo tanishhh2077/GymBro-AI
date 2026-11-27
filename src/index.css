@@ -127,12 +127,10 @@
 }
 
 @layer components {
-  .glass {
-    @apply bg-ink-850/70 backdrop-blur-xl border border-white/5;
-  }
-
+  /* No backdrop blur: cards sit on the flat page background, where blurring
+     changes no visible pixel but repaints every card on each scrolled frame. */
   .card {
-    @apply glass rounded-2xl shadow-card;
+    @apply bg-ink-850/70 border border-white/5 rounded-2xl shadow-card;
   }
 
   .btn {
