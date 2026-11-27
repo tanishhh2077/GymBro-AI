@@ -110,6 +110,18 @@ def _cmd_pilot_progress(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rep_measures(args: argparse.Namespace) -> int:
+    from .measurements.rep_measures import run_rep_measures
+
+    report = run_rep_measures(args.in_dir, args.out, boundaries=args.boundaries,
+                              reference_annotator=args.reference_annotator, exercise_table=args.exercises,
+                              rule_config=args.rule_config)
+    found, measured = report["input"]["recordingsFound"], report["input"]["recordingsMeasured"]
+    print(f"measured {measured} of {found} video(s) with {args.boundaries} boundaries")
+    print(f"wrote {Path(args.out) / 'rep-measures.json'}")
+    return 0
+
+
 def _cmd_annotation_csv(args: argparse.Namespace) -> int:
     from .contracts import Provenance
     from .data.annotation_csv import load_annotation_csv
@@ -236,6 +248,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--reference-annotator", help="report videos missing this annotator's usable labels")
     p.add_argument("--exercises", help="CSV with recording_id,exercise for videos saved without an exercise")
     p.set_defaults(func=_cmd_pilot_progress)
+
+    p = sub.add_parser("rep-measures", help="offline per-rep phases, tempo and joint-angle range for saved app files")
+    p.add_argument("--in", dest="in_dir", required=True, help="folder holding the saved app files (searched recursively)")
+    p.add_argument("--out", required=True)
+    p.add_argument("--boundaries", choices=("labels", "rule"), default="labels",
+                   help="take rep start and end from the reference labels or from the rule detector")
+    p.add_argument("--reference-annotator", help="whose labels to use when a video has several")
+    p.add_argument("--exercises", help="CSV with recording_id,exercise for videos saved without an exercise")
+    p.add_argument("--rule-config", help="rule detector config for --boundaries rule (default: v2)")
+    p.set_defaults(func=_cmd_rep_measures)
 
     p = sub.add_parser("annotation-from-csv", help="convert an annotator's time_s,event[,note] marks to a validated annotation")
     p.add_argument("csv")

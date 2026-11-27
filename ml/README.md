@@ -40,6 +40,7 @@ cd ml
 .venv/Scripts/python -m gymbro_ml agreement A.json B.json --tolerance 0.25
 .venv/Scripts/python -m gymbro_ml pilot --in <app files> --out <results> [--reference-annotator A] [--checkpoint C]
 .venv/Scripts/python -m gymbro_ml pilot-progress --in <app files> [--out <folder>]   # counts only, no scoring
+.venv/Scripts/python -m gymbro_ml rep-measures --in <app files> --out <results> [--boundaries labels|rule]   # offline per-rep phases, tempo, 2D angle range
 .venv/Scripts/python -m gymbro_ml annotation-from-csv marks.csv --out a.json --recording-id R --annotator-id A `
     --rubric-version draft-x --provenance-kind consented-private --source S --blind --no-model-assisted
 .venv/Scripts/python -m gymbro_ml sampling --manifest M --split runs/demo/split.json --out runs/sampling
