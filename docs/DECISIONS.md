@@ -609,6 +609,14 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   device localStorage. Unknown values resolve to System without writing on read.
   A failed read/write uses an honest session-only notice and an operable theme.
   Preference ownership is independent of workout records, backup and media.
+- Amendment (2026-11-26, Codex `b1a3ee8`, independently reviewed): Android
+  WebView 133 writes localStorage to disk about one second late, so a force-stop
+  right after a change lost it. On Android the authoritative copy is now the
+  app-private SharedPreferences file `gymbro-appearance` (key `preference`),
+  committed before the changed choice is shown; localStorage stays a
+  best-effort mirror and seeds the first read. A non-null native value wins.
+  iOS and browser keep localStorage only. Still device-local and outside
+  workout records, backup, sync and media.
 
 ### D-043 Integrate on-demand analysis loading
 

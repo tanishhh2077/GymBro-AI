@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-23 (America/Chicago).
+Updated: 2026-11-26 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,49 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-11-26 - Rep measurements, turnaround timing, CV result, Codex fixes
+
+Claude Code (Opus 5.5) with Claude subagents; Codex implemented three app
+fixes, integrated here. Test split unread; nothing pushed.
+
+- `5758ce0`: proposal (not accepted) for in-app rep counting at
+  `docs/superpowers/specs/2026-11-26-in-app-rep-counting-design.md`: per-
+  exercise exact-count gate on the 95% lower bound with at least 30 pilot
+  videos, evidence per rep, explicit "not counted" reasons, six open
+  questions for the user.
+- `f28feaf`: `gymbro_ml pilot` scores turnaround ("Bottom") timing on matched
+  reps per exercise (median and 90th-percentile absolute error, bias, share
+  within 0.25/0.5 s, skipped counts) and the same between annotators; the
+  cycle network reports "not provided".
+- `ca920a4`: grouped K-fold helpers. Train-only 5-fold CV of per-exercise
+  rest/turnaround thresholds (3x3 grid, criterion pre-registered) did not
+  pass: within-one 0.514 (v2) vs 0.508; best bench +4.6 points; selected
+  settings unstable across folds. No v4; dev not opened. With v3 and the
+  undercount study this suggests hand-tuned rules have reached their limit on
+  this dataset; a learned counter needs consented training data.
+- `d629601`, `6c194cb`: offline `gymbro_ml rep-measures` (phases, tempo,
+  signed excursions, hold at the turnaround, per-set medians and quartiles
+  for n >= 4, per-measurement unavailable reasons; output grouped as given,
+  observed and derived). Fresh independent review found a turnaround accepted
+  after any one-sample reversal (41% of jittery never-reversing synthetic
+  reps) and a whole-run abort on one bad rep; fixed with a prominence rule
+  (max of 5 degrees and 25% of the rep range, 0.1 s each side) and per-
+  recording exclusion. Turnaround available for 73.6% of train and 75.9% of
+  dev labelled reps (bench 50.6%, sit-up 55.3% on train). No angle ground
+  truth; RepCount has no turnaround labels.
+- Codex `b1a3ee8`: Android appearance committed to SharedPreferences before
+  the change is shown (D-042 amendment); review: no Critical/Important
+  findings; minor backlog: brief theme flash at startup if localStorage lost
+  the write, no timeout if the bridge never answers. Codex `dd2176c`: the
+  Android WebGL GL_INVALID_OPERATION messages trace to the pinned MediaPipe
+  GPU path in the emulator; app unchanged. Codex `25dc309` moves the SHA-256
+  fallback into a Web Worker (built as a self-contained asset, packaged on both
+  platforms, precached); review approved; `fbc9dff` adds an in-thread fallback
+  when the worker cannot start or errors, so the ID is not lost.
+- Checks: npm test 2220 passed / 3 skipped; lint and build pass; browser
+  fingerprint and labeling specs 5/5; Android helper tests 25/25; ml pytest
+  passes. Not verified on a device.
 
 ### 2026-11-23 - iPhone-to-Windows transfer, Codex integrations, UTF-8 labels
 

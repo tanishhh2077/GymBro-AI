@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-11-22, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-11-26, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -33,7 +33,10 @@ in the app. Videos are never uploaded.
   ([suite guide](../tests/android/README.md)). An emulator is not phone validation.
 - iOS cannot run on this Windows PC. `.github/workflows/mobile-builds.yml`
   builds and starts the iPhone simulator app on GitHub's macOS runner after a
-  push. The user has an iPhone 12 Pro Max, no Android phone, no Mac and no paid
+  push, and its `ios-device` job builds an unsigned device `.ipa` (never run
+  yet; first run is the first push). The user would sign it with their own
+  free Apple ID in a Windows sideloading tool ([ios/README.md](../ios/README.md)).
+  The user has an iPhone 12 Pro Max, no Android phone, no Mac and no paid
   Apple Developer membership.
 
 ## Current state by area
@@ -48,11 +51,16 @@ in the app. Videos are never uploaded.
   with buttons, keys or on-screen step buttons, pre-fills the Recording ID from
   the video file (`vid-` plus a short SHA-256 of size and first/last 4 MiB),
   and saves labels, marks CSV and optionally the pose trace through one share
-  sheet ("Save all files"). Nothing is persisted, uploaded or scored in the
-  app. [ml/PILOT_GUIDE.md](../ml/PILOT_GUIDE.md) is the recording plan and rep
+  sheet ("Save all files"). On iOS the app folder is visible in Files and in
+  Windows' Apple Devices app for cable transfer (iCloud Backup includes it, so
+  the guide says to delete files after copying). Nothing is persisted,
+  uploaded or scored in the app. [ml/PILOT_GUIDE.md](../ml/PILOT_GUIDE.md) is the recording plan and rep
   rubric for all 31 exercises; `gymbro_ml pilot-progress` counts collection
   progress and `gymbro_ml pilot` scores app-saved files per exercise with 95%
-  ranges and annotator agreement.
+  ranges, annotator agreement and turnaround timing. `gymbro_ml rep-measures`
+  computes offline phases, tempo and signed angle excursions with explicit
+  unavailable reasons. A proposal for in-app rep counting (not accepted) is in
+  [docs/superpowers/specs/2026-11-26-in-app-rep-counting-design.md](superpowers/specs/2026-11-26-in-app-rep-counting-design.md).
 - **Offline ML (D-062, D-064, D-068):** a catalog-driven rule detector
   (relative state machine, version 2 is the default) and a cycle-phase network
   (a small learned sequence model), both scored on one private, unlicensed
@@ -61,18 +69,20 @@ in the app. Videos are never uploaded.
   trained on it are test-only). Dev (89 videos): both count about half the sets
   within one rep; most errors are undercounts. Rule v3 (merging short cycles,
   unmerged branch `feat/ml-rule-v3-defragment`) changed no count; a train-only
-  study found no single dominant undercount cause, so a fix must be
-  per-exercise or learned. The test split is unread. Details: STATUS entries
-  of 2026-11-17 to 2026-11-22.
+  study found no single dominant undercount cause, and train-only grouped
+  cross-validation of per-exercise thresholds did not pass its pre-registered
+  bar, so hand-tuned rules look exhausted on this dataset; a learned counter
+  needs consented training data. The test split is unread; dev has one look
+  left, reserved for comparing the best candidate alongside pilot data.
+  Details: STATUS entries of 2026-11-17 to 2026-11-26.
 - **Native:** iOS declares camera/microphone use for "Take Video" (the picker
   offers it); Android shows only a file chooser. Android uses native inset
-  handling. iOS background processing cancels on real backgrounding.
-  Unmerged/unpushed `fix/native-theme-bars` (`62a61d6`, `3452318`) synchronizes
-  native backgrounds/icons with resolved appearance and strengthens smoke proof.
-  Checks: 2179 passed/3 existing skips, 15 helpers, lint, build/sync, Android debug
-  compilation. Final native check: launch passed; contrast failed under a focused
-  Android system ANR dialog; cases 2–5 not run. Rendering remains unverified.
-  Owned emulator stopped. Fresh Codex review found no material source issues.
+  handling, system bars follow the app's appearance (emulator-measured), and
+  the appearance choice is committed to SharedPreferences before it is shown
+  (D-042 amendment). iOS background processing cancels on real backgrounding.
+  The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
+  backup. Android smoke (`npm run test:android`) passes cases 1-4 and 6; case 5
+  is partial because the synthetic video has no person.
 
 ## Open decisions for the user
 
@@ -96,10 +106,10 @@ in the app. Videos are never uploaded.
 
 - Nothing is verified on a physical phone: native sharing and cancel
   semantics, multi-file share targets, camera, speed, heat, battery.
-- Several heavy unit tests time out under CPU load (2026-11-22 entry); a test
-  task for them was offered to Codex.
-- Android: an immediate force-stop can lose a just-changed appearance
-  setting; WebGL warnings during empty-video inference.
+- Android: WebGL GL_INVALID_OPERATION messages come from the pinned
+  MediaPipe GPU path on the emulator (tests/android/README.md); appearance has
+  a brief startup flash if localStorage lost a write, and no timeout if the
+  native bridge never answers.
 - Optional Task C muscle diagram stays deferred: verify the MuscleMap and
   dataset licences and add NOTICE credit before any asset integration.
 - [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md)
@@ -120,9 +130,9 @@ in the app. Videos are never uploaded.
 
 ## Next task
 
-The next step belongs to the user: decide item 1 and record pilot round one.
-Without that, useful agent work is limited to app defects, test reliability
-and reviews of open branches.
-Before integrating the native appearance branch, rerun its strict
-`--only-appearance` check on a stable owned emulator. D-024 teaching applies;
-continued development was authorized. Phones and OS settings remain user-owned.
+The next step belongs to the user: push (which also runs the first unsigned
+iPhone build), install on the iPhone and run the pilot guide's first check,
+then record pilot round one. After pilot results, answer the rep counting
+proposal's open questions. Without those, agent work is limited to app
+defects, test reliability and reviews. D-024 teaching applies; continued
+development was authorized. Phones and OS settings remain user-owned.
