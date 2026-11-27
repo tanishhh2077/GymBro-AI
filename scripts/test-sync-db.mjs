@@ -2,6 +2,9 @@ import { execFile, execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
+// Node 22 strips the types from these synthetic fixture modules.
+import { CLOUD_LIBRARY_BYTES, MAX_LIBRARY_BYTES, measureLibraryJson } from '../src/core/librarySize.ts';
+import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../tests/libraryLimit.ts';
 
 const container = `gymbro-sync-test-${process.pid}-${Date.now()}`;
 const label = 'gymbro.ai.purpose=sync-database-test';
@@ -9,6 +12,16 @@ function docker(args, input) {
   return execFileSync('docker', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 120_000 });
 }
 function sql(text) { return docker(['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-X', '-q'], text); }
+/** PostgreSQL's own byte count and validity verdict for a worst-case library measured at `bytes`. */
+function cloudVerdict(bytes) {
+  const json = JSON.stringify(fillToLibraryLimit(worstCaseLibrary(0), worstCaseWorkout, bytes));
+  if (json.includes('$gymbro$')) throw new Error('The fixture contains the SQL quote tag.');
+  const measured = measureLibraryJson(json).cloudBytes;
+  const [actual, valid] = sql(`\\pset tuples_only on\n\\pset format unaligned\nselect octet_length(x::text), public.gymbro_valid_node(x, 'library') from (select $gymbro$${json}$gymbro$::jsonb as x) t;`)
+    .trim().split('|');
+  if (measured !== bytes || Number(actual) !== measured) throw new Error(`Measured ${measured} cloud bytes but PostgreSQL counted ${actual}.`);
+  return { json, valid: valid === 't' };
+}
 let owned = false;
 try {
   docker(['run', '--rm', '-d', '--network', 'none', '--name', container, '--label', label,
@@ -42,6 +55,16 @@ try {
     !rejected[0].reason.stderr.includes('Cloud revision changed')) throw new Error('Concurrent initial writes did not serialize correctly.');
   sql("select public.test_assert((select revision=1 from public.workout_libraries where user_id='33333333-3333-4333-8333-333333333333'), 'concurrent write kept one revision');");
   process.stdout.write('Authorization, payload validation, stale writes, rollback and concurrent-writer checks passed.\n');
+  // The device's largest library syncs, and the measurement matches PostgreSQL to the byte at the cloud boundary.
+  const largest = cloudVerdict(MAX_LIBRARY_BYTES);
+  if (!largest.valid || !cloudVerdict(CLOUD_LIBRARY_BYTES).valid || cloudVerdict(CLOUD_LIBRARY_BYTES + 1).valid) {
+    throw new Error('The cloud size check did not match the measured library size limit.');
+  }
+  sql(`insert into auth.users values ('44444444-4444-4444-8444-444444444444');
+    set role authenticated; select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
+    select public.sync_workout_library(0, $gymbro$${largest.json}$gymbro$::jsonb) is not null;
+    select public.test_assert((select revision=1 from public.workout_libraries), 'largest library synced');`);
+  process.stdout.write(`Library size checks passed: ${MAX_LIBRARY_BYTES} measured bytes sync; ${CLOUD_LIBRARY_BYTES + 1} cloud bytes are refused.\n`);
   process.stdout.write(`Database sync checks passed on ${docker(['exec', container, 'psql', '-U', 'postgres', '-Atc', 'show server_version']).trim()}.\n`);
 } catch (error) {
   process.stderr.write(error.stderr?.toString() || error.message);

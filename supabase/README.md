@@ -77,8 +77,10 @@ The final command needs a running Docker engine. It starts a temporary
 `postgres:17-alpine` container with network disabled and no published ports or
 host mounts. It installs synthetic auth roles/identities, applies the actual migrations
 and checks account isolation, rejected anonymous/direct/stale/malformed writes,
-valid data, rollback and simultaneous initial writes. It removes its own labeled
-container in `finally`. Existing containers and volumes are preserved.
+valid data, rollback and simultaneous initial writes. It also checks that the app's
+measured library size matches PostgreSQL's byte count, that the largest library the
+app saves syncs, and that one byte over the cloud limit is refused. It removes its
+own labeled container in `finally`. Existing containers and volumes are preserved.
 
 SQL tests establish local PostgreSQL behavior. Client tests use synthetic service
 responses. Actual Supabase email delivery, hosted auth/API configuration and
