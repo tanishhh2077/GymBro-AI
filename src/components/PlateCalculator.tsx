@@ -20,12 +20,19 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
     (unit === 'lb' ? ['45', '35', '25', '10', '5', '2.5'] : ['25', '20', '15', '10', '5', '2.5'])
       .map(weight => ({ weight, pairs: '1' })));
   const [result, setResult] = useState<PlateResult | null>(null);
+  // Every Workout screen carries this calculator, usually closed. Its body (profiles, inventory
+  // rows and form) is built only while open; the entries above live here, so they survive closing.
+  const [open, setOpen] = useState(false);
   function changeInventory(index: number, field: keyof PlateInventory, value: string) {
     setInventory(previous => previous.map((entry, i) => i === index ? { ...entry, [field]: value } : entry));
     setResult(null);
   }
-  return <details className="rounded-xl border border-white/10 bg-ink-900/50 p-4">
-    <summary className="cursor-pointer text-lg font-semibold text-white">Plate calculator</summary>
+  // As in ExercisePicker: the summary click sets the state at once; onToggle catches
+  // openings the browser makes by itself.
+  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)} className="rounded-xl border border-white/10 bg-ink-900/50 p-4">
+    <summary className="cursor-pointer text-lg font-semibold text-white"
+      onClick={event => { event.preventDefault(); setOpen(current => !current); }}>Plate calculator</summary>
+    {open && <>
     <p className="mt-3 text-sm text-slate-400">Optional balanced barbell loading in {unit}. Review the suggested inventory for your equipment. One pair means one plate on each side.</p>
     <p className="mt-2 text-xs text-slate-500">This calculator does not log or change sets. Unsaved inputs stay here until you leave this screen or reload. Log actual weight with the existing set controls.</p>
     <section aria-label="Equipment profiles" className="mt-4 space-y-3">
@@ -90,5 +97,6 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
         <p>Load the same plates on both sides.</p></> : <p>Bar only — no plates needed.</p>}
     </output>}
     {result && result.status !== 'exact' && <p role={result.status === 'invalid' ? 'alert' : 'status'} className="mt-4 text-sm text-slate-300">{result.message}</p>}
+    </>}
   </details>;
 }

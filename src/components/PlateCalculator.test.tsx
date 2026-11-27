@@ -13,7 +13,16 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); localStorage.clear(); });
-async function render(unit: 'lb' | 'kg' = 'lb') { await act(async () => root.render(<PlateCalculator unit={unit} />)); }
+// The calculator body is built only while its panel is open, so tests open it as a user would.
+async function openCalculator() {
+  const summary = [...container.querySelectorAll('summary')].find(el => el.textContent === 'Plate calculator');
+  expect(summary).toBeTruthy();
+  await act(async () => summary!.click());
+}
+async function render(unit: 'lb' | 'kg' = 'lb', open = true) {
+  await act(async () => root.render(<PlateCalculator unit={unit} />));
+  if (open) await openCalculator();
+}
 async function input(label: string, value: string) {
   const field = [...container.querySelectorAll('input')].find(el => el.labels?.[0]?.textContent === label);
   expect(field, label).toBeTruthy();
@@ -26,9 +35,10 @@ async function calculate() {
   await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
 }
 it('starts collapsed and uses the supplied workout unit', async () => {
-  await render('kg');
+  await render('kg', false);
   expect(container.querySelector('details')?.open).toBe(false);
   expect([...container.querySelectorAll('summary')].some(el => el.textContent === 'Plate calculator')).toBe(true);
+  await openCalculator();
   await input('Total target weight (kg)', '25'); await calculate();
   expect(container.querySelector('output')?.textContent).toContain('Resulting total: 25 kg');
   expect(container.querySelector('output')?.textContent).toContain('2.5 kg');
@@ -65,7 +75,7 @@ it('is integrated without modifying workout records or logging a set', async () 
   await store.getState().startWorkout('Calculator test', 'kg');
   const before = JSON.stringify(store.getState().data);
   await act(async () => root.render(<WorkoutEditor store={store} onFinished={() => {}} />));
-  expect([...container.querySelectorAll('summary')].some(el => el.textContent === 'Plate calculator')).toBe(true);
+  await openCalculator();
   await input('Total target weight (kg)', '25');
   await act(async () => container.querySelector('form[aria-label="Plate calculator"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(container.querySelector('output')?.textContent).toContain('25 kg');
@@ -105,4 +115,24 @@ it.each(['save', 'delete'])('never resumes profile writes after fallback on %s',
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.getItem(PROFILE_KEY)).toBe(persisted);
   expect(container.textContent).toContain('Changes last only while this screen is open');
+});
+it('builds no hidden controls while closed and keeps entries and results across closing', async () => {
+  await render('kg', false);
+  const details = container.querySelector('details')!;
+  expect(details.querySelectorAll('input, button, form')).toHaveLength(0);
+  await openCalculator();
+  expect(details.open).toBe(true);
+  await input('Total target weight (kg)', '25'); await calculate();
+  await openCalculator();
+  expect(details.open).toBe(false);
+  expect(details.querySelectorAll('input, button, form')).toHaveLength(0);
+  await openCalculator();
+  expect([...container.querySelectorAll('input')].find(i => i.labels?.[0]?.textContent === 'Total target weight (kg)')!.value).toBe('25');
+  expect(container.querySelector('output')?.textContent).toContain('Resulting total: 25 kg');
+});
+it('follows openings the browser makes without a summary click', async () => {
+  await render('kg', false);
+  const details = container.querySelector('details')!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
+  expect(container.querySelector('form[aria-label="Plate calculator"]')).not.toBeNull();
 });
