@@ -113,7 +113,7 @@ in the app. Videos are never uploaded.
 - Saving (for example Log set) validates and rewrites the whole library, so
   it slows as history grows (64-83 ms with 200 workouts in Chromium, about
   3x the empty case); fixing it is a storage change needing independent
-  review. No screen transitions exist (screens swap instantly). Touch sizes,
+  review. Screens fade in (opacity only). Touch sizes,
   hover and pressed states are browser-checked only (2026-11-27 STATUS).
 - Optional Task C muscle diagram stays deferred: verify the MuscleMap and
   dataset licences and add NOTICE credit before any asset integration.

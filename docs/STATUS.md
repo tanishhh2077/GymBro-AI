@@ -43,7 +43,7 @@ switches respond in 35-150 ms with no layout shift. Not phone evidence.
   normal speed (503-943 ms at 4x), so it grows with history. A change is a
   storage-behaviour change and needs its own task and independent review.
   Restoring a 1000-workout synthetic backup was refused (not investigated).
-  No screen-to-screen transitions exist; screens swap instantly.
+  Screens now fade in (160 ms opacity, one frame with reduced motion).
 - Checks: npm test 2226 passed / 3 skipped (153 files); lint and build pass;
   full browser suite 66/66 (8.4 min, port 4179).
 
