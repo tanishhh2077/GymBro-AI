@@ -66,6 +66,20 @@ describe('validated workout snapshots', () => {
     expect(() => workoutSnapshot({ ...first, history: Array.from({ length: 1001 }, () => first.history[0]) })).toThrow(WorkoutError);
     expect(() => workoutSnapshot({ ...first, routines: [first.routines![0], first.routines![0]] })).toThrow(WorkoutError);
   });
+  it('rejects a validated active workout moved into history on its own', () => {
+    const first = workoutSnapshot(library());
+    // Without the role in the cache key, the unfinished workout would pass as finished history.
+    expect(() => workoutSnapshot({ ...first, active: null, history: [first.active!, ...first.history] })).toThrow(WorkoutError);
+  });
+  it('rechecks validated parts against an older schema version', () => {
+    const base = library();
+    const first = workoutSnapshot({ version: 6, revision: 0, active: null, history: [{ ...base.history[0], note: 'Felt strong' }],
+      routines: [{ id: 'r1', name: 'Plan', unit: 'kg', exercises: [{ id: 'x1', name: 'Bench', targetWeight: 100 }] }] });
+    // Schema3 has no workout notes or target weights, so reused version-6 parts must not pass there.
+    expect(() => validateWorkoutData({ ...first, version: 3, routines: [] })).toThrow(WorkoutError);
+    expect(() => validateWorkoutData({ ...first, version: 3, history: [] })).toThrow(WorkoutError);
+    expect(validateWorkoutData({ ...first, version: 3, history: [], routines: [] })).toBeTruthy();
+  });
   it('checks the total size even when the large parts were validated before', () => {
     const first = workoutSnapshot(fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout));
     expect(workoutSnapshot({ ...first, active: null }).history).toBe(first.history);
