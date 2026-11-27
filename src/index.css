@@ -27,6 +27,8 @@
     --pink-rgb: 244 114 182;
     --pink-text-rgb: 249 168 212;
     --gradient-middle-rgb: 110 231 183;
+    /* Field outlines: 3:1 against every surface (WCAG 1.4.11). */
+    --field-border-rgb: 100 116 139;
     --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 20px 50px -24px rgb(0 0 0 / 0.8);
     /* Capacitor supplies Android values; iOS/browser use the CSS environment. */
     --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
@@ -59,6 +61,7 @@
     --pink-rgb: 157 23 77;
     --pink-text-rgb: 157 23 77;
     --gradient-middle-rgb: 4 120 87;
+    --field-border-rgb: 125 137 156;
     --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 14px 32px -20px rgb(15 23 42 / 0.18);
   }
 
@@ -150,6 +153,15 @@
 }
 .app-safe-bottom {
   padding-bottom: calc(6rem + var(--app-safe-bottom));
+}
+
+/* An empty field is found only by its outline, which needs 3:1 against the
+   page. :is() gives select and textarea the input selector's specificity, so
+   this rule outranks each component's border utility. */
+:is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea) {
+  border-color: rgb(var(--field-border-rgb));
 }
 
 @layer components {

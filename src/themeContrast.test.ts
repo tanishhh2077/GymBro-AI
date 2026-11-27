@@ -62,5 +62,15 @@ describe("theme contrast (WCAG 2.x, normal text needs 4.5:1)", () => {
     it(`${theme}: button text is readable on the accent colour`, () => {
       expect(contrast(palette["on-accent"], palette.accent)).toBeGreaterThanOrEqual(4.5);
     });
+
+    // WCAG 1.4.11: an empty text field is found only by its outline, which needs 3:1.
+    it(`${theme}: form field borders stand out from every page surface`, () => {
+      const below: Record<string, number> = {};
+      for (const surface of surfaces) {
+        const ratio = contrast(palette["field-border"], palette[surface]);
+        if (ratio < 3) below[surface] = ratio;
+      }
+      expect(below).toEqual({});
+    });
   }
 });

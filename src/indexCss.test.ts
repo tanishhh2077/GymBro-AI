@@ -31,3 +31,18 @@ describe("index.css card style", () => {
     expect(frames).not.toMatch(/transform|translate|scale/);
   });
 });
+
+describe("index.css form fields", () => {
+  // Each component writes its own border utility on fields. One later rule with a
+  // higher specificity outranks those utilities, so every outline uses the 3:1 token.
+  it("draws every text field, select and text area outline in the field border token", () => {
+    // A bare "select" in a comma list loses to a class utility; :is() lifts it.
+    const rules = [...css.matchAll(/:is\((input[^{}]*,\s*select,\s*textarea)\)\s*\{([^}]*)\}/g)];
+    const outline = rules.find((rule) => /border-color:\s*rgb\(var\(--field-border-rgb\)\)/.test(rule[2]));
+    expect(outline).toBeDefined();
+    const before = css.slice(0, outline!.index);
+    const depth = (before.match(/\{/g)?.length ?? 0) - (before.match(/\}/g)?.length ?? 0);
+    // Depth 0: outside @layer, so Tailwind emits it after the utilities it must outrank.
+    expect(depth).toBe(0);
+  });
+});
