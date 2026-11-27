@@ -2,20 +2,29 @@
 
 Given one recording's joint angles (`body-angles-2d`), its catalog entry (main
 joint and whether the turnaround is the smallest or largest angle) and rep
-boundaries from labels or a detector, each rep gets:
+boundaries from labels or a detector, each rep is reported in three groups:
 
-- raw observation: the share of its frames where the main angle was observed;
-- derived measurements: the turnaround time (the most extreme observed angle),
-  the time to and from it, the rep duration, the angle near the start, at the
-  turnaround and near the end, the excursion to and from the turnaround, and
-  the observed angle range.
+- `given`: the boundaries (and any labelled turnaround) supplied as input;
+- `observed`: how many of the rep's frames saw the main angle;
+- `derived`: the turnaround, its hold, the time to and from it, the rep
+  duration, the angle near the start, at the turnaround and near the end, the
+  signed excursions to and from the turnaround, and the observed angle range.
 
-A measurement that the observations cannot support is reported as unavailable
-with a reason instead of a guessed value. Nothing is smoothed or interpolated:
-times come from the trace, so a variable frame rate is respected. Angles are
-projected 2D image-plane estimates; there is no ground truth for them here, so
-nothing in this module claims angle accuracy. This module is offline tooling
-and is not imported by the app.
+A derived value the observations cannot support is unavailable with a reason
+instead of a guess. Nothing is smoothed or interpolated: times come from the
+trace, so a variable frame rate is respected. Angles are projected 2D
+image-plane estimates with no ground truth here, so nothing in this module
+claims angle accuracy. This module is offline tooling, not imported by the app.
+
+Turnaround convention: the extreme observed angle, extended to every
+neighbouring observation within `holdToleranceDeg` of it (a pause at the
+turnaround); the turnaround time is the middle of that hold. It counts only
+when the angle moves away from the extreme by at least the prominence (the
+larger of `minProminenceDeg` and `minProminenceShare` of the rep's observed
+range) on BOTH sides, with at least `minSideSeconds` on each side. A real rep
+reverses by far more than pose jitter (a degree or two), so a one-sample
+wobble, a rep that never reverses or a rep cut just after the turnaround is
+reported as "no clear turnaround".
 """
 from __future__ import annotations
 
@@ -31,22 +40,33 @@ REPORT_FORMAT = "gymbro.rep-measures"
 DEFAULT_PARAMS = {
     # Below this share of observed frames inside a rep, no angle measurement is made.
     "minObservedShare": 0.6,
-    # A gap between observations longer than this beside the extreme sample means
+    # A gap between observations longer than this beside the turnaround means
     # the true turnaround may lie in the gap.
     "maxGapSeconds": 0.25,
-    # The angle "at" a boundary is the nearest observation within this distance.
+    # The angle "at" a boundary is the nearest observation within this distance;
+    # labels may also overrun the last frame by this much.
     "eventToleranceSeconds": 0.1,
+    # A turnaround must stand out on both sides by max(floor, share of range).
+    "minProminenceDeg": 5.0,
+    "minProminenceShare": 0.25,
+    "minSideSeconds": 0.1,
+    # Observations this close to the extreme belong to the hold (a pause).
+    "holdToleranceDeg": 2.0,
 }
 ANGLE_NOTE = ("Angles are projected 2D image-plane estimates of the main joint; they depend on camera position, "
-              "are not anatomical range of motion, and have no ground truth here.")
-MEASURES = ("turnaround", "repSeconds", "toTurnaroundSeconds", "returnSeconds", "angleAtStartDeg",
-            "angleAtTurnaroundDeg", "angleAtEndDeg", "toTurnaroundExcursionDeg", "returnExcursionDeg",
-            "observedRangeDeg")
+              "are not anatomical range of motion, and have no ground truth here. Excursions are signed: positive "
+              "means the angle moved toward the catalog's turnaround direction.")
+MEASURES = ("turnaround", "turnaroundHoldSeconds", "repSeconds", "toTurnaroundSeconds", "returnSeconds",
+            "angleAtStartDeg", "angleAtTurnaroundDeg", "angleAtEndDeg", "toTurnaroundExcursionDeg",
+            "returnExcursionDeg", "observedRangeDeg")
+PERCENTILE_METHOD = "statistics.quantiles(method='inclusive'); p25/p75 only when at least 4 values"
 
 LOW_SHARE = "joint-observed-below-min-share"
 NO_FRAMES = "no-frames-in-rep"
 EDGE = "turnaround-at-rep-edge"
+NO_CLEAR = "no-clear-turnaround"
 GAP = "gap-beside-turnaround"
+_TURN_KEYS = ("turnaround", "turnaroundHoldSeconds", "toTurnaroundSeconds", "returnSeconds", "angleAtTurnaroundDeg")
 
 
 def _ok(value: float) -> dict[str, Any]:
@@ -62,19 +82,46 @@ def _params(params: Mapping[str, Any] | None) -> dict[str, float]:
     for key, value in merged.items():
         if key not in DEFAULT_PARAMS:
             raise ContractError(f"params.{key}", "unknown parameter")
-        if not finite(value) or value < 0 or (key == "minObservedShare" and value > 1):
+        if not finite(value) or value < 0 or (key in ("minObservedShare", "minProminenceShare") and value > 1):
             raise ContractError(f"params.{key}", f"must be a finite number in range, got {value!r}")
     return merged
 
 
-def _angle_near(samples: Sequence[tuple[float, float | None]], t: float, tol: float) -> float | None:
-    best: tuple[float, float] | None = None
+def _angle_near(samples: Sequence[tuple[float, float | None]], t: float, tol: float) -> tuple[float, float] | None:
+    """(sample time, angle) of the observation nearest to `t` within `tol`."""
+    best: tuple[float, float, float] | None = None
     for time, value in samples:
         if value is None or abs(time - t) > tol:
             continue
         if best is None or abs(time - t) < best[0]:
-            best = (abs(time - t), value)
-    return None if best is None else best[1]
+            best = (abs(time - t), time, value)
+    return None if best is None else (best[1], best[2])
+
+
+def _turnaround(observed: list[tuple[float, float]], entry: Exercise, rep: Repetition,
+                p: Mapping[str, float]) -> tuple[str | None, float, float, float]:
+    """(reason or None, turnaround time, extreme angle, hold seconds)."""
+    values = [v for _, v in observed]
+    extreme = min(values) if entry.turnaround == "min" else max(values)
+    i0 = i1 = values.index(extreme)
+    while i0 > 0 and abs(values[i0 - 1] - extreme) <= p["holdToleranceDeg"]:
+        i0 -= 1
+    while i1 < len(values) - 1 and abs(values[i1 + 1] - extreme) <= p["holdToleranceDeg"]:
+        i1 += 1
+    turn_t = (observed[i0][0] + observed[i1][0]) / 2
+    result = (turn_t, extreme, observed[i1][0] - observed[i0][0])
+    if i0 == 0 or i1 == len(observed) - 1:
+        return (EDGE, *result)
+    prominence = max(p["minProminenceDeg"], p["minProminenceShare"] * (max(values) - min(values)))
+    before = max(abs(v - extreme) for v in values[:i0])
+    after = max(abs(v - extreme) for v in values[i1 + 1:])
+    if (before < prominence or after < prominence
+            or turn_t - rep.start < p["minSideSeconds"] or rep.end - turn_t < p["minSideSeconds"]):
+        return (NO_CLEAR, *result)
+    times = [t for t, _ in observed[i0 - 1:i1 + 2]]
+    if any(b - a > p["maxGapSeconds"] for a, b in zip(times, times[1:])):
+        return (GAP, *result)
+    return (None, *result)
 
 
 def measure_rep(features: FeatureSequence, entry: Exercise, rep: Repetition,
@@ -94,94 +141,78 @@ def measure_rep(features: FeatureSequence, entry: Exercise, rep: Repetition,
     inside = [(t, v) for t, v in samples if rep.start <= t <= rep.end]
     observed = [(t, v) for t, v in inside if v is not None]
     share = len(observed) / len(inside) if inside else None
-    out: dict[str, Any] = {"start": rep.start, "end": rep.end, "givenTurnaround": rep.bottom,
-                           "observedShare": share, "repSeconds": _ok(rep.end - rep.start)}
+    angle_reason = NO_FRAMES if share is None else LOW_SHARE if share < p["minObservedShare"] else None
 
-    if share is None:
-        angle_reason: str | None = NO_FRAMES
-    elif share < p["minObservedShare"]:
-        angle_reason = LOW_SHARE
-    else:
-        angle_reason = None
-
+    derived: dict[str, Any] = {"repSeconds": _ok(rep.end - rep.start)}
     turn_reason = angle_reason
-    turn_t = turn_v = None
     if turn_reason is None:
-        pick = min if entry.turnaround == "min" else max
-        k = observed.index(pick(observed, key=lambda s: s[1]))  # ties: earliest
-        turn_t, turn_v = observed[k]
-        if k == 0 or k == len(observed) - 1:
-            turn_reason = EDGE
-        else:
-            before, after = observed[k - 1][0], observed[k + 1][0]
-            if turn_t - before > p["maxGapSeconds"] or after - turn_t > p["maxGapSeconds"]:
-                turn_reason = GAP
+        turn_reason, turn_t, turn_v, hold = _turnaround(observed, entry, rep, p)  # type: ignore[arg-type]
     if turn_reason is None:
-        out["turnaround"] = _ok(turn_t)
-        out["toTurnaroundSeconds"] = _ok(turn_t - rep.start)
-        out["returnSeconds"] = _ok(rep.end - turn_t)
-        out["angleAtTurnaroundDeg"] = _ok(turn_v)
+        derived.update(turnaround=_ok(turn_t), turnaroundHoldSeconds=_ok(hold),
+                       toTurnaroundSeconds=_ok(turn_t - rep.start), returnSeconds=_ok(rep.end - turn_t),
+                       angleAtTurnaroundDeg=_ok(turn_v))
     else:
-        for key in ("turnaround", "toTurnaroundSeconds", "returnSeconds", "angleAtTurnaroundDeg"):
-            out[key] = _no(turn_reason)
+        derived.update({key: _no(turn_reason) for key in _TURN_KEYS})
 
-    ends: dict[str, float | None] = {}
+    edge_angles: dict[str, float] = {}
     for name, t in (("start", rep.start), ("end", rep.end)):
         key = f"angleAt{name.capitalize()}Deg"
-        if angle_reason is not None:
-            out[key], ends[name] = _no(angle_reason), None
-            continue
-        value = _angle_near(samples, t, p["eventToleranceSeconds"])
-        ends[name] = value
-        out[key] = _ok(value) if value is not None else _no(f"joint-not-observed-near-{name}")
-
-    for key, edge in (("toTurnaroundExcursionDeg", "start"), ("returnExcursionDeg", "end")):
-        edge_field = out[f"angleAt{edge.capitalize()}Deg"]
-        if turn_reason is not None:
-            out[key] = _no(turn_reason)
-        elif edge_field["unavailable"] is not None:
-            out[key] = _no(edge_field["unavailable"])
+        found = None if angle_reason else _angle_near(samples, t, p["eventToleranceSeconds"])
+        if found is None:
+            derived[key] = _no(angle_reason or f"joint-not-observed-near-{name}")
         else:
-            out[key] = _ok(abs(turn_v - ends[edge]))
+            time, value = found
+            derived[key] = {**_ok(value), "sampleTime": time, "outsideRep": not rep.start <= time <= rep.end}
+            edge_angles[name] = value
+
+    # Positive = the angle moved toward the catalog's turnaround direction.
+    sign = 1.0 if entry.turnaround == "min" else -1.0
+    for key, edge in (("toTurnaroundExcursionDeg", "start"), ("returnExcursionDeg", "end")):
+        edge_field = derived[f"angleAt{edge.capitalize()}Deg"]
+        if turn_reason is not None:
+            derived[key] = _no(turn_reason)
+        elif edge_field["unavailable"] is not None:
+            derived[key] = _no(edge_field["unavailable"])
+        else:
+            derived[key] = _ok(sign * (edge_angles[edge] - turn_v))
 
     if angle_reason is None:
         values = [v for _, v in observed]
-        out["observedRangeDeg"] = _ok(max(values) - min(values))
+        derived["observedRangeDeg"] = _ok(max(values) - min(values))
     else:
-        out["observedRangeDeg"] = _no(angle_reason)
-    return out
-
-
-def _nearest_rank(sorted_values: list[float], percent: float) -> float:
-    k = max(1, -(-int(percent * len(sorted_values)) // 100))
-    return sorted_values[min(k, len(sorted_values)) - 1]
+        derived["observedRangeDeg"] = _no(angle_reason)
+    return {"given": {"start": rep.start, "end": rep.end, "turnaround": rep.bottom},
+            "observed": {"frames": len(inside), "observedFrames": len(observed), "share": share},
+            "derived": {key: derived[key] for key in MEASURES}}
 
 
 def _set_block(values: list[float], unavailable: int) -> dict[str, Any]:
     s = sorted(values)
+    quartiles = statistics.quantiles(s, n=4, method="inclusive") if len(s) >= 4 else None
     return {"available": len(s), "unavailable": unavailable,
             "median": statistics.median(s) if s else None,
-            "p25": _nearest_rank(s, 25) if s else None, "p75": _nearest_rank(s, 75) if s else None,
+            "p25": quartiles[0] if quartiles else None, "p75": quartiles[2] if quartiles else None,
             "min": s[0] if s else None, "max": s[-1] if s else None}
 
 
 def measure_recording(features: FeatureSequence, entry: Exercise, reps: Sequence[Repetition],
                       params: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Every rep plus per-set medians and spread (p25-p75) over reps whose
-    measurement is available; unavailable reps are counted, never averaged in."""
+    """Every rep plus per-set medians and spread over reps whose measurement is
+    available; unavailable reps are counted, never averaged in."""
     p = _params(params)
     channel = primary_channel(entry)
     samples = _channel_samples(features, {"channel": channel})
     measured = [measure_rep(features, entry, rep, p, samples) for rep in reps]
     summary = {}
     for key in MEASURES:
-        values = [m[key]["value"] for m in measured if m[key]["unavailable"] is None]
+        values = [m["derived"][key]["value"] for m in measured if m["derived"][key]["unavailable"] is None]
         missing = len(measured) - len(values)
         # A turnaround is a time in the clip, so its median says nothing about the set.
         summary[key] = ({"available": len(values), "unavailable": missing} if key == "turnaround"
                         else _set_block(values, missing))
     return {"exercise": entry.id, "channel": channel, "side": features.side, "turnaroundDirection": entry.turnaround,
-            "smoothing": "none", "params": p, "angleNote": ANGLE_NOTE, "reps": measured, "set": summary}
+            "smoothing": "none", "params": p, "percentileMethod": PERCENTILE_METHOD, "angleNote": ANGLE_NOTE,
+            "reps": measured, "set": summary}
 
 
 def availability_summary(results: Sequence[tuple[str, Mapping[str, Any]]]) -> dict[str, Any]:
@@ -192,7 +223,7 @@ def availability_summary(results: Sequence[tuple[str, Mapping[str, Any]]]) -> di
         for rep in result["reps"]:
             bucket["reps"] += 1
             for key in MEASURES:
-                reason = rep[key]["unavailable"]
+                reason = rep["derived"][key]["unavailable"]
                 if reason is None:
                     bucket["measures"][key]["available"] += 1
                 else:
@@ -215,13 +246,14 @@ def label_turnaround_timing(cases: Sequence[tuple[str, Sequence[Repetition], Map
     for exercise, reps, result in cases:
         bucket = per.setdefault(exercise, {"errors": [], "label": 0, "measure": 0})
         for rep, measured in zip(reps, result["reps"], strict=True):
+            turnaround = measured["derived"]["turnaround"]
             for b in (bucket, everything):
                 if rep.bottom is None:
                     b["label"] += 1
-                elif measured["turnaround"]["unavailable"] is not None:
+                elif turnaround["unavailable"] is not None:
                     b["measure"] += 1
                 else:
-                    b["errors"].append(measured["turnaround"]["value"] - rep.bottom)
+                    b["errors"].append(turnaround["value"] - rep.bottom)
 
     def block(b: dict[str, Any]) -> dict[str, Any]:
         return {**_turnaround_block(b["errors"], b["label"]), "skippedNotMeasured": b["measure"]}
@@ -235,7 +267,8 @@ def run_rep_measures(in_dir: Path | str, out_dir: Path | str, *, boundaries: str
                      repo_root: Path | None = None) -> dict[str, Any]:
     """Measure every usable recording in a folder of app-saved pilot files.
     Rep boundaries come from the reference labels or from the rule detector.
-    The same location checks as `pilot` apply to the input and the output."""
+    The same location checks as `pilot` apply to the input and the output; a
+    recording that cannot be measured is left out with its reason."""
     from ..data.privacy import check_output_location
     from ..evaluation.baselines import load_baseline_config
     from ..evaluation.relative import relative_state_machine
@@ -253,28 +286,28 @@ def run_rep_measures(in_dir: Path | str, out_dir: Path | str, *, boundaries: str
     for rid in sorted(collected.recordings):
         try:
             prep = prepare(rid, collected.recordings[rid], reference_annotator)
+            features = EXTRACTORS["body-angles-2d"](prep.trace)
+            if config is None:
+                reps: Sequence[Repetition] = prep.reference.repetitions
+            else:
+                reps = relative_state_machine(features, prep.entry, config).repetitions
+            result = measure_recording(features, prep.entry, reps, p)
         except ContractError as exc:
             excluded.append({"recordingId": rid, "file": None, "reason": exc.detail})
             continue
-        features = EXTRACTORS["body-angles-2d"](prep.trace)
-        if config is None:
-            reps: Sequence[Repetition] = prep.reference.repetitions
-        else:
-            prediction = relative_state_machine(features, prep.entry, config)
-            reps = prediction.repetitions
-        result = measure_recording(features, prep.entry, reps, p)
         recordings.append({"recordingId": rid, "boundariesFrom": boundaries, **result})
         results.append((prep.entry.id, result))
         if boundaries == "labels":
             timing_cases.append((prep.entry.id, reps, result))
     if not recordings:
-        raise ContractError(str(in_dir), "no usable recording")
+        reasons = "; ".join(f"{e['recordingId'] or e['file']}: {e['reason']}" for e in excluded) or "no pilot files found"
+        raise ContractError(str(in_dir), f"no usable recording ({reasons})")
     report = {
         "format": REPORT_FORMAT, "version": 1,
         "input": {"synthetic": synthetic, "location": input_location, "outputLocation": output_location["location"],
                   "recordingsFound": len(collected.recordings), "recordingsMeasured": len(recordings),
                   "boundaries": boundaries, "referenceAnnotator": reference_annotator},
-        "params": p, "smoothing": "none", "angleNote": ANGLE_NOTE,
+        "params": p, "smoothing": "none", "percentileMethod": PERCENTILE_METHOD, "angleNote": ANGLE_NOTE,
         "availability": availability_summary(results),
         "labelTurnaround": label_turnaround_timing(timing_cases) if timing_cases else None,
         "recordings": recordings, "excluded": excluded,
