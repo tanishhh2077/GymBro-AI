@@ -110,11 +110,12 @@ in the app. Videos are never uploaded.
   MediaPipe GPU path on the emulator (tests/android/README.md); appearance has
   a brief startup flash if localStorage lost a write, and no timeout if the
   native bridge never answers.
-- Saving (for example Log set) validates and rewrites the whole library, so
-  it slows as history grows (64-83 ms with 200 workouts in Chromium, about
-  3x the empty case); fixing it is a storage change needing independent
-  review. Screens fade in (opacity only). Touch sizes,
-  hover and pressed states are browser-checked only (2026-11-27 STATUS).
+- Saves reuse frozen validated history (Log set about 92 ms at 1000
+  workouts in Chromium, was 165); the remaining cost still grows with history
+  because the library is one IndexedDB record. The library limit is now
+  measured in backup/cloud bytes (D-069), so 1000 workouts is the real cap.
+  Screens fade in (opacity only). Touch sizes, contrast, hover and pressed
+  states are browser-checked only (2026-11-27 STATUS).
 - Optional Task C muscle diagram stays deferred: verify the MuscleMap and
   dataset licences and add NOTICE credit before any asset integration.
 - [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md)

@@ -10,6 +10,36 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-27 (later) - Library limit, faster saves, text size and light mode
+
+Claude Code (Opus 5.5) coordinating Claude subagents; fresh independent
+reviews (Claude subagents) for both storage branches. Nothing pushed.
+
+- D-069 `7e630b0`..`52c3ab6`: library size measured in backup and exact
+  Postgres jsonb bytes (limit 4,128,768) with the old 1,000,000-character
+  rule kept for legacy records; 1000 workouts now use about 61-78% of it
+  (old cap failed near 430). Docker PostgreSQL 17.12 test matches measured
+  bytes exactly. Specific full-log, oversized-file and merge messages; Home
+  note at 90%. Review: approve with fixes (two Minor message issues, fixed);
+  28 edge-case values matched Postgres byte for byte.
+- `4686866`..`9a161d7`: saves reuse frozen, already-validated history and
+  compare the read-back record with the last commit (full validation on any
+  difference). Store data is deep-frozen. Log set median, Chromium:
+  200 workouts 34.5 -> 24.5 ms, 1000 workouts 165 -> 92 ms (4x CPU 1059 ->
+  635 ms). Review: approve; no in-place mutation of store data found, browser
+  suite 66/66 on that branch; two cache-key tests added at its request.
+  Remaining per-save cost at 1000 workouts is about 92 ms (read-back clone,
+  two stringify and two size measurements); constant cost needs per-workout
+  records, a stored-format change needing a decision.
+- `3c0f622`..`267792a`: small labels sized in rem, field outlines 3:1 in both
+  themes (were 1.2-1.5:1), light-mode progress ring in the theme pink, tab
+  labels fit at Larger text on 360 px; new browser spec
+  `text-size-light.spec.ts`. Self-reviewed. Left: a faded hint in the
+  disabled drop area, Progress table View column needs side-scroll at Larger
+  text, the exercise-name placeholder truncates at Larger text.
+- Checks: npm test 2278 passed / 3 skipped (158 files); lint and build pass;
+  browser suite 68/68 (9.1 min). `npm run test:sync-db` passed on the capacity branch.
+
 ### 2026-11-27 - Smoothness and touch audit, load-stable tests
 
 Claude Code (Opus 5.5) with two Claude subagents; nothing pushed. Audit

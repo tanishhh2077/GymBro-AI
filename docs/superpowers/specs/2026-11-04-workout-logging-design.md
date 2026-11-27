@@ -31,7 +31,8 @@ set-linked video storage, live analysis and additional AI lifts are later tasks.
   Reps whole numbers 1-1000; weight finite 0-10000. Valid epoch integer timestamps
   0 through 8.64e15, finish >= start. Engineering bounds, not strength guidance.
 - Bounds: 1000 completed workouts, 100 exercises/workout, 100 sets/exercise,
-  serialized document <=1,000,000 characters. Reject a full/invalid save with an
+  serialized document <=1,000,000 characters (superseded by D-069 on
+  2026-11-27: measured backup and cloud bytes). Reject a full/invalid save with an
   actionable error; never prune old history. IDs unique per workout and workout
   IDs unique in the document. Validate version, shape, bounds, counts and IDs on
   every read/write. Unknown/corrupt data remains untouched and blocks tracking

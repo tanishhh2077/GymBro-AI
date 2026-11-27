@@ -997,3 +997,21 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
   STATUS. It is a measurement on one dataset with uncontrolled camera views and
   unknown identities, not accuracy evidence, not a feasibility gate result and
   not approval to integrate any detector or model into the app.
+
+### D-069 Workout log size limit from backup and cloud bytes
+
+- On 2026-11-27 the user asked to fix the large-backup restore failure. The
+  Task 14 bound "serialized document <=1,000,000 characters" was reached at
+  about 430 realistic workouts, long before the 1000-workout bound, after
+  which every save failed with a generic message.
+- The library now fits when its JSON is <=1,000,000 characters (so every
+  record valid before stays valid) or when both its backup-file bytes and its
+  exact Postgres `jsonb::text` bytes are <=4,128,768 (4 MiB minus 64 KiB),
+  measured by `src/core/librarySize.ts` and checked against PostgreSQL 17 by
+  `npm run test:sync-db`. The 1000 completed workouts bound and all other
+  bounds are unchanged; history is still never pruned.
+- Full-log, oversized-file and failed-merge refusals use specific messages
+  that say nothing was changed; Home shows a note at 90% of either limit.
+- Legacy exception: a record within the old cap whose exponent-form numbers
+  expand past the cloud limit stays readable and savable but cannot sync, as
+  before; sync now says so locally.
