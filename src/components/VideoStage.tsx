@@ -185,7 +185,7 @@ function VideoStagePlayer({
             />
           )}
 
-          <ProcessingLayer clip={clip} accent={accent} />
+          <ProcessingLayer clip={clip} />
           <ErrorLayer clip={clip} />
         </div>
       </div>
@@ -334,7 +334,7 @@ function VideoStagePlayer({
   );
 }
 
-function ProcessingLayer({ clip, accent }: { clip: Clip; accent: string }) {
+function ProcessingLayer({ clip }: { clip: Clip }) {
   const pct = clip.progress ? Math.round(clip.progress.fraction * 100) : 0;
   return (
     <AnimatePresence>
@@ -369,7 +369,8 @@ function ProcessingLayer({ clip, accent }: { clip: Clip; accent: string }) {
                 cy="40"
                 r="34"
                 fill="none"
-                stroke={accent}
+                // The theme token, not the fixed accent: the overlay is light in Light mode.
+                stroke="rgb(var(--pink-rgb))"
                 strokeWidth="6"
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * 34}

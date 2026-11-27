@@ -313,6 +313,15 @@ describe("VideoStage", () => {
     const status = container.querySelector('[role="status"]');
     expect(status).not.toBeNull();
   });
+
+  it("draws the progress ring in the theme's pink so it stays visible on the light overlay", () => {
+    // The fixed dark-theme pink is about 2.5:1 on the light overlay; a progress graphic needs 3:1.
+    const c = clip("processing", "ring");
+    c.progress = { fraction: 0.42, processedFrames: 21, estimatedTotalFrames: 50, currentTime: 1.5, duration: 5 };
+    render(c);
+    const rings = container.querySelectorAll('[role="progressbar"] circle');
+    expect(rings[1]?.getAttribute("stroke")).toBe("rgb(var(--pink-rgb))");
+  });
 });
 
 it("seeks the actual video and updates both position controls from the chart", () => {
