@@ -9,6 +9,8 @@
  * different one. Nothing is stored or sent.
  */
 
+import { Sha256 } from "./sha256";
+
 export const FINGERPRINT_CHUNK_BYTES = 4 * 1024 * 1024;
 
 export type VideoFingerprintErrorKind = "invalid" | "empty" | "read" | "digest" | "aborted";
@@ -45,7 +47,24 @@ export async function fingerprintVideo(file: Blob, signal?: AbortSignal): Promis
   }
   throwIfAborted(signal);
   const header = new TextEncoder().encode(`${file.size}\n`);
-  if (!subtle) return idFrom(await fallbackDigest(header, buffers, signal));
+  if (!subtle) {
+    try {
+      return idFrom(await fallbackDigest(header, buffers, signal));
+    } catch (error) {
+      if (!(error instanceof WorkerUnavailable)) throw error;
+    }
+    // The worker could not start or failed; its buffers may have been transferred
+    // away, so re-read the same slices and hash them here (blocking, same ID).
+    throwIfAborted(signal);
+    const hash = new Sha256().update(header);
+    try {
+      for (const part of parts) hash.update(new Uint8Array(await part.arrayBuffer()));
+    } catch {
+      throw new VideoFingerprintError("read", "The video file could not be read.");
+    }
+    throwIfAborted(signal);
+    return idFrom(hash.digest());
+  }
   const input = new Uint8Array(header.length + buffers.reduce((n, b) => n + b.byteLength, 0));
   input.set(header, 0);
   let offset = header.length;
@@ -67,13 +86,16 @@ function idFrom(digest: Uint8Array): string {
   return `vid-${Array.from(digest.subarray(0, 6), (x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
+// Internal signal that hashing must continue without a worker.
+class WorkerUnavailable extends Error {}
+
 // A worker owns this one hash. Termination can interrupt synchronous SHA-256;
 // an abort message could not be handled until that hash had already finished.
 function fallbackDigest(header: Uint8Array, buffers: ArrayBuffer[], signal?: AbortSignal): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     let worker: Worker | undefined;
     let settled = false;
-    const finish = (result: Uint8Array | VideoFingerprintError) => {
+    const finish = (result: Uint8Array | Error) => {
       if (settled) return;
       settled = true;
       signal?.removeEventListener("abort", abort);
@@ -83,11 +105,12 @@ function fallbackDigest(header: Uint8Array, buffers: ArrayBuffer[], signal?: Abo
         worker.onmessageerror = null;
         worker.terminate();
       }
-      if (result instanceof VideoFingerprintError) reject(result);
+      if (result instanceof Error) reject(result);
       else resolve(result);
     };
     const abort = () => finish(new VideoFingerprintError("aborted", "The fingerprint was cancelled."));
     const fail = () => finish(new VideoFingerprintError("digest", "The video file's fingerprint could not be computed."));
+    const unavailable = () => finish(new WorkerUnavailable());
     if (signal?.aborted) { abort(); return; }
     try {
       worker = new Worker(new URL("./videoFingerprint.worker.ts", import.meta.url), { type: "module" });
@@ -95,13 +118,13 @@ function fallbackDigest(header: Uint8Array, buffers: ArrayBuffer[], signal?: Abo
         if (event.data instanceof Uint8Array && event.data.length === 32) finish(event.data);
         else fail();
       };
-      worker.onerror = fail;
+      worker.onerror = unavailable;
       worker.onmessageerror = fail;
       signal?.addEventListener("abort", abort, { once: true });
       // Transfer the bounded slices instead of copying another 8 MiB to the worker.
       worker.postMessage({ header, buffers }, buffers);
     } catch {
-      fail();
+      unavailable();
     }
   });
 }

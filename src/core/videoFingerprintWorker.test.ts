@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fingerprintVideo } from './videoFingerprint';
 
@@ -12,6 +13,11 @@ class ControlledWorker {
   terminate = vi.fn();
   constructor() { ControlledWorker.instances.push(this); }
 }
+
+// What the in-thread fallback must return for the 3-byte test file.
+const expectedId = (bytes: Uint8Array) =>
+  `vid-${createHash('sha256').update(`${bytes.length}
+`).update(bytes).digest('hex').slice(0, 12)}`;
 
 async function start(signal?: AbortSignal) {
   const promise = fingerprintVideo(new Blob([new Uint8Array([1, 2, 3])]), signal);
@@ -51,11 +57,28 @@ describe('fallback worker lifecycle', () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
-  it.each(['onerror', 'onmessageerror'] as const)('maps %s to a typed error and releases resources', async (event) => {
+  // A worker that fails to load or crashes must not cost the ID: the same bytes
+  // are re-read (the first copies were transferred) and hashed in-thread.
+  it('falls back to in-thread hashing when the worker errors, and releases it', async () => {
     const { promise, worker } = await start();
-    worker[event]?.(new Event('error'));
+    worker.onerror?.(new Event('error'));
+    await expect(promise).resolves.toBe(expectedId(new Uint8Array([1, 2, 3])));
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('maps onmessageerror to a typed error and releases resources', async () => {
+    const { promise, worker } = await start();
+    worker.onmessageerror?.(new Event('messageerror'));
     await expect(promise).rejects.toMatchObject({ name: 'VideoFingerprintError', kind: 'digest' });
     expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('still honours cancellation during the in-thread fallback', async () => {
+    const controller = new AbortController();
+    const { promise, worker } = await start(controller.signal);
+    controller.abort();
+    worker.onerror?.(new Event('error'));
+    await expect(promise).rejects.toMatchObject({ kind: 'aborted' });
   });
 
   it('rejects malformed worker output', async () => {
@@ -65,16 +88,21 @@ describe('fallback worker lifecycle', () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
-  it('maps construction failure to a typed error', async () => {
+  it('hashes in-thread when no worker can be constructed', async () => {
     vi.stubGlobal('Worker', class { constructor() { throw new Error('unavailable'); } });
-    await expect(fingerprintVideo(new Blob(['abc']))).rejects.toMatchObject({ kind: 'digest' });
+    await expect(fingerprintVideo(new Blob(['abc']))).resolves.toBe(expectedId(new TextEncoder().encode('abc')));
   });
 
-  it('maps transfer failure to a typed error and terminates', async () => {
+  it('hashes in-thread when Worker does not exist at all', async () => {
+    vi.stubGlobal('Worker', undefined);
+    await expect(fingerprintVideo(new Blob(['abc']))).resolves.toBe(expectedId(new TextEncoder().encode('abc')));
+  });
+
+  it('hashes in-thread after a transfer failure and terminates the worker', async () => {
     vi.stubGlobal('Worker', class extends ControlledWorker {
       postMessage = vi.fn(() => { throw new Error('DataCloneError'); });
     });
-    await expect(fingerprintVideo(new Blob(['abc']))).rejects.toMatchObject({ kind: 'digest' });
+    await expect(fingerprintVideo(new Blob(['abc']))).resolves.toBe(expectedId(new TextEncoder().encode('abc')));
     expect(ControlledWorker.instances[0].terminate).toHaveBeenCalledOnce();
   });
 
