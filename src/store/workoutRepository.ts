@@ -1,4 +1,4 @@
-import { emptyWorkoutData, validateWorkoutData, WorkoutError } from '@/core/workouts';
+import { emptyWorkoutData, validateWorkoutData, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
 import { validateSharedSnapshot, type SharedWorkoutSnapshot } from '@/core/workoutSync';
 export interface WorkoutRepository {
@@ -31,13 +31,14 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
         let candidate: WorkoutData | undefined;
         const sharedCandidate = shared === undefined ? undefined : validateSharedSnapshot(shared);
         if (expectedRevision !== undefined) {
-          const valid = validateWorkoutData(next);
+          // A deep-frozen plain-data snapshot cannot change during asynchronous open/transaction events.
+          const valid = workoutSnapshot(next);
           if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 ||
               expectedRevision === Number.MAX_SAFE_INTEGER || valid.revision !== expectedRevision) {
             throw new WorkoutError('validation', 'The workout revision is invalid.');
           }
-          // Capture a plain-data snapshot before asynchronous open/transaction events.
-          candidate = validateWorkoutData({ ...JSON.parse(JSON.stringify(valid)) as WorkoutData, revision: expectedRevision + 1 });
+          // Validate the incremented revision too: one more digit can cross the size cap.
+          candidate = workoutSnapshot({ ...valid, revision: expectedRevision + 1 });
         }
         const request = factory.open(databaseName, 1);
         request.onblocked = () => fail();
@@ -65,7 +66,8 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
               if (settled) return;
               try {
                 let current: WorkoutData;
-                try { current = read.result === undefined ? emptyWorkoutData() : validateWorkoutData(read.result); }
+                // A load keeps a frozen snapshot that later saves reuse; a save only needs to check the stored record.
+                try { current = read.result === undefined ? emptyWorkoutData() : candidate ? validateWorkoutData(read.result) : workoutSnapshot(read.result); }
                 catch { throw new WorkoutError('storage', 'Saved workout data could not be opened. Reload saved workouts; existing data has not been replaced.'); }
                 if (candidate) {
                   if (current.revision !== expectedRevision) throw new WorkoutError('conflict',

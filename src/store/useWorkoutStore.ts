@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, WorkoutError } from '@/core/workouts';
+import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { RoutineExerciseInput, RoutineInput, SetKind, WeightUnit, Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutGoalInput, WorkoutResult, WorkoutRoutine, WorkoutSet } from '@/types/workout';
 import { createWorkoutRepository, type WorkoutRepository, type SyncedWorkoutRepository } from './workoutRepository';
 import { mergeWorkoutBackup, type WorkoutBackup } from '@/core/workoutBackup';
@@ -181,7 +181,9 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
       set({ busy: true, error: null });
       let writing = false;
       try {
-        const next = validateWorkoutData(change(current.data));
+        // A frozen snapshot lets the repository reuse this validation and the unchanged history.
+        const draft = change(current.data);
+        const next = draft === current.data ? validateWorkoutData(draft) : workoutSnapshot(draft);
         if (next === current.data) { set({ busy: false }); return { ok: true }; }
         writing = true;
         const saved = await save(current.data.revision, next);

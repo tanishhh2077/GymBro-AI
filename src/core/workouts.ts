@@ -32,6 +32,35 @@ export function requireMergeLimits(bodyEntries: number, exerciseNotes: number): 
 function requireValue(condition: unknown, message = 'Saved workout data is invalid or exceeds the supported limits.'): asserts condition {
   if (!condition) throw new WorkoutError('validation', message);
 }
+// workoutSnapshot's copies are deep-frozen before anyone else can reach them, so a part that passed its
+// checks once still passes while a later save reuses it. Caller-owned objects are never trusted this way.
+const frozen = new WeakSet<object>();
+/** Frozen parts that passed their own checks, keyed by the schema version and role those checks used. */
+const checked = new WeakMap<object, string>();
+const checkedDocuments = new WeakSet<object>();
+function isChecked(value: unknown, key: string) {
+  return value !== null && typeof value === 'object' && checked.get(value) === key;
+}
+function remember(value: unknown, key: string) {
+  if (value !== null && typeof value === 'object' && frozen.has(value)) checked.set(value, key);
+}
+/** Run a self-contained check once per frozen value; its result depends only on that value and key. */
+function once(value: unknown, key: string, check: () => void) {
+  if (isChecked(value, key)) return;
+  check(); remember(value, key);
+}
+/** Own enumerable data like the former JSON round trip, but frozen parts are shared instead of copied. */
+function plainCopy(value: unknown, depth = 0): unknown {
+  if (typeof value === 'number') return Object.is(value, -0) ? 0 : value;
+  if (value === null || typeof value !== 'object' || frozen.has(value)) return value;
+  // Far deeper than the schema, so only cyclic or absurd input stops here, still as a validation error.
+  requireValue(depth < 32);
+  const source = value as Record<string, unknown>;
+  const copy = Array.isArray(value) ? Array.from(value, item => plainCopy(item, depth + 1))
+    : Object.fromEntries(Object.keys(source).map(key => [key, plainCopy(source[key], depth + 1)]));
+  Object.freeze(copy); frozen.add(copy);
+  return copy;
+}
 function record(value: unknown, keys: string[], optional: string[] = []): Record<string, unknown> {
   requireValue(value !== null && typeof value === 'object' && !Array.isArray(value));
   const item = value as Record<string, unknown>;
@@ -174,6 +203,9 @@ function goals(value: unknown) {
   }
 }
 function workout(value: unknown, complete: boolean, ids: Set<string>, version: number) {
+  // Workout IDs are unique across the whole document, so a reused workout still claims its ID here.
+  const key = `workout:${version}:${complete}`;
+  if (isChecked(value, key)) { identifier((value as Record<string, unknown>).id, ids); return; }
   const item = record(value, ['id', 'name', 'unit', 'startedAt', 'finishedAt', 'exercises'], version >= 4 ? ['note'] : []);
   identifier(item.id, ids); name(item.name); timestamp(item.startedAt);
   if (Object.prototype.hasOwnProperty.call(item, 'note')) validateWorkoutNote(item.note);
@@ -199,9 +231,11 @@ function workout(value: unknown, complete: boolean, ids: Set<string>, version: n
     }
   }
   supersets(item.exercises as Record<string, unknown>[]);
+  remember(value, key);
 }
 /** Reject unknown fields as well as bad values; media/pose objects never cross this boundary. */
 export function validateWorkoutData(value: unknown): WorkoutData {
+  if (value !== null && typeof value === 'object' && checkedDocuments.has(value)) return value as WorkoutData;
   const version = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).version : undefined;
   const known = version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6;
   const item = record(value, ['version', 'revision', 'active', 'history'],
@@ -213,7 +247,7 @@ export function validateWorkoutData(value: unknown): WorkoutData {
   const ids = new Set<string>();
   if (item.active !== null) workout(item.active, false, ids, version);
   for (const value of item.history) workout(value, true, ids, version);
-  if (Object.prototype.hasOwnProperty.call(item, 'routines')) {
+  if (Object.prototype.hasOwnProperty.call(item, 'routines')) once(item.routines, `routines:${version}`, () => {
     requireValue(Array.isArray(item.routines) && item.routines.length <= 100, 'Save up to 100 routines on this device.');
     const routineIds = new Set<string>();
     for (const value of item.routines) {
@@ -229,14 +263,24 @@ export function validateWorkoutData(value: unknown): WorkoutData {
       }
       supersets(routine.exercises as Record<string, unknown>[]);
     }
-  }
-  if (Object.prototype.hasOwnProperty.call(item, 'goals')) goals(item.goals);
-  if (own(item, 'bodyLog')) bodyLog(item.bodyLog);
-  if (own(item, 'exerciseNotes')) exerciseNotes(item.exerciseNotes);
+  });
+  if (Object.prototype.hasOwnProperty.call(item, 'goals')) once(item.goals, 'goals', () => goals(item.goals));
+  if (own(item, 'bodyLog')) once(item.bodyLog, 'bodyLog', () => bodyLog(item.bodyLog));
+  if (own(item, 'exerciseNotes')) once(item.exerciseNotes, 'exerciseNotes', () => exerciseNotes(item.exerciseNotes));
   // Measured against the backup file and cloud limits; every record within the old cap stays valid.
   requireValue(libraryFits(JSON.stringify(value)), STORAGE_LIMIT_MESSAGE);
+  if (version === WORKOUT_SCHEMA_VERSION && frozen.has(item)) checkedDocuments.add(item);
   // No defaults or writes: a valid legacy record at the size cap stays readable.
   return (version === WORKOUT_SCHEMA_VERSION ? value : { ...item, version: WORKOUT_SCHEMA_VERSION }) as WorkoutData;
+}
+/**
+ * Validate a deep-frozen plain-data copy of `value`. Parts of earlier snapshots are shared, not copied, and
+ * skip their already-passed checks; document-wide rules (IDs, counts, total size) are always checked again.
+ */
+export function workoutSnapshot(value: unknown): WorkoutData {
+  const valid = validateWorkoutData(plainCopy(value));
+  // A legacy record comes back as a new top-level object with the current version; freeze that too.
+  return (Object.isFrozen(valid) ? valid : plainCopy(valid)) as WorkoutData;
 }
 /** Validates a library that is not the saved log, replacing the full-log explanations with ones that fit the source. */
 function validateWithLimitMessages(value: unknown, count: string, storage: string): WorkoutData {
