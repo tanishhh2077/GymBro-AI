@@ -29,8 +29,8 @@ async function loadedStore(size: number) {
   return { store, bytes: JSON.stringify(seeded).length };
 }
 
-// 390 workouts is close to the current 1,000,000-character library cap; 500 would exceed it.
-for (const size of [0, 200, 390]) {
+// 1000 workouts (about 2.5 MB) is the most finished workouts a library holds.
+for (const size of [0, 200, 500, 1000]) {
   describe(`${size} saved workouts`, async () => {
     const { store, bytes } = await loadedStore(size);
     let weight = 60;
