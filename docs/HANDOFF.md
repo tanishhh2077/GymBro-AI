@@ -99,8 +99,8 @@ in the app. Videos are never uploaded.
    hosted iOS/Android builds.
 4. `npm audit fix` (dev/build-only advisories; the shipped app has none).
 5. Storage proposal ([design](superpowers/specs/2026-11-28-workout-storage-design.md)):
-   accept the native safety copy (option A)? Per-workout records wait for
-   iPhone timing.
+   the native safety copy (option A) is built (D-070); per-workout records
+   (option B) wait for iPhone timing.
 6. Merge Codex's `chore/autonomous-followups` (Android appearance bounds,
    interrupted shares, dependency repair) once it finishes.
 7. Cleanup of merged worktrees and branches, and whether to keep the unmerged
@@ -116,9 +116,9 @@ in the app. Videos are never uploaded.
   a brief startup flash if localStorage lost a write, and no timeout if the
   native bridge never answers.
 - Storage: the app requests persistent storage at startup and Backup shows
-  the device's answer; a failed load offers a raw rescue file. Neither is
-  checked on a phone yet. Eviction of the single IndexedDB record remains the
-  largest data-loss risk until a native safety copy exists.
+  the device's answer; a failed load offers a raw rescue file; each library
+  keeps a native safety copy (D-070) that Home offers to restore after a
+  wipe. None of these is checked on a phone yet.
 - Saves reuse frozen validated history (Log set about 92 ms at 1000
   workouts in Chromium, was 165); the remaining cost still grows with history
   because the library is one IndexedDB record. The library limit is now
@@ -148,7 +148,8 @@ in the app. Videos are never uploaded.
 The next step belongs to the user: push (which also runs the first unsigned
 iPhone build), install on the iPhone and run the pilot guide's first check,
 then record pilot round one. On the phone also note what Backup reports
-for storage protection. After pilot results, answer the rep counting
+for storage protection, and that Home shows no safety copy offer on a
+normal launch. After pilot results, answer the rep counting
 proposal's open questions. Without those, agent work is limited to app
 defects, test reliability and reviews. D-024 teaching applies; continued
 development was authorized. Phones and OS settings remain user-owned.

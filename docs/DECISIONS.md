@@ -1015,3 +1015,24 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
 - Legacy exception: a record within the old cap whose exponent-form numbers
   expand past the cloud limit stays readable and savable but cannot sync, as
   before; sync now says so locally.
+
+### D-070 Native safety copy of the workout library
+
+- On 2026-11-28 the user accepted option A of the
+  [storage proposal](superpowers/specs/2026-11-28-workout-storage-design.md)
+  ("if the safety copy is recommended, then yes"). Per-workout records
+  (option B) wait for iPhone timing.
+- On a phone, each library (guest or account) keeps a safety copy in the
+  app's private `Directory.Library` folder: the backup format wrapped with
+  its library revision, in two alternating files named by a hash of the
+  library name. Saves are coalesced (one write about 3 s after the last
+  change) and pending changes are written when the app is hidden. Browser
+  runs keep no copy. Nothing is uploaded.
+- When the copy has records and the opened library is empty or older, or a
+  copy file exists but cannot be read, writes are held and Home offers to
+  restore (the normal additive restore) or replace (confirmed). A hold file
+  keeps the offer across launches until the person chooses. "Not now"
+  leaves a visible paused line.
+- Limits: deleting the app deletes the copy; device backups include it;
+  write cost and the iOS/Android behavior are unverified on a phone. A
+  library that fails to load gets the rescue file, not a copy offer.

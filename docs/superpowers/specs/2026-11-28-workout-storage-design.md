@@ -1,9 +1,14 @@
 # Workout storage: safety copy and per-workout records (proposal)
 
-Status: **proposal, not accepted.** It changes where and how workout records
-are stored, so the user decides ([AGENTS.md](../../../AGENTS.md), Development
-pace). Written 2026-11-28 after a data-loss audit of the whole save, restore,
-sync and delete path. Nothing here is implemented.
+Status: **option A accepted and built (D-070, 2026-11-28); option B not
+decided.** Written 2026-11-28 after a data-loss audit of the whole save,
+restore, sync and delete path. The built version differs from the sketch
+below in two ways, both chosen after review: two alternating files replace
+"temporary file then rename" (the plugin's rename-over-existing behavior on
+iOS was unconfirmed), and the page's `visibilitychange` event replaces the
+`nativeLifecycle` hook for the background write. It also adds a hold file so
+an undecided offer survives restarts, and never overwrites an unreadable
+copy file without the person's choice.
 
 ## The two problems
 

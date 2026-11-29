@@ -10,6 +10,37 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-28 (later) - Safety copy (D-070), accessibility check, display fixes
+
+Claude Code (Opus 5.5); fresh independent review and re-review (Claude
+subagent) of the safety copy. Nothing pushed.
+
+- `c901403`..`dec153d` (D-070): native safety copy per library in
+  `Directory.Library`, two alternating files, coalesced writes, background
+  write, restore/replace/Not now offer on Home. Review: request changes (two
+  Major: an unreadable copy counted as missing and could be overwritten by an
+  empty library; "Not now" could expire once revisions passed the copy's);
+  fixed with not-found vs unreadable reads and a persistent hold file, plus
+  two Minor fixes (paused line, clearing write errors). Re-review: approve;
+  its new Minor (a torn file beside an older copy of an intact library) fixed
+  in `dec153d`. A self-found defect (old higher-revision file winning after a
+  restore) fixed in `8ecb840`. Backlog: no copy offer when the library fails
+  to load (the rescue file covers it); phone write cost unmeasured.
+- Accessibility: axe-core 4.10.2 run from a scratch folder (not a project
+  dependency) on 10 screens x light/dark at 390 px, including an active
+  workout: no violations. Body log and Account screens were not reached by
+  the script.
+- `d8db2dd`: Progress tables fit 360 px at Larger text (were 39-52 px too
+  wide), the exercise example is "e.g. Squat" (old one was cut off), and the
+  drop-area message stays at full contrast while a clip is loaded. New
+  `tests/browser/display-fit.spec.ts` and a unit test fail before the fix.
+- Process notes: one commit was first made with a type error in a new test
+  and amended before any push; a leftover development server of this session
+  on port 4183 was stopped during the accessibility run.
+- Help explains the safety copy, storage request and rescue file.
+- Checks on the combined branch: npm test 2347 passed / 3 skipped (171
+  files), lint, build; browser suite 70/70.
+
 ### 2026-11-28 - iOS startup check, storage safety, storage design
 
 Claude Code (Opus 5.5); fresh independent review (Claude subagent) of the
