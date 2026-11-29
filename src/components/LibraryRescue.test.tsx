@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkoutError } from '@/core/workouts';
 import { LibraryRescue } from './LibraryRescue';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -35,5 +36,8 @@ describe('LibraryRescue', () => {
     await act(async () => root.render(<LibraryRescue read={async () => { throw new Error('io'); }} />));
     await click();
     expect(host.textContent).toMatch(/could not be saved. Your data is still stored/);
+    await act(async () => root.render(<LibraryRescue read={async () => { throw new WorkoutError('storage', 'The saved data could not be read. It has not been changed.'); }} />));
+    await click();
+    expect(host.textContent).toMatch(/could not be read. It has not been changed/);
   });
 });

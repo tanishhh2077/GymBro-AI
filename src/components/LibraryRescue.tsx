@@ -18,7 +18,8 @@ export function LibraryRescue({ read, save = saveRescueFile, now = Date.now }:
     try {
       const record = await read();
       if (record === undefined) { setMessage('No saved workout data was found on this device.'); return; }
-      const mode = await save(createRescueFile(record, now()), now());
+      const at = now();
+      const mode = await save(createRescueFile(record, at), at);
       setMessage(mode === 'share' ? 'Share sheet closed. Keep the saved file: it holds your stored workout data.'
         : 'Download requested. Keep the file: it holds your stored workout data.');
     } catch (error) {

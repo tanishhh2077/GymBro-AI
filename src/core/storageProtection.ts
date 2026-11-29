@@ -26,5 +26,5 @@ export function storageProtection(): Promise<StorageProtection> {
 export function storageProtectionMessage(answer: StorageProtection): string {
   return answer === 'persisted'
     ? 'The app asked this device to keep its saved data when storage runs low, and the device agreed. Deleting the app or clearing its data still removes workouts, so keep a backup file.'
-    : 'This device may clear the app’s saved data when storage runs low. Keep a recent backup file somewhere else.';
+    : 'This device did not confirm that it will keep the app’s saved data when storage runs low. Keep a recent backup file somewhere else.';
 }

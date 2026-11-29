@@ -26,6 +26,18 @@ describe('createRescueFile', () => {
     expect(saved.missing).toEqual({ $undefined: true });
   });
 
+  it('tags rarer stored types instead of turning them into null or empty objects', () => {
+    const record = { invalid: new Date(NaN), pattern: /a+/gi, failure: new RangeError('bad'), floats: new Float32Array([1.5]),
+      negativeZero: -0, wide: new BigInt64Array([3n]) };
+    const saved = parse(createRescueFile(record, 0)).record as Record<string, unknown>;
+    expect(saved.invalid).toEqual({ $date: 'Invalid Date' });
+    expect(saved.pattern).toEqual({ $regexp: '/a+/gi' });
+    expect(saved.failure).toEqual({ $error: { name: 'RangeError', message: 'bad' } });
+    expect(saved.floats).toEqual({ $typed: 'Float32Array', values: [1.5] });
+    expect(saved.negativeZero).toEqual({ $number: '-0' });
+    expect(saved.wide).toEqual({ $typed: 'BigInt64Array', values: ['3'] });
+  });
+
   it('refuses a record with a reference cycle with a plain message', () => {
     const record: Record<string, unknown> = {}; record.self = record;
     expect(() => createRescueFile(record, 0)).toThrow(/could not be written as a file/);

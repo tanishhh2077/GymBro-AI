@@ -44,3 +44,38 @@ describe('readStoredLibrary', () => {
     await expect(readStoredLibrary(undefined, 'gymbro-workouts')).rejects.toThrow(/unavailable/);
   });
 });
+
+describe('readStoredLibrary alongside the repository', () => {
+  it('leaves a first-ever launch able to create and save the library', async () => {
+    const factory = new IDBFactory();
+    await expect(readStoredLibrary(factory, 'gymbro-workouts')).resolves.toBeUndefined();
+    const repository = createWorkoutRepository(factory);
+    const empty = await repository.load();
+    const saved = await repository.save(0, { ...empty, history: [] });
+    expect(saved.revision).toBe(1);
+    await expect(readStoredLibrary(factory, 'gymbro-workouts')).resolves.toMatchObject({ revision: 1 });
+  });
+
+  it('does not disturb a repository opening at the same moment', async () => {
+    const factory = new IDBFactory();
+    const repository = createWorkoutRepository(factory);
+    await Promise.all([readStoredLibrary(factory, 'gymbro-workouts'), repository.load()]);
+    expect((await repository.save(0, await repository.load())).revision).toBe(1);
+    await expect(readStoredLibrary(factory, 'gymbro-workouts')).resolves.toMatchObject({ revision: 1 });
+  });
+
+  it('still reads the record when a later app version left a newer database the repository cannot open', async () => {
+    const factory = new IDBFactory();
+    await new Promise<void>(resolve => {
+      const open = factory.open('gymbro-workouts', 3);
+      open.onupgradeneeded = () => open.result.createObjectStore('library');
+      open.onsuccess = () => {
+        const tx = open.result.transaction('library', 'readwrite');
+        tx.objectStore('library').put({ future: true }, 'current');
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+      };
+    });
+    await expect(createWorkoutRepository(factory).load()).rejects.toThrow();
+    await expect(readStoredLibrary(factory, 'gymbro-workouts')).resolves.toEqual({ future: true });
+  });
+});

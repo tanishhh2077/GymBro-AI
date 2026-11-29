@@ -33,7 +33,7 @@ describe('requestStorageProtection', () => {
     expect(storageProtectionMessage('persisted')).toMatch(/asked this device to keep/i);
     expect(storageProtectionMessage('persisted')).toMatch(/backup/i);
     for (const answer of ['not-persisted', 'unavailable'] as const) {
-      expect(storageProtectionMessage(answer)).toMatch(/may clear/i);
+      expect(storageProtectionMessage(answer)).toMatch(/did not confirm/i);
       expect(storageProtectionMessage(answer)).toMatch(/backup/i);
     }
   });

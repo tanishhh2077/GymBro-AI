@@ -8,9 +8,9 @@ beforeEach(() => { host = document.createElement('div'); document.body.append(ho
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 
 describe('StorageProtectionNote', () => {
-  it('warns that the device may clear data when protection was not granted', async () => {
+  it('warns that the device did not confirm keeping data when protection was not granted', async () => {
     await act(async () => root.render(<StorageProtectionNote check={async () => 'not-persisted'} />));
-    expect(host.textContent).toMatch(/may clear the app’s saved data/);
+    expect(host.textContent).toMatch(/did not confirm that it will keep/);
   });
 
   it('says the device agreed, and still asks for a backup, when protection was granted', async () => {
