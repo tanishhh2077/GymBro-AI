@@ -23,6 +23,7 @@ const TOPICS = [
       'Open Backup and restore from Home to export saved workouts, routines and the active workout as a JSON file. Keep a copy somewhere you control before clearing browser or app data. Browser export requests a download; the installed app opens the share sheet.',
       'Choose a backup file, review the preview, then confirm restore. Restore adds new records and skips identical records. Conflicting versions of the same record block restore; it does not silently overwrite them. If the library changes, make a fresh preview before confirming.',
       'Backups contain manual workout records, not videos, pose data, favorites or rest timer state. Physical-phone file flows still need verification.',
+      'In the phone app, GymBro AI also keeps a safety copy of your workouts in its private storage. If the phone ever clears the app’s storage, Home offers to restore from that copy. Deleting the app deletes the copy too, so keep a backup file elsewhere. Backup and restore shows whether this device agreed to keep the app’s data when storage runs low. If saved workouts cannot be opened, the error offers to save the unreadable data as a file for repair.',
     ],
   },
   {
