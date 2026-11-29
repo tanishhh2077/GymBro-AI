@@ -199,7 +199,7 @@ jobs:
             fi
           done
           if [[ "$rendered" -ne 1 ]]; then
-            echo '::error::The compiled iOS app did not show its GymBro AI bench-press interface.'
+            echo '::error::The compiled iOS app did not show its GymBro AI startup interface.'
             exit 1
           fi
       - name: Save simulator app and empty-shell evidence
