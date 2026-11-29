@@ -1,12 +1,18 @@
 import { act } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkoutError } from '@/core/workouts';
 import { LibraryRescue } from './LibraryRescue';
+vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encoding: { UTF8: 'utf8' },
+  Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
+vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
 beforeEach(() => { host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); });
 const click = async () => { await act(async () => host.querySelector('button')!.click()); };
 
 describe('LibraryRescue', () => {
@@ -32,12 +38,25 @@ describe('LibraryRescue', () => {
   it('reports a canceled share or a read failure and keeps the data in place', async () => {
     await act(async () => root.render(<LibraryRescue read={async () => ({})} save={async () => { throw new Error('Share canceled'); }} />));
     await click();
-    expect(host.textContent).toMatch(/Saving was canceled. Your data is still stored/);
+    expect(host.textContent).toMatch(/The file may not have been saved. Your data is still stored/);
     await act(async () => root.render(<LibraryRescue read={async () => { throw new Error('io'); }} />));
     await click();
     expect(host.textContent).toMatch(/could not be saved. Your data is still stored/);
     await act(async () => root.render(<LibraryRescue read={async () => { throw new WorkoutError('storage', 'The saved data could not be read. It has not been changed.'); }} />));
     await click();
     expect(host.textContent).toMatch(/could not be read. It has not been changed/);
+  });
+
+  it('reports uncertainty when Android returns without confirming a share recipient', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
+    vi.mocked(Filesystem.writeFile).mockResolvedValue({ uri: 'file:///cache/rescue.json' });
+    vi.mocked(Share.share).mockResolvedValue({ activityType: '' });
+    await act(async () => root.render(<LibraryRescue read={async () => ({ revision: 'bad' })} />));
+    await click();
+    expect(Share.share).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('The file may not have been saved. Your data is still stored on this device.');
+    expect(host.textContent).not.toContain('Keep the saved file');
+    expect(host.querySelector('button')!.disabled).toBe(false);
   });
 });

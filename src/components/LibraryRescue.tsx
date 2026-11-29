@@ -23,7 +23,7 @@ export function LibraryRescue({ read, save = saveRescueFile, now = Date.now }:
       setMessage(mode === 'share' ? 'Share sheet closed. Keep the saved file: it holds your stored workout data.'
         : 'Download requested. Keep the file: it holds your stored workout data.');
     } catch (error) {
-      setMessage(isShareCancel(error) ? 'Saving was canceled. Your data is still stored on this device.'
+      setMessage(isShareCancel(error) ? 'The file may not have been saved. Your data is still stored on this device.'
         : error instanceof WorkoutError ? error.message : 'The file could not be saved. Your data is still stored on this device.');
     } finally { pending.current = false; setSaving(false); }
   }
