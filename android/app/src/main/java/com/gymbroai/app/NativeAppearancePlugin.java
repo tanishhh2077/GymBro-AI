@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.util.TypedValue;
 import android.webkit.JavascriptInterface;
+import android.view.ContextThemeWrapper;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
@@ -32,6 +33,22 @@ public class NativeAppearancePlugin extends Plugin {
         // Capacitor loads plugins before navigating the WebView. Expose only
         // this bounded enum snapshot: no disk access, writes or other app data.
         getBridge().getWebView().addJavascriptInterface(new StartupAppearance(), "GymBroAppearance");
+        if (startupPreference != null) {
+            String theme = startupPreference;
+            if ("system".equals(theme)) {
+                int night = getContext().getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+                theme = night == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+            }
+            // Capacitor sets its configured backdrop before loading plugins.
+            // Resolve our overlay without changing the Activity's bar styling.
+            ContextThemeWrapper colors = new ContextThemeWrapper(getContext(),
+                "light".equals(theme) ? R.style.GymBroSystemBarsLight : R.style.GymBroSystemBarsDark);
+            TypedValue color = new TypedValue();
+            if (colors.getTheme().resolveAttribute(android.R.attr.windowBackground, color, true)
+                && color.type >= TypedValue.TYPE_FIRST_COLOR_INT && color.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+                getBridge().getWebView().setBackgroundColor(color.data);
+            }
+        }
     }
 
     public final class StartupAppearance {
@@ -112,6 +129,7 @@ public class NativeAppearancePlugin extends Plugin {
             || color.type < TypedValue.TYPE_FIRST_COLOR_INT || color.type > TypedValue.TYPE_LAST_COLOR_INT) return false;
         // Older WebViews reserve native padding outside the page's CSS background.
         activity.getWindow().getDecorView().setBackgroundColor(color.data);
+        getBridge().getWebView().setBackgroundColor(color.data);
         return true;
     }
 }

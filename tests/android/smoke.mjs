@@ -178,6 +178,28 @@ async function scenario(number, name, run) {
   console.log(`${number}: ${result.status} — ${name}${result.error ? `\n${result.error}` : ''}`);
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
 }
+async function assertNativeBackdrop(theme) {
+  const url = page.url();
+  try {
+    // Remove the page's opaque CSS so the actual WebView backing color is visible.
+    await page.setContent('<!doctype html><html><head></head><body style="margin:0;background:transparent"></body></html>');
+    await expect(page.locator('body')).toBeEmpty();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+    const capture = await device.shell('screencap');
+    readNativeBarBackgrounds(capture); // Validate the native capture format first.
+    const width = capture.readUInt32LE(0), height = capture.readUInt32LE(4);
+    const header = capture.length - width * height * 4;
+    const offset = header + (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
+    const rgb = [...capture.subarray(offset, offset + 3)];
+    await device.screenshot({ path: path.join(output, `6-${theme}-backdrop.png`) });
+    assert.deepEqual(rgb, theme === 'light' ? [245, 247, 251] : [5, 7, 13],
+      `Native empty WebView backdrop must match ${theme}`);
+    return rgb;
+  } finally {
+    await page.goto(url);
+    await expect(page.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+  }
+}
 async function assertNativeBarContrast(theme) {
   return await poll(async () => {
     const dump = (await device.shell('dumpsys window windows')).toString();
@@ -490,11 +512,13 @@ try {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     report.nativeBarContrast = { light: await assertNativeBarContrast('light') };
     await device.screenshot({ path: path.join(output, '6-light.png') });
+    report.nativeBackdrop = { light: await assertNativeBackdrop('light') };
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('system');
     await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('system');
     const systemTheme = await page.locator('html').getAttribute('data-theme');
     assert(['light', 'dark'].includes(systemTheme));
     report.nativeBarContrast.system = { theme: systemTheme, ...await assertNativeBarContrast(systemTheme) };
+    report.nativeBackdrop.system = await assertNativeBackdrop(systemTheme);
     await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
@@ -572,6 +596,7 @@ try {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     report.nativeBarContrast.dark = await assertNativeBarContrast('dark');
     await device.screenshot({ path: path.join(output, '6-dark.png') });
+    report.nativeBackdrop.dark = await assertNativeBackdrop('dark');
     assert.equal(report.appearanceDiagnostic.immediateForceStop, 'passed', 'A changed appearance must survive immediate force-stop without a background delay');
   });
   assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');

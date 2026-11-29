@@ -101,6 +101,10 @@ storage holds Dark, then samples every animation frame through a page reload.
 Every sampled theme must already use Dark, with a dark computed background once
 React content appears. Frame JSON, a screenshot and a screen recording are
 retained. This checks page first paint, not the Android launch splash.
+The appearance case also renders an empty transparent document after Light,
+resolved System and Dark, waits for two frames, and samples the native viewport.
+This exposes a WebView backing color that opaque page CSS would otherwise hide.
+The app URL is restored even if the pixel assertion fails.
 The SDK 36 reader recognizes `apr` and its omitted-zero representation only in a
 complete app window attributes block; unknown/incomplete output fails.
 System UI ANRs are recovered only when their dialog has focus; Android retains
@@ -197,3 +201,25 @@ was stopped. The same WebGL warning recurred. Baseline checks passed: 2,197
 tests with three existing skips across 149 files, 25 Android helper tests,
 lint, build, mobile sync (28 files per platform) and Android debug compilation.
 These checks do not resolve the real-person or physical-device evidence gaps.
+
+## Native appearance follow-up 2026-11-28
+
+The empty-Light viewport regression failed before the native fix with RGB
+`5, 7, 13` and passed afterward with `245, 247, 251`. Startup now seeds the
+WebView backing color from an available native preference before navigation;
+Activity/bar styling and the no-native-preference fallback remain unchanged.
+Cold-launch recordings separately verified the saved-Light/stale-Dark-mirror
+case. The branded Android splash is outside this claim.
+
+A separate UI-only diagnostic observed `wm_on_destroy_called` while the app PID
+stayed unchanged, then reopened both logged sets and the saved appearance.
+A temporary shell helper called the existing Activity Manager lifecycle API;
+the setting was restored and the helper removed. Cases 2-5 were explicitly
+not run in that diagnostic (exit 2). Reports, recordings and the one-off helper
+sources are retained locally under ignored `build/verification/followups/`.
+They are not additional maintained suite cases.
+
+The complete native reruns failed: host graphics exited before app startup,
+and software rendering exited during model inference. These emulator failures
+remain recorded as failures, not the usual no-pose export coverage gap. No
+production processing delegate, vendor runtime or graphics default was changed.
