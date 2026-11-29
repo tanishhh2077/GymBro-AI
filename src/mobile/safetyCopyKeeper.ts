@@ -27,6 +27,10 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
 }): SafetyCopyKeeper {
   const paths = safetyCopyPaths(libraryName);
   let allowed = false, stopped = false, reported = false;
+  // After an offer is resolved the new library can have a lower revision than the old
+  // copy, so the first write replaces both slots; otherwise the old copy would win at the
+  // next launch and the offer would return.
+  let supersede = false;
   let lastSlot: 0 | 1 | null = null, lastRevision = -1;
   let pending: WorkoutData | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,9 +49,14 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
     if (!data || !allowed || data.revision === lastRevision) return;
     const index: 0 | 1 = lastSlot === 0 ? 1 : 0;
     try {
-      await fs.writeFile({ path: paths[index], directory: Directory.Library, data: createSafetyCopy(data, now()),
-        encoding: Encoding.UTF8, recursive: true });
+      const text = createSafetyCopy(data, now());
+      await fs.writeFile({ path: paths[index], directory: Directory.Library, data: text, encoding: Encoding.UTF8, recursive: true });
       lastSlot = index; lastRevision = data.revision;
+      if (supersede) {
+        const other: 0 | 1 = index === 0 ? 1 : 0;
+        await fs.writeFile({ path: paths[other], directory: Directory.Library, data: text, encoding: Encoding.UTF8, recursive: true });
+        supersede = false;
+      }
     } catch {
       report('The safety copy on this phone could not be updated. Your workouts are still saved; keep a backup file.');
     }
@@ -62,9 +71,11 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
       lastSlot = newest?.index ?? null;
       if (safetyCopyDecision(current, newest?.copy ?? null) === 'offer') return newest!.copy;
       allowed = true;
+      // An empty copy left by an older library can still carry a higher revision.
+      supersede = newest !== null && newest.copy.revision > current.revision;
       return null;
     },
-    allowWrites() { allowed = true; },
+    allowWrites() { if (!allowed) supersede = true; allowed = true; },
     schedule(data) {
       if (stopped || !allowed) return;
       pending = data;

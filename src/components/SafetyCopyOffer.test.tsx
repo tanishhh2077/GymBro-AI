@@ -73,9 +73,8 @@ describe('SafetyCopyOffer', () => {
     await settle();
     expect(store.getState().data.history).toHaveLength(3);
     expect(host.textContent).toBe('');
-    // The surviving copy stays in slot A; the restored library goes to slot B.
-    expect(parseSafetyCopy(files.get(slotA)!).revision).toBe(40);
-    expect(parseSafetyCopy(files.get(slotB)!).backup.data.history).toHaveLength(3);
+    // Both slots now hold the restored library, so the old copy cannot be offered again.
+    for (const slot of [slotA, slotB]) expect(parseSafetyCopy(files.get(slot)!).backup.data.history).toHaveLength(3);
   });
 
   it('replaces the copy only after confirmation', async () => {
@@ -88,8 +87,7 @@ describe('SafetyCopyOffer', () => {
     confirm.mockReturnValueOnce(true);
     await act(async () => { button('Replace safety copy')!.click(); });
     await settle();
-    expect(parseSafetyCopy(files.get(slotB)!).backup.data.history).toHaveLength(0);
-    expect(parseSafetyCopy(files.get(slotA)!).revision).toBe(40);
+    for (const slot of [slotA, slotB]) expect(parseSafetyCopy(files.get(slot)!).backup.data.history).toHaveLength(0);
   });
 
   it('hides the offer on Not now and keeps the copy unchanged', async () => {

@@ -87,9 +87,40 @@ describe('safety copy keeper', () => {
     expect(fs.writeFile).not.toHaveBeenCalled();
     keeper.allowWrites();
     keeper.schedule(library(41, 3)); await keeper.flush();
-    // The surviving copy in slot A is kept; the new one goes to slot B.
-    expect(parseSafetyCopy(fs.files.get(slotA)!).revision).toBe(40);
     expect(parseSafetyCopy(fs.files.get(slotB)!).revision).toBe(41);
+  });
+
+  it('replaces both slots after a resolved offer so the old copy cannot return at the next launch', async () => {
+    const fs = fakeFs(new Map([[slotA, createSafetyCopy(library(40, 3), 1)]]));
+    const keeper = keeperFor(fs);
+    expect(await keeper.start(emptyWorkoutData())).not.toBeNull();
+    // A restore into the empty library leaves it at revision 1, below the copy's 40.
+    keeper.allowWrites();
+    keeper.schedule(library(1, 3)); await keeper.flush();
+    expect(parseSafetyCopy(fs.files.get(slotA)!).revision).toBe(1);
+    expect(parseSafetyCopy(fs.files.get(slotB)!).revision).toBe(1);
+    expect(await keeperFor(fs).start(library(1, 3))).toBeNull();
+    // Later writes alternate again, one slot at a time.
+    keeper.schedule(library(2, 3)); await keeper.flush();
+    expect([parseSafetyCopy(fs.files.get(slotA)!).revision, parseSafetyCopy(fs.files.get(slotB)!).revision].sort()).toEqual([1, 2]);
+  });
+
+  it('replaces both slots when an empty copy from an older library has a higher revision', async () => {
+    const fs = fakeFs(new Map([[slotA, createSafetyCopy({ ...emptyWorkoutData(), revision: 50 }, 1)], [slotB, createSafetyCopy(library(3), 1)]]));
+    const keeper = keeperFor(fs);
+    expect(await keeper.start(library(3))).toBeNull();
+    keeper.schedule(library(4)); await keeper.flush();
+    expect(parseSafetyCopy(fs.files.get(slotA)!).revision).toBe(4);
+    expect(parseSafetyCopy(fs.files.get(slotB)!).revision).toBe(4);
+  });
+
+  it('does not double-write when writes were allowed from the start', async () => {
+    const fs = fakeFs();
+    const keeper = keeperFor(fs);
+    await keeper.start(emptyWorkoutData());
+    keeper.allowWrites();
+    keeper.schedule(library(1)); await keeper.flush();
+    expect(fs.writeFile).toHaveBeenCalledTimes(1);
   });
 
   it('skips a write when the revision did not change', async () => {
