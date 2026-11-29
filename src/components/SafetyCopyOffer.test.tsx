@@ -21,8 +21,9 @@ function library(revision: number, workouts: number): WorkoutData {
     id: `w${index}`, name: 'Legs', unit: 'kg' as const, startedAt: 1000 + index, finishedAt: 2000 + index,
     exercises: [{ id: `e${index}`, name: 'Squat', sets: [{ id: `s${index}`, reps: 5, weight: 100 }] }] })) };
 }
-const factory = (libraryName: string, onError: (m: string) => void) =>
-  createSafetyCopyKeeper({ fs, libraryName, delayMs: 5, onError });
+const factory = (libraryName: string, onProblem: (m: string | null) => void) =>
+  createSafetyCopyKeeper({ fs, libraryName, delayMs: 5, onProblem });
+const copyFiles = () => [...files.keys()].filter(path => !path.endsWith('-hold.json'));
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
 const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent === label);
 async function mount(isNative = true) {
@@ -34,7 +35,7 @@ async function mount(isNative = true) {
 beforeEach(() => {
   files = new Map();
   fs = {
-    readFile: vi.fn(async ({ path }) => { const data = files.get(path); if (data === undefined) throw new Error('missing'); return { data }; }),
+    readFile: vi.fn(async ({ path }) => { const data = files.get(path); if (data === undefined) throw Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' }); return { data }; }),
     writeFile: vi.fn(async ({ path, data }) => { files.set(path, data); }),
   };
   store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
@@ -57,7 +58,7 @@ describe('SafetyCopyOffer', () => {
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
     await settle();
     expect(host.textContent).toBe('');
-    const written = [...files.values()].map(text => parseSafetyCopy(text).revision);
+    const written = copyFiles().map(path => parseSafetyCopy(files.get(path)!).revision);
     expect(Math.max(...written)).toBe(store.getState().data.revision);
     expect(store.getState().data.active?.name).toBe('Push');
   });
@@ -68,7 +69,7 @@ describe('SafetyCopyOffer', () => {
     expect(host.textContent).toMatch(/Restore from this phone’s safety copy\?/);
     expect(host.textContent).toMatch(/with 3 completed workouts/);
     expect(host.textContent).toMatch(/Restoring adds 3 workouts/);
-    expect(fs.writeFile).not.toHaveBeenCalled();
+    expect(copyFiles()).toEqual([slotA]);
     await act(async () => { button('Restore from safety copy')!.click(); });
     await settle();
     expect(store.getState().data.history).toHaveLength(3);
@@ -83,26 +84,38 @@ describe('SafetyCopyOffer', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     await act(async () => { button('Replace safety copy')!.click(); });
     await settle();
-    expect(fs.writeFile).not.toHaveBeenCalled();
+    expect(copyFiles()).toEqual([slotA]);
     confirm.mockReturnValueOnce(true);
     await act(async () => { button('Replace safety copy')!.click(); });
     await settle();
     for (const slot of [slotA, slotB]) expect(parseSafetyCopy(files.get(slot)!).backup.data.history).toHaveLength(0);
   });
 
-  it('hides the offer on Not now and keeps the copy unchanged', async () => {
+  it('shows a paused line on Not now, keeps the copy unchanged and can reopen the offer', async () => {
     files.set(slotA, createSafetyCopy(library(40, 3), 1));
     await mount();
     await act(async () => { button('Not now')!.click(); });
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
     await settle();
-    expect(host.textContent).toBe('');
-    expect(fs.writeFile).not.toHaveBeenCalled();
+    expect(host.textContent).toMatch(/paused until you choose/);
+    expect(copyFiles()).toEqual([slotA]);
+    await act(async () => { button('Review safety copy')!.click(); });
+    expect(host.textContent).toMatch(/Restore from this phone’s safety copy\?/);
+  });
+
+  it('leaves an unreadable copy unchanged and says so', async () => {
+    files.set(slotA, '{"broken');
+    await mount();
+    expect(host.textContent).toMatch(/The safety copy could not be read/);
+    await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
+    await settle();
+    expect(files.get(slotA)).toBe('{"broken');
+    expect(copyFiles()).toEqual([slotA]);
   });
 
   it('writes a pending change when the app goes to the background', async () => {
-    const slow = (libraryName: string, onError: (m: string) => void) =>
-      createSafetyCopyKeeper({ fs, libraryName, delayMs: 60_000, onError });
+    const slow = (libraryName: string, onProblem: (m: string | null) => void) =>
+      createSafetyCopyKeeper({ fs, libraryName, delayMs: 60_000, onProblem });
     await act(async () => root.render(<SafetyCopyOffer store={store} libraryName={name} isNative createKeeper={slow} />));
     await act(async () => { await store.getState().load(); });
     await settle();
