@@ -17,6 +17,8 @@ export default defineConfig({
   globalTimeout: 900_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
+  // Keep browser cleanup from deleting sibling Android reports.
+  outputDir: './test-results/browser',
   preserveOutput: 'never',
   use: {
     browserName: 'chromium',
