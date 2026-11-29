@@ -69,13 +69,14 @@ export function ClipDropzone({
         }}
         className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
           disabled
-            ? "border-white/5 bg-ink-900/30 opacity-60"
+            ? "border-white/5 bg-ink-900/30"
             : dragging
               ? "border-accent/60 bg-accent/10"
               : "border-white/10 bg-ink-900/50"
         }`}
       >
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+        {/* Only the icon and button fade while blocked; the message explains why and stays readable. */}
+        <span className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent ${disabled ? "opacity-40" : ""}`}>
           <UploadIcon width={28} height={28} aria-hidden="true" />
         </span>
         <div>

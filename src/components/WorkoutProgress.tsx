@@ -316,10 +316,10 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
       <div className="overflow-x-auto">
         <table aria-label="Workout progress history" className="w-full text-left text-sm">
           <caption className="sr-only">Heaviest set in each completed workout for {label}</caption>
-          <thead className="text-slate-400"><tr><th className="py-2 pr-4">Finished</th><th className="pr-4">Heaviest set</th><th><span className="sr-only">Source</span></th></tr></thead>
+          <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Finished</th><th className="pr-2 sm:pr-4">Heaviest set</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{recentWorkouts.slice(0, visibleWorkouts).map(record => <tr key={record.workoutId}>
-            <td className="whitespace-nowrap py-3 pr-4">{finishedDate(record)}</td>
-            <td className="whitespace-nowrap pr-4 tabular-nums">{weight(record.weight)} × {record.reps} reps
+            <td className="whitespace-nowrap py-3 pr-2 sm:pr-4">{finishedDate(record)}</td>
+            <td className="pr-2 tabular-nums sm:pr-4">{weight(record.weight)} × {record.reps} reps
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
             <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
               aria-label={`View workout ${record.workoutName} from ${new Date(record.finishedAt).toLocaleString()}`}
@@ -334,12 +334,12 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
       <div className="overflow-x-auto">
         <table aria-label="Rep records by weight" className="w-full text-left text-sm">
           <caption className="sr-only">Most reps logged at each weight for {label}</caption>
-          <thead className="text-slate-400"><tr><th className="py-2 pr-4">Weight</th><th className="pr-4">Best reps</th><th className="pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
+          <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Weight</th><th className="pr-2 sm:pr-4">Best reps</th><th className="pr-2 sm:pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{group.repRecords.slice(0, visibleWeights).map(record => <tr key={record.weight}>
-            <td className="whitespace-nowrap py-3 pr-4 tabular-nums">{weight(record.weight)}
+            <td className="py-3 pr-2 tabular-nums sm:pr-4">{weight(record.weight)}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
-            <td className="pr-4 tabular-nums">{record.reps}</td>
-            <td className="whitespace-nowrap pr-4">{finishedDate(record)}</td>
+            <td className="pr-2 tabular-nums sm:pr-4">{record.reps}</td>
+            <td className="whitespace-nowrap pr-2 sm:pr-4">{finishedDate(record)}</td>
             <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
               aria-label={`View record at ${weight(record.weight)}`} onClick={() => onHistory(record.workoutId)}>View</button></td>
           </tr>)}</tbody>
