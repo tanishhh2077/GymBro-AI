@@ -9,6 +9,7 @@ import type { WorkoutData } from '@/types/workout';
 
 import { BackupBodyNoteCounts } from './BodyNoteConflicts';
 import { BackupReminder } from './BackupReminder';
+import { StorageProtectionNote } from './StorageProtectionNote';
 
 const WorkoutImport = lazy(() => import('./WorkoutImport').then(module => ({ default: module.WorkoutImport })));
 
@@ -114,6 +115,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
       <h2 id="backup-export-title" className="text-lg font-semibold text-white">Save a backup</h2>
       <p className="text-sm text-slate-400">Includes completed workouts, routines, goals, body log, exercise notes and your active workout. The file contains readable JSON workout records.</p>
       <p className="text-sm text-slate-400">Your browser downloads the file. In the installed app, choose a destination in the share sheet, such as Save to Files. Keep the file somewhere you trust.</p>
+      <StorageProtectionNote />
       <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void exportRecords(); }}>{exporting ? 'Opening export…' : 'Export backup'}</button>
     </section>
     <section aria-labelledby="csv-export-title" className="card space-y-3 p-4 sm:p-5">
