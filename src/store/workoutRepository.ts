@@ -1,9 +1,12 @@
 import { emptyWorkoutData, validateWorkoutData, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
 import { validateSharedSnapshot, type SharedWorkoutSnapshot } from '@/core/workoutSync';
+import { readStoredLibrary } from './storedLibraryReader';
 export interface WorkoutRepository {
   load: () => Promise<WorkoutData>;
   save: (expectedRevision: number, next: unknown) => Promise<WorkoutData>;
+  /** The stored record exactly as read, unvalidated, for a rescue file when load fails. */
+  readStored?: () => Promise<unknown>;
 }
 export interface SyncedWorkoutRepository extends WorkoutRepository {
   loadSync: () => Promise<SharedWorkoutSnapshot>;
@@ -131,5 +134,6 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
     save: async (revision, next) => { requireRevision(revision); return (await operation(revision, next)).data; },
     loadSync: async () => (await operation(undefined, undefined, undefined, true)).shared,
     saveSync: async (revision, next, shared) => { requireRevision(revision); return (await operation(revision, next, shared)).data; },
+    readStored: () => readStoredLibrary(factory, databaseName),
   };
 }

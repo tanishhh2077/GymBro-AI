@@ -26,6 +26,14 @@ export async function saveRoutineFile(text: string): Promise<'download' | 'share
   return saveWorkoutFile(text, Date.now(), 'json', { filename: routineShareFilename(routine.name), title: 'GymBro AI routine', dialogTitle: 'Save your routine' });
 }
 
+/** Saves a rescue file of a library the app could not open (core/libraryRescue). Same local
+ * download/share path as backups; nothing is uploaded. */
+export async function saveRescueFile(text: string, exportedAt: number): Promise<'download' | 'share'> {
+  const date = new Date(exportedAt).toISOString().slice(0, 10);
+  return saveWorkoutFile(text, exportedAt, 'json', { filename: `gymbro-ai-unreadable-library-${date}.json`,
+    title: 'GymBro AI unreadable workout data', dialogTitle: 'Save your unreadable workout data' });
+}
+
 /** Saves one rep-labeling study file the user chose to export. Same local
  * download/share path as backups; nothing is uploaded. */
 export async function saveStudyFile(text: string, filename: string, format: 'json' | 'csv'): Promise<'download' | 'share'> {

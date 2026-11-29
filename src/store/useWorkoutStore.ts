@@ -15,6 +15,10 @@ export interface CompletedWorkoutCorrection {
 }
 export interface WorkoutState {
   data: WorkoutData; loaded: boolean; busy: boolean; needsReload: boolean; error: string | null;
+  /** The last load failed, so the stored library may be unreadable and a rescue file is offered. */
+  loadFailed: boolean;
+  /** The stored record exactly as read, unvalidated, for that rescue file. Never writes. */
+  readStoredRecord: () => Promise<unknown>;
   load: () => Promise<WorkoutResult>;
   startWorkout: (name: string, unit: WeightUnit) => Promise<WorkoutResult>;
   addExercise: (name: string) => Promise<WorkoutResult>;
@@ -203,11 +207,11 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
       loading = (async (): Promise<WorkoutResult> => {
         try {
           const data = validateWorkoutData(await repository.load());
-          set({ data, loaded: true, busy: false, needsReload: false, error: null });
+          set({ data, loaded: true, busy: false, needsReload: false, loadFailed: false, error: null });
           return { ok: true };
         } catch {
           const message = 'Saved workouts could not be opened. Existing data has not been replaced. Try reloading saved workouts.';
-          set({ busy: false, needsReload: true, error: message });
+          set({ busy: false, needsReload: true, loadFailed: true, error: message });
           return blocked(message);
         }
       })();
@@ -215,7 +219,9 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
       return loading;
     }
     return {
-      data: emptyWorkoutData(), loaded: false, busy: false, needsReload: false, error: null, load,
+      data: emptyWorkoutData(), loaded: false, busy: false, needsReload: false, loadFailed: false, error: null, load,
+      readStoredRecord: () => repository.readStored ? repository.readStored()
+        : Promise.reject(new WorkoutError('storage', 'Saved data cannot be read directly on this device.')),
       previewSync: async cloud => {
         const current = get();
         if (current.busy || !current.loaded || current.needsReload) invalid('Wait for saved workouts to finish loading before previewing sync.');

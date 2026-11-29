@@ -9,6 +9,7 @@ import { workoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { useAppearance } from '@/store/useAppearance';
 import { useExerciseRest } from '@/store/useExerciseRest';
 import { AppearanceControl } from '@/components/AppearanceControl';
+import { LibraryRescue } from '@/components/LibraryRescue';
 import { connectNativeLifecycle } from '@/mobile/nativeLifecycle';
 import { ensureSharedFolderNote } from '@/mobile/iosSharedFolder';
 import { Filesystem } from '@capacitor/filesystem';
@@ -152,6 +153,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       <div className="mb-4 text-xs text-slate-400" role="status" aria-live="polite">{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
       {state.error && <div role="alert" className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
         <p>{state.error}</p>{state.needsReload && <button type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
+        {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
       </div>}
       <div role="status" aria-live="polite" className={notice ? 'mb-4 text-sm text-accent' : undefined}>{notice}</div>
       {restSettings.notice && <p role="status" className="mb-4 text-sm text-warn">{restSettings.notice}</p>}

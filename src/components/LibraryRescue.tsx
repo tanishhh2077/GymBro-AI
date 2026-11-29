@@ -1,0 +1,35 @@
+import { useRef, useState } from 'react';
+import { createRescueFile } from '@/core/libraryRescue';
+import { WorkoutError } from '@/core/workouts';
+import { isShareCancel, saveRescueFile } from '@/mobile/workoutBackupExport';
+import type { WorkoutState } from '@/store/useWorkoutStore';
+
+type Save = (text: string, exportedAt: number) => Promise<'download' | 'share'>;
+
+/** Offered only after a load failed: saves the stored data as read, so it is never trapped on the device. */
+export function LibraryRescue({ read, save = saveRescueFile, now = Date.now }:
+  { read: WorkoutState['readStoredRecord']; save?: Save; now?: () => number }) {
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  async function rescue() {
+    if (pending.current) return;
+    pending.current = true; setSaving(true); setMessage('');
+    try {
+      const record = await read();
+      if (record === undefined) { setMessage('No saved workout data was found on this device.'); return; }
+      const mode = await save(createRescueFile(record, now()), now());
+      setMessage(mode === 'share' ? 'Share sheet closed. Keep the saved file: it holds your stored workout data.'
+        : 'Download requested. Keep the file: it holds your stored workout data.');
+    } catch (error) {
+      setMessage(isShareCancel(error) ? 'Saving was canceled. Your data is still stored on this device.'
+        : error instanceof WorkoutError ? error.message : 'The file could not be saved. Your data is still stored on this device.');
+    } finally { pending.current = false; setSaving(false); }
+  }
+  return <div className="mt-3 space-y-2">
+    <p>If reloading keeps failing, save the stored data as a file. The app cannot restore that file, but it keeps everything that was saved so it can be repaired.</p>
+    <button type="button" disabled={saving} className="underline underline-offset-4" onClick={() => { void rescue(); }}>
+      {saving ? 'Saving unreadable data…' : 'Save unreadable data as a file'}</button>
+    {message && <p role="status">{message}</p>}
+  </div>;
+}
