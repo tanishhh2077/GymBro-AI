@@ -46,8 +46,9 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
 }
 
 type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body';
-export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest' }:
-  { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string } = {}) {
+export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy }:
+  { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
+    /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
   const appearance = useAppearance();
   useNativeAppearance(appearance.resolved);
   const restSettings = useExerciseRest(restScope);
@@ -155,6 +156,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <p>{state.error}</p>{state.needsReload && <button type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
         {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
       </div>}
+      {safetyCopy}
       <div role="status" aria-live="polite" className={notice ? 'mb-4 text-sm text-accent' : undefined}>{notice}</div>
       {restSettings.notice && <p role="status" className="mb-4 text-sm text-warn">{restSettings.notice}</p>}
       {state.data.active && <WorkoutRestTimer key={state.data.active.id} ref={restTimer} />}
