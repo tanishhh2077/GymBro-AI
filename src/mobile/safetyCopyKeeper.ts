@@ -90,8 +90,11 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
     async start(current) {
       const [first, second, held] = await Promise.all([readSlot(0), readSlot(1), readHold()]);
       const good = [first, second].filter((slot): slot is Extract<SlotRead, { status: 'ok' }> => slot.status === 'ok');
-      const unreadable = first.status === 'unreadable' || second.status === 'unreadable';
       const newest = good.sort((a, b) => b.copy.revision - a.copy.revision || b.copy.savedAt - a.copy.savedAt)[0];
+      // One damaged file beside a readable copy that this intact library already contains is an
+      // interrupted write: the next write replaces the damaged file, so nothing is held.
+      const torn = good.length === 1 && !held && hasRecords(current) && newest.copy.revision <= current.revision;
+      const unreadable = !torn && (first.status === 'unreadable' || second.status === 'unreadable');
       // The next write goes to the other file, so the newest copy survives a failed write.
       lastSlot = newest?.index ?? null;
       const restorable = newest !== undefined && hasRecords(newest.copy.backup.data);

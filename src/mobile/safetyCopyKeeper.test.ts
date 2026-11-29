@@ -122,7 +122,20 @@ describe('safety copy keeper', () => {
 
   it('offers the readable copy when the other file cannot be read', async () => {
     const fs = fakeFs(new Map([[slotA, '{"broken'], [slotB, createSafetyCopy(library(20, 2), 1)]]));
-    expect(await keeperFor(fs).start(library(20, 2))).toMatchObject({ kind: 'offer', unreadable: true });
+    expect(await keeperFor(fs).start(library(5, 1))).toMatchObject({ kind: 'offer', unreadable: true });
+  });
+
+  it('treats a damaged file beside an older readable copy of an intact library as an interrupted write', async () => {
+    const fs = fakeFs(new Map([[slotA, createSafetyCopy(library(40, 2), 1)], [slotB, '{"partial']]));
+    const keeper = keeperFor(fs);
+    expect(await keeper.start(library(41, 2))).toEqual({ kind: 'none' });
+    keeper.schedule(library(42, 2)); await keeper.flush();
+    expect([revisionIn(fs, slotA), revisionIn(fs, slotB)]).toEqual([40, 42]);
+  });
+
+  it('still holds writes for a damaged file when the library is empty', async () => {
+    const fs = fakeFs(new Map([[slotA, createSafetyCopy(library(40, 2), 1)], [slotB, '{"partial']]));
+    expect(await keeperFor(fs).start(emptyWorkoutData())).toMatchObject({ kind: 'offer', unreadable: true });
   });
 
   it('replaces an unreadable file only after an explicit choice', async () => {
