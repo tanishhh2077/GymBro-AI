@@ -10,6 +10,44 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-11-28 - iOS startup check, storage safety, storage design
+
+Claude Code (Opus 5.5); fresh independent review (Claude subagent) of the
+storage change. Nothing pushed.
+
+- `9008ea1`: the hosted iOS simulator job required "Bench press" on the
+  first screen, which a fresh install no longer shows (Home under the
+  first-run intro; rendered and read in Chromium). It would have failed on
+  the first push. The check now needs the brand plus "Log workouts" or
+  "Start workout"; `scripts/simulator-screen-labels.test.mjs` ties those
+  labels to the app source on any platform. Swift compiles only on macOS CI.
+  Workflow, Info.plist and privacy manifest otherwise parse; `npm test`
+  takes about 60 s locally, well inside the 15-minute shared job.
+- Data-loss audit of save, restore, sync, delete, account switch and app
+  origin: atomic revision-checked saves, additive restore and three-way sync
+  hold up; typed set values survive a refused save; deletes confirm; native
+  server overrides are already refused. Two defects found and fixed:
+  - `fffaacf`: nothing requested persistent storage, so WebKit/Chromium may
+    evict the whole library under storage pressure. The app now requests it
+    at startup; Backup shows whether the device agreed.
+  - `c38b1ba`: after a failed load every export was disabled. The error now
+    offers "Save unreadable data as a file": a read-only raw reader (never
+    creates or writes the database) and a tagged JSON rescue file, saved
+    through the existing local download/share path. Not restorable in-app.
+- Review: approve with fixes (three Minor, two Nit); all fixed in `e1c0861`
+  (rarer types tagged, "did not confirm" wording, reader/repository
+  interplay tests, single clock read, reader error test).
+- `7d7a690`: [storage proposal](superpowers/specs/2026-11-28-workout-storage-design.md)
+  recommends a native safety copy (backup format in `Directory.Library`)
+  first and per-workout records only if iPhone timing shows slow logging.
+  Not accepted.
+- Checks on the combined branch: npm test 2313 passed / 3 skipped (166
+  files), lint, build; browser suite 68/68.
+- Limits: whether iOS/Android web views grant persistent storage, and the
+  rescue flow on a phone, are unverified. Codex's unmerged
+  `chore/autonomous-followups` holds the Android appearance and share fixes
+  and the dependency repair; it is not part of this round.
+
 ### 2026-11-27 (later) - Library limit, faster saves, text size and light mode
 
 Claude Code (Opus 5.5) coordinating Claude subagents; fresh independent
