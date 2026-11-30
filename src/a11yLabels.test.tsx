@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -258,7 +259,10 @@ async function renderApp() {
 }
 
 async function clickNav(name: string) {
-  const btn = [...container.querySelectorAll('nav button')].find(
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  const btn = [...document.querySelectorAll('button')].find(
     el => el.textContent?.trim() === name
   ) as HTMLButtonElement | undefined;
   if (!btn) throw new Error(`Nav button "${name}" not found`);
@@ -269,7 +273,10 @@ async function clickNav(name: string) {
 }
 
 async function clickButton(name: string) {
-  const btn = [...container.querySelectorAll('button')].find(
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  const btn = [...document.querySelectorAll('button')].find(
     el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name
   );
   if (!btn) throw new Error(`Button "${name}" not found`);

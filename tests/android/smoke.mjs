@@ -156,7 +156,7 @@ async function launch() {
   await attachPage();
   const skip = page.getByRole('button', { name: 'Skip intro', exact: true });
   if (await skip.count()) await skip.click();
-  await expect(page.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Workout', exact: true })).toBeVisible();
   await recoverSystemUi();
 }
 async function recoverSystemUi() {
@@ -176,7 +176,17 @@ async function relaunch() {
   await device.shell(`am force-stop ${pkg}`);
   await launch();
 }
-async function home() { await page.getByRole('button', { name: 'Home', exact: true }).click(); }
+async function home() {
+  if (await page.getByRole('dialog', { name: 'Settings', exact: true }).count()) await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+}
+async function settings() {
+  if (!await page.getByRole('dialog', { name: 'Settings', exact: true }).count()) await page.getByRole('button', { name: 'Settings', exact: true }).click();
+}
+async function appearanceControl() {
+  await settings();
+  return page.getByRole('combobox', { name: 'Appearance', exact: true });
+}
 async function scenario(number, name, run) {
   if (args.has('--only-appearance') && ![1, 6].includes(number)) {
     report.scenarios.push({ number, name, status: 'not-run' });
@@ -211,7 +221,7 @@ async function assertNativeBackdrop(theme) {
     return rgb;
   } finally {
     await page.goto(url);
-    await expect(page.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Workout', exact: true })).toBeVisible();
   }
 }
 async function assertNativeBarContrast(theme) {
@@ -308,7 +318,7 @@ async function assertMarksRemainUnsaved() {
     const original = window.confirm;
     const messages = [];
     window.confirm = message => { messages.push(message); return false; };
-    try { [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Home')?.click(); }
+    try { [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Workout')?.click(); }
     finally { window.confirm = original; }
     return messages;
   });
@@ -417,7 +427,7 @@ try {
   let analyzed = false;
   await scenario(2, 'local pose model and WASM initialize', async () => {
     await home();
-    await page.getByRole('button', { name: 'Analyze video', exact: true }).click();
+    await page.getByRole('button', { name: 'Analyze', exact: true }).click();
     await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
     await page.locator('input[type=file]').evaluate(input => {
       // React clears input.files in its handler. Observe the actual native File
@@ -523,6 +533,7 @@ try {
   });
   await scenario(5, 'native backup, labels, marks and pose export coverage', async () => {
     await home();
+    await settings();
     await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
     shareResults.backup = await share(page.getByRole('button', { name: 'Export backup', exact: true }), 'backup');
     assert(analyzed, 'Labels/marks blocked by failed video processing');
@@ -532,32 +543,32 @@ try {
   });
   await scenario(6, 'native bars follow appearance and Dark survives relaunch', async () => {
     await home();
-    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('light');
-    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('light');
+    await (await appearanceControl()).selectOption('light');
+    await expect((await appearanceControl())).toHaveValue('light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     report.nativeBarContrast = { light: await assertNativeBarContrast('light') };
     await device.screenshot({ path: path.join(output, '6-light.png') });
     report.nativeBackdrop = { light: await assertNativeBackdrop('light') };
-    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('system');
-    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('system');
+    await (await appearanceControl()).selectOption('system');
+    await expect((await appearanceControl())).toHaveValue('system');
     const systemTheme = await page.locator('html').getAttribute('data-theme');
     assert(['light', 'dark'].includes(systemTheme));
     report.nativeBarContrast.system = { theme: systemTheme, ...await assertNativeBarContrast(systemTheme) };
     report.nativeBackdrop.system = await assertNativeBackdrop(systemTheme);
-    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+    await (await appearanceControl()).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+    await expect((await appearanceControl())).toHaveValue('dark');
     report.appearanceDiagnostic = { beforeStop: await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance')) };
     await relaunch();
     report.appearanceDiagnostic.afterImmediateStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
     // Startup reads the committed native preference asynchronously. Poll only
     // after killing/restarting, never delay the force-stop to let WebView flush.
     try {
-      await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+      await expect((await appearanceControl())).toHaveValue('dark');
     } catch (error) {
       report.appearanceDiagnostic.restorationError = error.message;
     }
-    report.appearanceDiagnostic.restoredPreference = await page.getByRole('combobox', { name: 'Appearance', exact: true }).inputValue();
+    report.appearanceDiagnostic.restoredPreference = await (await appearanceControl()).inputValue();
     report.appearanceDiagnostic.immediateForceStop = report.appearanceDiagnostic.restoredPreference === 'dark' ? 'passed' : 'failed';
     // Reproduce a lost WebView mirror write while the native commit is intact.
     // Sample each animation frame rather than only the settled React selection.
@@ -598,26 +609,26 @@ try {
     report.appearanceDiagnostic.staleMirrorFirstPaint = 'passed';
     if (report.appearanceDiagnostic.restoredPreference !== 'dark') {
       // Diagnostics do not change the failing result of the immediate-stop case.
-      await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
+      await (await appearanceControl()).selectOption('dark');
       await page.reload();
       report.appearanceDiagnostic.afterOrdinaryReload = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
     }
     report.appearanceDiagnostic.otherImmediateChoices = {};
     for (const preference of ['light', 'system']) {
-      const control = page.getByRole('combobox', { name: 'Appearance', exact: true });
+      const control = (await appearanceControl());
       await control.selectOption(preference);
       await expect(control).toHaveValue(preference);
       await relaunch();
-      await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue(preference);
+      await expect((await appearanceControl())).toHaveValue(preference);
       report.appearanceDiagnostic.otherImmediateChoices[preference] = 'passed';
     }
-    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('dark');
-    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+    await (await appearanceControl()).selectOption('dark');
+    await expect((await appearanceControl())).toHaveValue('dark');
     await device.shell('input keyevent KEYCODE_HOME');
     await pause(2000);
     await relaunch();
     report.appearanceDiagnostic.afterBackgroundedStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
-    await expect(page.getByRole('combobox', { name: 'Appearance', exact: true })).toHaveValue('dark');
+    await expect((await appearanceControl())).toHaveValue('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     report.nativeBarContrast.dark = await assertNativeBarContrast('dark');
     await device.screenshot({ path: path.join(output, '6-dark.png') });

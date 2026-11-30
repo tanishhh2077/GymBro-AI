@@ -30,13 +30,13 @@ test('integrated history, progress ranges and calculator retain saved and draft 
   await expect(page.getByRole('status').filter({ hasText: '1 of 3 workouts match' })).toBeVisible();
   await page.getByRole('button', { name: /Synthetic recent upper/ }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic recent upper', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   const heaviest = page.getByRole('region', { name: 'Heaviest logged set', exact: true });
   await expect(heaviest).toContainText('100 kg × 8 reps');
   await page.getByLabel('Time period', { exact: true }).selectOption({ label: 'Last month' });
   await expect(heaviest).toContainText('60.5 kg × 8 reps');
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();

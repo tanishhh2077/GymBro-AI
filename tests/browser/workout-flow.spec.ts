@@ -10,6 +10,7 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
   const exercise = page.getByRole('region', { name: 'Bench press', exact: true });
+  await exercise.getByText('Exercise settings', { exact: true }).click();
   await exercise.getByLabel('Default rest', { exact: true }).selectOption('180');
   await page.getByText('Timer options', { exact: true }).click();
   await page.getByLabel('Start rest automatically after logging a set', { exact: true }).check();
@@ -20,6 +21,7 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await expect(exercise.getByRole('cell', { name: '1 Warm-up', exact: true })).toBeVisible();
   await expect(page.getByLabel('Rest time remaining', { exact: true })).toHaveText('3:00');
   await page.reload(); await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await exercise.getByText('Exercise settings', { exact: true }).click();
   await expect(exercise.getByLabel('Default rest', { exact: true })).toHaveValue('180');
   await expect(exercise.getByRole('cell', { name: '1 Warm-up', exact: true })).toBeVisible();
   await expect(page.getByLabel('Start rest automatically after logging a set', { exact: true })).not.toBeChecked();
@@ -33,7 +35,7 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await expect(page.getByText('3m 0s', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true }).getByText(/^60\.5 kg × 8 reps/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Most reps in a set', exact: true })).toContainText('8 reps at 60.5 kg');
 });

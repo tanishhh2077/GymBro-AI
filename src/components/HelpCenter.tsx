@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import archivoLicense from '@/assets/archivo-OFL.txt?raw';
+import uiLicense from './shadcn-LICENSE.txt?raw';
+import dependencyLicenses from './ui-dependency-LICENSE.txt?raw';
 
 const TOPICS = [
   {
@@ -87,6 +89,10 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
     <details className="border-t border-white/10 text-sm text-slate-400">
       <summary>Typeface license</summary>
       <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{archivoLicense}</pre>
+    </details>
+    <details className="border-t border-white/10 text-sm text-slate-400">
+      <summary>Interface component licenses</summary>
+      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{uiLicense}{'\n\n'}{dependencyLicenses}</pre>
     </details>
   </section>;
 }

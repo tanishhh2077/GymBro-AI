@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -28,7 +29,11 @@ function button(name: string, scope: ParentNode = container) {
   const found = [...scope.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
-async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { button(name).click(); await idle(); }); }
 function field(name: string, scope: ParentNode = container) {
   const label = [...scope.querySelectorAll('label')].find(el => el.textContent?.trim() === name);
   const input = label && document.getElementById(label.htmlFor) as HTMLInputElement | HTMLSelectElement;

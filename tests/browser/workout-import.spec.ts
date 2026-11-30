@@ -3,6 +3,7 @@ const csv = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Dist
 
 test('previews a local CSV then imports only additions and skips a repeat', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await page.getByRole('button', { name: 'Import workout CSV', exact: true }).click();
   await page.getByLabel('Strong file weight unit', { exact: true }).selectOption('kg');

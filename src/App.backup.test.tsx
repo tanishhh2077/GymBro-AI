@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -38,11 +39,15 @@ function idle() {
 }
 async function render() { await act(async () => root.render(<App workouts={store} />)); await act(idle); }
 function button(name: string) {
-  const found = [...container.querySelectorAll('button')].find(item => item.textContent?.trim() === name);
+  const found = [...document.querySelectorAll('button')].find(item => item.textContent?.trim() === name);
   if (!found) throw new Error(`Missing button ${name}`);
   return found;
 }
-async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { button(name).click(); await idle(); }); }
 async function choose(value = createWorkoutBackup(data(), 1000)) {
   const input = container.querySelector('input[type="file"]')!;
   const read = FileReader.prototype.readAsArrayBuffer;
@@ -177,7 +182,7 @@ it('rejects malformed and conflicting files without changing the saved library',
 it('treats an identical backup as a no-op and lets the user cancel a new preview', async () => {
   await repository.save(0, data()); await render(); await click('Backup and restore'); await choose();
   expect(container.textContent).toContain('already on this device');
-  expect([...container.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
+  expect([...document.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
   await choose(createWorkoutBackup({ ...emptyWorkoutData(), history: [{ ...workout(), id: 'new' }] }, 1000));
   await click('Cancel preview');
   expect(container.textContent).not.toContain('Restore preview');
@@ -189,7 +194,7 @@ it('invalidates a preview on reload even when the revision is unchanged', async 
   await act(async () => { await store.getState().load(); });
   expect(store.getState().data.revision).toBe(revision);
   expect(container.textContent).not.toContain('Restore preview');
-  expect([...container.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
+  expect([...document.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
 });
 it('keeps a paused active timer when importing an identical active workout plus new history', async () => {
   const active = { ...workout(30, null), id: 'active' };

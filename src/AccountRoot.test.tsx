@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -40,14 +41,18 @@ async function settle(check: () => boolean) {
 async function render(api: AccountService | null) {
   await act(async () => root.render(<AccountRoot loadService={async () => api} factory={factory} />));
   await settle(() => !!container.querySelector('h1'));
-  await settle(() => [...container.querySelectorAll('button')].some(item =>
+  await settle(() => [...document.querySelectorAll('button')].some(item =>
     ['Start workout', 'Resume workout'].includes(item.getAttribute('aria-label') ?? '') && !item.disabled));
 }
 function button(text: string) {
-  const found = [...container.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === text || item.textContent?.trim() === text);
+  const found = [...document.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === text || item.textContent?.trim() === text);
   if (!found) throw new Error(`Missing button ${text}`); return found;
 }
-async function click(text: string) { await act(async () => button(text).click()); }
+async function click(text: string) {
+  const target = await prepareNavigation(text);
+  if (target === null) return;
+  await act(async () => button(target).click());
+}
 async function fill(label: string, value: string) {
   const item = [...container.querySelectorAll('input')].find(input => input.getAttribute('aria-label') === label);
   expect(item).toBeDefined();
@@ -66,9 +71,10 @@ it('signs in with a code, opens a separate library and returns to the intact gue
   await fill('Email address', user.email); await click('Send email code');
   await settle(() => container.textContent!.includes('Verify email code'));
   await fill('Email code', '123456'); await click('Verify email code');
-  await settle(() => container.textContent!.includes('Signed in'));
-  await settle(() => !![...container.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === 'Start workout' && !item.disabled));
+  await settle(() => !![...document.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === 'Start workout' && !item.disabled));
   expect(container.textContent).not.toContain('Guest workout');
+  await act(async () => button('Settings').click());
+  expect(document.body.textContent).toContain('Signed in');
   await click('Account and sync'); vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Sign out');
   await settle(() => container.textContent!.includes('Guest workout'));
   expect((await guest.load()).active?.name).toBe('Guest workout');

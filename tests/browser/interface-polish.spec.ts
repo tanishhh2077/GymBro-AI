@@ -15,19 +15,20 @@ test('both primary tasks stay within reach on a compact phone', async ({ page })
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Analyze video', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Analyze', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('opening Help from the bottom arrives at its heading and returns to Home clearly', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   const help = page.getByRole('heading', { name: 'Help', exact: true });
   await expect(help).toBeInViewport({ ratio: 1 });
   await expect(help).toBeFocused();
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
-  const home = page.getByRole('heading', { name: 'Your training.', exact: true });
+  const home = page.getByRole('heading', { name: 'Workout', exact: true });
   await expect(home).toBeInViewport({ ratio: 1 });
   await expect(home).toBeFocused();
 });

@@ -30,10 +30,13 @@ test('weekly reminder revisits due state and requests a JSON backup at 390px', a
   const now = Date.UTC(2026, 10, 6, 12);
   await page.clock.install({ time: now });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await page.getByLabel('Remind me to back up weekly', { exact: true }).check();
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await page.clock.fastForward(7 * 86_400_000);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.clock.runFor(250);
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back up now', exact: true })).toBeVisible();
   const downloadPromise = page.waitForEvent('download');

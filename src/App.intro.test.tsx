@@ -33,8 +33,8 @@ async function render() {
 }
 const dialog = () => container.querySelector<HTMLElement>('[role="dialog"]');
 const heading = () => dialog()!.querySelector('h2')!;
-function button(name: string, scope: ParentNode = container) {
-  const found = [...scope.querySelectorAll('button')].find(element => element.textContent === name);
+function button(name: string, scope: ParentNode = document) {
+  const found = [...scope.querySelectorAll('button')].find(element => (element.getAttribute('aria-label') ?? element.textContent) === name);
   expect(found, `button ${name}`).toBeDefined();
   return found!;
 }
@@ -43,7 +43,7 @@ async function click(element: HTMLElement) { await act(async () => element.click
 async function press(key: string) {
   await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
 }
-const homeHeading = () => [...container.querySelectorAll('h1')].find(element => element.textContent === 'Your training.')!;
+const homeHeading = () => [...container.querySelectorAll('h1')].find(element => element.textContent === 'Workout')!;
 
 it('shows a labelled three-step intro on first run and remembers Get started', async () => {
   await render();
@@ -90,6 +90,7 @@ it('closes with Skip intro or Escape on any step and remembers the choice', asyn
   expect(localStorage.getItem('gymbro-intro-v1')).toBe('seen');
   expect(document.activeElement).toBe(homeHeading());
 
+  await click(button('Settings'));
   await click(button('Show intro again'));
   expect(dialog()!.textContent).toContain('Step 1 of 3');
   expect(document.activeElement).toBe(heading());
@@ -113,6 +114,7 @@ it('does not show the intro again once it was seen, but Home can reopen it', asy
   localStorage.setItem('gymbro-intro-v1', 'seen');
   await render();
   expect(dialog()).toBeNull();
+  await click(button('Settings'));
   await click(button('Show intro again'));
   expect(heading().textContent).toBe('Log workouts and routines');
 });

@@ -1,0 +1,11 @@
+Button and Sheet are adapted from shadcn/ui, New York style.
+Source revision: f3d14c48cbad1b6a3b3c9c81db9f198a4188f712
+https://github.com/shadcn-ui/ui/tree/f3d14c48cbad1b6a3b3c9c81db9f198a4188f712/apps/www/registry/new-york/ui
+MIT license: shadcn-LICENSE.txt in this directory.
+Local adaptations: import paths, mobile touch sizes, theme tokens, bounded
+safe-area sheet, shorter reduced-motion-aware transition, Button-only export.
+Radix primitives retain modal focus, keyboard, and dismissal behavior.
+Mobile screen composition references Hevy and Strong's public walkthroughs;
+no proprietary images, fonts, branding or application source were copied.
+https://www.hevyapp.com/features/track-workouts/
+https://help.strongapp.io/article/229-my-first-workout

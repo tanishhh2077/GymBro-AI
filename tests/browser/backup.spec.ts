@@ -23,6 +23,7 @@ async function seed(page: Page, value: WorkoutData) {
 }
 async function openBackup(page: Page) {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Export backup', exact: true })).toBeEnabled();
 }
@@ -32,6 +33,7 @@ async function choose(page: Page, buffer = backup(), name = 'synthetic-backup.js
 
 test('downloads saved records and restores the actual file into an empty library', async ({ page }) => {
   await openBackup(page); await seed(page, data());
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup', exact: true }).click();
@@ -48,20 +50,23 @@ test('downloads saved records and restores the actual file into an empty library
     request.onblocked = () => reject(new Error('Synthetic database deletion was blocked'));
   }));
   await page.reload();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await choose(page, bytes, download.suggestedFilename());
   await expect(page.getByRole('heading', { name: 'Restore preview', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('22.125 kg × 5 reps');
-  await page.getByRole('button', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
 });
 
 test('malformed and conflicting backups preserve the existing library', async ({ page }) => {
   await openBackup(page); await seed(page, data());
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await choose(page, Buffer.from('{'));
   await expect(page.getByRole('alert')).toContainText('not valid JSON');
@@ -123,7 +128,8 @@ test('a competing tab save blocks a stale restore and recovery preserves both ad
     await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toContainText('Synthetic other-tab workout');
+    await expect(page.getByText('In progress · Synthetic other-tab workout', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'View workout history', exact: true }).click();
     await expect(page.getByRole('button', { name: /Synthetic upper/ })).toBeVisible();
   } finally { await other.close(); }

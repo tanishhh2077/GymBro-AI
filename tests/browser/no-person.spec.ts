@@ -28,8 +28,8 @@ test('real no-person inference stays replayable, releases URLs, and permits a fr
   expect(assets.has('/models/pose_landmarker_full.task')).toBe(true);
   expect([...assets].some((asset) => asset.endsWith('.wasm'))).toBe(true);
   await expect(page.locator('canvas')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: 'Analyze video', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   await expectNoPose(page);
   expect((await sessionSnapshot(page)).clips[0].id).toBe(first.id);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -61,8 +61,8 @@ test('cancels a real processing job and admits another after cleanup', async ({ 
   await expect(page.getByRole('button', { name: 'Cancel processing and remove clip' })).toBeVisible();
   const first = (await sessionSnapshot(page)).clips[0];
   expect(first.status).toBe('processing');
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: 'Analyze video', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   expect((await sessionSnapshot(page)).clips[0].id).toBe(first.id);
   await page.getByRole('button', { name: 'Cancel processing and remove clip' }).click();
   await expect(page.getByRole('button', { name: 'Choose video' })).toBeEnabled({ timeout: 70_000 });

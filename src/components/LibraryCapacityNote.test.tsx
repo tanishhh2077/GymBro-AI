@@ -41,9 +41,9 @@ it('does not call a log full while the old character cap still lets it save', as
   await render({ ...emptyWorkoutData(), history });
   expect(host.textContent).toBe('');
 });
-it('shows the note with the training totals on Home', async () => {
+it('shows the capacity note on the workout landing', async () => {
   const none = () => undefined;
-  await act(async () => root.render(<WorkoutHome data={finished(950)} available busy={false} onWorkout={none} onAnalyze={none}
-    onHistory={none} onRoutines={none} onProgress={none} onBackup={none} />));
-  expect(host.querySelector('[aria-label="Training totals"]')!.textContent).toContain('Your workout log is 95% full');
+  await act(async () => root.render(<WorkoutHome data={finished(950)} available busy={false} onWorkout={none}
+    onHistory={none} onRoutines={none} onStartRoutine={none} onBackup={none} />));
+  expect(host.textContent).toContain('Your workout log is 95% full');
 });

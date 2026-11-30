@@ -3,6 +3,7 @@ import { test, expect } from './app';
 test('an enabled weekly reminder appears on Home and opens backup without claiming an export', async ({ page }) => {
   await page.clock.install();
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Remind me to back up weekly', exact: true }).check();
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
@@ -18,6 +19,7 @@ test('Home opens searchable help and returns without changing the workout librar
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
   await page.getByLabel('Search help', { exact: true }).fill('backup');

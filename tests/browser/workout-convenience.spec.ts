@@ -46,6 +46,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await expect(page.getByRole('button', { name: 'Start rest timer', exact: true })).toBeVisible();
 
   await page.clock.pauseAt(epoch + 60_000);
+  await exercise.getByText('Exercise settings', { exact: true }).click();
   await exercise.getByLabel('Default rest', { exact: true }).selectOption('30');
   await autoRest.check();
   await exercise.getByRole('button', { name: 'Repeat last set for Bench press', exact: true }).click();
@@ -58,8 +59,8 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await exercise.getByRole('button', { name: 'Save set', exact: true }).click();
   await expect(exercise.getByRole('cell', { name: '9', exact: true })).toBeVisible();
   await expect(remaining).toHaveText('0:25');
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
   await expect(autoRest).toBeChecked();
   await expect(remaining).toHaveText('0:25');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -18,7 +18,8 @@ async function library(page: Page, replacement?: unknown): Promise<StoredLibrary
   }), replacement);
 }
 async function draft(page: Page, name = 'Synthetic push day') {
-  await page.getByRole('button', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
   await page.getByRole('button', { name: 'New routine', exact: true }).click();
   await page.getByLabel('Routine name', { exact: true }).fill(name);
   await page.getByLabel('Routine weight unit', { exact: true }).selectOption('kg');
@@ -62,7 +63,8 @@ test('routine CRUD, order and target snapshots keep actual workout history accur
   await expect(page.getByRole('table')).toHaveCount(0);
   expect((await library(page)).active!.id).not.toBe(active.id);
   page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: 'Discard workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
   await page.getByRole('button', { name: 'Edit routine Synthetic push day', exact: true }).click();
   await page.getByLabel('Routine name', { exact: true }).fill('R'.repeat(80));
   await page.getByLabel('Routine weight unit', { exact: true }).selectOption('lb');

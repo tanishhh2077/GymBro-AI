@@ -44,7 +44,7 @@ export { expect };
 
 export async function openAnalysis(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Analyze video', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
 }
 
 export async function expectNoPose(page: Page) {

@@ -20,6 +20,7 @@ test('RPE, supersets, bodyweight loads and dual units work at phone width', asyn
   await expect(benchSets).toContainText('60 kg'); await expect(benchSets).toContainText('≈ 132.5 lb'); await expect(benchSets).toContainText('8.5');
 
   const pullUp = page.getByRole('region', { name: 'Pull-up' });
+  await pullUp.getByText('Exercise settings', { exact: true }).click();
   await pullUp.getByLabel('Bodyweight exercise', { exact: true }).check();
   const pulls = page.getByRole('form', { name: 'Log a set for Pull-up' });
   await expect(pulls.getByText('Use 0 for bodyweight only, a negative number for assistance.')).toBeVisible();
@@ -31,12 +32,14 @@ test('RPE, supersets, bodyweight loads and dual units work at phone width', asyn
   await expect(page.getByText('Change assisted (negative weight) sets to 0 or more', { exact: false }).first()).toBeVisible();
   await expect(pullUp.getByLabel('Bodyweight exercise', { exact: true })).toBeChecked();
 
+  await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
   await page.getByLabel('Select Bench press for superset', { exact: true }).check();
   await page.getByLabel('Select Pull-up for superset', { exact: true }).check();
   await page.getByRole('button', { name: 'Group as superset', exact: true }).click();
   const group = page.getByRole('group', { name: 'Superset A' });
   await expect(group.getByRole('region', { name: 'Bench press' })).toBeVisible();
   await expect(group.getByRole('region', { name: 'Pull-up' })).toBeVisible();
+  await page.getByRole('region', { name: 'Curl', exact: true }).getByText('Exercise settings', { exact: true }).click();
   await page.getByRole('button', { name: 'Move Curl up', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Move Curl down', exact: true })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

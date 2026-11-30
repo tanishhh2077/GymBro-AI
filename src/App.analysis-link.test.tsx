@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -61,7 +62,7 @@ function idle() {
 }
 async function render() { await act(async () => root.render(<App workouts={store} session={session} />)); await act(idle); }
 function findButton(name: string) {
-  return [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  return [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
 }
 function button(name: string) {
   const found = findButton(name);
@@ -72,8 +73,13 @@ async function settleLazy() {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   }
 }
-async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); await settleLazy(); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { button(name).click(); await idle(); }); await settleLazy(); }
 async function nav(name: string) {
+  if (name === 'Home') name = 'Workout';
   const found = [...container.querySelectorAll('nav button')].find(el => el.textContent?.trim() === name) as HTMLButtonElement;
   await act(async () => { found.click(); await idle(); });
   await settleLazy();

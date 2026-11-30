@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -20,11 +21,11 @@ beforeEach(async () => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(<App workouts={store} />));
   await act(settle);
-  await act(async () => findButton('Workout').click());
+  await click('Workout');
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); localStorage.clear(); vi.restoreAllMocks(); });
 function findButton(name: string) {
-  const element = [...container.querySelectorAll('button')].find(value => value.getAttribute('aria-label') === name || value.textContent?.trim() === name);
+  const element = [...document.querySelectorAll('button')].find(value => value.getAttribute('aria-label') === name || value.textContent?.trim() === name);
   if (!element) throw new Error(`Missing button ${name}`); return element;
 }
 async function settle() {
@@ -32,7 +33,11 @@ async function settle() {
     const off = store.subscribe(state => { if (!state.busy) { off(); resolve(); } });
   });
 }
-async function click(name: string) { await act(async () => { findButton(name).click(); await settle(); }); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { findButton(name).click(); await settle(); }); }
 async function enter(label: string, value: string) {
   const source = [...container.querySelectorAll('label')].find(item => item.textContent === label);
   if (!source) throw new Error(`Missing label ${label}`);
@@ -41,6 +46,16 @@ async function enter(label: string, value: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); });
 }
+it('puts set entry before optional exercise settings and workout notes', () => {
+  const entry = container.querySelector('form[aria-label="Log a set for Bench press"]')!;
+  const restLabel = [...container.querySelectorAll('label')].find(label => label.textContent === 'Default rest')!;
+  const note = container.querySelector('form[aria-label="Active workout note"]')!;
+  expect(entry.compareDocumentPosition(restLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(entry.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const settings = container.querySelector<HTMLDetailsElement>('details.exercise-settings');
+  expect(settings).not.toBeNull();
+  expect(settings!.open).toBe(false);
+});
 it('opens a saved-workout summary only after a successful finish and reopens it from history', async () => {
   await enter('Reps', '8'); await enter('Weight (kg)', '60.5'); await click('Log set'); now = 181000;
   await click('Finish workout');
@@ -66,14 +81,14 @@ it('logs, edits and repeats warm-ups with visible types and a correct completion
 it('uses the exercise default for manual and opt-in automatic rest after a saved set', async () => {
   await enter('Default rest', '180'); await click('Start rest for Bench press');
   expect(container.querySelector('output')?.textContent).toBe('3:00'); await click('Reset timer');
-  await act(async () => (container.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
+  await act(async () => (container.querySelector('section[aria-describedby$="-limits"] input[type="checkbox"]') as HTMLInputElement).click());
   await enter('Reps', '8'); await enter('Weight (kg)', '60'); await click('Log set');
   expect(container.querySelector('output')?.textContent).toBe('3:00');
   await act(async () => root.unmount()); root = createRoot(container);
   await act(async () => root.render(<App workouts={store} />)); await act(settle); await click('Workout');
   const label = [...container.querySelectorAll('label')].find(value => value.textContent === 'Default rest')!;
   expect((document.getElementById(label.htmlFor) as HTMLSelectElement).value).toBe('180');
-  expect((container.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
+  expect((container.querySelector('section[aria-describedby$="-limits"] input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
 });
 it('keeps workout data independent of a failed rest-preference save', async () => {
   const before = store.getState().data;

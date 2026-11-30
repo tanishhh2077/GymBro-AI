@@ -30,6 +30,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
     if (!result.ok) throw new Error(result.message);
     return JSON.stringify(workoutStore.getState().data);
   }, { now, week });
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   const summary = page.getByRole('region', { name: 'Last seven days', exact: true });
   await expect(summary.getByText('Completed workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
   await expect(summary.getByText('Actual sets', { exact: true }).locator('..').locator('dd')).toHaveText('3');
@@ -39,6 +40,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.clock.setFixedTime(now + week + 2);
   await expect(summary.getByText('Completed workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export workout CSV', exact: true }).click();
@@ -67,5 +69,6 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
   })).toBe(source);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(summary).toContainText('No completed workouts in this seven-day window.');
 });

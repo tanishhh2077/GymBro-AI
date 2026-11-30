@@ -28,8 +28,8 @@ test('custom rest and running adjustments survive navigation at 390px and reset 
   await page.clock.fastForward(60_000);
   await expect(remaining).toHaveText('0:30');
   await timer.getByRole('button', { name: 'Resume timer', exact: true }).click();
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
   await timer.getByRole('button', { name: '-15 seconds', exact: true }).click();
   await expect(remaining).toHaveText('0:15');
   await timer.getByRole('button', { name: '-15 seconds', exact: true }).click();

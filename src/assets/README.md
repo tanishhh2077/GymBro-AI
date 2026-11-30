@@ -1,8 +1,7 @@
 # Imported visual assets
 
-Images and fonts imported by application source belong here. Icons and the
-original decorative equipment illustration are drawn inline in
-`src/components/icons.tsx` and `src/components/TrainingGraphic.tsx`.
+Images and fonts imported by application source belong here. Shared icons are
+drawn inline in `src/components/icons.tsx`; navigation uses licensed Radix icons.
 Publicly served model/runtime files belong under `public/`; see the
 [public-file rules](../../AGENTS.md#static-files-in-public).
 

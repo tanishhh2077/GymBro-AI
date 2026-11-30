@@ -31,11 +31,11 @@ const screen = () => container.querySelector('main .screen-fade');
 it('shows each screen in a fresh fading wrapper so the fade replays on every change', async () => {
   await act(async () => root.render(<App workouts={store} />)); await act(idle);
   const home = screen();
-  expect(home?.textContent).toContain('Your training.');
-  await tab('Routines');
-  const routines = screen();
-  expect(routines?.textContent).toContain('Routines');
-  expect(routines).not.toBe(home);
+  expect(home?.textContent).toContain('Workout');
+  await tab('History');
+  const history = screen();
+  expect(history?.textContent).toContain('Workout history');
+  expect(history).not.toBe(home);
   expect(container.querySelectorAll('main .screen-fade')).toHaveLength(1);
 });
 

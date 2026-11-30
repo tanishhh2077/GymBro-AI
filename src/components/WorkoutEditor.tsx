@@ -83,14 +83,6 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
       }}>Discard workout</button>
     </div>
     <fieldset disabled={disabled} className="min-w-0 space-y-6">
-      <ActiveWorkoutNote key={`note:${workout.id}`} store={store} workoutId={workout.id} note={workout.note} />
-      {workout.exercises.length > 1 && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
-        <button type="button" className="btn-ghost" disabled={choosable.length < 2} onClick={async () => {
-          // Grouping re-nests the exercise sections, which resets their typed set entries.
-          if (confirmLeave() && (await state.groupSuperset(choosable)).ok) setSelected([]);
-        }}>Group as superset</button>
-        <p className="min-w-0 flex-1 text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
-      </div>}
       {exerciseBlocks(workout.exercises).map(block => {
         const label = block.group === undefined ? undefined : groups.get(block.group);
         const editors = block.items.map((exercise, offset) => <ExerciseEditor key={exercise.id} workoutId={workout.id} exercise={exercise}
@@ -112,6 +104,14 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
           {editors}
         </div>;
       })}
+      <ActiveWorkoutNote key={`note:${workout.id}`} store={store} workoutId={workout.id} note={workout.note} />
+      {workout.exercises.length > 1 && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
+        <button type="button" className="btn-ghost" disabled={choosable.length < 2} onClick={async () => {
+          // Grouping re-nests the exercise sections, which resets their typed set entries.
+          if (confirmLeave() && (await state.groupSuperset(choosable)).ok) setSelected([]);
+        }}>Group as superset</button>
+        <p className="min-w-0 flex-1 text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
+      </div>}
       <form aria-label="Add an exercise" className="border-t border-white/10 pt-5" onSubmit={async event => {
         event.preventDefault(); if ((await state.addExercise(exerciseName)).ok) setExerciseName('');
       }}>
@@ -261,40 +261,6 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         if (groupSize === 2 && !confirmLeave()) return;
         if (window.confirm(`Remove ${exercise.name} and its logged sets?`)) await state.removeExercise(exercise.id);
       }}>Remove</button></div>
-    <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-300">
-      <label className="flex items-center gap-2" htmlFor={`${id}-bodyweight`}>
-        {/* Show the clicked state while saving; the stored value takes over once the save settles. */}
-        <input id={`${id}-bodyweight`} type="checkbox" checked={pendingBodyweight ?? bodyweight} onChange={async event => {
-          const on = event.target.checked;
-          setBodyweightError(''); setPendingBodyweight(on);
-          const result = await state.setExerciseBodyweight(exercise.id, on);
-          setPendingBodyweight(null);
-          if (!result.ok) setBodyweightError(result.message);
-        }} />Bodyweight exercise</label>
-      {onSelect && <label className="flex min-w-0 items-center gap-2" htmlFor={`${id}-select`}>
-        <input id={`${id}-select`} type="checkbox" className="shrink-0" checked={!!selected} onChange={event => onSelect(event.target.checked)} />
-        <span className="min-w-0 [overflow-wrap:anywhere]">Select {exercise.name} for superset</span></label>}
-    </div>
-    {bodyweightError && <p className="mb-4 text-sm text-warn">{bodyweightError}</p>}
-    {count > 1 && <div className="mb-4 flex flex-wrap gap-2">
-      {(['up', 'down'] as const).map(direction => <button key={direction} type="button" className="btn-ghost"
-        ref={direction === 'up' ? moveUp : moveDown} aria-label={`Move ${exercise.name} ${direction}`}
-        disabled={state.busy || (direction === 'up' ? first : last)} onClick={async () => {
-          movedFocus.current = direction;
-          if (!(await state.moveExercise(exercise.id, direction)).ok) movedFocus.current = null;
-        }}>{direction === 'up' ? 'Move up' : 'Move down'}</button>)}
-      {groupName && <p className="w-full text-xs text-slate-500">Moves the whole {groupName}.</p>}
-    </div>}
-    {restSettings && <div className="mb-4 flex flex-wrap items-end gap-3">
-      <div><label htmlFor={`${id}-rest`} className="text-sm text-slate-300">Default rest</label>
-        <select id={`${id}-rest`} className={inputClass} value={restSeconds}
-          onChange={event => restSettings.setDuration(exercise.name, Number(event.target.value))}>
-          {REST_DURATIONS.map(seconds => <option value={seconds} key={seconds}>{seconds} seconds</option>)}
-        </select></div>
-      {onRest && <button type="button" className="btn-ghost" aria-label={`Start rest for ${exercise.name}`}
-        onClick={() => onRest(exercise.name, restSeconds)}>Start rest</button>}
-      <p className="w-full text-xs text-slate-500">Remembered on this device for this exact exercise name.</p>
-    </div>}
     {(exercise.targetSets !== undefined || exercise.targetReps !== undefined || exercise.targetWeight !== undefined) && <p className="mb-4 text-sm text-slate-400">
       <span className="text-accent">Planned target: {plannedTarget(exercise, unit)}.</span> Log actual sets below.
     </p>}
@@ -308,9 +274,6 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       </li>)}</ul>
       <p className="mt-2 text-xs text-slate-500">Same exercise name, unit and bodyweight setting. Review copied values before logging.</p>
     </div>}
-    <ExerciseNoteField store={store} name={exercise.name} />
-    {state.data.active && <ExerciseHistory history={state.data.history} name={exercise.name} unit={unit} bodyweight={bodyweight}
-      startedAt={state.data.active.startedAt} />}
     {/* Explicit roles retain table semantics when the phone layout uses a CSS grid. */}
     {exercise.sets.length > 0 && <div className="mb-4 overflow-x-auto"><table role="table" className="set-table w-full text-left text-sm">
       <caption className="sr-only">Logged sets for {exercise.name}</caption><thead role="rowgroup" className="text-slate-400"><tr role="row"><th role="columnheader" scope="col">Set</th><th role="columnheader" scope="col">Reps</th><th role="columnheader" scope="col">{bodyweight ? 'Added weight' : 'Weight'}</th><th role="columnheader" scope="col">RPE</th><th role="columnheader" scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -329,9 +292,6 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           }}>Remove</button></div></td>
       </tr>)}</tbody>
     </table></div>}
-    {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
-      prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
-      addWarmup={(warmupReps, warmupWeight) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup')} />}
     <form aria-label={`Log a set for ${exercise.name}`} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
@@ -371,5 +331,48 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         }}>Cancel edit</button>}
         <span id={`${id}-weight-help`} className="text-xs text-slate-500">{bodyweight ? BODYWEIGHT_HELP : 'Use 0 for no added load.'}</span></div>
     </form>
+    <details className="exercise-settings mt-5 border-t border-white/10 pt-2">
+      <summary className="text-sm font-semibold text-slate-400">Exercise settings</summary>
+    <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-300">
+      <label className="flex items-center gap-2" htmlFor={`${id}-bodyweight`}>
+        {/* Show the clicked state while saving; the stored value takes over once the save settles. */}
+        <input id={`${id}-bodyweight`} type="checkbox" checked={pendingBodyweight ?? bodyweight} onChange={async event => {
+          const on = event.target.checked;
+          setBodyweightError(''); setPendingBodyweight(on);
+          const result = await state.setExerciseBodyweight(exercise.id, on);
+          setPendingBodyweight(null);
+          if (!result.ok) setBodyweightError(result.message);
+        }} />Bodyweight exercise</label>
+      {onSelect && <label className="flex min-w-0 items-center gap-2" htmlFor={`${id}-select`}>
+        <input id={`${id}-select`} type="checkbox" className="shrink-0" checked={!!selected} onChange={event => onSelect(event.target.checked)} />
+        <span className="min-w-0 [overflow-wrap:anywhere]">Select {exercise.name} for superset</span></label>}
+    </div>
+    {bodyweightError && <p className="mb-4 text-sm text-warn">{bodyweightError}</p>}
+    {count > 1 && <div className="mb-4 flex flex-wrap gap-2">
+      {(['up', 'down'] as const).map(direction => <button key={direction} type="button" className="btn-ghost"
+        ref={direction === 'up' ? moveUp : moveDown} aria-label={`Move ${exercise.name} ${direction}`}
+        disabled={state.busy || (direction === 'up' ? first : last)} onClick={async () => {
+          movedFocus.current = direction;
+          if (!(await state.moveExercise(exercise.id, direction)).ok) movedFocus.current = null;
+        }}>{direction === 'up' ? 'Move up' : 'Move down'}</button>)}
+      {groupName && <p className="w-full text-xs text-slate-500">Moves the whole {groupName}.</p>}
+    </div>}
+    {restSettings && <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div><label htmlFor={`${id}-rest`} className="text-sm text-slate-300">Default rest</label>
+        <select id={`${id}-rest`} className={inputClass} value={restSeconds}
+          onChange={event => restSettings.setDuration(exercise.name, Number(event.target.value))}>
+          {REST_DURATIONS.map(seconds => <option value={seconds} key={seconds}>{seconds} seconds</option>)}
+        </select></div>
+      {onRest && <button type="button" className="btn-ghost" aria-label={`Start rest for ${exercise.name}`}
+        onClick={() => onRest(exercise.name, restSeconds)}>Start rest</button>}
+      <p className="w-full text-xs text-slate-500">Remembered on this device for this exact exercise name.</p>
+    </div>}
+    <ExerciseNoteField store={store} name={exercise.name} />
+    {state.data.active && <ExerciseHistory history={state.data.history} name={exercise.name} unit={unit} bodyweight={bodyweight}
+      startedAt={state.data.active.startedAt} />}
+    {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
+      prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
+      addWarmup={(warmupReps, warmupWeight) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup')} />}
+    </details>
   </section>;
 }

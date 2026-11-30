@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act, Profiler } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -28,7 +29,7 @@ function idle() {
 }
 async function render() { await act(async () => root.render(<App workouts={store} />)); await act(idle); }
 function button(name: string) {
-  const found = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  const found = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
 async function settleLazy() {
@@ -36,7 +37,11 @@ async function settleLazy() {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   }
 }
-async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); await settleLazy(); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { button(name).click(); await idle(); }); await settleLazy(); }
 async function fill(name: string, value: string) {
   const label = [...container.querySelectorAll('label')].find(el => el.textContent?.trim() === name);
   const input = label && document.getElementById(label.htmlFor) as HTMLInputElement | HTMLSelectElement;
@@ -68,7 +73,7 @@ async function previousWorkout(unit: 'kg' | 'lb' = 'kg', exerciseName = 'Bench p
   await store.getState().finishWorkout();
 }
 async function autoRest() {
-  const checkbox = container.querySelector<HTMLInputElement>('input[type=checkbox]');
+  const checkbox = container.querySelector<HTMLInputElement>('section[aria-describedby$="-limits"] input[type=checkbox]');
   expect(checkbox, 'Auto-rest must be an explicit option').not.toBeNull();
   await act(async () => checkbox!.click());
 }
@@ -78,7 +83,7 @@ it('shows both Home actions and an actual saved workout after logging and finish
   await click('Finish workout');
   expect(container.textContent).toContain('Workout saved.');
   await click('Back to Home');
-  expect(container.textContent).toContain('Upper body'); expect(button('Analyze video')).toBeTruthy();
+  expect(container.textContent).toContain('Upper body'); expect(button('Analyze')).toBeTruthy();
   expect(store.getState().data.history[0].unit).toBe('kg');
 });
 it('preserves entered fields and confirmed state when a save fails', async () => {
@@ -128,7 +133,7 @@ it('removes the timer only after finish saves, then gives a new workout a fresh 
   expect(container.querySelector('output[aria-label="Rest time remaining"]')).toBeNull();
   await click('Back to Home'); await click('Start workout'); await fill('Workout name', 'Fresh workout'); await submit('Start a workout');
   expect(container.querySelector('output')?.textContent).toBe('1:30'); expect(button('Start rest timer')).toBeTruthy();
-  expect(container.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);
+  expect(container.querySelector<HTMLInputElement>('section[aria-describedby$="-limits"] input[type=checkbox]')?.checked).toBe(false);
   vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Discard workout');
   expect(container.querySelector('output[aria-label="Rest time remaining"]')).toBeNull();
 });
@@ -209,7 +214,7 @@ it('does not restart auto-rest after edits, removals, navigation or a library re
   await click('Home'); await click('Workout');
   await act(async () => { await store.getState().load(); });
   expect(container.querySelector('output')?.textContent).toBe('1:20');
-  expect(container.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(true);
+  expect(container.querySelector<HTMLInputElement>('section[aria-describedby$="-limits"] input[type=checkbox]')?.checked).toBe(true);
 });
 
 it('keeps the timer and entered values when an auto-rest set save fails', async () => {
@@ -237,7 +242,7 @@ it('keeps keyboard focus placed on a newly committed screen before passive effec
   await act(async () => root.render(<Profiler id="navigation" onRender={() => {
     if (choose) return;
     // A browser can focus the new control before React's passive effects run.
-    choose = [...container.querySelectorAll('button')].find(el => el.textContent?.trim() === 'Choose video');
+    choose = [...document.querySelectorAll('button')].find(el => el.textContent?.trim() === 'Choose video');
     choose?.focus();
   }}><App workouts={store} /></Profiler>));
   await act(idle);

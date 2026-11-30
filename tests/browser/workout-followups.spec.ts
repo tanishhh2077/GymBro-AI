@@ -47,6 +47,7 @@ test('a copied routine starts independently and exercise history preserves set d
   await expect(exercise.getByText(/6 reps per set/)).toBeVisible();
   await exercise.getByLabel('Reps', { exact: true }).fill('6');
   await exercise.getByLabel('Weight (kg)', { exact: true }).fill('62.5');
+  await exercise.getByText('Exercise settings', { exact: true }).click();
   await exercise.getByRole('button', { name: 'Exercise history', exact: true }).click();
   const history = exercise.getByRole('region', { name: 'Recent exercise history', exact: true });
   await expect(history.getByText('Synthetic previous push', { exact: true })).toBeVisible();

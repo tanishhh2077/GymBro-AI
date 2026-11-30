@@ -15,7 +15,7 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
   // Unsaved typed text: dismissing the prompt keeps the user on the workout.
   let prompt = '';
   page.once('dialog', dialog => { prompt = dialog.message(); void dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
   expect(prompt).toBe('Discard unsaved changes?');
   await expect(page.getByLabel('Workout note', { exact: true })).toHaveValue('Synthetic note');
   await page.getByRole('button', { name: 'Save note', exact: true }).click();
@@ -25,6 +25,7 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
   await reps.fill('8');
   await page.getByRole('form', { name: 'Log a set for Bench press' }).getByLabel('Weight (lb)', { exact: true }).fill('95');
   await page.getByRole('button', { name: 'Log set', exact: true }).first().click();
+  await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Move Bench press up', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Move Bench press down', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Move Bench press up', exact: true })).toBeFocused();

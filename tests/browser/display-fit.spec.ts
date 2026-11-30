@@ -31,7 +31,7 @@ test.beforeEach(async ({ context }) => {
 
 test('progress tables fit a 360 px phone at Larger text without sideways scrolling', async ({ page }) => {
   await seed(page);
-  await page.getByRole('button', { name: /View progress/ }).first().click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   const tables = page.locator('main table');
   await expect(tables.first()).toBeVisible();
   const overflow = await tables.evaluateAll(list => list.map(table => ({
@@ -43,6 +43,7 @@ test('progress tables fit a 360 px phone at Larger text without sideways scrolli
 test('the exercise name example fits its field at Larger text', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByRole('button', { name: 'Start workout' }).last().click();
   const field = page.getByPlaceholder(/^e\.g\./).first();
   await expect(field).toBeVisible();

@@ -20,7 +20,10 @@ import { WorkoutHistory } from '@/components/WorkoutHistory';
 import { WorkoutRestTimer, type WorkoutRestTimerHandle } from '@/components/WorkoutRestTimer';
 import { WorkoutRoutines } from '@/components/WorkoutRoutines';
 import { WorkoutSummary } from '@/components/WorkoutSummary';
-import { ShieldIcon } from '@/components/icons';
+import { CalendarIcon, BarChartIcon, VideoIcon, ListBulletIcon } from '@radix-ui/react-icons';
+import { AppSettings } from '@/components/AppSettings';
+import { HelpCenter } from '@/components/HelpCenter';
+import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
 import { useFirstRunIntro } from '@/components/useFirstRunIntro';
 import { confirmDiscard, createUnsavedChanges, UnsavedChangesContext } from '@/components/unsavedChanges';
@@ -45,7 +48,7 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
   }
 }
 
-type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body';
+type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
@@ -60,6 +63,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
   const [view, setView] = useState<View>('home');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string | undefined>();
   const [notice, setNotice] = useState('');
   const [pendingAnalysis, setPendingAnalysis] = useState<SetAnalysisRequest | undefined>();
@@ -88,7 +92,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   useLayoutEffect(() => {
     if (previousView.current !== view) {
       const row = focusSet.current ? document.getElementById(`set-row-${focusSet.current}`) : null;
-      (row ?? main.current)?.focus();
+      const target = row ?? main.current?.querySelector<HTMLElement>('h1') ?? main.current;
+      if (target && !row) target.tabIndex = -1;
+      target?.focus();
+      if (!row && document.scrollingElement) document.scrollingElement.scrollTop = 0;
     }
     focusSet.current = null;
     previousView.current = view;
@@ -111,10 +118,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     if (!resolveLinkedSet(state.data, openLink, openExerciseName)) detachLink(openClipId);
   }, [available, openClipId, openLink, openExerciseName, detachLink, state.data]);
   function navigate(next: View, confirmed = false) {
-    if (!confirmed && next !== view && !leave()) return;
+    if (!confirmed && next !== view && !leave()) return false;
     setView(next); setNotice('');
     // A pending link only applies while its Analyze screen is showing.
     if (next !== 'analysis') setPendingAnalysis(undefined);
+    return true;
   }
   function openHistory(id?: string) {
     // A new selection closes an open correction even when History is already showing.
@@ -143,12 +151,20 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     onView: () => navigate('analysis'),
   };
   return <UnsavedChangesContext.Provider value={unsaved}><div className="app-safe-sides min-h-full" aria-hidden={intro.open || undefined}>
-    <Header />
-    <nav aria-label="Main navigation" className="main-tabs mx-auto flex w-full max-w-5xl gap-1 border-b border-white/10 px-4 py-2 sm:px-6">
-      {([['home', 'Home'], ['workout', 'Workout'], ['analysis', 'Analyze'], ['routines', 'Routines']] as const).map(([target, label]) =>
-        <button key={target} type="button" aria-current={view === target ? 'page' : undefined}
-          className={`min-h-11 min-w-0 flex-1 rounded-lg px-1 py-2 text-sm font-semibold sm:flex-none sm:px-4 transition-colors duration-150 ${view === target ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white active:bg-white/5 active:text-white'}`}
-          onClick={() => navigate(target)}>{label}</button>)}
+    <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>
+      <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen}
+        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
+        accountLabel={accountLabel} hasAccount={!!accountPanel} introOpen={intro.open}
+        onNavigate={target => {
+          if (!navigate(target)) return false;
+          setSettingsOpen(false);
+          return target !== view;
+        }} />
+    </div></header>
+    <nav aria-label="Main navigation" className="bottom-navigation">
+      {([['home', 'Workout', ListBulletIcon], ['history', 'History', CalendarIcon], ['progress', 'Progress', BarChartIcon], ['analysis', 'Analyze', VideoIcon]] as const).map(([target, label, Icon]) =>
+        <button key={target} type="button" aria-current={(view === target || (target === 'home' && ['workout', 'routines', 'summary'].includes(view))) ? 'page' : undefined}
+          onClick={() => target === 'history' ? openHistory() : navigate(target)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
     </nav>
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
       <div className="storage-status" role="status" aria-live="polite">{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
@@ -159,16 +175,18 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {safetyCopy}
       <div role="status" aria-live="polite" className={notice ? 'mb-4 text-sm text-accent' : undefined}>{notice}</div>
       {restSettings.notice && <p role="status" className="mb-4 text-sm text-warn">{restSettings.notice}</p>}
-      {state.data.active && <WorkoutRestTimer key={state.data.active.id} ref={restTimer} />}
+      {!settingsOpen && appearance.notice && <p role="status" className="mb-4 text-sm text-warn">{appearance.notice}</p>}
+      {!settingsOpen && intro.notice && <p role="status" className="mb-4 text-xs text-warn">{intro.notice}</p>}
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
       {view === 'home' && <WorkoutHome data={state.data} available={available} busy={state.busy}
-        onWorkout={() => navigate('workout')} onAnalyze={() => navigate('analysis')}
+        onWorkout={() => navigate('workout')}
         onRoutines={() => navigate('routines')}
-        onBodyLog={() => navigate('body')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} onHistory={openHistory}
+        onBackup={() => navigate('backup')} onHistory={openHistory}
+        onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) navigate('workout'); }}
         onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) navigate('workout'); }}
-        onAccount={accountPanel ? () => navigate('account') : undefined} accountLabel={accountLabel}
-        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={intro} /></>} />}
+        />}
+      {view === 'help' && <HelpCenter onClose={() => navigate('home')} />}
       {view === 'workout' && <WorkoutEditor store={workouts} analysis={analysis} restSettings={restSettings}
         onRest={(name, seconds) => restTimer.current?.startForExercise(seconds, name)} onSetLogged={(workoutId, name, seconds) => {
         if (workouts.getState().data.active?.id === workoutId) restTimer.current?.afterSetLogged(seconds, name);
@@ -184,7 +202,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'routines' && <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening progress…</p>}>
         <WorkoutProgress data={state.data} available={available} store={workouts} onHome={() => navigate('home')}
-          onWorkout={() => navigate('workout')} onHistory={openHistory} />
+          onWorkout={() => navigate('workout')} onHistory={openHistory} /><WeeklyTrainingSummary data={state.data} />
       </Suspense></AnalysisBoundary>}
       {view === 'backup' && <AnalysisBoundary screen="Backup and restore"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening backup…</p>}>
         <WorkoutBackup store={workouts} onHome={() => navigate('home')} />
@@ -194,46 +212,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       </Suspense></AnalysisBoundary>}
       {view === 'account' && accountPanel}
       </div>
+      {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} /></div>}
     </main>
   </div>{intro.open && <FirstRunIntro onClose={intro.close} />}</UnsavedChangesContext.Provider>;
-}
-
-function Header() {
-  return (
-    <header className="app-header app-safe-top sticky top-0 z-30">
-      <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <Logo />
-          <div className="leading-none">
-            <div className="brand-name">
-              GymBro AI
-            </div>
-            <div className="mt-0.5 text-[0.6875rem] text-slate-500">
-              Your second set of eyes.
-            </div>
-          </div>
-        </div>
-        <span className="chip border border-white/5 bg-white/5 text-[0.6875rem] text-slate-300">
-          <ShieldIcon width={13} className="text-accent" aria-hidden="true" />
-          <span className="hidden sm:inline">On-device processing</span>
-          <span className="sm:hidden">On-device</span>
-        </span>
-      </div>
-    </header>
-  );
-}
-
-function Logo() {
-  return (
-    <div className="brand-mark">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="text-accent" aria-hidden="true" focusable="false">
-        <path
-          d="M4 9v6M20 9v6M7 12h10M7 8v8M17 8v8"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-    </div>
-  );
 }

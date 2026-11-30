@@ -1,3 +1,4 @@
+import animate from 'tailwindcss-animate';
 /** @type {import('tailwindcss').Config} */
 export default {
   // iOS keeps :hover on a tapped element until the next tap elsewhere, so hover
@@ -8,6 +9,14 @@ export default {
   theme: {
     extend: {
       colors: {
+        background: 'rgb(var(--ink-900-rgb) / <alpha-value>)',
+        foreground: 'rgb(var(--foreground-rgb) / <alpha-value>)',
+        primary: { DEFAULT: 'rgb(var(--accent-rgb) / <alpha-value>)', foreground: 'rgb(var(--on-accent-rgb) / <alpha-value>)' },
+        secondary: { DEFAULT: 'rgb(var(--ink-800-rgb) / <alpha-value>)', foreground: 'rgb(var(--foreground-rgb) / <alpha-value>)' },
+        muted: { DEFAULT: 'rgb(var(--ink-800-rgb) / <alpha-value>)', foreground: 'rgb(var(--muted-rgb) / <alpha-value>)' },
+        input: 'rgb(var(--field-border-rgb) / <alpha-value>)',
+        ring: 'rgb(var(--accent-rgb) / <alpha-value>)',
+        destructive: { DEFAULT: 'rgb(var(--danger-rgb) / <alpha-value>)', foreground: 'rgb(var(--ink-950-rgb) / <alpha-value>)' },
         // Existing utilities share the appearance palette defined in index.css.
         white: 'rgb(var(--foreground-rgb) / <alpha-value>)',
         'on-accent': 'rgb(var(--on-accent-rgb) / <alpha-value>)',
@@ -85,5 +94,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [animate],
 };

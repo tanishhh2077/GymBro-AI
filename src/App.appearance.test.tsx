@@ -26,7 +26,7 @@ const listeners = new Set<() => void>();
 beforeEach(() => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   vi.mocked(SystemBars.setStyle).mockReset().mockResolvedValue();
-  localStorage.clear(); systemDark = false; listeners.clear();
+  localStorage.clear(); localStorage.setItem('gymbro-intro-v1', 'seen'); systemDark = false; listeners.clear();
   vi.stubGlobal('matchMedia', () => ({
     get matches() { return systemDark; }, media: '(prefers-color-scheme: dark)', onchange: null,
     addEventListener: (_name: string, listener: () => void) => listeners.add(listener),
@@ -44,13 +44,14 @@ afterEach(async () => {
 });
 async function render() {
   await act(async () => root.render(<App workouts={store} />));
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Settings"]')!.click());
   if (store.getState().busy) await act(async () => new Promise<void>(resolve => {
     const off = store.subscribe(state => { if (!state.busy) { off(); resolve(); } });
   }));
 }
 function selection() {
-  const label = [...container.querySelectorAll('label')].find(element => element.textContent === 'Appearance');
-  expect(label, 'Home must offer an appearance choice').toBeDefined();
+  const label = [...document.querySelectorAll('label')].find(element => element.textContent === 'Appearance');
+  expect(label, 'Settings must offer an appearance choice').toBeDefined();
   return document.getElementById(label!.htmlFor) as HTMLSelectElement;
 }
 async function choose(value: string) {
@@ -125,7 +126,7 @@ it('applies a session choice and reports a failed preference write without block
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
   await choose('dark');
   expect(document.documentElement.dataset.theme).toBe('dark');
-  expect(container.textContent).toContain('this session');
+  expect(document.body.textContent).toContain('this session');
   expect(store.getState().needsReload).toBe(false);
 });
 
@@ -134,7 +135,7 @@ it('uses System and keeps the app usable when preference storage cannot be read'
   await render();
   expect(selection().value).toBe('system');
   expect(document.documentElement.dataset.theme).toBe('light');
-  expect(container.textContent).toContain('this session');
+  expect(document.body.textContent).toContain('this session');
   expect(store.getState().loaded).toBe(true);
 });
 
@@ -197,7 +198,7 @@ it('handles QuotaExceededError when saving preference, preserves session choice 
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(meta.content).toBe('#05070d');
   expect(selection().value).toBe('dark');
-  expect(container.textContent).toContain('Appearance applies for this session');
+  expect(document.body.textContent).toContain('Appearance applies for this session');
   expect(store.getState().needsReload).toBe(false);
 
   // Storage recovers: next change saves successfully and notice clears
@@ -207,7 +208,7 @@ it('handles QuotaExceededError when saving preference, preserves session choice 
   expect(meta.content).toBe('#f5f7fb');
   expect(selection().value).toBe('light');
   expect(localStorage.getItem('gymbro-ai:appearance')).toBe('light');
-  expect(container.textContent).not.toContain('Appearance applies for this session');
+  expect(document.body.textContent).not.toContain('Appearance applies for this session');
 });
 
 it('handles SecurityError and blocked window.localStorage property access gracefully', async () => {
@@ -218,7 +219,7 @@ it('handles SecurityError and blocked window.localStorage property access gracef
     await render();
     expect(selection().value).toBe('system');
     expect(document.documentElement.dataset.theme).toBe('light');
-    expect(container.textContent).toContain('Appearance applies for this session');
+    expect(document.body.textContent).toContain('Appearance applies for this session');
     expect(store.getState().loaded).toBe(true);
   } finally {
     spy.mockRestore();

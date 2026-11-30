@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -56,12 +57,13 @@ async function render() {
   await act(idle);
 }
 function button(name: string) {
-  const found = [...container.querySelectorAll('button')].find(element =>
+  const found = [...document.querySelectorAll('button')].find(element =>
     (element.getAttribute('aria-label') ?? element.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button ${name}`);
   return found;
 }
 async function click(name: string) {
+  const target = await prepareNavigation(name); if (target === null) return; name = target;
   await act(async () => { button(name).click(); await idle(); });
 }
 async function selectGroup(label: string) {

@@ -51,7 +51,7 @@ async function problems(page: Page): Promise<string[]> {
     for (const tab of document.querySelectorAll('nav[aria-label="Main navigation"] button')) {
       if (tab.scrollWidth > tab.clientWidth) found.push(`tab ${name(tab)} needs ${tab.scrollWidth} px of ${tab.clientWidth}`);
     }
-    for (const element of document.querySelectorAll<HTMLElement>('main *, header *, nav *')) {
+    for (const element of document.querySelectorAll<HTMLElement>('main *, header *, nav *, [role="dialog"] *')) {
       if (!element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || element.closest('.sr-only, :disabled')) continue;
       const style = getComputedStyle(element);
       if (element.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea')) {
@@ -86,19 +86,26 @@ for (const theme of ['light', 'dark'] as const) {
       const nav = (name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name, exact: true }).click();
       const found: Record<string, string[]> = {};
       found.Home = await problems(page);
-      await page.getByRole('button', { name: 'View progress', exact: true }).click();
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      found.Settings = await problems(page);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Progress', exact: true }).click();
       await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
       found.Progress = await problems(page);
-      await nav('Routines');
+      await nav('Workout');
+      await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
       found.Routines = await problems(page);
       await nav('Workout');
+      await page.getByRole('button', { name: 'Start workout', exact: true }).click();
       await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
       await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
       await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Log set', exact: true })).toBeVisible();
       found.Workout = await problems(page);
-      expect(found).toEqual({ Home: [], Progress: [], Routines: [], Workout: [] });
+      await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
+      found.ExerciseSettings = await problems(page);
+      expect(found).toEqual({ Home: [], Settings: [], Progress: [], Routines: [], Workout: [], ExerciseSettings: [] });
     });
   });
 }

@@ -27,7 +27,7 @@ for (const scenario of [
 
   if (scenario.history) {
     await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
-    await page.getByRole('button', { name: 'Home', exact: true }).click();
+    await page.getByRole('button', { name: 'Workout', exact: true }).click();
     await page.getByRole('button', { name: 'View workout history', exact: true }).click();
     await page.getByRole('button', { name: /Synthetic linked workout/ }).click();
   }

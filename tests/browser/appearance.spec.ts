@@ -4,12 +4,15 @@ import { expectReadable } from './readability';
 
 test('follows live system appearance and retains a manual override after reload', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' }); await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const root = page.locator('html');
   const appearance = page.getByRole('combobox', { name: 'Appearance', exact: true });
   await expect(appearance).toHaveValue('system'); await expect(root).toHaveAttribute('data-theme', 'light');
   await page.emulateMedia({ colorScheme: 'dark' }); await expect(root).toHaveAttribute('data-theme', 'dark');
   await appearance.selectOption('light'); await expect(root).toHaveAttribute('data-theme', 'light');
-  await page.reload(); await expect(appearance).toHaveValue('light');
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(appearance).toHaveValue('light');
   await expect(root).toHaveAttribute('data-theme', 'light');
   await appearance.selectOption('system'); await expect(root).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' }); await expect(root).toHaveAttribute('data-theme', 'light');
@@ -18,11 +21,14 @@ test('follows live system appearance and retains a manual override after reload'
 for (const mode of ['light', 'dark'] as const) {
   test(`${mode} appearance keeps workout, library, progress and video controls readable at phone width`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/'); await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(mode);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption(mode);
     await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
     await expectReadable(page.locator('body'));
-    await expectReadable(page.getByRole('heading', { name: 'Your training.', exact: true }));
     await expectReadable(page.getByRole('combobox', { name: 'Appearance', exact: true }));
+    await page.keyboard.press('Escape');
+    await expectReadable(page.getByRole('heading', { name: 'Workout', exact: true }));
     await page.getByRole('button', { name: 'Start workout', exact: true }).click();
     await expectReadable(page.getByLabel('Workout name', { exact: true }));
     await expectReadable(page.getByRole('button', { name: 'Start workout', exact: true }));
@@ -39,7 +45,7 @@ for (const mode of ['light', 'dark'] as const) {
     await expect(page.getByRole('row')).toHaveCount(2);
     await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
     await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
-    await page.getByRole('button', { name: 'View progress', exact: true }).click();
+    await page.getByRole('button', { name: 'Progress', exact: true }).click();
     await expectReadable(page.getByRole('heading', { name: 'Progress', exact: true }));
     await expectReadable(page.locator('svg[role=img] path.text-accent'));
     await page.getByRole('button', { name: 'Analyze', exact: true }).click();

@@ -1,0 +1,29 @@
+import { useRef, type ReactNode } from 'react';
+import { GearIcon, ChevronRightIcon } from '@radix-ui/react-icons';
+import { Button } from './ui-button';
+import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui-sheet';
+
+export function AppSettings({ open, onOpenChange, appearance, onNavigate, accountLabel, hasAccount, introOpen }: {
+  open: boolean; onOpenChange: (open: boolean) => void; appearance: ReactNode;
+  /** True only when a different destination will take focus. */
+  onNavigate: (destination: 'backup' | 'account' | 'body' | 'help') => boolean;
+  accountLabel?: string; hasAccount: boolean; introOpen: boolean;
+}) {
+  const navigating = useRef(false);
+  return <Sheet open={open} onOpenChange={onOpenChange}>
+    <SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Settings"><GearIcon /></Button></SheetTrigger>
+    <SheetContent side="bottom" className="settings-sheet" onCloseAutoFocus={event => {
+      // A destination screen (or the intro) owns focus after navigation.
+      if (navigating.current || introOpen) event.preventDefault();
+      navigating.current = false;
+    }}>
+      <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your local library.</SheetDescription></SheetHeader>
+      <div className="settings-group">{appearance}</div>
+      <div className="settings-group">{([['body', 'Body log'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account and sync']] : []), ['help', 'Help']] as Array<['backup' | 'account' | 'body' | 'help', string]>).map(([target, label]) =>
+        <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon /></Button>)}
+        {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
+      </div>
+      <p className="text-xs leading-relaxed text-slate-400">Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.</p>
+    </SheetContent>
+  </Sheet>;
+}

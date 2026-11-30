@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
@@ -17,7 +18,8 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
 async function click(name: string) {
-  const button = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  const target = await prepareNavigation(name); if (target === null) return; name = target;
+  const button = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   expect(button, name).toBeDefined(); await act(async () => button!.click());
 }
 it('opens body log from Home and protects an unsaved entry on global navigation', async () => {
@@ -32,7 +34,7 @@ it('opens body log from Home and protects an unsaved entry on global navigation'
   });
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
   await click('Home'); expect(confirm).toHaveBeenCalledOnce(); expect(container.querySelector('h1')?.textContent).toBe('Body Log');
-  confirm.mockReturnValue(true); await click('Home'); expect(container.textContent).toContain('Your training.');
+  confirm.mockReturnValue(true); await click('Home'); expect(container.textContent).toContain('Workout');
 });
 it('renders exact-name notes in the active workout and routine sharing in Routines', async () => {
   await store.getState().startWorkout('Synthetic', 'kg'); await store.getState().addExercise('Bench press');

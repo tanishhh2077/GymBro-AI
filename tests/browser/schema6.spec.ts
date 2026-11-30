@@ -3,6 +3,7 @@ import { test, expect } from './app';
 test('uses body log from Home and saves exercise notes through the workout editor', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Body log', exact: true }).click();
   await page.getByRole('button', { name: 'Add entry', exact: true }).click();
   await page.getByLabel('Date', { exact: true }).fill('2026-11-07');
@@ -17,6 +18,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByRole('button', { name: 'Save entry', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Body log entry saved.' })).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Body log', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Body log entry for 2026-11-07' })).toContainText('80 kg');
   await page.getByRole('button', { name: 'Back to home', exact: true }).click();
@@ -25,6 +27,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+  await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
   await page.getByText('Exercise note', { exact: true }).first().click();
   const note = page.getByRole('form', { name: 'Exercise note for Bench press', exact: true });
   await note.getByLabel('Exercise note', { exact: true }).fill('Synthetic seat setting 3');
@@ -34,36 +37,39 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await bench.getByLabel('Weight (lb)', { exact: true }).fill('100');
   await bench.getByRole('button', { name: 'Log set', exact: true }).click();
   page.once('dialog', dialog => dialog.dismiss());
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
   await expect(note.getByLabel('Exercise note', { exact: true })).toHaveValue('Synthetic seat setting 3');
   await note.getByRole('button', { name: 'Save note', exact: true }).click();
   await expect(note.getByRole('status')).toHaveText('Note saved.');
   const exerciseName = page.getByLabel('Exercise name', { exact: true });
   await exerciseName.fill('Unadded synthetic exercise');
   page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
   await expect(exerciseName).toHaveValue('Unadded synthetic exercise');
   expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?']);
   await exerciseName.fill('');
   await page.reload();
   await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
   await page.getByText('Exercise note', { exact: true }).first().click();
   await expect(page.getByRole('form', { name: 'Exercise note for Bench press' }).getByLabel('Exercise note', { exact: true })).toHaveValue('Synthetic seat setting 3');
   const setType = page.getByLabel('Set type', { exact: true });
   await setType.selectOption('warmup');
   page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
   expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?', 'Discard unsaved changes?']);
   await expect(setType).toHaveValue('warmup');
   await setType.selectOption('regular');
-  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Body log', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('imports, exports and reimports one routine through the normal Routines screen', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Routines', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
   await page.getByRole('button', { name: 'Import routine file', exact: true }).click();
   const routine = { format: 'gymbro-ai-routine', version: 1, routine: { name: 'Synthetic shared pair', unit: 'kg', exercises: [
     { name: 'Row', targetSets: 3, superset: true }, { name: 'Press', targetReps: 8, superset: true },

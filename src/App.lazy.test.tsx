@@ -32,6 +32,7 @@ async function renderApp() {
   await act(async () => root.render(<App workouts={workouts} />));
 }
 async function nav(name: string) {
+  if (name === 'Home') name = 'Workout';
   const target = [...container.querySelectorAll('nav button')].find(el => el.textContent?.trim() === name) as HTMLButtonElement;
   await act(async () => { target.click(); });
 }
@@ -76,6 +77,6 @@ it('keeps navigation usable while analysis loads and stays on Home after a late 
   await vi.waitFor(() => expect(requested).toBe(true));
   await nav('Home');
   await act(async () => { finishImport(); await import('@/components/AnalysisWorkspace'); });
-  expect(container.querySelector('h1')?.textContent).toBe('Your training.');
+  expect(container.querySelector('h1')?.textContent).toBe('Workout');
   expect(container.textContent).not.toContain('Opening video analysis');
 });

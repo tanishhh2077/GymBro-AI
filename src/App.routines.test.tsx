@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -25,10 +26,14 @@ function idle() {
 }
 async function render() { await act(async () => root.render(<App workouts={store} />)); await act(idle); }
 function button(name: string) {
-  const found = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  const found = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
-async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { button(name).click(); await idle(); }); }
 async function fill(name: string, value: string) {
   const label = [...container.querySelectorAll('label')].find(el => el.textContent?.trim() === name);
   const input = label && document.getElementById(label.htmlFor) as HTMLInputElement | HTMLSelectElement;
@@ -70,10 +75,9 @@ it('creates ordered targets and starts a workout with no completed sets or fabri
   expect(store.getState().data.active?.exercises.every(e => !e.sets.length)).toBe(true);
   expect(container.textContent).toContain('Planned target:'); expect(container.querySelector('tbody')).toBeNull();
   await click('Home');
-  for (const label of ['Workouts saved', 'Sets logged']) {
-    const term = [...container.querySelectorAll('dt')].find(el => el.textContent === label);
-    expect(term?.nextElementSibling?.textContent).toBe('0');
-  }
+  expect(store.getState().data.history).toHaveLength(0);
+  expect(store.getState().data.active!.exercises.every(exercise => exercise.sets.length === 0)).toBe(true);
+  expect(container.querySelector('[aria-label="Last workout"]')).toBeNull();
 });
 it('edits and confirms deletion without rewriting the active snapshot or resetting its timer', async () => {
   await savedRoutine(); await click('Start routine Upper day');

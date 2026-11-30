@@ -1,3 +1,4 @@
+import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -26,10 +27,15 @@ function idle() {
 }
 async function render() { await act(async () => root.render(<App workouts={store} />)); await act(idle); }
 function button(name: string) {
-  const found = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  const scope = name === 'Save note' ? container.querySelector('form[aria-label="Active workout note"]')! : document;
+  const found = [...scope.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
-async function click(name: string) { await act(async () => { button(name).click(); await idle(); }); }
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  name = target;
+  await act(async () => { button(name).click(); await idle(); }); }
 /** Corrections and a changed note save as two commits; wait past both. */
 async function settle() { for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); await idle(); }); }
 function field(name: string) {
@@ -173,7 +179,7 @@ it('asks before navigation discards typed set values and never asks for unchange
   expect(unload.defaultPrevented).toBe(true);
   await fill('Weight (kg)', '60'); await submit('Log a set for Bench press');
   confirm.mockClear(); await click('Home');
-  expect(confirm).not.toHaveBeenCalled(); expect(container.querySelector('h1')?.textContent).toBe('Your training.');
+  expect(confirm).not.toHaveBeenCalled(); expect(container.querySelector('h1')?.textContent).toBe('Workout');
   const clean = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(clean);
   expect(clean.defaultPrevented).toBe(false);
 });

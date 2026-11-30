@@ -15,7 +15,7 @@ test('exercise detail navigation honors unsaved goal drafts at phone width', asy
       ] } }, state.data.revision);
     if (!result.ok) throw new Error(result.message);
   });
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   const form = page.getByRole('form', { name: 'Save goal' });
   await form.getByLabel('Exercise name', { exact: true }).fill('Unsaved general goal');
@@ -48,7 +48,7 @@ test('exercise detail navigation honors unsaved goal drafts at phone width', asy
   await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible();
   await expect(detail).toBeFocused();
   await page.reload();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Goal for Bench press (kg)', exact: true })).toContainText('80 kg');
   await expect(page.getByRole('article')).toHaveCount(1);
 });
@@ -56,7 +56,7 @@ test('exercise detail navigation honors unsaved goal drafts at phone width', asy
 test('goal Cancel preserves declined drafts and discards only after confirmation at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   const form = page.getByRole('form', { name: 'Save goal' });
   await form.getByLabel('Exercise name', { exact: true }).fill('Bench press');
@@ -90,7 +90,7 @@ test('goal Cancel preserves declined drafts and discards only after confirmation
   await form.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(form).toHaveCount(0);
   await page.reload();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(card).toContainText('225 lb');
   await expect(card).not.toContainText('250 lb');
 });
@@ -112,7 +112,7 @@ test('adds, edits and deletes a goal derived from a logged regular set', async (
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
 
   await expect(page.getByText('Goal progress comes only from regular sets you logged in completed workouts.')).toBeVisible();
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
@@ -127,7 +127,7 @@ test('adds, edits and deletes a goal derived from a logged regular set', async (
   await expect(card).toContainText('20 lb to go');
 
   await page.reload();
-  await page.getByRole('button', { name: 'View progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await page.getByRole('button', { name: 'Edit goal for Bench press (lb)', exact: true }).click();
   await page.getByRole('form', { name: 'Save goal' }).getByLabel('Goal weight (lb)', { exact: true }).fill('200');
   await page.getByRole('button', { name: 'Save goal', exact: true }).click();
