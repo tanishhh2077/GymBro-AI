@@ -13,7 +13,7 @@ Android 36 system image. The installed command-line tools must be under `latest`
 
 ```powershell
 node -v
-node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs tests/android/share-evidence.test.mjs tests/android/native-appearance.test.mjs
+node --test tests/android/*.test.mjs
 npm run test:android
 ```
 
@@ -68,6 +68,13 @@ force-stop and are reinstalled on app relaunch; the inference check precedes the
 appearance-only reload diagnostic. Builds disable optional account configuration; no human media or real
 workout records are used. This is app/WebView request evidence, not an OS-wide
 network capture. Initial native startup errors are also checked through logcat.
+
+On a clean guest install, D-070's two safety-copy slots and hold file do not
+exist yet. Capacitor's debug bridge logs these handled read rejections as errors.
+The runner records them in `expectedMissingSafetyCopies` only when the structured
+error code and exact guest file path match. Every flattened native object-error
+line must have a verified payload; other startup errors still fail. Permission,
+write, unrelated-file and unreadable-copy failures are not exempted.
 
 The six cases cover startup, local inference initialization, the real native
 picker/no-person outcome, two UI-created sets surviving force-stop, native export

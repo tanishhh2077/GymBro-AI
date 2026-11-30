@@ -10,6 +10,7 @@ import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
 import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady, waitForQuietSystem } from './native-ui.mjs';
 import { countChooserStarts, sharedFileCount } from './share-evidence.mjs';
 import { readNativeBarAppearance, readNativeBarBackgrounds, readNativeBarForegrounds } from './native-appearance.mjs';
+import { assertStartupDiagnostics, isMissingGuestSafetyCopy } from './startup-diagnostics.mjs';
 
 // This runner owns only the named test AVD. Discovery is filtered BEFORE
 // Playwright can probe devices; filtering devices() afterwards is unsafe.
@@ -28,6 +29,8 @@ const env = { ...process.env, ANDROID_SERIAL: SERIAL, VITE_SUPABASE_URL: '', VIT
 const output = path.join(root, 'test-results', 'android-smoke', new Date().toISOString().replace(/[:.]/g, '-'));
 await mkdir(output, { recursive: true });
 const report = { target: SERIAL, avd: AVD, node: process.version, scenarios: [], errors: [], requests: [], resources: [], warnings: [] };
+report.expectedMissingSafetyCopies = [];
+const consoleInspections = [];
 let device, filter, page, emulator, owned = false, cleanupPromise;
 const adb = (...command) => {
   const result = spawnSync(adbPath, ['-s', SERIAL, ...command], { env, encoding: 'utf8', timeout: command[0] === 'install' ? 120000 : 30000, windowsHide: true });
@@ -84,7 +87,18 @@ async function attachPage() {
   const view = await device.webView({ pkg }, { timeout: 60000 });
   page = await view.page();
   page.setDefaultTimeout(30000);
-  page.on('console', message => { if (message.type() === 'error') report.errors.push(message.text()); });
+  page.on('console', message => {
+    if (message.type() !== 'error') return;
+    const args = message.args();
+    consoleInspections.push((async () => {
+      try {
+        const values = await Promise.all(args.map(arg => arg.jsonValue()));
+        if (values.length === 1 && isMissingGuestSafetyCopy(values[0])) report.expectedMissingSafetyCopies.push(values[0]);
+        else report.errors.push(message.text());
+      } catch { report.errors.push(message.text()); }
+      finally { await Promise.all(args.map(arg => arg.dispose().catch(() => {}))); }
+    })());
+  });
   page.on('pageerror', error => report.errors.push(error.message));
   await page.context().route('**/*', async route => {
     const request = route.request(), url = request.url();
@@ -384,10 +398,17 @@ try {
   await scenario(1, 'launch and Home without console errors', async () => {
     await launch();
     await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
-    const log = adb('logcat', '-d', '-s', 'Capacitor/Console:E', '*:S');
-    await writeFile(path.join(output, 'startup-console.txt'), log);
-    assert(!/ E Capacitor\/Console/.test(log), log);
-    assert.deepEqual(report.errors, []);
+    let log;
+    try {
+      await poll(async () => {
+        await Promise.all(consoleInspections);
+        log = adb('logcat', '-d', '-s', 'Capacitor/Console:E', '*:S');
+        assertStartupDiagnostics(log, report.expectedMissingSafetyCopies, report.errors);
+        return true;
+      }, 5000);
+    } finally {
+      if (log !== undefined) await writeFile(path.join(output, 'startup-console.txt'), log);
+    }
   });
   let analyzed = false;
   await scenario(2, 'local pose model and WASM initialize', async () => {
