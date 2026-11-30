@@ -206,24 +206,30 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle>(function Work
       <button type="button" className="btn-ghost" disabled={!counting} onClick={() => adjust(-15)}>-15 seconds</button>
       <button type="button" className="btn-ghost" disabled={!counting} onClick={() => adjust(15)}>+15 seconds</button>
     </div>
-    <label className="mt-4 flex items-center gap-3 text-sm text-slate-300">
-      <input type="checkbox" checked={autoStart} onChange={event => setAutoStart(event.target.checked)} className="h-4 w-4 accent-accent" />
-      Start rest automatically after logging a set
-    </label>
-    <div className="mt-4 space-y-2 text-sm text-slate-300">
-      <label className="flex items-center gap-3"><input type="checkbox" checked={sound} onChange={event => { void enableSound(event.target.checked); }} className="h-4 w-4 accent-accent" />Sound on completion</label>
-      {soundStatus && <p role="status" className="text-xs text-slate-400">{soundStatus}</p>}
-      <label className="flex items-center gap-3"><input type="checkbox" checked={vibration} onChange={event => {
-        const enabled = event.target.checked;
-        if (enabled && typeof navigator.vibrate !== 'function') {
-          setVibration(false); setVibrationStatus('Vibration is unavailable in this browser.');
-        } else { setVibration(enabled); setVibrationStatus(''); }
-      }} className="h-4 w-4 accent-accent" />Vibrate on completion</label>
-      {vibrationStatus && <p role="status" className="text-xs text-slate-400">{vibrationStatus}</p>}
-    </div>
+    <details className="mt-3 border-t border-white/10">
+      <summary className="text-sm font-medium text-slate-300"><span>Timer options</span>{autoStart && <span className="ml-2 text-xs text-accent">{' '}Auto-rest on</span>}</summary>
+      <label className="mt-2 flex items-center gap-3 text-sm text-slate-300">
+        <input type="checkbox" checked={autoStart} onChange={event => setAutoStart(event.target.checked)} className="h-4 w-4 accent-accent" />
+        Start rest automatically after logging a set
+      </label>
+      <div className="mt-4 space-y-2 text-sm text-slate-300">
+        <label className="flex items-center gap-3"><input type="checkbox" checked={sound} onChange={event => { void enableSound(event.target.checked); }} className="h-4 w-4 accent-accent" />Sound on completion</label>
+        <label className="flex items-center gap-3"><input type="checkbox" checked={vibration} onChange={event => {
+          const enabled = event.target.checked;
+          if (enabled && typeof navigator.vibrate !== 'function') {
+            setVibration(false); setVibrationStatus('Vibration is unavailable in this browser.');
+          } else { setVibration(enabled); setVibrationStatus(''); }
+        }} className="h-4 w-4 accent-accent" />Vibrate on completion</label>
+      </div>
+      <p className="my-3 text-xs text-slate-500">
+        Auto-rest starts after a new set saves. You can also start manually. Timer, auto-rest and alert choices reset on reload or a new workout.
+        Completion appears here. Optional sound and vibration depend on browser support and device settings, without a guaranteed background alert.
+      </p>
+    </details>
+    {soundStatus && <p role="status" className="mt-2 text-xs text-slate-400">{soundStatus}</p>}
+    {vibrationStatus && <p role="status" className="mt-2 text-xs text-slate-400">{vibrationStatus}</p>}
     <p id={`${id}-limits`} className="mt-3 text-xs text-slate-500">
-      Auto-rest starts after a new set saves. You can also start manually. Timer, auto-rest and alert choices reset on reload or a new workout.
-      Completion appears here. Optional sound and vibration depend on browser support and device settings, without a guaranteed background alert.
+      Resets on reload or a new workout. Completion appears in-app; background alerts aren't guaranteed.
     </p>
   </section>;
 });

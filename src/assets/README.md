@@ -1,10 +1,20 @@
 # Imported visual assets
 
-Images/SVGs imported by application source belong here. It currently holds no
-images: the unused Vite template images were deleted (D-028), and the interface
-draws its icons inline in `src/components/icons.tsx`.
+Images and fonts imported by application source belong here. Icons and the
+original decorative equipment illustration are drawn inline in
+`src/components/icons.tsx` and `src/components/TrainingGraphic.tsx`.
 Publicly served model/runtime files belong under `public/`; see the
 [public-file rules](../../AGENTS.md#static-files-in-public).
 
 Follow [asset rules](AGENTS.md), keep the GymBro AI identity, and record permission
 and provenance for replacements. This directory is not a place for workout footage.
+
+`archivo-latin-variable.woff2` is the unmodified Archivo v25 Latin variable
+font, weights 400–800, downloaded from Google's font distribution:
+https://fonts.gstatic.com/s/archivo/v25/k3kPo8UDI-1M0wlSV9XAw6lQkqWY8Q82sLydOxI.woff2
+SHA-256: `8f704806dbedeaaeca334b11ec348bc3ac3a439d6431544b3afb54f534ee4967`.
+It is bundled locally; the app makes no font-service request. Other scripts
+fall back to the device's system font. Copyright 2020 The Archivo Project
+Authors. The full SIL Open Font License 1.1 is in `archivo-OFL.txt`, sourced
+from https://github.com/google/fonts/blob/main/ofl/archivo/OFL.txt and
+displayed in Help under Typeface license so shipped copies retain it.

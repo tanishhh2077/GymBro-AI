@@ -11,6 +11,7 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
   const exercise = page.getByRole('region', { name: 'Bench press', exact: true });
   await exercise.getByLabel('Default rest', { exact: true }).selectOption('180');
+  await page.getByText('Timer options', { exact: true }).click();
   await page.getByLabel('Start rest automatically after logging a set', { exact: true }).check();
   await exercise.getByLabel('Set type', { exact: true }).selectOption('warmup');
   await exercise.getByLabel('Reps', { exact: true }).fill('10');

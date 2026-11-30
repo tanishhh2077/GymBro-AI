@@ -311,12 +311,13 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     <ExerciseNoteField store={store} name={exercise.name} />
     {state.data.active && <ExerciseHistory history={state.data.history} name={exercise.name} unit={unit} bodyweight={bodyweight}
       startedAt={state.data.active.startedAt} />}
-    {exercise.sets.length > 0 && <div className="mb-4 overflow-x-auto"><table className="w-full text-left text-sm">
-      <caption className="sr-only">Logged sets for {exercise.name}</caption><thead className="text-slate-400"><tr><th className="py-2">Set</th><th>Reps</th><th>{bodyweight ? 'Added weight' : 'Weight'}</th><th>RPE</th><th><span className="sr-only">Actions</span></th></tr></thead>
-      <tbody className="divide-y divide-white/10">{exercise.sets.map((set, index) => <tr key={set.id} id={`set-row-${set.id}`} tabIndex={-1}>
-        <td className="py-3">{index + 1}<span className="block text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td>{set.reps}</td>
-        <td><WeightText weight={set.weight} unit={unit} bodyweight={bodyweight} /></td><td><RpeText rpe={set.rpe} /></td>
-        <td className="text-right"><SetAnalysisButton link={{ workoutId, exerciseId: exercise.id, setId: set.id }} exerciseName={exercise.name}
+    {/* Explicit roles retain table semantics when the phone layout uses a CSS grid. */}
+    {exercise.sets.length > 0 && <div className="mb-4 overflow-x-auto"><table role="table" className="set-table w-full text-left text-sm">
+      <caption className="sr-only">Logged sets for {exercise.name}</caption><thead role="rowgroup" className="text-slate-400"><tr role="row"><th role="columnheader" scope="col">Set</th><th role="columnheader" scope="col">Reps</th><th role="columnheader" scope="col">{bodyweight ? 'Added weight' : 'Weight'}</th><th role="columnheader" scope="col">RPE</th><th role="columnheader" scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+      <tbody role="rowgroup" className="divide-y divide-white/10">{exercise.sets.map((set, index) => <tr role="row" key={set.id} id={`set-row-${set.id}`} tabIndex={-1}>
+        <td role="cell">{index + 1}<span className="block text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td role="cell">{set.reps}</td>
+        <td role="cell"><WeightText weight={set.weight} unit={unit} bodyweight={bodyweight} /></td><td role="cell"><RpeText rpe={set.rpe} /></td>
+        <td role="cell"><div className="set-row-actions"><SetAnalysisButton link={{ workoutId, exerciseId: exercise.id, setId: set.id }} exerciseName={exercise.name}
           setNumber={index + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} />
           <button type="button" className="px-2 py-2 text-accent" aria-label={`Edit set ${index + 1} for ${exercise.name}`} onClick={() => {
             if (!confirmDiscard(entryDirty)) return;
@@ -325,13 +326,13 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           }}>Edit</button>
           <button type="button" className="px-2 py-2 text-slate-400" aria-label={`Remove set ${index + 1} for ${exercise.name}`} onClick={async () => {
             if ((await state.removeSet(exercise.id, set.id)).ok && editing === set.id) { setEditing(null); setBase({ reps, weight, rpe, kind }); }
-          }}>Remove</button></td>
+          }}>Remove</button></div></td>
       </tr>)}</tbody>
     </table></div>}
     {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
       prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
       addWarmup={(warmupReps, warmupWeight) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup')} />}
-    <form aria-label={`Log a set for ${exercise.name}`} className="space-y-3" onSubmit={async event => {
+    <form aria-label={`Log a set for ${exercise.name}`} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
       const rating = rpe.trim() ? Number(rpe) : undefined;
@@ -359,7 +360,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
             aria-describedby={`${id}-rpe-help`} value={rpe} onChange={e => setRpe(e.target.value)} /></div>
       </div>
       <p id={`${id}-rpe-help`} className="text-xs text-slate-500">{RPE_HELP}</p>
-      <div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn-ghost">{editing ? 'Save set' : 'Log set'}</button>
+      <div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn-primary">{editing ? 'Save set' : 'Log set'}</button>
         {!editing && lastSet && <button type="button" className="btn-ghost" aria-label={`Repeat last set for ${exercise.name}`} onClick={async () => {
           // Repeats reps, load and type; effort is rated fresh for each set, so RPE is not copied.
           if ((await state.addSet(exercise.id, lastSet.reps, lastSet.weight, lastSet.kind ?? 'regular')).ok) { onSetLogged?.(workoutId, exercise.name, restSeconds); focusReps(); }

@@ -409,6 +409,10 @@ try {
     } finally {
       if (log !== undefined) await writeFile(path.join(output, 'startup-console.txt'), log);
     }
+    report.typeface = await page.evaluate(() => ({
+      bodyFamily: getComputedStyle(document.body).fontFamily,
+      faces: Array.from(document.fonts, face => ({ family: face.family, status: face.status, weight: face.weight })),
+    }));
   });
   let analyzed = false;
   await scenario(2, 'local pose model and WASM initialize', async () => {

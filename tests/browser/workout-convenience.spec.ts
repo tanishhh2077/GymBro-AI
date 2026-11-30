@@ -32,6 +32,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
   await expect(exercise.getByText('Synthetic previous workout', { exact: false })).toBeVisible();
   const autoRest = page.getByLabel('Start rest automatically after logging a set', { exact: true });
+  await page.getByText('Timer options', { exact: true }).click();
   const remaining = page.getByLabel('Rest time remaining', { exact: true });
   await expect(autoRest).not.toBeChecked();
   await exercise.getByRole('button', { name: 'Use previous set 2 for Bench press', exact: true }).click();

@@ -14,10 +14,11 @@ const base = (props: IconProps) => ({
   ...props,
 });
 
-export const UploadIcon = (props: IconProps) => (
+export const VideoFileIcon = (props: IconProps) => (
   <svg {...base(props)}>
-    <path d="M12 16V4M12 4l-4 4M12 4l4 4" />
-    <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" strokeWidth="1.3" />
+    <path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none" />
   </svg>
 );
 

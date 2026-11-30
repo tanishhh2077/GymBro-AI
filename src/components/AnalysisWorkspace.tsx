@@ -78,7 +78,7 @@ export function AnalysisWorkspace({
   const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
   const selected = selectedId ? analysisExercise(selectedId) : null;
   const exerciseName = selected?.name ?? 'Choose an exercise';
-  const accent = '#f472b6';
+  const accent = '#da9b62';
   const linked = clips.some(c => c.link);
   const pickerLocked = linked || (!!pendingAnalysis && (clips.length > 0 || suggestedId !== null));
   const terms = search.toLowerCase().trim().split(/[\s_-]+/).filter(Boolean);
@@ -104,7 +104,6 @@ export function AnalysisWorkspace({
     // "user" makes every animation below, including the video stage, follow the system reduce-motion setting.
     <MotionConfig reducedMotion="user">
     <div className="relative min-h-full">
-      <BackdropFX accent={accent} />
 
       <div className="space-y-6">
         <Hero />
@@ -350,21 +349,5 @@ function Section({
       </div>
       <div className="pl-0 sm:pl-10">{children}</div>
     </section>
-  );
-}
-
-function BackdropFX({ accent }: { accent: string }) {
-  return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className="absolute inset-0 bg-grid [background-size:44px_44px] opacity-[0.4]" />
-      <motion.div
-        animate={{ opacity: [0.25, 0.4, 0.25] }}
-        transition={{ duration: 8, repeat: Infinity }}
-        className="absolute -left-32 -top-32 h-96 w-96 rounded-full blur-3xl"
-        style={{ background: `${accent}22` }}
-      />
-      <div className="absolute -right-40 top-1/3 h-96 w-96 rounded-full bg-electric/10 blur-3xl" />
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-ink-950" />
-    </div>
   );
 }

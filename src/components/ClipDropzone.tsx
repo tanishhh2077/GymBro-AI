@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { validateSelection, type SelectionIssue } from "@/core/clipPolicy";
 import { M1_LIMITS } from "@/core/processingLimits";
-import { AlertIcon, UploadIcon } from "./icons";
+import { AlertIcon, VideoFileIcon } from "./icons";
 
 interface ClipDropzoneProps {
   /** Receives one pre-checked file; returns the session's rejection, if any. */
@@ -67,7 +67,7 @@ export function ClipDropzone({
           setDragging(false);
           handleFiles(e.dataTransfer.files);
         }}
-        className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+        className={`flex flex-col items-center justify-center gap-4 rounded-2xl border px-6 py-8 text-center transition-colors ${
           disabled
             ? "border-white/5 bg-ink-900/30"
             : dragging
@@ -77,11 +77,11 @@ export function ClipDropzone({
       >
         {/* Only the icon and button fade while blocked; the message explains why and stays readable. */}
         <span className={`flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent ${disabled ? "opacity-40" : ""}`}>
-          <UploadIcon width={28} height={28} aria-hidden="true" />
+          <VideoFileIcon width={28} height={28} aria-hidden="true" />
         </span>
         <div>
           <div className="text-sm font-semibold text-white">
-            {disabled ? disabledMessage : "Drop an MP4 video here"}
+            {disabled ? disabledMessage : "Open a video from your device"}
           </div>
           <div className="mt-1 text-xs text-slate-400">
             One .mp4 file, up to {MAX_MIB} MiB and {M1_LIMITS.maxDurationSeconds} seconds ·

@@ -144,14 +144,14 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   };
   return <UnsavedChangesContext.Provider value={unsaved}><div className="app-safe-sides min-h-full" aria-hidden={intro.open || undefined}>
     <Header />
-    <nav aria-label="Main navigation" className="mx-auto flex w-full max-w-5xl gap-1 border-b border-white/10 px-4 py-2 sm:px-6">
+    <nav aria-label="Main navigation" className="main-tabs mx-auto flex w-full max-w-5xl gap-1 border-b border-white/10 px-4 py-2 sm:px-6">
       {([['home', 'Home'], ['workout', 'Workout'], ['analysis', 'Analyze'], ['routines', 'Routines']] as const).map(([target, label]) =>
         <button key={target} type="button" aria-current={view === target ? 'page' : undefined}
           className={`min-h-11 min-w-0 flex-1 rounded-lg px-1 py-2 text-sm font-semibold sm:flex-none sm:px-4 transition-colors duration-150 ${view === target ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white active:bg-white/5 active:text-white'}`}
           onClick={() => navigate(target)}>{label}</button>)}
     </nav>
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
-      <div className="mb-4 text-xs text-slate-400" role="status" aria-live="polite">{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
+      <div className="storage-status" role="status" aria-live="polite">{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
       {state.error && <div role="alert" className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
         <p>{state.error}</p>{state.needsReload && <button type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
         {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
@@ -200,12 +200,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
 
 function Header() {
   return (
-    <header className="app-safe-top sticky top-0 z-30 border-b border-white/5 bg-ink-950/70 backdrop-blur-xl">
+    <header className="app-header app-safe-top sticky top-0 z-30">
       <div className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2.5">
           <Logo />
           <div className="leading-none">
-            <div className="text-sm font-extrabold tracking-tight text-white">
+            <div className="brand-name">
               GymBro AI
             </div>
             <div className="mt-0.5 text-[0.6875rem] text-slate-500">
@@ -214,7 +214,7 @@ function Header() {
           </div>
         </div>
         <span className="chip border border-white/5 bg-white/5 text-[0.6875rem] text-slate-300">
-          <ShieldIcon width={13} className="text-accent" />
+          <ShieldIcon width={13} className="text-accent" aria-hidden="true" />
           <span className="hidden sm:inline">On-device processing</span>
           <span className="sm:hidden">On-device</span>
         </span>
@@ -225,8 +225,8 @@ function Header() {
 
 function Logo() {
   return (
-    <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent/30 to-electric/20">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="text-accent">
+    <div className="brand-mark">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" className="text-accent" aria-hidden="true" focusable="false">
         <path
           d="M4 9v6M20 9v6M7 12h10M7 8v8M17 8v8"
           stroke="currentColor"

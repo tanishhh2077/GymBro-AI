@@ -50,7 +50,9 @@ export default {
         danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
       },
       fontFamily: {
+        display: ["Archivo", "ui-sans-serif", "system-ui", "sans-serif"],
         sans: [
+          "Archivo",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
@@ -60,7 +62,7 @@ export default {
         mono: ["ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
-        glow: "0 0 0 1px rgba(74,222,128,0.15), 0 8px 40px -12px rgba(74,222,128,0.35)",
+        glow: "0 3px 12px -8px rgb(var(--accent-rgb) / .3)",
         "glow-blue":
           "0 0 0 1px rgba(56,189,248,0.15), 0 8px 40px -12px rgba(56,189,248,0.35)",
         card: 'var(--shadow-card)',

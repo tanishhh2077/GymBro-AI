@@ -32,6 +32,7 @@ test('routine search and sorting preserve saved order and timer alerts are sessi
   })).toEqual(['Synthetic upper', 'Alpha legs']);
   await page.getByRole('button', { name: 'Start routine Synthetic upper', exact: true }).click();
   const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
+  await timer.getByText('Timer options', { exact: true }).click();
   await expect(timer.getByLabel('Sound on completion', { exact: true })).not.toBeChecked();
   await expect(timer.getByLabel('Vibrate on completion', { exact: true })).not.toBeChecked();
   await timer.getByLabel('Sound on completion', { exact: true }).check();
