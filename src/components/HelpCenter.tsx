@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import archivoLicense from '@/assets/archivo-OFL.txt?raw';
+import barlowLicense from '@/assets/BARLOW-OFL.txt?raw';
 import uiLicense from './shadcn-LICENSE.txt?raw';
 import dependencyLicenses from './ui-dependency-LICENSE.txt?raw';
 
@@ -88,8 +89,9 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
     </article>)}
     <details className="border-t border-white/10 text-sm text-slate-400">
       <summary>Typeface license</summary>
-      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{archivoLicense}</pre>
+      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{archivoLicense}{'\n\n'}{barlowLicense}</pre>
     </details>
+    <p className="text-xs text-slate-400">Equipment photograph by Danielle Cerullo on <a className="underline" href="https://unsplash.com/photos/woman-standing-surrounded-by-exercise-equipment-CQfNt66ttZM" target="_blank" rel="noreferrer">Unsplash</a>, used under the Unsplash License.</p>
     <details className="border-t border-white/10 text-sm text-slate-400">
       <summary>Interface component licenses</summary>
       <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{uiLicense}{'\n\n'}{dependencyLicenses}</pre>

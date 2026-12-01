@@ -149,7 +149,7 @@ it('copies a previous set into editable fields without recording a set', async (
   expect(store.getState().data.active!.exercises[0].sets).toHaveLength(0);
   await submit('Log a set for Bench press');
   expect(store.getState().data.active!.exercises[0].sets[0]).toMatchObject({ reps: 6, weight: 65 });
-  expect(document.activeElement).toBe(inputs[0]);
+  expect(document.activeElement).not.toBe(inputs[0]);
 });
 
 it.each([

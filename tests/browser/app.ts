@@ -42,6 +42,14 @@ export const test = base.extend<{ firstRunIntro: boolean }>({
 });
 export { expect };
 
+export async function setRestControlsOpen(page: Page, open: boolean) {
+  const summary = page.getByRole('region', { name: 'Rest timer', exact: true })
+    .locator('summary').filter({ hasText: /^Timer controls$/ });
+  if (await summary.evaluate(element => (element.parentElement as HTMLDetailsElement).open) !== open) {
+    await summary.click();
+  }
+}
+
 export async function openAnalysis(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();

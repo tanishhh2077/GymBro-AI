@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, setRestControlsOpen } from './app';
 
 test('warm-up labels, saved exercise rest and finish summary survive the normal workout flow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -12,8 +12,10 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   const exercise = page.getByRole('region', { name: 'Bench press', exact: true });
   await exercise.getByText('Exercise settings', { exact: true }).click();
   await exercise.getByLabel('Default rest', { exact: true }).selectOption('180');
+  await setRestControlsOpen(page, true);
   await page.getByText('Timer options', { exact: true }).click();
   await page.getByLabel('Start rest automatically after logging a set', { exact: true }).check();
+  await setRestControlsOpen(page, false);
   await exercise.getByLabel('Set type', { exact: true }).selectOption('warmup');
   await exercise.getByLabel('Reps', { exact: true }).fill('10');
   await exercise.getByLabel('Weight (kg)', { exact: true }).fill('20');
@@ -24,7 +26,10 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await exercise.getByText('Exercise settings', { exact: true }).click();
   await expect(exercise.getByLabel('Default rest', { exact: true })).toHaveValue('180');
   await expect(exercise.getByRole('cell', { name: '1 Warm-up', exact: true })).toBeVisible();
+  await setRestControlsOpen(page, true);
+  await page.getByText('Timer options', { exact: true }).click();
   await expect(page.getByLabel('Start rest automatically after logging a set', { exact: true })).not.toBeChecked();
+  await setRestControlsOpen(page, false);
   await exercise.getByLabel('Reps', { exact: true }).fill('8'); await exercise.getByLabel('Weight (kg)', { exact: true }).fill('60.5');
   await exercise.getByRole('button', { name: 'Log set', exact: true }).click();
   await expect(exercise.getByRole('cell', { name: '2 Regular', exact: true })).toBeVisible();

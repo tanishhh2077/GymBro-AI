@@ -12,6 +12,8 @@ beforeEach(async () => {
   container = document.createElement('div'); document.body.append(container);
   root = createRoot(container);
   await act(async () => root.render(<StrictMode><WorkoutRestTimer /></StrictMode>));
+  // jsdom dispatches a details element's initial toggle in a separate task.
+  await act(async () => vi.advanceTimersByTime(0));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -56,6 +58,21 @@ it('starts idle with explicit session limits and does not count down automatical
   expect(container.textContent).toContain('background alert');
   await act(async () => vi.advanceTimersByTime(120_000));
   expect(remaining()).toBe('1:30'); expect(vi.getTimerCount()).toBe(0);
+});
+it('keeps one running clock when its workout dock is opened or changed to a full panel', async () => {
+  await act(async () => root.render(<StrictMode><WorkoutRestTimer docked /></StrictMode>));
+  const controls = container.querySelector<HTMLDetailsElement>('details.timer-controls');
+  expect(controls).not.toBeNull(); expect(controls!.open).toBe(false);
+  await click('Start rest timer');
+  await act(async () => vi.advanceTimersByTime(5_000));
+  await act(async () => controls!.querySelector('summary')!.click());
+  expect(remaining()).toBe('1:25');
+  await act(async () => root.render(<StrictMode><WorkoutRestTimer docked={false} /></StrictMode>));
+  expect(remaining()).toBe('1:25');
+  expect(container.querySelectorAll('output')).toHaveLength(1);
+  expect(container.querySelector<HTMLDetailsElement>('details.timer-controls')!.open).toBe(true);
+  await act(async () => vi.advanceTimersByTime(5_000));
+  expect(remaining()).toBe('1:20');
 });
 it('uses the selected duration and rounds fractional seconds up', async () => {
   await duration(30); await click('Start rest timer');

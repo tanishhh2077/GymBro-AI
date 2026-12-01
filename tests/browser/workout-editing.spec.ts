@@ -60,5 +60,5 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
 
   await page.getByRole('button', { name: 'Repeat workout', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Corrected synthetic day', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Previous workout' }).first()).toBeVisible();
+  await expect(page.locator('summary').filter({ hasText: /^Previous workout/ }).first()).toBeVisible();
 });

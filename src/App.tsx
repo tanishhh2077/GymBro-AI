@@ -14,6 +14,7 @@ import { connectNativeLifecycle } from '@/mobile/nativeLifecycle';
 import { ensureSharedFolderNote } from '@/mobile/iosSharedFolder';
 import { Filesystem } from '@capacitor/filesystem';
 import { useNativeAppearance } from '@/mobile/useNativeAppearance';
+import { useNativeKeyboard } from '@/mobile/useNativeKeyboard';
 import { WorkoutHome } from '@/components/WorkoutHome';
 import { WorkoutEditor } from '@/components/WorkoutEditor';
 import { WorkoutHistory } from '@/components/WorkoutHistory';
@@ -54,6 +55,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
   const appearance = useAppearance();
   useNativeAppearance(appearance.resolved);
+  const keyboardVisible = useNativeKeyboard();
   const restSettings = useExerciseRest(restScope);
   const intro = useFirstRunIntro();
   useEffect(() => connectNativeLifecycle({
@@ -150,7 +152,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     },
     onView: () => navigate('analysis'),
   };
-  return <UnsavedChangesContext.Provider value={unsaved}><div className="app-safe-sides min-h-full" aria-hidden={intro.open || undefined}>
+  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
     <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
@@ -212,7 +214,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       </Suspense></AnalysisBoundary>}
       {view === 'account' && accountPanel}
       </div>
-      {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} /></div>}
+      {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} /></div>}
     </main>
   </div>{intro.open && <FirstRunIntro onClose={intro.close} />}</UnsavedChangesContext.Provider>;
 }

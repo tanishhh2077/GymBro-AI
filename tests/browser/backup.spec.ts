@@ -128,7 +128,7 @@ test('a competing tab save blocks a stale restore and recovery preserves both ad
     await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
     await page.reload();
-    await expect(page.getByText('In progress · Synthetic other-tab workout', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toContainText('Synthetic other-tab workout');
     await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'View workout history', exact: true }).click();
     await expect(page.getByRole('button', { name: /Synthetic upper/ })).toBeVisible();

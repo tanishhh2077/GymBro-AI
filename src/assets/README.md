@@ -17,3 +17,20 @@ fall back to the device's system font. Copyright 2020 The Archivo Project
 Authors. The full SIL Open Font License 1.1 is in `archivo-OFL.txt`, sourced
 from https://github.com/google/fonts/blob/main/ofl/archivo/OFL.txt and
 displayed in Help under Typeface license so shipped copies retain it.
+
+`barlow-condensed-semibold.ttf` is the unmodified Barlow Condensed SemiBold
+font from https://github.com/google/fonts/tree/main/ofl/barlowcondensed
+(file `BarlowCondensed-SemiBold.ttf`). SHA-256:
+`7b619d14bc2327509a9ef32b0890f709626f7ecc9ff61191c2a4314c5499d2d9`.
+The full SIL Open Font License 1.1 is retained in `BARLOW-OFL.txt` and Help.
+Both fonts load locally without font-service requests.
+
+`training-room.jpg` is a decorative equipment photograph by Danielle Cerullo:
+https://unsplash.com/photos/woman-standing-surrounded-by-exercise-equipment-CQfNt66ttZM
+It was downloaded at 1200px from Unsplash's image service, photo ID
+`photo-1534438327276-14e5300c3a48`, JPEG quality 85. SHA-256:
+`6a6e66b9b8920abe0b4a5d71a0c457f0c45261f0abbf42dd9e05f58f1feb9a2f`.
+The https://unsplash.com/license permits commercial use and modification.
+The original is unchanged; CSS crops to the left-hand equipment, excluding
+people. It is bundled locally, never used as analysis input, and represents
+neither the user's gym nor their workout. Credit is also available in Help.

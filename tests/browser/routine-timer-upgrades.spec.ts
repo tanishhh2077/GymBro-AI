@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, setRestControlsOpen } from './app';
 
 test('routine search and sorting preserve saved order and timer alerts are session opt-ins at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -32,6 +32,7 @@ test('routine search and sorting preserve saved order and timer alerts are sessi
   })).toEqual(['Synthetic upper', 'Alpha legs']);
   await page.getByRole('button', { name: 'Start routine Synthetic upper', exact: true }).click();
   const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
+  await setRestControlsOpen(page, true);
   await timer.getByText('Timer options', { exact: true }).click();
   await expect(timer.getByLabel('Sound on completion', { exact: true })).not.toBeChecked();
   await expect(timer.getByLabel('Vibrate on completion', { exact: true })).not.toBeChecked();
@@ -42,6 +43,8 @@ test('routine search and sorting preserve saved order and timer alerts are sessi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await setRestControlsOpen(page, true);
+  await timer.getByText('Timer options', { exact: true }).click();
   await expect(page.getByLabel('Sound on completion', { exact: true })).not.toBeChecked();
   await expect(page.getByLabel('Vibrate on completion', { exact: true })).not.toBeChecked();
 });

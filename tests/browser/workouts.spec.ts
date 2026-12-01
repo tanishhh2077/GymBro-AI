@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, setRestControlsOpen } from './app';
 
 test('manual rest timer survives navigation, catches up and resets on reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -11,6 +11,7 @@ test('manual rest timer survives navigation, catches up and resets on reload', a
   const time = page.getByLabel('Rest time remaining', { exact: true });
   await expect(time).toHaveText('1:30');
   await page.clock.pauseAt(epoch + 60_000);
+  await setRestControlsOpen(page, true);
   await page.getByLabel('Rest duration', { exact: true }).selectOption('30');
   await page.getByRole('button', { name: 'Start rest timer', exact: true }).click();
   await page.clock.fastForward(5_000);

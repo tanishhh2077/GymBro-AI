@@ -10,8 +10,9 @@ export interface WorkoutRestTimerHandle {
   startForExercise: (seconds: number, exerciseName: string) => void;
 }
 
-export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle>(function WorkoutRestTimer(_props, ref) {
+export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: boolean }>(function WorkoutRestTimer({ docked = false }, ref) {
   const id = useId();
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [duration, setDuration] = useState(90);
   const [custom, setCustom] = useState(false);
   const [minutes, setMinutes] = useState('1');
@@ -153,19 +154,27 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle>(function Work
     setRest({ phase: 'running', endsAt: current + next, maximumMs: next });
   }
 
-  return <section aria-labelledby={`${id}-title`} aria-describedby={`${id}-limits`} className="card mb-6 p-4 sm:p-5">
-    <div className="flex flex-wrap items-start justify-between gap-4">
+  return <section aria-labelledby={`${id}-title`} aria-describedby={`${id}-limits`} className={`rest-panel${docked ? " rest-panel--docked" : ""}`}>
+    <div className="rest-panel__status">
       <div>
         <h2 id={`${id}-title`} className="font-semibold text-white">Rest timer</h2>
         {exerciseName && <p className="mt-1 break-words text-xs text-slate-400">{exerciseName}</p>}
         <p role="status" aria-live="polite" className={`mt-1 text-sm ${complete ? 'text-accent' : 'text-slate-400'}`}>
           {complete ? 'Rest complete.' : counting ? 'Resting…' : paused ? 'Paused.' : 'Not started.'}
         </p>
+        {docked && <p className="text-xs text-slate-500">Resets on reload</p>}
       </div>
       <output aria-label="Rest time remaining" aria-live="off" className="font-mono text-3xl font-semibold tabular-nums text-white">
         {rest.phase === 'idle' && custom && !validCustom ? '--:--' : clock(Math.ceil(remainingMs / 1000))}
       </output>
+      <div className="rest-panel__action">{counting ? <button type="button" className="btn-ghost" onClick={pause}>Pause<span className="rest-action-detail"> timer</span></button>
+        : <button type="button" className="btn-ghost" disabled={!paused && custom && !validCustom} onClick={start}>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></button>}</div>
     </div>
+    <details className="timer-controls" open={!docked || controlsOpen} onToggle={event => {
+      if (docked) setControlsOpen(event.currentTarget.open);
+    }}>
+      <summary>Timer controls</summary>
+    <div className="timer-controls__body">
     <div className="mt-4 flex flex-wrap items-end gap-3">
       <div>
         <label htmlFor={`${id}-duration`} className="mb-1 block text-xs text-slate-400">Rest duration</label>
@@ -195,8 +204,6 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle>(function Work
             className="mt-1 block w-20 rounded-lg border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white" />
         </label>
       </fieldset>}
-      {counting ? <button type="button" className="btn-ghost" onClick={pause}>Pause timer</button>
-        : <button type="button" className="btn-primary" disabled={!paused && custom && !validCustom} onClick={start}>{paused ? 'Resume timer' : 'Start rest timer'}</button>}
       {rest.phase !== 'idle' && <button type="button" className="btn-ghost" onClick={() => { armed.current = false; setRest({ phase: 'idle' }); }}>Reset timer</button>}
     </div>
     {custom && <p id={`${id}-custom-help`} role={validCustom ? undefined : 'alert'} className="mt-2 text-xs text-slate-400">
@@ -225,6 +232,8 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle>(function Work
         Auto-rest starts after a new set saves. You can also start manually. Timer, auto-rest and alert choices reset on reload or a new workout.
         Completion appears here. Optional sound and vibration depend on browser support and device settings, without a guaranteed background alert.
       </p>
+    </details>
+    </div>
     </details>
     {soundStatus && <p role="status" className="mt-2 text-xs text-slate-400">{soundStatus}</p>}
     {vibrationStatus && <p role="status" className="mt-2 text-xs text-slate-400">{vibrationStatus}</p>}

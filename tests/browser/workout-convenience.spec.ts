@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, setRestControlsOpen } from './app';
 
 test('copies previous values, repeats actual sets and starts opt-in rest after saving', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -30,11 +30,14 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+  await exercise.locator('summary').filter({ hasText: /^Previous workout/ }).click();
   await expect(exercise.getByText('Synthetic previous workout', { exact: false })).toBeVisible();
   const autoRest = page.getByLabel('Start rest automatically after logging a set', { exact: true });
+  await setRestControlsOpen(page, true);
   await page.getByText('Timer options', { exact: true }).click();
   const remaining = page.getByLabel('Rest time remaining', { exact: true });
   await expect(autoRest).not.toBeChecked();
+  await setRestControlsOpen(page, false);
   await exercise.getByRole('button', { name: 'Use previous set 2 for Bench press', exact: true }).click();
   await expect(exercise.getByLabel('Reps', { exact: true })).toHaveValue('6');
   await expect(exercise.getByLabel('Weight (kg)', { exact: true })).toHaveValue('65');
@@ -42,13 +45,15 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await expect(exercise.getByRole('table')).toHaveCount(0);
   await exercise.getByRole('button', { name: 'Log set', exact: true }).click();
   await expect(exercise.getByRole('row')).toHaveCount(2);
-  await expect(exercise.getByLabel('Reps', { exact: true })).toBeFocused();
+  await expect(exercise.getByLabel('Reps', { exact: true })).not.toBeFocused();
   await expect(page.getByRole('button', { name: 'Start rest timer', exact: true })).toBeVisible();
 
   await page.clock.pauseAt(epoch + 60_000);
   await exercise.getByText('Exercise settings', { exact: true }).click();
   await exercise.getByLabel('Default rest', { exact: true }).selectOption('30');
+  await setRestControlsOpen(page, true);
   await autoRest.check();
+  await setRestControlsOpen(page, false);
   await exercise.getByRole('button', { name: 'Repeat last set for Bench press', exact: true }).click();
   await expect(exercise.getByRole('row')).toHaveCount(3);
   await expect(remaining).toHaveText('0:30');

@@ -519,10 +519,32 @@ try {
     await page.getByRole('button', { name: 'Start workout', exact: true }).click();
     await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
     await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    let entryKeyboard;
     for (const [reps, weight] of [['8', '60.5'], ['6', '62.5']]) {
+      await page.getByLabel('Reps', { exact: true }).click();
+      await expect(page.getByLabel('Reps', { exact: true })).toBeFocused();
+      await expect(page.locator('.app-keyboard-open')).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).not.toBeVisible();
+      await expect(page.getByLabel('Reps', { exact: true })).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => page.getByLabel('Reps', { exact: true }).evaluate(input => {
+        const box = input.getBoundingClientRect();
+        return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === input;
+      })).toBe(true);
+      if (!entryKeyboard) {
+        const inputMethod = adb('shell', 'dumpsys', 'input_method');
+        await writeFile(path.join(output, '4-entry-input-method.txt'), inputMethod);
+        entryKeyboard = await page.evaluate(() => ({
+          viewportHeight: window.visualViewport?.height ?? window.innerHeight,
+          innerHeight: window.innerHeight,
+        }));
+        await device.screenshot({ path: path.join(output, '4-entry-keyboard.png') });
+      }
       await page.getByLabel('Reps', { exact: true }).fill(reps);
       await page.getByLabel('Weight (kg)', { exact: true }).fill(weight);
       await page.getByRole('button', { name: 'Log set', exact: true }).click();
+      await expect(page.getByRole('form', { name: 'Log a set for Bench press', exact: true }).getByRole('status')).toContainText(`${reps} reps at ${weight} kg`);
+      await expect(page.getByLabel('Reps', { exact: true })).not.toBeFocused();
+      await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeVisible();
       await expect(page.getByRole('cell', { name: new RegExp(`^${weight.replace('.', '\\.') } kg`) })).toBeVisible();
     }
     await relaunch();
@@ -530,6 +552,7 @@ try {
     await expect(page.getByRole('heading', { name: 'Synthetic Android smoke', exact: true })).toBeVisible();
     for (const weight of ['60.5', '62.5']) await expect(page.getByRole('cell', { name: new RegExp(`^${weight.replace('.', '\\.') } kg`) })).toBeVisible();
     await expect(page.getByRole('row')).toHaveCount(3);
+    return { entryKeyboard };
   });
   await scenario(5, 'native backup, labels, marks and pose export coverage', async () => {
     await home();

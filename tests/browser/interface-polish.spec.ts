@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, setRestControlsOpen } from './app';
 
 test('idle analysis respects reduced motion without continuously running decoration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -65,6 +65,7 @@ test('idle timer leaves room for the workout and keeps optional controls discove
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
   expect((await timer.boundingBox())!.height).toBeLessThanOrEqual(320);
+  await setRestControlsOpen(page, true);
   const options = timer.getByText('Timer options', { exact: true });
   await options.click();
   await expect(timer.getByLabel('Sound on completion', { exact: true })).toBeVisible();

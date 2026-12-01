@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, setRestControlsOpen } from './app';
 
 test('custom rest and running adjustments survive navigation at 390px and reset on reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -12,6 +12,7 @@ test('custom rest and running adjustments survive navigation at 390px and reset 
   const remaining = timer.getByLabel('Rest time remaining', { exact: true });
   await expect(remaining).toHaveText('1:30');
   await page.clock.pauseAt(epoch + 60_000);
+  await setRestControlsOpen(page, true);
   await timer.getByLabel('Rest duration', { exact: true }).selectOption('custom');
   await timer.getByLabel('Custom minutes', { exact: true }).fill('0');
   await timer.getByLabel('Custom seconds', { exact: true }).fill('0');

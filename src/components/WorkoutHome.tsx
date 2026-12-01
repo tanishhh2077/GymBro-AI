@@ -1,5 +1,5 @@
 import type { WorkoutData } from '@/types/workout';
-import { ChevronRightIcon, PlusIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
 import { BackupReminder } from './BackupReminder';
 import { LibraryCapacityNote } from './LibraryCapacityNote';
@@ -18,11 +18,13 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
   return <div className="workout-landing">
     <header className="page-heading"><h1 tabIndex={-1}>Workout</h1><p>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p></header>
     <section aria-label="Quick start" className="quick-start">
-      {data.active && <p className="mb-3 break-words text-sm text-slate-300">In progress · {data.active.name}</p>}
-      <Button type="button" aria-label={data.active ? 'Resume workout' : 'Start workout'} className="w-full" disabled={!available || busy} onClick={onWorkout}>
-        <PlusIcon />{data.active ? 'Resume workout' : 'Start workout'}
-      </Button>
-      {!data.active && <p className="mt-3 text-center text-xs text-slate-400">An empty session. Add exercises as you go.</p>}
+      <button type="button" aria-label={data.active ? 'Resume workout' : 'Start workout'} className="training-start" disabled={!available || busy} onClick={onWorkout}>
+        <span className="training-start__content">
+          <span className="training-start__title">{data.active ? 'Resume workout' : 'Start workout'}</span>
+          <span className="training-start__detail">{data.active ? data.active.name : 'Add exercises as you go.'}</span>
+        </span>
+        <span className="training-start__icon" aria-hidden="true">{data.active ? <ArrowRightIcon /> : <PlusIcon />}</span>
+      </button>
     </section>
     <section aria-label="Saved routines" className="routine-section">
       <div className="section-title"><h2>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon /></Button></div>

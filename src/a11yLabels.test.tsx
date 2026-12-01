@@ -263,7 +263,7 @@ async function clickNav(name: string) {
   if (target === null) return;
   name = target;
   const btn = [...document.querySelectorAll('button')].find(
-    el => el.textContent?.trim() === name
+    el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name
   ) as HTMLButtonElement | undefined;
   if (!btn) throw new Error(`Nav button "${name}" not found`);
   await act(async () => {
