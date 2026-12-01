@@ -1,4 +1,57 @@
-# Product direction: Q&A in progress
+# Product direction and user priorities
+
+## Product and design philosophy — 2026-12-01
+
+This section records the user's direction from the current design discussion,
+including repeated feedback that earlier interfaces felt plain, generic and
+recognizably AI-generated. These are product goals, not claims that the current
+app has achieved them. The original [product brief](PRODUCT_BRIEF.md) remains
+unchanged; earlier Q&A below is retained as historical context.
+
+- **Build a product that creates value.** GymBro AI should deliver useful,
+  dependable benefits that make people want to use it. Attractive presentation
+  and working features must support that value, with the care expected of a
+  production product.
+- **Make human-computer interaction central.** UI and UX should minimize the
+  user's effort, stress and fatigue while maximizing useful output and benefit.
+  Evaluate the whole task a person performs, including the steps, information
+  and decisions required to complete it.
+- **Give the interface a deliberate visual identity.** The user wants stronger
+  graphics, layout, typography, depth and animation, and has rejected excessive
+  flatness and familiar generated templates. The prominent tagline beside a
+  dumbbell logo was a specific rejected treatment. Decorative branding and AI
+  marketing copy do not establish a useful or distinctive product experience.
+- **Treat appearance and function together.** Screens should look good and work
+  smoothly. Interaction states, transitions and mobile layouts deserve the same
+  attention as static screenshots. Visual polish must support completing real
+  tasks reliably.
+- **Learn from established professional practice.** Independently research how
+  web and mobile developers use AI, design systems, components and layouts to
+  produce strong interfaces. Use suitable maintained components and concrete
+  references instead of repeatedly inventing a generic structure. Base44 and
+  the open-source shadcn/ui repository were examples to investigate, not required
+  platforms or an exclusive list; other suitable resources are welcome.
+- **Use AI as a development aid with a high quality bar.** The user welcomes
+  effective AI-assisted development, but expects the resulting product to show
+  intentional design, coherent interactions and professional judgment.
+- **Research and execute independently within the approved scope.** The user
+  expects the developer to investigate alternatives, make justified choices and
+  improve the product without requiring them to supply a perfect design prompt.
+
+Apply this direction by reviewing actual user journeys and rendered web/mobile
+interfaces, including touch and keyboard interaction, readable text, feedback,
+failures and motion. These are practical evaluation criteria derived from the
+goals above. A screenshot or passing software test alone does not demonstrate
+reduced fatigue, real-phone performance or user adoption; record those outcomes
+only when supported by appropriate evidence.
+
+This clarification does not select a new business model, change the formal
+product identity, authorize a public web release, or expand analysis claims,
+media handling or account access. The existing [accepted decisions](DECISIONS.md)
+and privacy and validation boundaries still apply. Implementation and verification
+status belong in the existing status/handoff documents, rather than this section.
+
+## Earlier product Q&A
 
 Current clarification (2026-11-08): D-061 broadens the earlier Q6 bench-only answer
 to six exercises for planning; it does not implement or approve their analyzers.
