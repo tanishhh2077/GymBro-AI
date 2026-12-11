@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './app';
 
+// The same Vega service the dev proxy forwards to (vite.config.ts).
+const vegaApi = process.env.VEGA_API_TARGET ?? 'http://127.0.0.1:8000';
+
 test.use({ localVegaAuth: process.env.GYMBRO_VEGA_TEST === '1' });
 
 function syntheticRun(name: string) {
@@ -26,7 +29,7 @@ test('local Endurance sign-in survives reload and leaves guest workouts availabl
   test.skip(process.env.GYMBRO_VEGA_TEST !== '1', 'Requires the local Vega development server');
   const email = `gymbro-${randomUUID()}@example.test`;
   const password = randomUUID();
-  const registration = await request.post('http://127.0.0.1:8000/auth/register', { data: { email, password } });
+  const registration = await request.post(vegaApi + '/auth/register', { data: { email, password } });
   expect(registration.status()).toBe(201);
 
   await page.goto('/');
@@ -61,7 +64,7 @@ test.describe('local Vega watch import', () => {
     test.skip(process.env.GYMBRO_VEGA_TEST !== '1', 'Requires the local Vega development server');
     const email = 'gymbro-' + randomUUID() + '@example.test';
     const password = randomUUID();
-    const registration = await request.post('http://127.0.0.1:8000/auth/register', { data: { email, password } });
+    const registration = await request.post(vegaApi + '/auth/register', { data: { email, password } });
     expect(registration.status()).toBe(201);
     const filename = '2026-09-17_run_easy.gpx';
     const fixture = syntheticRun(filename);
@@ -145,7 +148,7 @@ test.describe('local Vega watch import', () => {
     const otherEmail = 'gymbro-' + randomUUID() + '@example.test';
     const otherPassword = randomUUID();
     const otherAthlete = { email: otherEmail, password: otherPassword };
-    const otherRegistration = await request.post('http://127.0.0.1:8000/auth/register', { data: otherAthlete });
+    const otherRegistration = await request.post(vegaApi + '/auth/register', { data: otherAthlete });
     expect(otherRegistration.status()).toBe(201);
 
     // Replacing the shared cookie simulates another tab signing in while the file picker stays open.
@@ -157,11 +160,11 @@ test.describe('local Vega watch import', () => {
     expect((await blocked).status()).toBe(401);
     await expect(page.getByLabel('Vega email')).toBeVisible();
     await expect(saved).toHaveCount(0);
-    const otherActivities = await page.request.get('http://127.0.0.1:8000/activities');
+    const otherActivities = await page.request.get(vegaApi + '/activities');
     expect(otherActivities.status()).toBe(200);
     expect(await otherActivities.json()).toEqual([]);
     const insightPath = new URL(generated.url()).pathname.slice('/vega-api'.length);
-    const otherInsight = await page.request.get('http://127.0.0.1:8000' + insightPath);
+    const otherInsight = await page.request.get(vegaApi + insightPath);
     expect(otherInsight.status()).toBe(404);
   });
 });

@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { serviceWorkerPlugin } from "./vite.serviceWorker";
 
-const vegaTarget = 'http://127.0.0.1:8000';
+// The Vega API started from vega/ (see vega/README.md). VEGA_API_TARGET points the
+// proxy at another port when 8000 is taken.
+const vegaTarget = process.env.VEGA_API_TARGET ?? 'http://127.0.0.1:8000';
 const vegaAthletePath = /^\/vega-api\/(?:activities(?:\/import|\/[1-9]\d*\/insight)?|training-log\?end=\d{4}-\d{2}-\d{2})$/;
 const vegaProxy = {
   target: vegaTarget,

@@ -25,7 +25,7 @@
 
 ## Public release boundary
 
-Keep the school implementation in the local Vega checkout for the prototype. Confirm which course and team materials can be published before copying them into the public GymBro AI repository. Resolve the production identity and native networking design before offering the feature on phones.
+Resolved 2026-12-10: a cleaned Vega snapshot (no class materials, logs, deployment files or credentials; the team agreed to publish it) now lives in `vega/` in this repository, with its own README. Resolve the production identity and native networking design before offering the feature on phones.
 
 ## Local prototype status (2026-12-10)
 
@@ -33,13 +33,13 @@ Implemented in the GymBro AI development worktree. The dev proxy checks that eac
 
 ### Reproduce the local check
 
-In a local Vega checkout you are authorized to use, run:
+From `vega/` in this repository, start Vega with the demo coach. `vega/.env` is git-ignored; these ports avoid other local services, and `CORS_ORIGINS` admits the browser suite (4179) and the dev server (5174):
 
 ```powershell
-$env:DB_PORT = '15432'
-$env:MODEL_PROVIDER = 'mock'
-$env:CORS_ORIGINS = 'http://localhost:5173,http://127.0.0.1:4179,http://127.0.0.1:5174'
-docker compose up -d --build --wait
+Copy-Item .env.template .env
+# In .env: DB_PORT=25432, BACKEND_PORT=28000, FRONTEND_PORT=25173,
+# CORS_ORIGINS=http://localhost:25173,http://127.0.0.1:4179,http://127.0.0.1:5174
+docker compose -p gymbro-vega up -d --build --wait
 ```
 
 In the GymBro AI worktree, use Node 22 or later and run:
@@ -48,13 +48,14 @@ In the GymBro AI worktree, use Node 22 or later and run:
 npm.cmd ci
 npm.cmd exec -- playwright install chromium
 $env:GYMBRO_VEGA_TEST = '1'
+$env:VEGA_API_TARGET = 'http://127.0.0.1:28000'
 npm.cmd run test:browser -- tests/browser/endurance.spec.ts tests/browser/workout-flow.spec.ts
 ```
 
-For a manual walk-through, open Vega at `http://localhost:5173` to create a local test account. Start GymBro AI with `npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort`, open Home > Endurance, and sign in using that test account. Use synthetic activity data. The opt-in browser test uses three disposable test accounts; Vega's local registration limit can affect repeated runs.
+`VEGA_API_TARGET` (default `http://127.0.0.1:8000`) sets both the dev proxy's target and the address the browser test registers its accounts at, so the test never reaches another Vega on port 8000. For a manual walk-through, open Vega at `http://localhost:25173` to create a local test account. Start GymBro AI with the same `VEGA_API_TARGET` and `npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort`, open Home > Endurance, and sign in using that test account. Use synthetic activity data. The opt-in browser test uses three disposable test accounts; Vega's local registration limit can affect repeated runs.
 
 ### Handoff for Claude Code
 
 Read GymBro AI's root instructions and this plan. Start a separate local worktree from the prototype commit. Own the native connection proof: design how the iOS/Android app will authenticate one athlete to a separately hosted Vega service, then implement and demonstrate the existing import → training log → insight path on a test emulator using synthetic data and a locally controlled test service.
 
-The working browser prototype relies on Vite serving GymBro and proxying requests to Vega. A packaged phone app does not run that proxy. Vega uses a browser session cookie with restrictions on cross-site requests, while GymBro's optional account system uses Supabase. Explain how your design binds each request to the selected athlete. Verify session replacement or expiry clears private data and rejects pending uploads. Preserve guest gym logging and local video processing. Keep credentials and the school checkout out of the GymBro repo. Cloud deployment, public source release, use of the school VM, and a real model provider are outside this handoff.
+The working browser prototype relies on Vite serving GymBro and proxying requests to Vega. A packaged phone app does not run that proxy. Vega uses a browser session cookie with restrictions on cross-site requests, while GymBro's optional account system uses Supabase. Explain how your design binds each request to the selected athlete. Verify session replacement or expiry clears private data and rejects pending uploads. Preserve guest gym logging and local video processing. Keep credentials out of the GymBro repo and change Vega only inside `vega/`. Cloud deployment, use of the school VM, and a real model provider are outside this handoff.
