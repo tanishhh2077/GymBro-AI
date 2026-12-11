@@ -31,6 +31,9 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
 const WorkoutBackup = lazy(() => import('@/components/WorkoutBackup').then(module => ({ default: module.WorkoutBackup })));
+const EnduranceScreen = import.meta.env.DEV
+  ? lazy(() => import('@/components/EnduranceScreen').then(module => ({ default: module.EnduranceScreen })))
+  : null;
 
 /** Keep logging available if an optional screen cannot be loaded. */
 class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string }, { failed: boolean }> {
@@ -45,7 +48,7 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
   }
 }
 
-type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body';
+type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'endurance';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
@@ -166,6 +169,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         onWorkout={() => navigate('workout')} onAnalyze={() => navigate('analysis')}
         onRoutines={() => navigate('routines')}
         onBodyLog={() => navigate('body')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} onHistory={openHistory}
+        onEndurance={EnduranceScreen ? () => navigate('endurance') : undefined}
         onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) navigate('workout'); }}
         onAccount={accountPanel ? () => navigate('account') : undefined} accountLabel={accountLabel}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={intro} /></>} />}
@@ -193,6 +197,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
       </Suspense></AnalysisBoundary>}
       {view === 'account' && accountPanel}
+      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status">Opening Endurance…</p>}>
+        <EnduranceScreen />
+      </Suspense></AnalysisBoundary>}
       </div>
     </main>
   </div>{intro.open && <FirstRunIntro onClose={intro.close} />}</UnsavedChangesContext.Provider>;

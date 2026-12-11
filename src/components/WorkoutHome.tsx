@@ -12,13 +12,14 @@ interface Props {
   onProgress: () => void;
   onBackup: () => void;
   onBodyLog?: () => void;
+  onEndurance?: () => void;
   /** Starts a fresh workout from a finished one; the editor opens when it succeeds. */
   onRepeatLast?: (id: string) => void;
   appearance?: ReactNode;
   onAccount?: () => void;
   accountLabel?: string;
 }
-export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHistory, onRoutines, onProgress, onBackup, onBodyLog, onRepeatLast, appearance, onAccount, accountLabel }: Props) {
+export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHistory, onRoutines, onProgress, onBackup, onBodyLog, onEndurance, onRepeatLast, appearance, onAccount, accountLabel }: Props) {
   const [helpOpen, setHelpOpen] = useState(false);
   if (helpOpen) return <HelpCenter onClose={() => setHelpOpen(false)} />;
   const sets = data.history.reduce((total, w) => total + w.exercises.reduce((n, e) => n + e.sets.length, 0), 0);
@@ -56,6 +57,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onHis
       <LibraryCapacityNote data={data} />
     </section>}
     {onBodyLog && <button type="button" className="btn-ghost" disabled={!available || busy} onClick={onBodyLog}>Body log</button>}
+    {onEndurance && <button type="button" className="btn-ghost" onClick={onEndurance}>Endurance</button>}
     {available && <WeeklyTrainingSummary data={data} />}
     <BackupReminder showSettings={false} blocked={!available || busy} onBackup={async () => { onBackup(); return false; }} />
     {available && <section className="flex flex-wrap items-center justify-between gap-3" aria-label="Saved routines">

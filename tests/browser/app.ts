@@ -5,11 +5,13 @@ import process from 'node:process';
 // Set the pinned runner's error-snapshot switch in this worker as well.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
-export const test = base.extend<{ firstRunIntro: boolean }>({
+export const test = base.extend<{ firstRunIntro: boolean; localVegaAuth: boolean; localVegaImport: boolean }>({
   // Specs start as a returning user so the first-run intro does not cover Home.
   // intro.spec.ts opts in with test.use({ firstRunIntro: true }).
   firstRunIntro: [false, { option: true }],
-  page: async ({ page, context, baseURL, firstRunIntro }, run, testInfo) => {
+  localVegaAuth: [false, { option: true }],
+  localVegaImport: [false, { option: true }],
+  page: async ({ page, context, baseURL, firstRunIntro, localVegaAuth, localVegaImport }, run, testInfo) => {
     if (!firstRunIntro) await context.addInitScript(() => {
       try { window.localStorage.setItem('gymbro-intro-v1', 'seen'); } catch { /* storage-failure specs */ }
     });
@@ -21,8 +23,12 @@ export const test = base.extend<{ firstRunIntro: boolean }>({
     await context.route('**/*', (route) => {
       const request = route.request();
       const url = new URL(request.url());
+      const allowedAuthPost = localVegaAuth && url.origin === origin && request.method() === 'POST'
+        && (url.pathname === '/vega-api/auth/login' || url.pathname === '/vega-api/auth/logout');
+      const allowedImportPost = localVegaImport && url.origin === origin && request.method() === 'POST'
+        && (url.pathname === '/vega-api/activities/import' || /^\/vega-api\/activities\/[1-9]\d*\/insight$/.test(url.pathname));
       if ((['http:', 'https:'].includes(url.protocol) && url.origin !== origin) ||
-          !['GET', 'HEAD'].includes(request.method())) {
+          (!['GET', 'HEAD'].includes(request.method()) && !allowedAuthPost && !allowedImportPost)) {
         outgoing.push(`${request.method()} ${url.origin}${url.pathname}`);
         return route.abort();
       }
@@ -36,7 +42,7 @@ export const test = base.extend<{ firstRunIntro: boolean }>({
         clips: state.clips.map(({ status, errorKind }) => ({ status, errorKind })),
       });
     }
-    expect(outgoing, 'only local read requests are permitted').toEqual([]);
+    expect(outgoing, 'only requests allowed by the local test are permitted').toEqual([]);
     expect(errors, 'no uncaught browser errors').toEqual([]);
   },
 });
