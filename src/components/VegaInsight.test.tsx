@@ -21,6 +21,28 @@ function insight(model?: string | null, dataUsed = true): VegaInsightResult {
   };
 }
 
+function coachLabel() {
+  return container.querySelector('h2')!.parentElement!.textContent!.replace('Coach insight', '');
+}
+
+it('labels the mock coach as a demo', () => {
+  act(() => root.render(<VegaInsight insight={insight('mock')} />));
+  expect(coachLabel()).toBe('Demo coach');
+});
+
+it('labels a real model insight as written by AI and names the model', () => {
+  act(() => root.render(<VegaInsight insight={insight('gemini-3.8-flash')} />));
+  expect(coachLabel()).toBe('Written by AI (gemini-3.8-flash)');
+});
+
+it.each([
+  ['names no model', insight(null)],
+  ['supplies no data', insight(undefined, false)],
+])('labels an insight as written by AI when Vega %s', (_case, value) => {
+  act(() => root.render(<VegaInsight insight={value} />));
+  expect(coachLabel()).toBe('Written by AI');
+});
+
 it("never shows the coach's self-rated confidence (D-071)", () => {
   act(() => root.render(<VegaInsight insight={insight('mock')} />));
   expect(container.textContent).toContain('Session summary');

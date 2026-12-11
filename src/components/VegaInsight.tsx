@@ -32,12 +32,17 @@ export function VegaInsight({ insight }: { insight: VegaInsightResult }) {
   const report = insight.insight;
   const evidence = insight.data_used?.flatMap(source => Object.entries(source.facts)) ?? [];
   const cited = new Set(report.observations.flatMap(observation => observation.metric_refs));
-  const demo = insight.data_used?.some(source => source.model === 'mock');
+  // D-071: every insight carries a label. Only the mock coach counts as a demo;
+  // anything else, including an unnamed model, is labelled as written by AI.
+  const models = insight.data_used?.flatMap(source => source.model ? [source.model] : []) ?? [];
+  const realModel = models.find(model => model !== 'mock');
+  const coachLabel = models.length > 0 && !realModel ? 'Demo coach'
+    : realModel ? `Written by AI (${realModel})` : 'Written by AI';
 
   return <section aria-labelledby={titleId} className="space-y-3 rounded-xl border border-white/10 p-4">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <h2 id={titleId} className="text-lg font-semibold text-white">Coach insight</h2>
-      {demo && <span className="text-sm text-slate-300">Demo coach</span>}
+      <span className="text-sm text-slate-300">{coachLabel}</span>
     </div>
     <h3 className="break-words font-semibold">{report.headline}</h3>
     {report.thin_data && <p className="text-sm text-slate-300">Not enough earlier activities to compare this session with your usual training.</p>}
