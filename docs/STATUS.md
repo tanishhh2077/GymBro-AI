@@ -10,6 +10,13 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-11 (later) - D-071 Endurance through Vega accepted
+
+Claude Code (Opus 5.5). The user accepted the recommended draft; D-071
+records it and AGENTS points to it. Documentation only. Open code follow-up:
+the insight still shows the model's self-rated confidence and labels only
+the mock coach.
+
 ### 2026-12-11 - Independent review of the Vega account and network change
 
 Claude Code (Opus 5.5), in a fresh session that never saw the

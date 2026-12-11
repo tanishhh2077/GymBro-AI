@@ -121,6 +121,12 @@ task. They must not interfere with one another:
   model-assisted and blind answers honestly, save only on explicit taps through
   the local export path, and never persist, upload or score these files.
 
+- D-071 makes Endurance an optional phone feature through Vega (`vega/`):
+  watch import, training log and one-activity insight only, separate Vega
+  accounts, watch files sent only after per-file confirmation, AI-labelled
+  mock-coach text without self-rated confidence, no hosted service and no
+  real model without a further decision. Never send Vega gym or video data.
+
 - D-062 adds offline ML tooling in `ml/` (read `ml/AGENTS.md`). It is
   synthetic-tested only, never imported by the app, and passes no feasibility
   gate. Keep human data and its outputs out of every checkout except ignored

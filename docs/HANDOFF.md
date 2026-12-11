@@ -49,9 +49,10 @@ in the app. Videos are never uploaded.
   builds or the phone apps; the native design is the next step in the
   [prototype plan](superpowers/plans/2026-12-09-vega-endurance-prototype.md).
   The independent review (2026-12-11 STATUS) found no Critical/High issues;
-  its two Low findings are fixed. Before native Endurance work, the user must
-  record a decision covering Vega accounts, uploaded watch data and how
-  model-written coach text is labelled (no DECISIONS entry exists yet).
+  its two Low findings are fixed. D-071 now sets Endurance's scope, accounts,
+  data and coach-text limits. Next code step: remove the coach's self-rated
+  confidence line and label every insight as AI-written (D-071), then the
+  native connection design.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-059);
   recent work was data-loss safeguards, backup interruption checks, Android
   sharing scope and account-startup safety. See the 2026-11-1x STATUS entries.
