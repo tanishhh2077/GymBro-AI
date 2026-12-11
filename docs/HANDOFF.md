@@ -48,6 +48,10 @@ in the app. Videos are never uploaded.
   watch file, shows the training log and a demo insight. Not in production
   builds or the phone apps; the native design is the next step in the
   [prototype plan](superpowers/plans/2026-12-09-vega-endurance-prototype.md).
+  The independent review (2026-12-11 STATUS) found no Critical/High issues;
+  its two Low findings are fixed. Before native Endurance work, the user must
+  record a decision covering Vega accounts, uploaded watch data and how
+  model-written coach text is labelled (no DECISIONS entry exists yet).
 - **Workout app:** feature-complete for the approved slices (D-030 to D-059);
   recent work was data-loss safeguards, backup interruption checks, Android
   sharing scope and account-startup safety. See the 2026-11-1x STATUS entries.

@@ -10,6 +10,36 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-11 - Independent review of the Vega account and network change
+
+Claude Code (Opus 5.5), in a fresh session that never saw the
+implementation conversation. Reviewed `f0598f5`, `092ab3d`, `87ef0a2`,
+`d0259bd` against the prototype plan. No Critical or High findings.
+
+- Confirmed sound: the proxy and its athlete check share one path pattern;
+  the check binds the exact forwarded cookie; production builds hold no
+  Vega code (fresh build searched); Vega's cookie is HttpOnly/SameSite=Lax
+  with an origin check; Docker publishes on 127.0.0.1 only; athlete data
+  clears on a 401; no keys or personal emails in `vega/`.
+- Medium, open, user-owned: no accepted decision covers Vega in GymBro
+  (DECISIONS has no entry). The phone step would add a second account
+  system, upload GPS and heart-rate data, and show model-written coach text
+  with self-reported confidence; with `MODEL_PROVIDER=gemini` the "Demo
+  coach" label disappears. Needs a decision before native Endurance work.
+- Low, fixed: the athlete check had no test outside the opt-in browser spec.
+  `src/vegaDevProxy.test.ts` runs the real `vite.config.ts` dev server
+  against a fake Vega (forward, 401, 503, near-miss paths, absent from
+  build/preview); `src/core/vegaClient.test.ts` covers the response checks.
+  Removing the check fails 16 cases; a wider proxy pattern fails 4.
+- Low, fixed: Vega's 403 origin refusal now names the page address and
+  `CORS_ORIGINS` instead of a generic message.
+- Not fixed, noted: `VEGA_API_TARGET` is not limited to loopback;
+  `vega/docs/threat-model.md` describes the class deployment's setup
+  (no secrets; publishing was agreed by the team).
+- Checks: `npm test` 2315 passed / 3 skipped (171 files); lint clean;
+  build passed. Not run: browser suite, opt-in Endurance tests against a
+  running Vega, Vega's backend tests (no Vega code changed).
+
 ### 2026-12-10 (later) - README rewrite and unused analysis code removed
 
 Claude Code (Opus 5.5). Self-reviewed; no saved-data, account or analysis
