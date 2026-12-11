@@ -1,6 +1,7 @@
 import type { VegaActivity, VegaImportResult, VegaInsightResult, VegaSession, VegaWeek } from '@/types/vega';
 
 const MAX_VEGA_FILE_BYTES = 50 * 1024 * 1024;
+const VEGA_ORIGIN_REFUSED = 'Request from another site refused';
 
 export class VegaSessionExpired extends Error {
   constructor() {
@@ -20,6 +21,15 @@ async function vegaRequest(path: string, options?: RequestInit): Promise<Respons
   }
   if (response.status >= 500 && response.status !== 502) {
     throw new Error('Local Vega is unavailable. Try again in a moment.');
+  }
+  if (response.status === 403) {
+    // Vega's origin check (vega/src/backend/app/middleware.py) refuses changes from
+    // any page address missing from CORS_ORIGINS; retrying cannot help.
+    const body: unknown = await response.clone().json().catch(() => null);
+    if (isRecord(body) && body.detail === VEGA_ORIGIN_REFUSED) {
+      throw new Error(`Local Vega refused requests from ${window.location.origin}. Add that address to `
+        + 'CORS_ORIGINS in vega/.env and run docker compose up again.');
+    }
   }
   return response;
 }

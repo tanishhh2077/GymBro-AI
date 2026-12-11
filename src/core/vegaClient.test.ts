@@ -67,6 +67,22 @@ describe('Vega session requests', () => {
     await expect(getVegaSession(controller.signal)).rejects.toBe(aborted);
   });
 
+  it('says how to fix it when Vega refuses this page address', async () => {
+    // Vega's OriginCheckMiddleware answer when the page's origin is not in CORS_ORIGINS.
+    const refused = () => json({ detail: 'Request from another site refused' }, 403);
+    answer(refused(), refused(), refused());
+    const advice = `Local Vega refused requests from ${window.location.origin}. Add that address to `
+      + 'CORS_ORIGINS in vega/.env and run docker compose up again.';
+    await expect(signInToVega('a@example.test', 'x')).rejects.toThrow(advice);
+    await expect(signOutOfVega()).rejects.toThrow(advice);
+    await expect(importVegaActivity(4, new File(['<gpx/>'], 'run.gpx'))).rejects.toThrow(advice);
+  });
+
+  it('keeps the usual message for any other refusal', async () => {
+    answer(json({ detail: 'Admins only' }, 403));
+    await expect(signInToVega('a@example.test', 'x')).rejects.toThrow('Could not sign in to local Vega.');
+  });
+
   it('accepts a signed-out answer to sign-out', async () => {
     answer(new Response(null, { status: 204 }), json({}, 401), json({}, 400));
     await expect(signOutOfVega()).resolves.toBeUndefined();
