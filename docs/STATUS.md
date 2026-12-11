@@ -10,6 +10,20 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-11 (latest) - Coach insight follows D-071
+
+Claude Code (Opus 5.5). Self-reviewed; display-only change, no account,
+network or data change.
+
+- `baeed6f`: the Endurance insight no longer shows the model's self-rated
+  confidence (the client still checks the field in Vega's answer).
+- `ac3b2ac`: every insight is labelled. "Demo coach" only when every model
+  Vega names is the mock; otherwise "Written by AI", with the model's name
+  when Vega gives one. Unnamed models also read "Written by AI".
+- Checks: `npm test` 2320 passed / 3 skipped (172 files); lint clean; build
+  passed. Not run: browser suite and the opt-in Endurance tests against a
+  running Vega (the mock's "Demo coach" label they check is unchanged).
+
 ### 2026-12-11 (later) - D-071 Endurance through Vega accepted
 
 Claude Code (Opus 5.5). The user accepted the recommended draft; D-071
