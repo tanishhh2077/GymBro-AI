@@ -10,6 +10,23 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-10 - Vega endurance service in `vega/`
+
+Claude Code (Opus 5.5). No independent review yet (accounts/network
+change: one is still owed per AGENTS before relying on it).
+
+- `f0598f5` (from the baseline branch): dev-only Endurance screen and
+  `/vega-api` proxy. This branch adds a cleaned Vega snapshot as `vega/`
+  (480 files, synthetic data only), `VEGA_API_TARGET` for the proxy and the
+  opt-in browser test, and `vega/**` in ESLint's ignores (Vega uses oxlint).
+- Checks: `npm test` 2348 passed / 3 skipped (172 files); `npm run lint`
+  clean; `npm run build` passed, no `vega-api` in `dist/`; `npm run
+  test:browser` 72 passed with `GYMBRO_VEGA_TEST=1` against Vega started
+  from `vega/` on port 28000 (demo coach). Vega itself: 961 backend tests
+  (Linux), ruff, frontend tsc/oxlint/56 tests, and an import -> training log
+  -> insight check through its own `/api` proxy.
+- Limits: browser only; no phone networking, unified sign-in or hosting.
+
 ### 2026-11-28 (later) - Safety copy (D-070), accessibility check, display fixes
 
 Claude Code (Opus 5.5); fresh independent review and re-review (Claude

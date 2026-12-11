@@ -41,6 +41,13 @@ in the app. Videos are never uploaded.
 
 ## Current state by area
 
+- **Endurance with Vega (prototype, dev only):** `vega/` holds the Vega
+  endurance coach (FastAPI + Postgres + its own React app; see
+  [vega/README.md](../vega/README.md)). In `npm run dev`, Home > Endurance
+  signs in to a locally running Vega through the `/vega-api` proxy, imports a
+  watch file, shows the training log and a demo insight. Not in production
+  builds or the phone apps; the native design is the next step in the
+  [prototype plan](superpowers/plans/2026-12-09-vega-endurance-prototype.md).
 - **Workout app:** feature-complete for the approved slices (D-030 to D-059);
   recent work was data-loss safeguards, backup interruption checks, Android
   sharing scope and account-startup safety. See the 2026-11-1x STATUS entries.
