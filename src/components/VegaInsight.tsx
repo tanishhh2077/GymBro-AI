@@ -46,7 +46,6 @@ export function VegaInsight({ insight }: { insight: VegaInsightResult }) {
     </ul>
     {report.likely_cause && <p className="break-words text-sm"><strong>Possible cause: </strong>{report.likely_cause}</p>}
     <p className="break-words text-sm"><strong>Next session: </strong>{report.suggestion}</p>
-    <p className="text-sm text-slate-300">Coach-reported confidence: {report.confidence}</p>
     <details className="rounded-lg border border-white/10 px-3 py-2 text-sm">
       <summary className="cursor-pointer font-semibold">Data the coach used</summary>
       {evidence.some(([key]) => key.startsWith('week.')) && <p className="mt-2 text-slate-300">
