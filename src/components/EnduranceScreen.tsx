@@ -125,13 +125,21 @@ export function EnduranceScreen() {
       setSelectedActivity(activity);
       setTrainingWeeks(null);
       setInsight(null);
+      const handleActivityFailure = (failure: unknown): never => {
+        if (failure instanceof VegaSessionExpired && !signal.aborted) {
+          // A rejected identity cannot wait for the other service request.
+          showFailure(failure);
+          request.current?.abort();
+          request.current = null;
+          setPending(null);
+        }
+        throw failure;
+      };
       const [log, savedInsight] = await Promise.allSettled([
-        getVegaTrainingLog(athlete.id, activityUtcDate(activity), signal),
-        getVegaInsight(athlete.id, activity.id, signal),
+        getVegaTrainingLog(athlete.id, activityUtcDate(activity), signal).catch(handleActivityFailure),
+        getVegaInsight(athlete.id, activity.id, signal).catch(handleActivityFailure),
       ]);
       if (signal.aborted) return;
-      if (log.status === 'rejected' && log.reason instanceof VegaSessionExpired) throw log.reason;
-      if (savedInsight.status === 'rejected' && savedInsight.reason instanceof VegaSessionExpired) throw savedInsight.reason;
       if (log.status === 'fulfilled') setTrainingWeeks(log.value);
       if (savedInsight.status === 'fulfilled') setInsight(savedInsight.value);
       if (log.status === 'rejected') throw log.reason;
