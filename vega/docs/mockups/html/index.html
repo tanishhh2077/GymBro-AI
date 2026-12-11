@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · all screens</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+<style>
+  .screens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .screen { display: flex; flex-direction: column; gap: 8px; color: inherit; }
+  .screen:hover { text-decoration: none; }
+  .screen:hover .card { border-color: var(--series-1); }
+  .screen img { width: 100%; border-radius: 6px; border: 1px solid var(--hairline); aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; background: #eef1f4; }
+  .screen .n { font-size: 12px; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+</style>
+</head>
+<body data-step="0">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Vega · design mock-up</p>
+        <h1>Vega: an AI fitness coach</h1>
+        <p class="sub">A static, clickable mock-up of the main workflow. All data is fake, for a fictional athlete. There is no backend and no model call.</p>
+      </div>
+      <span class="mock-pill">Mock-up · fake data · no backend</span>
+    </header>
+
+    <div class="screens">
+      <a class="screen" href="01-goals.html"><div class="card"><img src="../01-goals.png" alt="Goals and events screen"><p class="n">Step 1</p><h2>Goals and events</h2><p class="small muted">Add a race or event to train for.</p></div></a>
+      <a class="screen" href="02-import.html"><div class="card"><img src="../02-import.png" alt="Connect and import screen"><p class="n">Step 2</p><h2>Connect and import</h2><p class="small muted">Upload .fit, .gpx or .tcx files, or load the sample athlete.</p></div></a>
+      <a class="screen" href="03-activity.html"><div class="card"><img src="../03-activity.png" alt="Activity detail screen"><p class="n">Step 3</p><h2>Activity detail</h2><p class="small muted">Review a workout and read the coach's insight.</p></div></a>
+      <a class="screen" href="04-training-log.html"><div class="card"><img src="../04-training-log.png" alt="Training log screen"><p class="n">Step 4</p><h2>Training log</h2><p class="small muted">Load, fitness and fatigue trends, the weekly review and flags.</p></div></a>
+      <a class="screen" href="05-weekly-plan.html"><div class="card"><img src="../05-weekly-plan.png" alt="Weekly plan screen"><p class="n">Step 5</p><h2>Weekly plan</h2><p class="small muted">The next 7 days, checked against safety limits in code.</p></div></a>
+      <a class="screen" href="06-ask-coach.html"><div class="card"><img src="../06-ask-coach.png" alt="Ask your coach screen"><p class="n">Step 6</p><h2>Ask your coach</h2><p class="small muted">Ask about your own training; see the data the coach used.</p></div></a>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+ "display_name": "Jordan Kim",
+ "email": "jordan.kim@example.com",
+ "sex": "male",
+ "birth_year": 1986,
+ "max_hr": null,
+ "goal": {
+  "name": "100 km gran fondo",
+  "sport": "ride",
+  "event_date": "2027-05-16",
+  "target": "under 3:45",
+  "days_per_week": 5,
+  "available_days": [
+   "mon",
+   "tue",
+   "thu",
+   "fri",
+   "sat"
+  ]
+ }
+}

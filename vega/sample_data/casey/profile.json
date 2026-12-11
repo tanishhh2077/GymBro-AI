@@ -1,0 +1,21 @@
+{
+ "display_name": "Casey Moreno",
+ "email": "casey.moreno@example.com",
+ "sex": "male",
+ "birth_year": 1993,
+ "max_hr": 190,
+ "goal": {
+  "name": "Riverside Half Marathon",
+  "sport": "run",
+  "event_date": "2027-04-18",
+  "target": "under 1:45:00",
+  "days_per_week": 5,
+  "available_days": [
+   "mon",
+   "tue",
+   "thu",
+   "sat",
+   "sun"
+  ]
+ }
+}

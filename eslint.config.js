@@ -10,6 +10,8 @@ export default defineConfig([
     'dist', '.superpowers/**', 'build/**', 'ml/.venv/**',
     'ios/App/App/public/**', 'ios/**/DerivedData/**',
     'android/**/build/**', 'android/app/src/main/assets/public/**',
+    // Vega is a separate app with its own linter (vega/src/frontend, oxlint).
+    'vega/**',
   ]),
   {
     files: ['**/*.{ts,tsx}'],

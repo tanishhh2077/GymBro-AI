@@ -1,0 +1,22 @@
+{
+ "display_name": "Priya Nair",
+ "email": "priya.nair@example.com",
+ "sex": "female",
+ "birth_year": 1990,
+ "max_hr": 186,
+ "goal": {
+  "name": "Lakeside sprint triathlon",
+  "sport": "triathlon",
+  "event_date": "2027-06-13",
+  "target": "finish under 1:25",
+  "days_per_week": 6,
+  "available_days": [
+   "tue",
+   "wed",
+   "thu",
+   "fri",
+   "sat",
+   "sun"
+  ]
+ }
+}

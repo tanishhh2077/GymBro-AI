@@ -1,0 +1,21 @@
+{
+ "display_name": "Sam Rivera",
+ "email": "sam.rivera@example.com",
+ "sex": "female",
+ "birth_year": 1996,
+ "max_hr": 192,
+ "goal": {
+  "name": "City 10K",
+  "sport": "run",
+  "event_date": "2027-03-14",
+  "target": "under 45:00",
+  "days_per_week": 5,
+  "available_days": [
+   "tue",
+   "wed",
+   "thu",
+   "sat",
+   "sun"
+  ]
+ }
+}

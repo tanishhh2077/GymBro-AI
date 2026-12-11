@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · 2 Connect and import</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+<style>
+  .drop { border: 2px dashed #c9d3e0; border-radius: 12px; background: #fafcff; padding: 34px 20px; text-align: center; }
+  .drop .big { font-size: 34px; line-height: 1; color: var(--series-1); }
+  .connector { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f1f3; font-size: 14px; }
+  .connector:last-child { border-bottom: none; }
+  .soon { font-size: 12px; color: var(--ink-3); background: #f0f2f5; padding: 2px 8px; border-radius: 999px; }
+  .ok { color: var(--good-text); font-weight: 600; }
+  .warn { color: var(--warning-text); font-weight: 600; }
+  .bad { color: var(--critical-text); font-weight: 600; }
+</style>
+</head>
+<body data-step="2">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Step 2 · Import activities</p>
+        <h1>Connect and import</h1>
+        <p class="sub">Upload activity files from any watch or band. Vega computes the numbers, then the coach reads them.</p>
+      </div>
+      <span class="mock-pill">Mock-up · fake data · no backend</span>
+    </header>
+
+    <div class="grid g-3-1">
+      <div class="stack">
+        <section class="card">
+          <div class="drop">
+            <div class="big">⇪</div>
+            <h2 style="margin-top:10px">Drop .fit, .gpx or .tcx files here</h2>
+            <p class="small muted" style="margin:6px 0 14px">Up to 50 files at a time, 25 MB each. Export them from your watch or band's app.</p>
+            <span class="btn primary">Choose files</span>
+          </div>
+          <div class="status good" style="margin-top:14px"><span class="icon">i</span>
+            <div class="small"><b>Your files stay with Vega.</b> The server parses each file and computes pace, heart-rate zones and load. Only those computed numbers are sent to the coach, never the raw file. Start and end points are hidden on maps.</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>Recent imports</h2><span class="meta">5 files · 1 minute ago</span></div>
+          <table>
+            <thead><tr><th>File</th><th>Sport</th><th>Date</th><th class="num">Distance</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td><a href="03-activity.html">long_run_2026-11-29.fit</a></td><td><span class="chip sport-run">Run</span></td><td>Sun, Nov 29</td><td class="num">16.1 km</td><td class="ok">✓ Imported · insight ready</td></tr>
+              <tr><td>ride_2026-11-28.gpx</td><td><span class="chip sport-ride">Ride</span></td><td>Sat, Nov 28</td><td class="num">42.3 km</td><td class="ok">✓ Imported</td></tr>
+              <tr><td>swim_2026-11-25.fit</td><td><span class="chip sport-swim">Swim</span></td><td>Wed, Nov 25</td><td class="num">1,800 m</td><td class="ok">✓ Imported</td></tr>
+              <tr><td>track_2026-11-24.tcx</td><td><span class="chip sport-run">Run</span></td><td>Tue, Nov 24</td><td class="num">9.8 km</td><td class="warn">⚠ No heart rate in file · pace only</td></tr>
+              <tr><td>race_photo.jpg</td><td>–</td><td>–</td><td class="num">–</td><td class="bad">✕ Not an activity file</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="card">
+          <h2>No files yet?</h2>
+          <p class="small muted" style="margin:6px 0 12px">Load 12 weeks of runs, rides, swims and strength sessions for a synthetic athlete to try every screen.</p>
+          <span class="btn">Load sample athlete</span>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Automatic sync</h2></div>
+          <div class="connector"><span>Apple Health</span><span class="soon">Later · needs mobile app</span></div>
+          <div class="connector"><span>Health Connect (Android)</span><span class="soon">Later · needs mobile app</span></div>
+          <div class="connector"><span>Garmin, Fitbit, Polar</span><span class="soon">Later · partner API</span></div>
+          <p class="small muted" style="margin-top:10px">File import works with any device today.</p>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="flow"></footer>
+  </main>
+</div>
+</body>
+</html>

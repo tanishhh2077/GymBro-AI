@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · 4 Training log</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+</head>
+<body data-step="4">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Step 4 · Check progress</p>
+        <h1>Training log</h1>
+        <p class="sub">Last 12 weeks · all sports · week of Nov 23–29, 2026</p>
+      </div>
+      <div class="row">
+        <div class="seg"><span>4 weeks</span><span class="on">12 weeks</span><span>1 year</span></div>
+        <span class="mock-pill">Mock-up · fake data · no backend</span>
+      </div>
+    </header>
+
+    <div class="grid g-4" style="margin-bottom:16px">
+      <section class="card tile"><div class="label">This week's load</div><div class="value">412</div><div class="delta up-bad">▲ 18% vs last week</div></section>
+      <section class="card tile"><div class="label">Fitness</div><div class="value">51</div><div class="delta up-good">▲ 6 vs 4 weeks ago</div></section>
+      <section class="card tile"><div class="label">Fatigue</div><div class="value">59</div><div class="delta">▲ 9 vs last week</div></section>
+      <section class="card tile"><div class="label">Form (fitness − fatigue)</div><div class="value">−8</div><div class="delta">Tired, but in the normal training range</div></section>
+    </div>
+
+    <div class="grid g-3-1">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2>Weekly training load</h2><span class="meta">pale bar = next week's plan (360), line = its cap (398)</span></div>
+          <div class="chart" id="load"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Fitness and fatigue</h2><span class="meta">same scale · computed in code from daily load</span></div>
+          <div class="legend"><span><i style="background:var(--series-1)"></i>Fitness (42-day average)</span><span><i style="background:var(--series-2)"></i>Fatigue (7-day average)</span></div>
+          <div class="chart" id="ff"></div>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="card coach">
+          <div class="coach-head"><span class="coach-badge">V</span><h2>Weekly review</h2></div>
+          <p class="small">Good week for endurance: 4 runs, 1 ride and 1 swim, and your 10K-pace intervals were 6 s/km faster than in October. But your load jumped 18%, mostly from Sunday's long run and Saturday's ride, and your resting heart rate was up 4 bpm on Friday and Saturday.</p>
+          <p class="small" style="margin-top:8px"><b>Next week:</b> a lighter week (360), with the hard intervals on Thursday instead of Tuesday.</p>
+          <div class="used">
+            <div class="used-label">Data the coach used</div>
+            <div class="row"><span class="chip">6 sessions this week</span><span class="chip">Weekly load</span><span class="chip">Resting heart rate</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <h2 style="margin-bottom:10px">Flags</h2>
+          <div class="stack" style="gap:8px">
+            <div class="status warning"><span class="icon">!</span><div class="small"><b>Load spike.</b> +18% vs last week. Next week's plan is capped at 398 (110% of your 4-week average).</div></div>
+            <div class="status good"><span class="icon">✓</span><div class="small"><b>No plateau.</b> 10K-pace efforts improved over the last 6 weeks.</div></div>
+            <div class="status good"><span class="icon">✓</span><div class="small"><b>Recovery days kept.</b> 2 rest days this week.</div></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="flow"></footer>
+  </main>
+</div>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const weeks = ["Sep 7", "Sep 14", "Sep 21", "Sep 28", "Oct 5", "Oct 12", "Oct 19", "Oct 26", "Nov 2", "Nov 9", "Nov 16", "Nov 23"];
+    columnChart(document.getElementById("load"), {
+      labels: weeks, values: [280, 300, 315, 250, 320, 335, 350, 270, 340, 345, 350, 412],
+      planned: { label: "Next", value: 360, cap: 398 }, labelIndex: 11, height: 210, yMax: 460,
+      ticks: [0, 100, 200, 300, 400], labelEvery: 2, aria: "Weekly training load for 12 weeks and next week's plan",
+    });
+    lineChart(document.getElementById("ff"), {
+      labels: weeks, yMin: 30, yMax: 65, ticks: [30, 40, 50, 60], height: 210, labelEvery: 2,
+      series: [
+        { name: "Fitness", color: getComputedStyle(document.documentElement).getPropertyValue("--series-1").trim(), values: [38, 39, 41, 41, 42, 44, 45, 45, 46, 47, 48, 51], labelDy: 4 },
+        { name: "Fatigue", color: getComputedStyle(document.documentElement).getPropertyValue("--series-2").trim(), values: [40, 43, 45, 36, 46, 48, 50, 39, 49, 50, 50, 59] },
+      ],
+      aria: "Fitness and fatigue for 12 weeks",
+    });
+  });
+</script>
+</body>
+</html>

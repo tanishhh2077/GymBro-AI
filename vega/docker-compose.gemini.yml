@@ -1,0 +1,24 @@
+# Real coach on a laptop: Gemini on Vertex AI, signed in as you.
+#
+#   gcloud auth application-default login     # once; writes the file mounted below
+#   # in .env: MODEL_PROVIDER=gemini, VERTEX_PROJECT_ID=<your project>, and
+#   # COMPOSE_FILE=docker-compose.yml:docker-compose.gemini.yml
+#   docker compose up --build
+#
+# Your Application Default Credentials file is mounted read-only, and the Google
+# libraries find it through GOOGLE_APPLICATION_CREDENTIALS. It is a credential: it
+# never enters the image or the repository. create_host_path: false makes Docker stop
+# with an error when the file is missing, instead of creating an empty folder in its
+# place, which would break gcloud later. On Windows, set GOOGLE_ADC_FILE in .env to
+# %APPDATA%\gcloud\application_default_credentials.json written out in full.
+services:
+  backend:
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/gcloud/adc.json
+    volumes:
+      - type: bind
+        source: ${GOOGLE_ADC_FILE:-${HOME}/.config/gcloud/application_default_credentials.json}
+        target: /run/gcloud/adc.json
+        read_only: true
+        bind:
+          create_host_path: false
