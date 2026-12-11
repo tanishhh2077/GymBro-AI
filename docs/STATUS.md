@@ -10,6 +10,28 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-10 (later) - README rewrite and unused analysis code removed
+
+Claude Code (Opus 5.5). Self-reviewed; no saved-data, account or analysis
+behavior changed.
+
+- `ccc5f31`: removed `ElbowTimeline`, `ElbowSummaryPanel`,
+  `core/elbowSummary` (reachable only from their own tests since
+  `JointTimeline` replaced them) and the unused `CheckIcon`/`SpinnerIcon`.
+  `core/elbowAngles` and `core/math.ts` (mirrored by `ml/`) stay.
+- `8d52c1a`: README rewritten around what the app is, its claim limits,
+  running/checks, Endurance with `vega/`, and the code layout.
+- Checks: `npm test` 2275 passed / 3 skipped (169 files; 73 tests left with
+  the removed modules); lint clean; build passed; browser suite on Linux
+  (Playwright 1.64.1 image) 70 passed, 2 skipped (opt-in Endurance). The
+  Endurance pair passed separately against Vega from `vega/`.
+- Hosted "Non-human browser checks" fail on `master` at both `15266cb` and
+  `d0259bd`; the same suite passes locally on Linux. The hosted log needs a
+  signed-in GitHub view; cause not yet found.
+- Local housekeeping: 125 merged, clean worktrees and 170 merged branches
+  removed from the main checkout. 38 worktrees remain (unmerged, or with
+  uncommitted work in `GymBro AI-ml-data-3`).
+
 ### 2026-12-10 - Vega endurance service in `vega/`
 
 Claude Code (Opus 5.5). No independent review yet (accounts/network
