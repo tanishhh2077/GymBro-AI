@@ -23,6 +23,9 @@ export function measureLoggedMealTiming(input: ModelInput, { mealRef, exerciseRe
   if (meal.domain !== 'nutrition') return { status: 'unavailable', reason: 'unexpected-domain', evidence: 'meal' };
   if (meal.status !== 'recorded') return { status: 'unavailable', reason: 'not-recorded', evidence: 'meal' };
   if (meal.time.precision !== 'instant') return { status: 'unavailable', reason: 'time-imprecise', evidence: 'meal' };
+  // An input not built by buildModelInput may carry an unreadable time, which gives no exact time either.
+  const mealAt = Date.parse(meal.time.at);
+  if (!Number.isFinite(mealAt)) return { status: 'unavailable', reason: 'time-imprecise', evidence: 'meal' };
 
   const exercise = input.evidence.find(item => item.ref === exerciseRef);
   if (!exercise) return { status: 'unavailable', reason: 'missing-evidence', evidence: 'exercise' };
@@ -33,8 +36,9 @@ export function measureLoggedMealTiming(input: ModelInput, { mealRef, exerciseRe
   }
 
   // ModelInput serializes validated instants in UTC, so elapsed time is independent of local clock changes.
-  const exerciseStart = exercise.time.precision === 'instant' ? exercise.time.at : exercise.time.start;
-  const elapsedMs = Date.parse(exerciseStart) - Date.parse(meal.time.at);
+  const exerciseStart = Date.parse(exercise.time.precision === 'instant' ? exercise.time.at : exercise.time.start);
+  if (!Number.isFinite(exerciseStart)) return { status: 'unavailable', reason: 'time-imprecise', evidence: 'exercise' };
+  const elapsedMs = exerciseStart - mealAt;
   if (elapsedMs <= 0) return { status: 'unavailable', reason: 'meal-not-before-exercise' };
 
   return { status: 'available', mealRef, exerciseRef, elapsedMs };

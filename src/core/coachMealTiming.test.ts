@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measureLoggedMealTiming } from './coachMealTiming';
-import { buildModelInput, type PreparedRecord, type RecordTime } from './modelInput';
+import { buildModelInput, type ModelInput, type PreparedRecord, type RecordTime } from './modelInput';
 
 const minuteMs = 60_000;
 const mealAt = Date.parse('2026-12-02T05:30:00.123Z'); // 11:30 p.m. in Chicago
@@ -116,6 +116,26 @@ describe('measureLoggedMealTiming', () => {
 
     expect(measureLoggedMealTiming(input, { mealRef, exerciseRef })).toEqual({
       status: 'unavailable', reason: 'missing-evidence', evidence,
+    });
+  });
+
+  it.each([
+    ['meal instant', 'meal', (input: ModelInput) => {
+      input.evidence[0].time = { precision: 'instant', at: 'not a time', timeZone };
+    }],
+    ['exercise instant', 'exercise', (input: ModelInput) => {
+      input.evidence[1].time = { precision: 'instant', at: '2026-13-45T99:00:00.000Z', timeZone };
+    }],
+    ['exercise interval start', 'exercise', (input: ModelInput) => {
+      input.evidence[1].time = { precision: 'interval', start: '', end: '2026-12-02T12:45:00.000Z', timeZone };
+    }],
+  ] as const)('declines an unreadable %s in an input not built by buildModelInput', (_field, evidence, corrupt) => {
+    // A deserialized or hand-made input skips buildModelInput's time validation.
+    const input = structuredClone(buildInput(meal, exercise));
+    corrupt(input);
+
+    expect(measureLoggedMealTiming(input, { mealRef: 'E1', exerciseRef: 'E2' })).toEqual({
+      status: 'unavailable', reason: 'time-imprecise', evidence,
     });
   });
 
