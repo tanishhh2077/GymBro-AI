@@ -42,7 +42,7 @@ function parseStart(timestamp: string): number {
 }
 
 // -0 passes `value < 0` and equals 0, yet arithmetic keeps its sign and Intl formats it as "-0".
-// JSON cannot carry -0, so it can only come from in-app arithmetic and still means a recorded zero.
+// It can arrive from parsed JSON ("-0" or "-0.0") or from arithmetic, and still means a recorded zero.
 function positiveZero(value: number): number {
   return value === 0 ? 0 : value;
 }
