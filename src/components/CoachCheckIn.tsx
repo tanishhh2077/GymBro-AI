@@ -270,10 +270,15 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
     <section aria-labelledby="coach-scenario-title" className="home-section">
       <div className="section-title"><h2 id="coach-scenario-title">Fake model answer</h2></div>
       <div role="radiogroup" aria-labelledby="coach-scenario-title" className="divide-y divide-white/10">
+        {/* The whole row stays the touch target; the radio's name is the short label and the sentence its description. */}
         {COACH_DEMO_SCENARIOS.map(option => <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
           <input type="radio" name="coach-demo-scenario" value={option.id} checked={scenario === option.id}
+            aria-labelledby={`coach-scenario-${option.id}`} aria-describedby={`coach-scenario-${option.id}-description`}
             onChange={() => setRequest({ scenario: option.id })} className="mt-0.5 h-5 w-5 shrink-0" />
-          <span><span className="block text-white">{option.label}</span><span className="block text-sm text-slate-400">{option.description}</span></span>
+          <span>
+            <span id={`coach-scenario-${option.id}`} className="block text-white">{option.label}</span>
+            <span id={`coach-scenario-${option.id}-description`} className="block text-sm text-slate-400">{option.description}</span>
+          </span>
         </label>)}
       </div>
     </section>

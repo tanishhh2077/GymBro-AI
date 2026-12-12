@@ -4,7 +4,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
 import {
-  buildCoachDemoInput, buildCoachDemoInputFrom, createCoachDemoRecords, createFakeCoachModel, runCoachDemo, type CoachDemoScenario,
+  COACH_DEMO_SCENARIOS, buildCoachDemoInput, buildCoachDemoInputFrom, createCoachDemoRecords, createFakeCoachModel, runCoachDemo,
+  type CoachDemoScenario,
 } from '@/core/coachCheckInDemo';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
@@ -506,6 +507,26 @@ it('marks every list of records, gaps and records not sent as a list', async () 
     'capped fallback coach-omitted-title list', 'capped fallback coach-gaps-title list',
   ]);
   expect(omittedNotice()!.querySelector('[role="list"]')!.children).toHaveLength(3);
+});
+
+/** Text of the elements an ARIA reference list points to, or null when the attribute is absent. */
+const referencedText = (ids: string | null) => ids === null ? null
+  : ids.split(' ').map(id => document.getElementById(id)?.textContent ?? '').join(' ');
+
+it('names each fake-answer radio by its short label and describes it with its explanation', async () => {
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+  const group = container.querySelector('[role="radiogroup"]')!;
+  expect(referencedText(group.getAttribute('aria-labelledby'))).toBe('Fake model answer');
+  for (const option of COACH_DEMO_SCENARIOS) {
+    const radio = scenarioRadio(option.id);
+    // The name a screen reader announces: the labelledby text, or else the whole wrapping label.
+    const name = referencedText(radio.getAttribute('aria-labelledby')) ?? radio.labels?.[0]?.textContent;
+    expect(name).toBe(option.label);
+    expect(referencedText(radio.getAttribute('aria-describedby'))).toBe(option.description);
+    // The whole row stays the touch target.
+    expect(radio.closest('label')?.textContent).toBe(`${option.label}${option.description}`);
+  }
 });
 
 it('reports a demo that fails to run and can try again', async () => {
