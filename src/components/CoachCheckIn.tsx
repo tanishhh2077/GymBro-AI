@@ -50,11 +50,23 @@ function formatTime(time: EvidenceTime) {
   return `${start}–${new Date(time.end).toLocaleTimeString(undefined, { ...timeFormat, timeZone })}`;
 }
 
-function formatSpan(start: string, end: string) {
-  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, dayFormat);
-  // Gap ends are exclusive, so a span that ends at midnight belongs to the day before.
-  const last = day(new Date(Date.parse(end) - 1).toISOString());
-  return day(start) === last ? day(start) : `${day(start)} to ${last}`;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const utcDay = (at: number) => new Date(at).toLocaleDateString(undefined, { ...dayFormat, timeZone: 'UTC' });
+const utcTime = (at: number) => new Date(at).toLocaleTimeString(undefined, { ...timeFormat, timeZone: 'UTC' });
+
+/** Gaps carry no source time zone, so their bounds show in labelled UTC, never the phone's zone. */
+function formatSpan(startIso: string, endIso: string) {
+  const start = Date.parse(startIso);
+  const end = Date.parse(endIso);
+  if (start % DAY_MS === 0 && end % DAY_MS === 0) {
+    // Whole UTC days. Gap ends are exclusive, so a span that ends at midnight belongs to the day before.
+    const first = utcDay(start);
+    const last = utcDay(end - DAY_MS);
+    return `${first === last ? first : `${first} to ${last}`} UTC`;
+  }
+  // "Until" keeps the exclusive end readable when times are shown.
+  const until = utcDay(end) === utcDay(start) ? utcTime(end) : `${utcDay(end)}, ${utcTime(end)}`;
+  return `${utcDay(start)}, ${utcTime(start)} until ${until} UTC`;
 }
 
 const sourceName = (source: { origin: string | null; relay: string | null }) =>
@@ -89,7 +101,8 @@ function Gaps({ gaps, mentioned }: { gaps: GapItem[]; mentioned?: Set<string> })
       : <ul className="divide-y divide-white/10">
         {gaps.map(gap => <li key={gap.ref} className="break-words py-2 text-sm">
           <p className="font-semibold text-white">{domainNames[gap.domain]}: {gapReasons[gap.reason]}</p>
-          <p className="text-slate-400">{formatSpan(gap.start, gap.end)} · {sourceName(gap.source)}</p>
+          <p className="text-slate-400">{formatSpan(gap.start, gap.end)}</p>
+          <p className="text-slate-400">{sourceName(gap.source)}</p>
           {gap.detail && <p className="text-slate-300">{gap.detail}</p>}
           {mentioned?.has(gap.ref) && <p className="text-slate-400">Mentioned in the interpretation.</p>}
         </li>)}

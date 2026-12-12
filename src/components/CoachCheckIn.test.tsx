@@ -144,6 +144,51 @@ it('shows each sent record with its own origin and relay when no interpretation 
   });
 });
 
+/** Runs `body` with Node's default time zone set to `zone`, the zone a phone setting would change. */
+async function inTimeZone<T>(zone: string, body: () => Promise<T>) {
+  const previous = process.env.TZ;
+  process.env.TZ = zone;
+  try { return await body(); } finally {
+    if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous;
+  }
+}
+
+it('shows missing-data spans in labelled UTC whatever the device time zone', async () => {
+  const { input, result } = await runCoachDemo('accepted');
+  if (result.status !== 'accepted') throw new Error('The accepted demo was refused.');
+  const gap = (ref: string, start: string, end: string) =>
+    ({ ...input.gaps[0], ref, gapId: `probe-${ref}`, detail: `Probe ${ref}.`, start, end });
+  const shown = {
+    ...result,
+    sources: { ...result.sources, gaps: [
+      ...result.sources.gaps,
+      gap('G8', '2026-12-08T00:00:00.000Z', '2026-12-09T00:00:00.000Z'),
+      gap('G9', '2026-12-08T00:00:00.000Z', '2026-12-10T00:00:00.000Z'),
+      gap('G10', '2026-12-08T06:00:00.000Z', '2026-12-08T11:00:00.000Z'),
+    ] },
+  };
+  const missingText = (zone: string) => inTimeZone(zone, async () => {
+    await act(async () => root.render(<></>));
+    await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result: shown })} />));
+    await settle();
+    return container.querySelector('[aria-labelledby="coach-gaps-title"]')!.textContent;
+  });
+  // Guard: the method must really move the device zone, or equal texts would prove nothing.
+  const probe = new Date('2026-12-08T06:00:00.000Z');
+  const deviceDay = (zone: string) => inTimeZone(zone, async () => probe.toLocaleString(undefined, { day: 'numeric', hour: 'numeric' }));
+  expect(await deviceDay('Pacific/Kiritimati')).not.toBe(await deviceDay('Pacific/Honolulu'));
+
+  const east = await missingText('Pacific/Kiritimati');
+  const west = await missingText('Pacific/Honolulu');
+  expect(east).toBe(west);
+  expect(east).toContain('Tue, Dec 8, 6:00 AM until Wed, Dec 9, 6:00 AM UTC');
+  expect(east).toContain('Tue, Dec 1, 6:00 AM until Mon, Dec 14, 6:00 AM UTC');
+  // Whole UTC days show as dates; the end is exclusive, so midnight belongs to the day before.
+  expect(east).toContain('Tue, Dec 8 UTC');
+  expect(east).toContain('Tue, Dec 8 to Wed, Dec 9 UTC');
+  expect(east).toContain('Tue, Dec 8, 6:00 AM until 11:00 AM UTC');
+});
+
 it('aborts the previous run when the scenario changes and on unmount, and never shows a stale result', async () => {
   const runs: Array<{ scenario: CoachDemoScenario; signal: AbortSignal; resolve: (value: { input: ModelInput; result: CoachResult }) => void }> = [];
   const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>
