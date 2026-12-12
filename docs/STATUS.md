@@ -10,6 +10,24 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Synthetic coach evaluation cases
+
+Claude Code (Opus 5.5) added [paired evaluation cases](../tests/coach/fixtures/index.ts)
+that keep one question and change one piece of evidence: meal times become
+diary dates, shorter sleep precedes the harder runs, the morning check-in
+becomes an unanswered gap, and the planned run is removed. Each case pins the
+builder's E/G references and records expected facts (quoted values checked
+against the records), supporting records, required gaps, a suggestion rule
+and claims to reject. Careful and carried-over fake replies replay through
+`requestCoachResponse`; a structural review flags missing support or gaps,
+disallowed suggestions and no answer. One test shows the checker accepting
+an invented meal gap that only a reviewer can reject. Vitest and the source
+type check now include `tests/coach`. Self-reviewed: test-only, synthetic,
+no production change. Checks after merging master: 180 files, 2426 passed
+and 3 skipped; lint and build passed. Five deliberate fixture breaks each
+failed the intended test. Browser and device suites not run. No real model
+evaluated; conditional wording is a reviewer-only check.
+
 ### 2026-12-12 - Synthetic coach check-in screen
 
 Claude Code (Opus 5.5) built a development-only screen, Settings > "Coach

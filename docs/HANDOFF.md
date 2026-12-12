@@ -61,9 +61,13 @@ in the app. Videos are never uploaded.
   from that evidence and preserves known gaps. In `npm run dev`, Settings >
   "Coach check-in (demo)" runs both on synthetic meal-timing records with a
   fake model: one accepted answer and one fallback for a citation GymBro
-  never sent. Not in production builds. Next: a live model or real health
-  data each need a separate decision; live inference quality still needs a
-  separate evaluation.
+  never sent. Not in production builds. [tests/coach/](../tests/coach/evaluation.ts)
+  holds four synthetic case pairs that keep the question and change one piece
+  of evidence, with expected facts, supporting records, claims a reviewer must
+  reject and replayed fake replies; `runEvaluationCase` accepts any model.
+  Code checks citations and gaps only; a person still judges the wording.
+  Next: a live model or real health data each need a separate decision; no
+  real model has been evaluated.
   Live HealthKit needs a signed-device check. Strava product access through MCP
   needs separate authorization. D-071 still governs Vega.
 - **Look and navigation:** four-tab bar (Workout, History, Progress,
