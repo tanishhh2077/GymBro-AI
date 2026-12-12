@@ -260,6 +260,26 @@ it('shows loading when returning to an earlier scenario until the new run finish
   expect(container.textContent).toContain('Written by AI');
 });
 
+it('shows a gap that starts and ends at the same instant as one labelled UTC time, including midnight', async () => {
+  const { input, result } = await runCoachDemo('accepted');
+  if (result.status !== 'accepted') throw new Error('The accepted demo was refused.');
+  const point = (ref: string, at: string) =>
+    ({ ...input.gaps[0], ref, gapId: `probe-${ref}`, detail: `Probe ${ref}.`, start: at, end: at });
+  const shown = { ...result, sources: { ...result.sources, gaps: [
+    point('G8', '2026-12-08T00:00:00.000Z'), point('G9', '2026-12-08T06:30:00.000Z'),
+  ] } };
+  const pointTimes = (zone: string) => inTimeZone(zone, async () => {
+    await act(async () => root.render(<></>));
+    await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result: shown })} />));
+    await settle();
+    const rows = [...container.querySelectorAll('[aria-labelledby="coach-gaps-title"] li')];
+    return ['G8', 'G9'].map(ref => rows.find(row => row.textContent?.includes(`Probe ${ref}.`))!.children[1].textContent);
+  });
+  const east = await pointTimes('Pacific/Kiritimati');
+  expect(await pointTimes('Pacific/Honolulu')).toEqual(east);
+  expect(east).toEqual(['Tue, Dec 8, 12:00 AM UTC', 'Tue, Dec 8, 6:30 AM UTC']);
+});
+
 it('reports a demo that fails to run and can try again', async () => {
   let calls = 0;
   const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>

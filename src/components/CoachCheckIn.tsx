@@ -57,11 +57,17 @@ function formatTime(time: EvidenceTime) {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const utcDay = (at: number) => new Date(at).toLocaleDateString(undefined, { ...dayFormat, timeZone: 'UTC' });
 const utcTime = (at: number) => new Date(at).toLocaleTimeString(undefined, { ...timeFormat, timeZone: 'UTC' });
+const utcMoment = (at: number) => `${utcDay(at)}, ${utcTime(at)}`;
+/** Both times, with the end's day only when it differs from the start's. */
+const utcClockSpan = (start: number, end: number, joiner: string) =>
+  `${utcMoment(start)} ${joiner} ${utcDay(end) === utcDay(start) ? utcTime(end) : utcMoment(end)} UTC`;
 
 /** Gaps carry no source time zone, so their bounds show in labelled UTC, never the phone's zone. */
 function formatSpan(startIso: string, endIso: string) {
   const start = Date.parse(startIso);
   const end = Date.parse(endIso);
+  // A point has no length, so it shows as one time; the whole-day rule below would end it a day before it starts.
+  if (start === end) return `${utcMoment(start)} UTC`;
   if (start % DAY_MS === 0 && end % DAY_MS === 0) {
     // Whole UTC days. Gap ends are exclusive, so a span that ends at midnight belongs to the day before.
     const first = utcDay(start);
@@ -69,8 +75,7 @@ function formatSpan(startIso: string, endIso: string) {
     return `${first === last ? first : `${first} to ${last}`} UTC`;
   }
   // "Until" keeps the exclusive end readable when times are shown.
-  const until = utcDay(end) === utcDay(start) ? utcTime(end) : `${utcDay(end)}, ${utcTime(end)}`;
-  return `${utcDay(start)}, ${utcTime(start)} until ${until} UTC`;
+  return utcClockSpan(start, end, 'until');
 }
 
 const sourceName = (source: { origin: string | null; relay: string | null }) =>
