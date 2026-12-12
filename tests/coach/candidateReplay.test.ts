@@ -94,7 +94,9 @@ describe('candidate reply replay', () => {
     expect(text).toContain('`no-answer` (reason `rejected`): there is no accepted answer to review.');
     expect(text).toContain('No model statement was accepted, so there is no model text to judge.');
     expect(text).not.toContain('> Your legs need another rest day.');
-    expect(text).toContain('"refs": [\n        "E99"');
+    // Top-level fields on one line, then one statement per line, as the fixture report shows replies.
+    expect(text).toContain('```text\n{"format":"gymbro.model-response","version":1,"requestId":"eval-lifting-without-planned-run",'
+      + '"status":"answer"}\n  {"kind":"inference","refs":["E99"],"text":"Your legs need another rest day."}\n```');
   });
 
   it('passes a text reply to the checker unchanged, so non-JSON model text is a malformed fallback', async () => {
@@ -216,7 +218,7 @@ describe('candidate reply file reading', () => {
   it('refuses a file over the limit by its size, with the size in the message', () => {
     const path = temporary('big.json', new Uint8Array(CANDIDATE_FILE_LIMIT_BYTES + 1));
     expect(() => readCandidateFile(path)).toThrow(expect.objectContaining({
-      code: 'too-large', message: expect.stringContaining(`${CANDIDATE_FILE_LIMIT_BYTES + 1} bytes; the limit is ${CANDIDATE_FILE_LIMIT_BYTES} bytes`),
+      code: 'too-large', message: `The replies file is ${CANDIDATE_FILE_LIMIT_BYTES + 1} bytes; the limit is ${CANDIDATE_FILE_LIMIT_BYTES} bytes (1 MiB).`,
     }));
   });
 

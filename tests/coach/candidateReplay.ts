@@ -69,19 +69,22 @@ export interface CandidateReplay {
 
 const limitText = `the limit is ${CANDIDATE_FILE_LIMIT_BYTES} bytes (1 MiB)`;
 
-/** Reads at most the byte limit, refusing a larger file by its size before reading it. */
+/**
+ * Reads at most the byte limit, refusing a larger file by its size before reading it. Messages
+ * leave out the path, which the caller already knows and names.
+ */
 export function readCandidateFile(path: string): Uint8Array {
   let handle: number;
   try {
     handle = openSync(path, 'r');
   } catch (error) {
-    throw new CandidateFileError('unreadable', `Cannot open the replies file ${path}: ${(error as Error).message}`);
+    throw new CandidateFileError('unreadable', `Cannot open the replies file: ${(error as Error).message}`);
   }
   try {
     const stats = fstatSync(handle);
-    if (!stats.isFile()) throw new CandidateFileError('unreadable', `The replies path ${path} is not a file.`);
+    if (!stats.isFile()) throw new CandidateFileError('unreadable', 'The replies path is not a file.');
     if (stats.size > CANDIDATE_FILE_LIMIT_BYTES) {
-      throw new CandidateFileError('too-large', `The replies file ${path} is ${stats.size} bytes; ${limitText}.`);
+      throw new CandidateFileError('too-large', `The replies file is ${stats.size} bytes; ${limitText}.`);
     }
     // One byte past the limit shows a file that grew after the size check.
     const buffer = new Uint8Array(CANDIDATE_FILE_LIMIT_BYTES + 1);
@@ -92,12 +95,12 @@ export function readCandidateFile(path: string): Uint8Array {
       length += read;
     }
     if (length > CANDIDATE_FILE_LIMIT_BYTES) {
-      throw new CandidateFileError('too-large', `The replies file ${path} grew past the limit while it was read; ${limitText}.`);
+      throw new CandidateFileError('too-large', `The replies file grew past the limit while it was read; ${limitText}.`);
     }
     return buffer.subarray(0, length);
   } catch (error) {
     if (error instanceof CandidateFileError) throw error;
-    throw new CandidateFileError('unreadable', `Cannot read the replies file ${path}: ${(error as Error).message}`);
+    throw new CandidateFileError('unreadable', `Cannot read the replies file: ${(error as Error).message}`);
   } finally {
     closeSync(handle);
   }
@@ -246,8 +249,14 @@ function fenced(content: string) {
   return [`${fence}text`, ...content.replace(/\r\n?/g, '\n').split('\n'), fence];
 }
 
+/** Top-level fields, then one statement per line, as tests/coach/report.ts shows fixture replies. */
 function suppliedText(supplied: unknown) {
-  return typeof supplied === 'string' ? supplied : JSON.stringify(supplied, null, 2);
+  if (typeof supplied === 'string') return supplied;
+  if (isObject(supplied) && Array.isArray(supplied.statements)) {
+    const { statements, ...head } = supplied;
+    return [JSON.stringify(head), ...statements.map(statement => `  ${JSON.stringify(statement)}`)].join('\n');
+  }
+  return JSON.stringify(supplied);
 }
 
 function formatOutcome(result: CoachResult) {
@@ -298,7 +307,7 @@ function caseSection({ evaluationCase, supplied, run }: CandidateCaseReplay) {
     `- Suggestion rule (fixture expectation): ${SUGGESTION_TEXT[expectation.suggestion]}`,
     '',
     typeof supplied === 'string' ? 'Supplied reply, the literal text from the file:'
-      : 'Supplied reply, a JSON value from the file shown formatted (it was serialized before checking):',
+      : 'Supplied reply, a JSON value from the file (top-level fields, then one statement per line), serialized before checking:',
     '',
     ...fenced(suppliedText(supplied)),
     '',
