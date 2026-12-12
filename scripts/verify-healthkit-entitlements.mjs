@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const usage = "Usage: node scripts/verify-healthkit-entitlements.mjs <application-identifier> <profile-entitlements.json> <signed-app-entitlements.json>";
@@ -53,6 +53,15 @@ function checkExport(path, description, expectedIdentifier) {
   return validateEntitlements(entitlements, expectedIdentifier, description);
 }
 
+function isSameExport(profilePath, appPath) {
+  try {
+    return realpathSync.native(profilePath) === realpathSync.native(appPath);
+  } catch {
+    // Report unreadable exports individually below.
+    return false;
+  }
+}
+
 function main(args) {
   if (args.length === 1 && args[0] === "--help") {
     console.log(help);
@@ -64,6 +73,11 @@ function main(args) {
     console.error("Provide the exact application identifier and both entitlement JSON files.");
     console.error(usage);
     return 2;
+  }
+
+  if (isSameExport(profilePath, appPath)) {
+    console.error("Provide separate exports for the embedded provisioning profile and the signed app.");
+    return 1;
   }
 
   const profileProblems = checkExport(profilePath, "the profile's Entitlements dictionary", expectedIdentifier);

@@ -51,6 +51,14 @@ describe("HealthKit entitlement export comparison", () => {
     expect(result.stderr).toBe("");
   });
 
+  it("rejects two path spellings of the same export", () => {
+    writeFileSync(profilePath, JSON.stringify(validEntitlements));
+    const result = run(applicationIdentifier, profilePath, directory + "/./profile entitlements.json");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("separate");
+    expect(result.stderr).not.toContain(directory);
+  });
+
   it("rejects a wildcard in the profile and a different application identifier in the app", () => {
     const result = check(
       { ...validEntitlements, "application-identifier": "TESTPREFIX.*" },
