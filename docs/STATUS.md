@@ -10,6 +10,36 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Nutrition and sleep evidence, reviewed coach fixes
+
+Claude Code (Opus 5.5) ran three fresh Opus 5.5 review agents, one per
+unmerged branch, and integrated their results. Each review found one
+Medium defect that made `buildModelInput` reject a whole multi-window
+request, reproduced it with a failing test and fixed it:
+
+- [Nutrition](../src/core/nutritionEvidence.ts): conflicting reads of one
+  entry made one gap from earliest to latest read; a moved entry gave a
+  68-day gap, over the 31-day limit. Each distinct read time now gets its
+  own gap (`NutritionConflict.gapIds`).
+- [Sleep](../src/core/sleepEvidence.ts): a record crossing the edge between
+  adjacent windows was named as `sourceRecordId` in both, a
+  duplicate-source-record. Only a record wholly inside the window is named;
+  every id stays in `contributingRecordIds`.
+- [Check-in](../src/core/coachCheckInEvidence.ts): every unanswered window
+  used the gap id `check-in:unanswered` (duplicate-id across windows); the
+  id now names the window. Tests also pin a check-in exactly at the planned
+  start as accepted and 1 ms later as rejected, and awake overlaps
+  subtracted once.
+
+Checks on Node 22.23.2 on the combined stack: focused coach tests 71/71;
+`npm test` 190 files, 2613 passed, 3 skipped; lint and build pass. Browser
+and device suites not run (pure modules, no caller). Backlog (Low, not
+fixed): meal timing trusts its `ModelInput` (a hand-made bad timestamp
+gives `NaN`); nutrition date-only spans are wrong for 9999-12-31 and before
+1970 (rejected later by `buildModelInput`); one meal read through two
+relays still counts twice; no test for an invalid nutrition `readAt`.
+`feat/coach-explicit-check-in` is superseded by master.
+
 ### 2026-12-12 - Check-in evidence, meal timing and HealthKit export check
 
 Codex (GPT-6) added [planned-run and self-report evidence](../src/core/coachCheckInEvidence.ts).

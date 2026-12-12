@@ -95,6 +95,11 @@ in the app. Videos are never uploaded.
   run, a self-report and an unanswered window. [Meal timing](../src/core/coachMealTiming.ts)
   measures elapsed time for explicitly paired, timestamped evidence. Both use
   synthetic tests and await an app caller.
+  [Nutrition evidence](../src/core/nutritionEvidence.ts) copies reported
+  amounts and units unconverted and lists unreported nutrients as missing;
+  [sleep evidence](../src/core/sleepEvidence.ts) counts the union of asleep
+  stages in a window minus awake time and returns gaps, never zero sleep.
+  Both are synthetic-tested with no caller yet.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   The [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs)
