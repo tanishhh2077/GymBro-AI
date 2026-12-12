@@ -1,0 +1,61 @@
+# Development stack (`docker compose up`). Published ports listen on 127.0.0.1
+# only, so the database, the API and the dev server are reachable from this
+# computer but not from other machines on its network. BACKEND_PORT and
+# FRONTEND_PORT in .env change the ports on this computer (see .env.template).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vega}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vega}
+      POSTGRES_DB: ${POSTGRES_DB:-vega}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # DB_PORT is the port on this computer; inside Docker's network the
+      # database stays on 5432. Change it in .env if another Postgres already
+      # uses 5432 on this computer.
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./src/backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://vega:vega@db:5432/vega}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+      # gemini signs in with Google credentials, not a key: docker-compose.gemini.yml
+      # lends the backend yours (see README, "Run with the real coach").
+      VERTEX_PROJECT_ID: ${VERTEX_PROJECT_ID:-}
+      VERTEX_REGION: ${VERTEX_REGION:-global}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PASSWORD_HASH_CONCURRENCY: ${PASSWORD_HASH_CONCURRENCY:-2}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./src/backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./src/frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./src/frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

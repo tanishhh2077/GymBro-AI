@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · 6 Ask your coach</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+<style>
+  .chat { display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 86%; padding: 12px 14px; border-radius: 12px; font-size: 14.5px; }
+  .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--hairline); border-bottom-left-radius: 4px; }
+  .msg.bot.safety { border-color: #f3c2c2; background: #fffafa; }
+  .trace { font-size: 12.5px; color: var(--ink-2); background: #f6f8fb; border-radius: 6px; padding: 8px 10px; margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.6; }
+  .composer { display: flex; gap: 8px; margin-top: 16px; }
+  .composer .input { flex: 1; }
+  .session { display: flex; justify-content: space-between; font-size: 13.5px; padding: 7px 0; border-bottom: 1px solid #f0f1f3; }
+  .session:last-child { border-bottom: none; }
+</style>
+</head>
+<body data-step="6">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Step 6 · Ask the coach</p>
+        <h1>Ask your coach</h1>
+        <p class="sub">Questions about your own training. The coach looks up your sessions before it answers and shows what it used.</p>
+      </div>
+      <span class="mock-pill">Mock-up · fake data · no backend</span>
+    </header>
+
+    <div class="grid g-3-1">
+      <section class="card">
+        <div class="chat">
+          <div class="msg me">My long runs keep falling apart after 12 km. What's going wrong?</div>
+          <div class="msg bot">
+            <p><b>Likely cause: you start too fast.</b> In your last 4 long runs you ran the first 8 km 15–20 s/km faster than your easy pace, and your heart rate rose more each time: +11, +13, +15 and +18 bpm from the first 5 km to the last 5 km. Your pace dropped after km 12 in 3 of them.</p>
+            <p style="margin-top:8px"><b>What to do:</b> on Sunday, hold 6:05 /km for the first 10 km, then finish steady. Take a gel or a drink at 45 minutes. I've already put this in <a href="05-weekly-plan.html">your plan</a>.</p>
+            <div class="trace">looked up · get_activities(sport="run", kind="long", last=4) → 4 sessions<br>looked up · get_metrics(["pace_vs_easy", "hr_rise"]) → computed in code<br>looked up · get_plan(week="2026-11-30") → long run on Sun</div>
+            <div class="row" style="margin-top:10px"><span class="btn small">Helpful</span><span class="btn small">Not right</span></div>
+          </div>
+          <div class="msg me">Also my left knee hurts on downhills. Should I just run through it?</div>
+          <div class="msg bot safety">
+            <div class="status critical" style="padding:0;background:none"><span class="icon">!</span>
+              <div><b>I can't assess pain, so please don't run through it.</b> Stop running if it hurts and see a doctor or physiotherapist before your next hard session. You can skip any workout in your plan; the rest of the week will adjust.</div>
+            </div>
+            <p class="small muted" style="margin-top:8px">Safety rule in code: pain, dizziness, chest symptoms or unusual heart-rate readings always get this message, never a diagnosis.</p>
+          </div>
+        </div>
+        <div class="composer">
+          <input class="input" value="" placeholder="Ask about your training…">
+          <span class="btn primary">Send</span>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span class="chip">Am I on track for a 10K under 50 min?</span>
+          <span class="chip">Why was Tuesday so hard?</span>
+          <span class="chip">Is my weekly load too high?</span>
+        </div>
+      </section>
+
+      <aside class="stack">
+        <section class="card">
+          <div class="card-head"><h2>Data the coach used</h2></div>
+          <p class="small muted" style="margin-bottom:4px">Heart-rate rise in each long run, first 5 km to last 5 km (bpm)</p>
+          <div class="chart" id="drift"></div>
+          <div style="margin-top:10px">
+            <div class="session"><a href="03-activity.html">Long run · Sun, Nov 29</a><span class="muted">16.1 km</span></div>
+            <div class="session"><span>Long run · Sun, Nov 22</span><span class="muted">15.0 km</span></div>
+            <div class="session"><span>Long run · Sun, Nov 15</span><span class="muted">14.5 km</span></div>
+            <div class="session"><span>Long run · Sun, Nov 8</span><span class="muted">14.0 km</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <h2 style="margin-bottom:8px">If the coach is down</h2>
+          <div class="status warning"><span class="icon">!</span><div class="small"><b>The coach is offline right now.</b> Your activities, charts and plan still work. Try your question again in a few minutes.</div></div>
+          <p class="small muted" style="margin-top:8px">This is the message shown when the model times out or returns an answer that fails our checks.</p>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="flow"></footer>
+  </main>
+</div>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    columnChart(document.getElementById("drift"), {
+      labels: ["Nov 8", "Nov 15", "Nov 22", "Nov 29"], values: [11, 13, 15, 18],
+      labelIndex: 3, height: 150, yMax: 22, ticks: [0, 10, 20], fmt: (v) => `+${v} bpm`,
+      aria: "Heart-rate rise in the last four long runs",
+    });
+  });
+</script>
+</body>
+</html>

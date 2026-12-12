@@ -1036,3 +1036,48 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
 - Limits: deleting the app deletes the copy; device backups include it;
   write cost and the iOS/Android behavior are unverified on a phone. A
   library that fails to load gets the rescue file, not a copy offer.
+
+### D-071 Endurance coaching through Vega
+
+- On 2026-12-11 the user accepted the recommended choices of the draft that
+  followed the independent Vega review (A: phone apps, B: separate Vega
+  accounts, C: limited coach text, D: no self-rated confidence). Until now
+  Endurance was a development-only prototype (`/vega-api` dev proxy, local
+  Vega, mock coach) with no decision behind it.
+- Scope: Endurance becomes an optional part of the iOS and Android apps,
+  limited to watch-file import, the weekly training log and the coach insight
+  for one activity. Vega's coach chat, weekly plans, admin review queue and
+  its own web app are not part of GymBro. Guest gym logging and on-device
+  video analysis never depend on Vega; the app contacts Vega only after a
+  person opens Endurance and signs in.
+- Accounts: an Endurance athlete signs in with a Vega account, separate from
+  the optional Supabase account of D-044, and the screen says so. Every
+  request is bound to the athlete shown on screen; sign-out, an expired
+  session or another athlete's sign-in clears that athlete's data from the
+  screen and refuses any pending upload. The builder chooses how the phone app
+  proves the athlete (cookie or token) and records it in the native design.
+  One combined sign-in needs its own decision before any public release.
+- Data leaving the phone: a FIT, GPX or TCX watch file goes to Vega only after
+  the person confirms that file. It can hold a GPS route, heart rate and
+  times, and Vega keeps it until the athlete deletes it. Vega also stores an
+  email, a password hash and optional profile details (sex, birth year,
+  maximum heart rate). GymBro never sends Vega videos, pose data, gym workout
+  records or Supabase data. Observed in current code: Vega's coach model gets
+  only computed metrics, not the raw route. Before Endurance ships, the app
+  offers Vega's account deletion and data export (the App Store requires
+  in-app deletion for accounts an app lets people create).
+- Coach text: a narrow exception to D-002's ban on model-invented feedback,
+  for endurance training only (never lifting technique or video). It covers
+  only text that passes Vega's check that every cited number and comparison
+  matches the computed facts. Each insight is labelled as AI-written ("Demo
+  coach" for the mock) and shows the data it used; no medical,
+  injury-prevention or diagnosis claims. Only `MODEL_PROVIDER=mock` is
+  authorized; a real model (such as Gemini on Vertex AI, billed to the user's
+  Google Cloud account) needs its own decision.
+- Confidence: the app does not show the model's self-rated confidence, which
+  is not a measured accuracy (D-002). The computed "not enough earlier
+  activities" note stays.
+- Hosting: no hosted Vega service is authorized. Native work uses a local,
+  synthetic-data test service the user controls. The class VM, the GitLab
+  class repository and any cloud deployment are out of scope; Vega changes
+  stay inside `vega/` in this repository.

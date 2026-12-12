@@ -35,6 +35,9 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
 const WorkoutBackup = lazy(() => import('@/components/WorkoutBackup').then(module => ({ default: module.WorkoutBackup })));
+const EnduranceScreen = import.meta.env.DEV
+  ? lazy(() => import('@/components/EnduranceScreen').then(module => ({ default: module.EnduranceScreen })))
+  : null;
 
 /** Keep logging available if an optional screen cannot be loaded. */
 class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string }, { failed: boolean }> {
@@ -49,7 +52,7 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
   }
 }
 
-type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help';
+type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help' | 'endurance';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
@@ -153,10 +156,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     onView: () => navigate('analysis'),
   };
   return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
-    <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>
+    <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : view === 'endurance' ? 'Endurance' : 'Library'}</span>
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
-        accountLabel={accountLabel} hasAccount={!!accountPanel} introOpen={intro.open}
+        accountLabel={accountLabel} hasAccount={!!accountPanel} hasEndurance={!!EnduranceScreen} introOpen={intro.open}
         onNavigate={target => {
           if (!navigate(target)) return false;
           setSettingsOpen(false);
@@ -213,6 +216,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
       </Suspense></AnalysisBoundary>}
       {view === 'account' && accountPanel}
+      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status">Opening Endurance…</p>}>
+        <EnduranceScreen />
+      </Suspense></AnalysisBoundary>}
       </div>
       {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} /></div>}
     </main>

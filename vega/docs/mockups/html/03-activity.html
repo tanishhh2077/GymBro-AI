@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · 3 Activity detail</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+<style>
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .stats > div { padding: 2px 16px; border-left: 1px solid var(--hairline); }
+  .stats > div:first-child { border-left: none; padding-left: 0; }
+  .stats .label { font-size: 12.5px; color: var(--ink-2); }
+  .stats .value { font-size: 22px; font-weight: 650; }
+  .splits .hbar { grid-template-columns: 26px 46px 1fr 34px; margin: 3px 0; font-size: 13px; }
+  .splits .hbar .track { height: 10px; background: var(--series-1); }
+  .splits .hbar.late .track { background: var(--z5); }
+  .splits .head { color: var(--ink-3); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+  .pr { display: flex; gap: 10px; align-items: center; font-size: 14px; padding: 6px 0; }
+  .pr .medal { width: 24px; height: 24px; border-radius: 50%; background: #fff3cf; color: #7a5200; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+</style>
+</head>
+<body data-step="3">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Step 3 · Review a workout · imported from long_run_2026-11-29.fit</p>
+        <h1>Sunday long run</h1>
+        <p class="sub">Sun, Nov 29, 2026 · 7:42 AM · Run</p>
+      </div>
+      <span class="mock-pill">Mock-up · fake data · no backend</span>
+    </header>
+
+    <section class="card stats" style="margin-bottom:16px">
+      <div><div class="label">Distance</div><div class="value">16.1 km</div></div>
+      <div><div class="label">Moving time</div><div class="value">1:35:18</div></div>
+      <div><div class="label">Average pace</div><div class="value">5:55 /km</div></div>
+      <div><div class="label">Average heart rate</div><div class="value">155 bpm</div></div>
+      <div><div class="label">Elevation gain</div><div class="value">142 m</div></div>
+      <div><div class="label">Training load</div><div class="value">168</div></div>
+    </section>
+
+    <div class="grid g-3-1">
+      <div class="stack">
+        <section class="card coach">
+          <div class="coach-head"><span class="coach-badge">V</span><h2>Coach insight</h2><span class="chip" style="margin-left:auto">Written 2 min after import</span></div>
+          <p><b>Likely cause of the slow finish: starting too fast.</b> You ran the first 8 km at 5:40 /km on average, about 20 s/km faster than the fast end of your easy pace (6:00–6:30 /km). Your heart rate rose 18 bpm from the first 5 km to the last 5 km, and your pace slowed by 40 s/km after km 12. This is the third long run in a row with this pattern.</p>
+          <p style="margin-top:8px"><b>Next long run:</b> hold 6:05 /km for the first 10 km, then finish steady. It is already in <a href="05-weekly-plan.html">next week's plan</a>.</p>
+          <div class="used">
+            <div class="used-label">Data the coach used</div>
+            <div class="row"><span class="chip">This run: splits and heart rate</span><span class="chip">3 earlier long runs</span><span class="chip">Easy pace from your last 6 weeks</span><span class="chip">Heart-rate rise, computed in code</span></div>
+          </div>
+          <div class="row" style="margin-top:12px"><span class="btn small">Helpful</span><span class="btn small">Not right</span><a class="btn small" href="06-ask-coach.html">Ask a follow-up →</a></div>
+        </section>
+
+        <div class="grid g-2">
+          <section class="card">
+            <div class="card-head"><h2>Route</h2><span class="meta">Start and end hidden</span></div>
+            <svg viewBox="0 0 340 210" role="img" aria-label="Route map with start and end hidden" style="width:100%;display:block;border-radius:8px">
+              <rect width="340" height="210" fill="#eef1f4"/>
+              <path d="M0 60 H340 M0 150 H340 M90 0 V210 M230 0 V210" stroke="#e1e5ea" stroke-width="7"/>
+              <ellipse cx="300" cy="28" rx="70" ry="34" fill="#d4e8fb"/>
+              <path d="M70 165 C60 120 80 70 130 50 C175 32 215 35 250 55 C295 80 300 130 270 160 C240 188 190 192 150 180 C115 170 90 175 70 165 Z" fill="none" stroke="#257de0" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="70" cy="165" r="22" fill="#eef1f4" stroke="#b8bcc3" stroke-width="1.5"/>
+              <text x="70" y="169" text-anchor="middle" font-size="10" fill="#555b65">hidden</text>
+            </svg>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Heart-rate zones</h2><span class="meta">minutes</span></div>
+            <div class="hbar"><span>Z1 Recovery</span><div class="track" style="width:10%;background:var(--z1)"></div><span class="val">4</span></div>
+            <div class="hbar"><span>Z2 Easy</span><div class="track" style="width:54%;background:var(--z2)"></div><span class="val">22</span></div>
+            <div class="hbar"><span>Z3 Steady</span><div class="track" style="width:100%;background:var(--z3)"></div><span class="val">41</span></div>
+            <div class="hbar"><span>Z4 Threshold</span><div class="track" style="width:61%;background:var(--z4)"></div><span class="val">25</span></div>
+            <div class="hbar"><span>Z5 Max</span><div class="track" style="width:7%;background:var(--z5)"></div><span class="val">3</span></div>
+            <p class="small muted" style="margin-top:8px">Most of this run was in Z3. A long run is meant to be mostly Z2.</p>
+          </section>
+        </div>
+      </div>
+
+      <aside class="stack">
+        <section class="card splits">
+          <div class="card-head"><h2>Splits</h2><span class="meta">longer bar = faster · dark = after km 12</span></div>
+          <div class="hbar head"><span>km</span><span>pace</span><span></span><span style="text-align:right">bpm</span></div>
+          <div id="splits"></div>
+        </section>
+        <section class="card">
+          <h2 style="margin-bottom:6px">Records</h2>
+          <div class="pr"><span class="medal">1</span>Fastest first 10 km in a long run (57:04)</div>
+          <div class="pr"><span class="medal">★</span>Longest run since August</div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="flow"></footer>
+  </main>
+</div>
+<script>
+  const splits = [[332,142],[335,145],[338,147],[340,148],[341,150],[344,151],[345,152],[347,154],[350,155],[352,157],[355,159],[364,161],[372,163],[380,165],[388,166],[395,168]];
+  const fast = 1 / 330, slow = 1 / 400;
+  document.getElementById("splits").innerHTML = splits.map(([s, hr], i) => {
+    const w = 25 + 75 * ((1 / s - slow) / (fast - slow));
+    const pace = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    return `<div class="hbar${i >= 11 ? " late" : ""}" title="km ${i + 1}: ${pace} /km, ${hr} bpm"><span class="val" style="text-align:left">${i + 1}</span><span>${pace}</span><div class="track" style="width:${w.toFixed(0)}%"></div><span class="val">${hr}</span></div>`;
+  }).join("");
+</script>
+</body>
+</html>

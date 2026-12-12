@@ -10,6 +10,96 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-11 (latest) - Coach insight follows D-071
+
+Claude Code (Opus 5.5). Self-reviewed; display-only change, no account,
+network or data change.
+
+- `baeed6f`: the Endurance insight no longer shows the model's self-rated
+  confidence (the client still checks the field in Vega's answer).
+- `ac3b2ac`: every insight is labelled. "Demo coach" only when every model
+  Vega names is the mock; otherwise "Written by AI", with the model's name
+  when Vega gives one. Unnamed models also read "Written by AI".
+- Checks: `npm test` 2320 passed / 3 skipped (172 files); lint clean; build
+  passed. Not run: browser suite and the opt-in Endurance tests against a
+  running Vega (the mock's "Demo coach" label they check is unchanged).
+
+### 2026-12-11 (later) - D-071 Endurance through Vega accepted
+
+Claude Code (Opus 5.5). The user accepted the recommended draft; D-071
+records it and AGENTS points to it. Documentation only. Open code follow-up:
+the insight still shows the model's self-rated confidence and labels only
+the mock coach.
+
+### 2026-12-11 - Independent review of the Vega account and network change
+
+Claude Code (Opus 5.5), in a fresh session that never saw the
+implementation conversation. Reviewed `f0598f5`, `092ab3d`, `87ef0a2`,
+`d0259bd` against the prototype plan. No Critical or High findings.
+
+- Confirmed sound: the proxy and its athlete check share one path pattern;
+  the check binds the exact forwarded cookie; production builds hold no
+  Vega code (fresh build searched); Vega's cookie is HttpOnly/SameSite=Lax
+  with an origin check; Docker publishes on 127.0.0.1 only; athlete data
+  clears on a 401; no keys or personal emails in `vega/`.
+- Medium, open, user-owned: no accepted decision covers Vega in GymBro
+  (DECISIONS has no entry). The phone step would add a second account
+  system, upload GPS and heart-rate data, and show model-written coach text
+  with self-reported confidence; with `MODEL_PROVIDER=gemini` the "Demo
+  coach" label disappears. Needs a decision before native Endurance work.
+- Low, fixed: the athlete check had no test outside the opt-in browser spec.
+  `src/vegaDevProxy.test.ts` runs the real `vite.config.ts` dev server
+  against a fake Vega (forward, 401, 503, near-miss paths, absent from
+  build/preview); `src/core/vegaClient.test.ts` covers the response checks.
+  Removing the check fails 16 cases; a wider proxy pattern fails 4.
+- Low, fixed: Vega's 403 origin refusal now names the page address and
+  `CORS_ORIGINS` instead of a generic message.
+- Not fixed, noted: `VEGA_API_TARGET` is not limited to loopback;
+  `vega/docs/threat-model.md` describes the class deployment's setup
+  (no secrets; publishing was agreed by the team).
+- Checks: `npm test` 2315 passed / 3 skipped (171 files); lint clean;
+  build passed. Not run: browser suite, opt-in Endurance tests against a
+  running Vega, Vega's backend tests (no Vega code changed).
+
+### 2026-12-10 (later) - README rewrite and unused analysis code removed
+
+Claude Code (Opus 5.5). Self-reviewed; no saved-data, account or analysis
+behavior changed.
+
+- `ccc5f31`: removed `ElbowTimeline`, `ElbowSummaryPanel`,
+  `core/elbowSummary` (reachable only from their own tests since
+  `JointTimeline` replaced them) and the unused `CheckIcon`/`SpinnerIcon`.
+  `core/elbowAngles` and `core/math.ts` (mirrored by `ml/`) stay.
+- `8d52c1a`: README rewritten around what the app is, its claim limits,
+  running/checks, Endurance with `vega/`, and the code layout.
+- Checks: `npm test` 2275 passed / 3 skipped (169 files; 73 tests left with
+  the removed modules); lint clean; build passed; browser suite on Linux
+  (Playwright 1.64.1 image) 70 passed, 2 skipped (opt-in Endurance). The
+  Endurance pair passed separately against Vega from `vega/`.
+- Hosted "Non-human browser checks" fail on `master` at both `15266cb` and
+  `d0259bd`; the same suite passes locally on Linux. The hosted log needs a
+  signed-in GitHub view; cause not yet found.
+- Local housekeeping: 125 merged, clean worktrees and 170 merged branches
+  removed from the main checkout. 38 worktrees remain (unmerged, or with
+  uncommitted work in `GymBro AI-ml-data-3`).
+
+### 2026-12-10 - Vega endurance service in `vega/`
+
+Claude Code (Opus 5.5). No independent review yet (accounts/network
+change: one is still owed per AGENTS before relying on it).
+
+- `f0598f5` (from the baseline branch): dev-only Endurance screen and
+  `/vega-api` proxy. This branch adds a cleaned Vega snapshot as `vega/`
+  (480 files, synthetic data only), `VEGA_API_TARGET` for the proxy and the
+  opt-in browser test, and `vega/**` in ESLint's ignores (Vega uses oxlint).
+- Checks: `npm test` 2348 passed / 3 skipped (172 files); `npm run lint`
+  clean; `npm run build` passed, no `vega-api` in `dist/`; `npm run
+  test:browser` 72 passed with `GYMBRO_VEGA_TEST=1` against Vega started
+  from `vega/` on port 28000 (demo coach). Vega itself: 961 backend tests
+  (Linux), ruff, frontend tsc/oxlint/56 tests, and an import -> training log
+  -> insight check through its own `/api` proxy.
+- Limits: browser only; no phone networking, unified sign-in or hosting.
+
 ### 2026-11-28 (later) - Safety copy (D-070), accessibility check, display fixes
 
 Claude Code (Opus 5.5); fresh independent review and re-review (Claude

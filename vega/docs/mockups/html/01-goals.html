@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · 1 Goals and events</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+</head>
+<body data-step="1">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Step 1 · Set a goal</p>
+        <h1>Goals and events</h1>
+        <p class="sub">Tell the coach what you are training for. Your weekly plan builds toward your main goal.</p>
+      </div>
+      <span class="mock-pill">Mock-up · fake data · no backend</span>
+    </header>
+
+    <div class="grid g-3-1">
+      <section class="card">
+        <div class="card-head"><h2>Add a goal</h2><span class="meta">All fields can be changed later</span></div>
+        <div class="stack">
+          <label class="field">Sport
+            <div class="seg"><span class="on">Run</span><span>Swim</span><span>Ride</span><span>Triathlon</span><span>General fitness</span></div>
+          </label>
+          <div class="grid g-2">
+            <label class="field">Event name<input class="input" value="Spring 10K"></label>
+            <label class="field">Event date<input class="input" value="Sun, Mar 21, 2027"></label>
+          </div>
+          <div class="grid g-2">
+            <label class="field">Target<input class="input" value="Under 50:00"></label>
+            <label class="field">Days per week you can train
+              <div class="seg"><span>3</span><span>4</span><span class="on">5</span><span>6</span></div>
+            </label>
+          </div>
+          <label class="field">Anything the coach should know (optional)
+            <input class="input" value="Prefer the long run on Sundays; pool only on Wednesdays.">
+          </label>
+          <div class="status good"><span class="icon">✓</span>
+            <div><b>Starting point, from your imported activities:</b> 31 km of running a week on average over the last 4 weeks, plus one swim and one ride. That is enough data for the coach to plan from.</div>
+          </div>
+          <div class="row"><a class="btn primary" href="02-import.html">Save goal</a><span class="btn">Cancel</span></div>
+        </div>
+      </section>
+
+      <aside class="stack">
+        <section class="card">
+          <div class="card-head"><h2>Your goals</h2><span class="meta">2 active</span></div>
+          <div class="stack">
+            <div>
+              <div class="row" style="justify-content:space-between"><h3>Spring 10K</h3><span class="chip sport-run">Main goal</span></div>
+              <p class="small muted">Sun, Mar 21, 2027 · target under 50:00</p>
+              <p class="small"><b>16 weeks</b> to go · base phase</p>
+            </div>
+            <div style="border-top:1px solid var(--hairline);padding-top:14px">
+              <div class="row" style="justify-content:space-between"><h3>Sprint triathlon</h3><span class="chip sport-swim">Later</span></div>
+              <p class="small muted">Sun, Jun 13, 2027 · finish comfortably</p>
+              <p class="small"><b>28 weeks</b> to go · swim once a week until March</p>
+            </div>
+          </div>
+        </section>
+        <section class="card coach">
+          <div class="coach-head"><span class="coach-badge">V</span><h3>How the coach uses this</h3></div>
+          <p class="small muted">The goal sets the target for each week's plan. Safety limits are set in code, not by the coach: a week's planned load is at most 10% above your 4-week average, and every week keeps at least two easy or rest days.</p>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="flow"></footer>
+  </main>
+</div>
+</body>
+</html>

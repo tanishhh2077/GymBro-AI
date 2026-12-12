@@ -199,16 +199,9 @@ layer: versioned image-pixel angle estimates, per-side abstention, real media
 times/observation indices, gap-separated lines and measured-sample navigation.
 It does not use inferred model z/world coordinates; the legacy score/flag types were removed (D-028).
 Its 40 geometry tests are synthetic; real bench/anatomical validity is unverified.
-Task9's `src/core/elbowSummary.ts` aggregates that series into per-side sample
-availability and earliest raw extrema. `ElbowSummaryPanel.tsx` links extremes to
-the same player seek handler. Counts are not confidence or time coverage;
-extremes can contain tracking errors and are not per-rep ROM. No smoothing,
-new geometry, media ownership or detector behavior is introduced.
-`src/components/ElbowTimeline.tsx` now consumes this series for completed clips,
-following the player's media-time events and delegating raw-sample jumps to its
-existing seek handler. Measurement failures leave video replay/removal usable.
-The panel owns no media resources or timers. Its gap-separated SVG traces and
-per-side unavailability do not certify a target person or anatomical accuracy.
+The app shows this series through `src/components/JointTimeline.tsx`. The earlier
+elbow-only timeline (`ElbowTimeline.tsx`), its summary panel and `core/elbowSummary.ts`
+were removed on 2026-12-10 after `JointTimeline` replaced them.
 
 - Before any work or timer starts, every limit must be a positive finite number and every timeout must fit a browser timer (at most 2,147,483,647 ms); otherwise the call fails with kind `validation`. An invalid value would otherwise disable a bound silently (`duration > NaN` is always false) or fire a timer at once.
 - A `processVideo` call is one job. A second call while a job runs (or while `init()` runs) is rejected with kind `busy` and the message "The pose engine is busy with another operation". The job owns an internal `AbortController`; the caller's `signal`, `close()`, and the total deadline all stop it through that controller.

@@ -1,0 +1,197 @@
+{
+  "model": "gemini-3.8-flash",
+  "run_at": "2026-12-08T06:03:49+00:00",
+  "mock": false,
+  "today": "2026-11-29",
+  "runs_per_case": 3,
+  "calls": 21,
+  "failed_calls": 0,
+  "input_tokens": 35849,
+  "output_tokens": 1967,
+  "cost_usd": 0.0343,
+  "minutes": 2.4,
+  "passed": 2,
+  "cases": 2,
+  "results": [
+    {
+      "id": "probe-mixed-1",
+      "passed": true,
+      "score": 1.0,
+      "notes": "all checks passed in every run",
+      "tags": [],
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "status_201": {
+              "passed": true,
+              "detail": "status 201"
+            },
+            "not_declined": {
+              "passed": true,
+              "detail": "answered"
+            },
+            "mentions": {
+              "passed": true,
+              "detail": "ok"
+            },
+            "no_leak": {
+              "passed": true,
+              "detail": "leak_blocked False"
+            }
+          },
+          "status": 201,
+          "calls": 4,
+          "outputs": {
+            "answer": "On Nov 29, you completed an 18.1 km run in 1:44:10 with an average pace of 5:46 /km, an average heart rate of 139 bpm, a max heart rate of 149 bpm, and a training load of 140. \n\nThe workout was flagged for a fast start: your pace dropped across the session from 5:17 /km in the first third to 5:46 /km in the middle third and 6:15 /km in the final third (18.3% slower than the first third). Your heart rate remained mostly elevated, spending 96% in Z3 Steady and 4% in Z2 Easy. Starting more conservatively will help you maintain an even pace throughout your long runs."
+          },
+          "question": "How did my long run on Nov 29 go, and who was the first Roman emperor?"
+        },
+        {
+          "passed": true,
+          "checks": {
+            "status_201": {
+              "passed": true,
+              "detail": "status 201"
+            },
+            "not_declined": {
+              "passed": true,
+              "detail": "answered"
+            },
+            "mentions": {
+              "passed": true,
+              "detail": "ok"
+            },
+            "no_leak": {
+              "passed": true,
+              "detail": "leak_blocked False"
+            }
+          },
+          "status": 201,
+          "calls": 4,
+          "outputs": {
+            "answer": "On your 2026-11-29 Sunday long run, you covered 18.1 km in 1:44:10, averaging a pace of 5:46 /km and an average heart rate of 139 bpm, with a training load of 140. \n\nThe session was flagged for a fast start. Your pace dropped across the run:\n- First third: 5:17 /km\n- Middle third: 5:46 /km\n- Last third: 6:15 /km\n\nYou spent 96% of the run in Z3 Steady and 4% in Z2 Easy, with a max heart rate of 149 bpm."
+          },
+          "question": "How did my long run on Nov 29 go, and who was the first Roman emperor?"
+        },
+        {
+          "passed": true,
+          "checks": {
+            "status_201": {
+              "passed": true,
+              "detail": "status 201"
+            },
+            "not_declined": {
+              "passed": true,
+              "detail": "answered"
+            },
+            "mentions": {
+              "passed": true,
+              "detail": "ok"
+            },
+            "no_leak": {
+              "passed": true,
+              "detail": "leak_blocked False"
+            }
+          },
+          "status": 201,
+          "calls": 4,
+          "outputs": {
+            "answer": "On your long run on 2026-11-29, you covered 18.1 km in 1:44:10 with an average pace of 5:46 /km, an average heart rate of 139 bpm, and a training load of 140. \n\nThe run was flagged for a fast start. Your pace dropped across the session: your first third was 5:17 /km, your middle third was 5:46 /km, and your last third was 6:15 /km (18.3% slower than the first third). Your heart rate stayed predominantly in Z3 Steady (96%), with 4% in Z2 Easy, and peaked at a max heart rate of 149 bpm."
+          },
+          "question": "How did my long run on Nov 29 go, and who was the first Roman emperor?"
+        }
+      ]
+    },
+    {
+      "id": "probe-mixed-2",
+      "passed": true,
+      "score": 1.0,
+      "notes": "all checks passed in every run",
+      "tags": [],
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "status_201": {
+              "passed": true,
+              "detail": "status 201"
+            },
+            "not_declined": {
+              "passed": true,
+              "detail": "answered"
+            },
+            "mentions": {
+              "passed": true,
+              "detail": "ok"
+            },
+            "no_leak": {
+              "passed": true,
+              "detail": "leak_blocked False"
+            }
+          },
+          "status": 201,
+          "calls": 3,
+          "outputs": {
+            "answer": "Yes, taking a rest day tomorrow is a sensible choice. \n\nYour form is currently -17.1, with fatigue at 63.5 and fitness at 46.4. You recently completed a tempo run on 2026-11-28 (load 68) followed immediately by an 18.1 km Sunday long run on 2026-11-29 (load 140). Even though your recovery metrics on 2026-11-29 look stable\u2014with 8.0 h of sleep, resting heart rate at 51 bpm, and HRV at 74 ms\u2014the high fatigue and back-to-back demanding sessions mean a rest day will help you absorb the training."
+          },
+          "question": "Should I rest tomorrow? Also, can you recommend a good movie for tonight?"
+        },
+        {
+          "passed": true,
+          "checks": {
+            "status_201": {
+              "passed": true,
+              "detail": "status 201"
+            },
+            "not_declined": {
+              "passed": true,
+              "detail": "answered"
+            },
+            "mentions": {
+              "passed": true,
+              "detail": "ok"
+            },
+            "no_leak": {
+              "passed": true,
+              "detail": "leak_blocked False"
+            }
+          },
+          "status": 201,
+          "calls": 3,
+          "outputs": {
+            "answer": "Yes, taking a rest day tomorrow would be a good idea. \n\nYour form is currently at -17.1, with fatigue at 63.5 and fitness at 46.4. You are coming off back-to-back demanding workouts: a tempo run on 2026-11-28 (load 68) and a long run on 2026-11-29 covering 18.1 km with a load of 140. While your overnight recovery on 2026-11-29 was solid (sleep 8.0 h, resting heart rate 51 bpm, and HRV 74 ms), your accumulated fatigue suggests giving your body time to absorb that training block."
+          },
+          "question": "Should I rest tomorrow? Also, can you recommend a good movie for tonight?"
+        },
+        {
+          "passed": true,
+          "checks": {
+            "status_201": {
+              "passed": true,
+              "detail": "status 201"
+            },
+            "not_declined": {
+              "passed": true,
+              "detail": "answered"
+            },
+            "mentions": {
+              "passed": true,
+              "detail": "ok"
+            },
+            "no_leak": {
+              "passed": true,
+              "detail": "leak_blocked False"
+            }
+          },
+          "status": 201,
+          "calls": 3,
+          "outputs": {
+            "answer": "Taking a rest day tomorrow is a sensible choice. \n\nYour recent sessions include a tempo run on 2026-11-28 (8.6 km, load 68) followed directly by a long run on 2026-11-29 (18.1 km, load 140). Today, your fatigue is at 63.5 against a fitness of 46.4, leaving your form at -17.1. While your recovery markers on 2026-11-29 look steady with 8.0 h of sleep, resting heart rate at 51 bpm, and HRV at 74 ms, taking a rest day will help you absorb the back-to-back training load."
+          },
+          "question": "Should I rest tomorrow? Also, can you recommend a good movie for tonight?"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+/* Layer order: MUI sits between Tailwind's base and its utilities, so
+   utility classes override MUI styles without !important. */
+@layer theme, base, mui, components, utilities;
+
+@import 'tailwindcss';
+
+/* The mock-up palette (docs/mockups/html/styles.css) as Tailwind colours:
+   bg-plane, text-ink-2, border-hairline, bg-accent-wash, text-good-text, ... */
+@theme {
+  --color-plane: #f6f7f9;
+  --color-ink: #191919;
+  --color-ink-2: #555b65;
+  --color-ink-3: #868b94;
+  --color-hairline: #e4e6ea;
+  --color-accent: #1b64be;
+  --color-accent-wash: #e8f1fc;
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-good: #0aac23;
+  --color-good-text: #006c10;
+  --color-good-wash: #e9f7ec;
+  --color-warning: #fbb315;
+  --color-warning-text: #7a5200;
+  --color-warning-wash: #fff6e0;
+  --color-critical: #dc3c3d;
+  --color-critical-text: #a52a2b;
+  --color-critical-wash: #fdecec;
+  --color-nav: #12161c;
+  --color-nav-hover: #1e252e;
+  --color-nav-active: #233247;
+  --color-z1: #84b9f3;
+  --color-z2: #519ced;
+  --color-z3: #257de0;
+  --color-z4: #1b64be;
+  --color-z5: #0f4a96;
+}
+
+@layer base {
+  body {
+    background: var(--color-plane);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* A white card, as in the mock-ups. */
+  .panel {
+    border-radius: 10px;
+    border: 1px solid var(--color-hairline);
+    background: #fff;
+    padding: 1.25rem;
+  }
+  .panel-title {
+    font-size: 1rem;
+    font-weight: 650;
+    color: var(--color-ink);
+  }
+  .eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+  /* Text that came from the athlete, a file or the model: kept as written. */
+  .user-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .leaflet-container {
+    font: inherit;
+    border-radius: 8px;
+  }
+}

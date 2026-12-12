@@ -1,0 +1,141 @@
+// @vitest-environment node
+import { createServer as createHttpServer, type IncomingHttpHeaders, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+import { createServer, resolveConfig, type ViteDevServer } from "vite";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+// The real vite.config.ts in front of a stand-in for Vega, so the athlete check
+// is tested in the dev server's own middleware order and with its own path patterns.
+const root = fileURLToPath(new URL("..", import.meta.url));
+const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
+const athletes: Record<string, number> = { "vega_session=first": 1, "vega_session=second": 2 };
+
+interface Received { method: string; url: string; headers: IncomingHttpHeaders }
+
+let vega: Server;
+let vite: ViteDevServer;
+let origin: string;
+let received: Received[] = [];
+const savedTarget = process.env.VEGA_API_TARGET;
+
+beforeAll(async () => {
+  vega = createHttpServer((request, response) => {
+    const cookie = request.headers.cookie ?? "";
+    if (cookie === "vega_session=unreachable") {
+      request.socket.destroy();
+      return;
+    }
+    received.push({ method: request.method ?? "", url: request.url ?? "", headers: request.headers });
+    request.resume();
+    response.setHeader("Content-Type", "application/json");
+    if (request.url === "/auth/me") {
+      if (cookie === "vega_session=broken") response.statusCode = 500;
+      else if (athletes[cookie]) response.write(JSON.stringify({ id: athletes[cookie], email: "athlete@example.test" }));
+      else response.statusCode = 401;
+      response.end();
+      return;
+    }
+    response.end(JSON.stringify({ forwarded: request.url }));
+  });
+  await new Promise<void>(resolve => vega.listen(0, "127.0.0.1", resolve));
+  process.env.VEGA_API_TARGET = `http://127.0.0.1:${(vega.address() as AddressInfo).port}`;
+  vite = await createServer({
+    root, configFile, logLevel: "silent", clearScreen: false,
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  await vite.listen();
+  origin = `http://127.0.0.1:${(vite.httpServer!.address() as AddressInfo).port}`;
+}, 30_000);
+
+afterAll(async () => {
+  if (savedTarget === undefined) delete process.env.VEGA_API_TARGET;
+  else process.env.VEGA_API_TARGET = savedTarget;
+  await vite?.close();
+  await new Promise<void>(resolve => (vega ? vega.close(() => resolve()) : resolve()));
+});
+
+beforeEach(() => { received = []; });
+
+function send(path: string, { method = "GET", cookie, athlete }: { method?: string; cookie?: string; athlete?: string } = {}) {
+  // Asking for JSON keeps Vite from rendering index.html for paths it does not proxy,
+  // which is slow while the whole suite runs.
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (cookie) headers.cookie = cookie;
+  if (athlete) headers["x-vega-athlete"] = athlete;
+  return fetch(origin + path, { method, headers, body: method === "POST" ? "{}" : undefined });
+}
+
+const forwarded = () => received.filter(request => request.url !== "/auth/me");
+
+// Every athlete request the Endurance screen makes (src/core/vegaClient.ts).
+const athleteRequests = [
+  { method: "GET", path: "/vega-api/activities", vegaPath: "/activities" },
+  { method: "POST", path: "/vega-api/activities/import", vegaPath: "/activities/import" },
+  { method: "GET", path: "/vega-api/training-log?end=2026-09-17", vegaPath: "/training-log?end=2026-09-17" },
+  { method: "GET", path: "/vega-api/activities/7/insight", vegaPath: "/activities/7/insight" },
+  { method: "POST", path: "/vega-api/activities/7/insight", vegaPath: "/activities/7/insight" },
+];
+
+describe("dev proxy to local Vega", () => {
+  it.each(athleteRequests)("forwards $method $path for the athlete who owns the cookie", async ({ method, path, vegaPath }) => {
+    const response = await send(path, { method, cookie: "vega_session=first", athlete: "1" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ forwarded: vegaPath });
+    expect(forwarded()).toHaveLength(1);
+    expect(forwarded()[0]).toMatchObject({ method, url: vegaPath });
+    expect(forwarded()[0]!.headers.cookie).toBe("vega_session=first");
+    expect(forwarded()[0]!.headers).not.toHaveProperty("x-vega-athlete");
+  });
+
+  it.each(athleteRequests)("refuses $method $path when the cookie belongs to another athlete", async ({ method, path }) => {
+    const response = await send(path, { method, cookie: "vega_session=second", athlete: "1" });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(forwarded()).toEqual([]);
+  });
+
+  it.each([
+    { case: "no athlete header", cookie: "vega_session=first", athlete: undefined },
+    { case: "no cookie", cookie: undefined, athlete: "1" },
+    { case: "a signed-out cookie", cookie: "vega_session=ended", athlete: "1" },
+    { case: "a non-numeric athlete", cookie: "vega_session=first", athlete: "1 OR 2" },
+  ])("refuses an athlete request with $case", async ({ cookie, athlete }) => {
+    const response = await send("/vega-api/activities", { cookie, athlete });
+    expect(response.status).toBe(401);
+    expect(forwarded()).toEqual([]);
+  });
+
+  it.each([
+    { case: "fails its sign-in check", cookie: "vega_session=broken" },
+    { case: "drops the connection", cookie: "vega_session=unreachable" },
+  ])("answers 503 and forwards nothing when Vega $case", async ({ cookie }) => {
+    const response = await send("/vega-api/activities", { cookie, athlete: "1" });
+    expect(response.status).toBe(503);
+    expect(forwarded()).toEqual([]);
+  });
+
+  it("forwards sign-in requests without an athlete check", async () => {
+    const response = await send("/vega-api/auth/me", { cookie: "vega_session=ended" });
+    expect(response.status).toBe(401);
+    expect(received.map(request => request.url)).toEqual(["/auth/me"]);
+  });
+
+  it.each([
+    "/vega-api/activities/7", "/vega-api/activities?limit=500", "/vega-api/training-log",
+    "/vega-api/admin/review-queue", "/vega-api/auth/register", "/vega-api/me",
+  ])("never sends %s to Vega", async path => {
+    await (await send(path, { cookie: "vega_session=first", athlete: "1" })).arrayBuffer();
+    expect(received).toEqual([]);
+  });
+
+  it("exists only in the dev server, never in a build or a preview", async () => {
+    const names = async (...args: Parameters<typeof resolveConfig>) =>
+      (await resolveConfig(...args)).plugins.map(plugin => plugin.name);
+    expect(await names({ root, configFile, logLevel: "silent" }, "serve")).toContain("gymbro-local-vega");
+    expect(await names({ root, configFile, logLevel: "silent" }, "build")).not.toContain("gymbro-local-vega");
+    expect(await names({ root, configFile, logLevel: "silent" }, "serve", "production", "production", true))
+      .not.toContain("gymbro-local-vega");
+  });
+});

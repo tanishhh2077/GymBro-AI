@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vega mock-up · 5 Weekly plan</title>
+<link rel="stylesheet" href="styles.css">
+<script src="mock.js"></script>
+<style>
+  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .day { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 330px; }
+  .day.today { border-color: var(--series-1); box-shadow: 0 0 0 1px var(--series-1) inset; }
+  .day .date { font-size: 12px; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; }
+  .day h3 { font-size: 14.5px; }
+  .day .detail { font-size: 13px; color: var(--ink-2); }
+  .day .why { font-size: 12.5px; color: var(--ink-2); background: #f6f8fb; border-radius: 6px; padding: 7px 8px; margin-top: auto; }
+  .day .why b { color: var(--ink); }
+  .day .load { font-size: 12.5px; color: var(--ink-3); }
+  .day .acts { display: flex; gap: 4px; flex-wrap: wrap; }
+  .day .acts .btn { padding: 3px 6px; font-size: 11.5px; }
+  .changed { font-size: 11.5px; font-weight: 650; color: var(--accent); background: var(--accent-wash); padding: 2px 7px; border-radius: 999px; align-self: flex-start; }
+  .checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+</style>
+</head>
+<body data-step="5">
+<div class="app">
+  <aside class="nav"></aside>
+  <main>
+    <header class="top">
+      <div>
+        <p class="eyebrow">Step 5 · Get next week's plan · toward Spring 10K, 16 weeks to go</p>
+        <h1>Weekly plan</h1>
+        <p class="sub">Mon, Nov 30 – Sun, Dec 6, 2026 · planned load 360</p>
+      </div>
+      <div class="row">
+        <span class="btn">Ask for changes</span>
+        <span class="mock-pill">Mock-up · fake data · no backend</span>
+      </div>
+    </header>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-head"><h2>Safety checks</h2><span class="meta">Run in code on the coach's plan before it is saved. A plan that fails is not shown.</span></div>
+      <div class="checks">
+        <div class="status good"><span class="icon">✓</span><div class="small"><b>Load 360 ≤ cap 398</b><br>Cap = 110% of your 4-week average</div></div>
+        <div class="status good"><span class="icon">✓</span><div class="small"><b>3 easy or rest days</b><br>At least 2 are required every week</div></div>
+        <div class="status good"><span class="icon">✓</span><div class="small"><b>No hard days back to back</b><br>Intervals and the long run are 3 days apart</div></div>
+      </div>
+    </section>
+
+    <div class="week">
+      <div class="day">
+        <span class="date">Mon · Nov 30</span><span class="chip sport-rest">Rest</span>
+        <h3>Rest or 20 min mobility</h3>
+        <span class="load">Load 0</span>
+        <div class="why"><b>Why:</b> recover from Sunday's long run and this week's 18% load jump.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+      <div class="day today">
+        <span class="date">Tue · Dec 1 · today</span><span class="chip sport-run">Run</span>
+        <h3>Easy run, 6 km</h3>
+        <p class="detail">6:05–6:25 /km, heart rate in Z2</p>
+        <span class="load">Load 45</span>
+        <div class="why"><b>Why:</b> easy volume while fatigue comes down.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+      <div class="day">
+        <span class="date">Wed · Dec 2</span><span class="chip sport-swim">Swim</span>
+        <h3>Technique swim, 1,500 m</h3>
+        <p class="detail">8 × 50 m drills, 6 × 100 m easy, 300 m cool-down</p>
+        <span class="load">Load 40</span>
+        <div class="why"><b>Why:</b> keeps your swim going for the June triathlon.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+      <div class="day">
+        <span class="date">Thu · Dec 3</span><span class="chip sport-run">Run</span>
+        <span class="changed">Moved from Tue</span>
+        <h3>Intervals, 5 × 800 m</h3>
+        <p class="detail">2 km warm-up, 800 m at 4:50 /km with 400 m jog, 2 km cool-down</p>
+        <span class="load">Load 75</span>
+        <div class="why"><b>Why moved:</b> your resting heart rate was up 4 bpm on Fri and Sat.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+      <div class="day">
+        <span class="date">Fri · Dec 4</span><span class="chip sport-strength">Strength</span>
+        <h3>Strength, 40 min</h3>
+        <p class="detail">Legs and core: split squats, calf raises, planks</p>
+        <span class="load">Load 35</span>
+        <div class="why"><b>Why:</b> stronger calves and hips help late in long runs.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+      <div class="day">
+        <span class="date">Sat · Dec 5</span><span class="chip sport-ride">Ride</span>
+        <h3>Easy ride, 60 min</h3>
+        <p class="detail">Heart rate in Z2, flat route</p>
+        <span class="load">Load 50</span>
+        <div class="why"><b>Why:</b> aerobic work without running impact before Sunday.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+      <div class="day">
+        <span class="date">Sun · Dec 6</span><span class="chip sport-run">Run</span>
+        <h3>Long run, 16 km</h3>
+        <p class="detail">10 km at 6:05 /km, then 6 km steady at 5:50 /km. Gel or drink at 45 min.</p>
+        <span class="load">Load 115</span>
+        <div class="why"><b>Why:</b> fixes the fast start the coach found in your last 3 <a href="03-activity.html">long runs</a>.</div>
+        <div class="acts"><span class="btn">Done</span><span class="btn">Swap</span><span class="btn">Skip</span></div>
+      </div>
+    </div>
+
+    <p class="small muted" style="margin-top:12px">You stay in control: mark a workout done, swap two days, or skip one. After each imported session the coach adjusts the rest of the week, and the same safety checks run again.</p>
+
+    <footer class="flow"></footer>
+  </main>
+</div>
+</body>
+</html>

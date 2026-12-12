@@ -42,12 +42,6 @@ export const RestartIcon = (props: IconProps) => (
   </svg>
 );
 
-export const CheckIcon = (props: IconProps) => (
-  <svg {...base(props)}>
-    <path d="M4 12.5l5 5L20 6.5" />
-  </svg>
-);
-
 export const AlertIcon = (props: IconProps) => (
   <svg {...base(props)}>
     <path d="M12 3 2 20h20L12 3z" />
@@ -58,12 +52,6 @@ export const AlertIcon = (props: IconProps) => (
 export const TrashIcon = (props: IconProps) => (
   <svg {...base(props)}>
     <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-  </svg>
-);
-
-export const SpinnerIcon = (props: IconProps) => (
-  <svg {...base(props)} className={`animate-spin ${props.className ?? ""}`}>
-    <path d="M12 3a9 9 0 1 0 9 9" opacity={0.9} />
   </svg>
 );
 
