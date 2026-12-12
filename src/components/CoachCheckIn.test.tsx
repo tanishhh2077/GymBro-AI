@@ -473,6 +473,41 @@ it('keeps records not sent at the same heading level as missing data', async () 
   expect(regions()).toEqual(['Coach check-in', 'Planned session', 'Fake model answer', "The model's interpretation", 'Records not sent', 'Missing data']);
 });
 
+/**
+ * The style reset removes list markers, and WebKit, which runs the iOS app, then reports a marker-less
+ * list outside navigation to VoiceOver as a plain group, so its item count is lost. jsdom applies no
+ * such rule, so the test checks for the explicit role that keeps the list announced as a list.
+ */
+it('marks every list of records, gaps and records not sent as a list', async () => {
+  const input = cappedInput();
+  const screens: Array<[string, () => Promise<void>]> = [
+    ['demo', async () => root.render(<CoachCheckIn />)],
+    ['capped answer', async () => root.render(<CoachCheckIn run={async () => ({ input, result: acceptedFor(input) })} />)],
+    ['capped fallback', async () => root.render(<CoachCheckIn run={async () => ({ input, result: checkModelResponse(input, 'cap-probe', 'not an answer') })} />)],
+  ];
+  const lists: string[] = [];
+  for (const [name, render] of screens) {
+    await act(async () => root.render(<></>));
+    await act(render);
+    await settle();
+    await act(async () => container.querySelectorAll('details').forEach(details => { details.open = true; }));
+    for (const list of container.querySelectorAll('ul')) {
+      const part = list.closest('section[aria-labelledby]:not([aria-labelledby="coach-title"])')?.getAttribute('aria-labelledby');
+      lists.push(`${name} ${part} ${list.closest('details') ? 'cited ' : ''}${list.getAttribute('role')}`);
+    }
+  }
+  expect(lists).toEqual([
+    'demo coach-plan-title list', 'demo coach-answer-title list',
+    'demo coach-answer-title cited list', 'demo coach-answer-title cited list', 'demo coach-answer-title cited list',
+    'demo coach-gaps-title list',
+    'capped answer coach-plan-title list', 'capped answer coach-answer-title cited list',
+    'capped answer coach-omitted-title list', 'capped answer coach-gaps-title list',
+    'capped fallback coach-plan-title list', 'capped fallback coach-fallback-title list',
+    'capped fallback coach-omitted-title list', 'capped fallback coach-gaps-title list',
+  ]);
+  expect(omittedNotice()!.querySelector('[role="list"]')!.children).toHaveLength(3);
+});
+
 it('reports a demo that fails to run and can try again', async () => {
   let calls = 0;
   const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>

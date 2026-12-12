@@ -99,8 +99,12 @@ const measurementText = ({ name, value, unit }: { name: string; value: number; u
 const RecordNote = ({ item }: { item: EvidenceItem }) => item.note === null ? null
   : <p className="text-slate-300">{item.note}</p>;
 
+/**
+ * Every list on this screen names its role: the style reset hides list markers, and WebKit, which
+ * runs the iOS app, then announces a marker-less list to VoiceOver as a plain group without a count.
+ */
 function EvidenceList({ items }: { items: EvidenceItem[] }) {
-  return <ul className="divide-y divide-white/10">
+  return <ul role="list" className="divide-y divide-white/10">
     {items.map(item => <li key={item.ref} className="break-words py-2 text-sm">
       <p className="font-semibold text-white">{item.label}{item.status === 'planned' && <span className="font-normal text-slate-400"> · planned</span>}</p>
       <p className="text-slate-400">{domainNames[item.domain]} · {formatTime(item.time)}</p>
@@ -124,7 +128,7 @@ function Gaps({ gaps, mentioned }: { gaps: GapItem[]; mentioned?: Set<string> })
   return <section aria-labelledby="coach-gaps-title" className="home-section">
     <div className="section-title"><h2 id="coach-gaps-title">Missing data</h2></div>
     {gaps.length === 0 ? <p className="text-sm text-slate-400">GymBro reported no gaps for this period.</p>
-      : <ul className="divide-y divide-white/10">
+      : <ul role="list" className="divide-y divide-white/10">
         {gaps.map(gap => <li key={gap.ref} className="break-words py-2 text-sm">
           <p className="font-semibold text-white">{domainNames[gap.domain]}: {gapReasons[gap.reason]}</p>
           <p className="text-slate-400">{formatSpan(gap.start, gap.end)}</p>
@@ -150,7 +154,7 @@ function OmittedRecords({ selection }: { selection: ModelInput['selection'] }) {
     <p className="text-sm text-slate-400">
       GymBro sends at most {selection.maxEvidence} records in one request. This period had {selection.inRange}, so the model did not see these {left}.
     </p>
-    <ul className="divide-y divide-white/10">
+    <ul role="list" className="divide-y divide-white/10">
       {selection.omitted.map(entry => <li key={entry.domain} className="break-words py-2 text-sm">
         <p className="font-semibold text-white">{domainNames[entry.domain]}: {recordCount(entry.count)}</p>
         <p className="text-slate-400">{formatOmittedSpan(entry.start, entry.end)}</p>
@@ -174,7 +178,7 @@ function Interpretation({ result, selection }: { result: AcceptedCoachResponse; 
       {observations.length > 0 && <div>
         <h3 className="font-semibold text-white">What the records show</h3>
         <p className="text-sm text-slate-400">The model chose these values; GymBro copied them from the records it sent.</p>
-        <ul className="divide-y divide-white/10">
+        <ul role="list" className="divide-y divide-white/10">
           {/* One row per record, in the request's time order, with every value the model pointed to. */}
           {evidence.filter(item => observations.some(observation => observation.ref === item.ref)).map(item => {
             const values = observations.filter(observation => observation.ref === item.ref)
