@@ -13,6 +13,13 @@
  * record ID therefore names the workout ID and the exercise and set positions, and `sources` maps each
  * record ID back to the exact stored IDs. sourceRecordId stays null because no single stored ID is
  * unique across a library.
+ *
+ * The workout validator limits an exercise name only by trimming and length, so a restored or synced
+ * name can hold characters the model input refuses (control characters other than tab and line feed,
+ * and unpaired surrogates). One such set would make buildModelInput reject the whole request, so the
+ * label shows each of those characters as U+FFFD instead. The swap keeps the name's length, so the
+ * label stays within its limit, and the stored workout is never changed. Different names can then
+ * share a label, so that record's `sources` entry carries the exact stored name and the reason.
  */
 import type { SetKind, Workout } from '../types/workout';
 import { ModelInputError, type Measurement, type PreparedRecord, type RecordTime } from './modelInput';
@@ -21,7 +28,17 @@ export const WORKOUT_EVIDENCE_ORIGIN = 'GymBro AI';
 const MAX_WINDOW_MS = 31 * 24 * 60 * 60 * 1000;
 const MAX_TIME = 8.64e15;
 
-export interface WorkoutSetSource { workoutId: string; exerciseId: string; setId: string; kind: SetKind }
+/** Stands in a label for each character of the exercise name that the model input cannot carry. */
+export const LABEL_REPLACEMENT_CHARACTER = '\uFFFD';
+// Mirrors modelInput's text rule: \p{Cc} less tab, line feed and U+0080-U+009F, plus unpaired surrogates.
+const UNSAFE_LABEL_CHARACTER = /(?![\t\n\u0080-\u009f])\p{Cc}|\p{Cs}/gu;
+
+export interface LabelSubstitution { reason: 'unsafe-characters'; storedName: string }
+export interface WorkoutSetSource {
+  workoutId: string; exerciseId: string; setId: string; kind: SetKind;
+  /** Present only when the label does not show the stored exercise name exactly. */
+  labelSubstitution?: LabelSubstitution;
+}
 export interface WorkoutEvidence { records: PreparedRecord[]; sources: Map<string, WorkoutSetSource> }
 
 /** `window` holds integer epoch milliseconds and spans at most 31 days, the model request's limit. */
@@ -38,6 +55,7 @@ export function prepareWorkoutEvidence(history: readonly Workout[], window: { st
       ? { precision: 'instant', at: workout.startedAt, timeZone: null }
       : { precision: 'interval', start: workout.startedAt, end: workout.finishedAt, timeZone: null };
     workout.exercises.forEach((exercise, exerciseIndex) => {
+      const shownName = exercise.name.replace(UNSAFE_LABEL_CHARACTER, LABEL_REPLACEMENT_CHARACTER);
       exercise.sets.forEach((set, setIndex) => {
         const kind: SetKind = set.kind === 'warmup' ? 'warmup' : 'regular';
         const id = `gymbro-set:${workout.id}:${exerciseIndex + 1}:${setIndex + 1}`;
@@ -46,7 +64,7 @@ export function prepareWorkoutEvidence(history: readonly Workout[], window: { st
             : { name: 'added load', value: set.weight, unit: workout.unit };
         records.push({
           id, domain: 'exercise', status: 'recorded',
-          label: `${exercise.name} set ${setIndex + 1}, ${kind === 'warmup' ? 'warm-up' : 'regular'}`,
+          label: `${shownName} set ${setIndex + 1}, ${kind === 'warmup' ? 'warm-up' : 'regular'}`,
           source: { origin: WORKOUT_EVIDENCE_ORIGIN, relay: null, sourceRecordId: null },
           time,
           measurements: [
@@ -55,7 +73,8 @@ export function prepareWorkoutEvidence(history: readonly Workout[], window: { st
           ],
           note: null,
         });
-        sources.set(id, { workoutId: workout.id, exerciseId: exercise.id, setId: set.id, kind });
+        sources.set(id, { workoutId: workout.id, exerciseId: exercise.id, setId: set.id, kind,
+          ...(shownName !== exercise.name && { labelSubstitution: { reason: 'unsafe-characters', storedName: exercise.name } }) });
       });
     });
   }

@@ -169,4 +169,70 @@ describe('prepareWorkoutEvidence', () => {
     expect(squat?.measurements).toContainEqual({ name: 'weight', value: 225, unit: 'lb' });
     expect(JSON.stringify(input)).not.toContain('Knees felt stiff');
   });
+
+  // The saved-workout validator checks only trimming and length, in every schema version, so these names are valid.
+  const oddNames = [
+    ['e-bell', 'Bench\u0007Press', 'Bench\uFFFDPress'], ['e-nul', '\u0000Row', '\uFFFDRow'],
+    ['e-cr', 'Hip\rThrust', 'Hip\uFFFDThrust'], ['e-del', 'Curl\u007f', 'Curl\uFFFD'],
+    ['e-high', 'Dip \ud83d', 'Dip \uFFFD'], ['e-low', '\ude00Fly', '\uFFFDFly'],
+    ['e-long', '\u0001'.repeat(80), '\uFFFD'.repeat(80)],
+  ] as const;
+  const oddDay: Workout = {
+    id: 'w-odd', name: 'Odd names', unit: 'lb', startedAt: legDay.startedAt, finishedAt: legDay.finishedAt,
+    exercises: oddNames.map(([id, name], index) => ({ id, name, sets: [{ id: `s${index + 1}`, reps: 5, weight: 135 }] })),
+  };
+
+  it('shows characters the model input rejects as U+FFFD and keeps the exact stored name in sources', () => {
+    for (const version of [1, 2, 6] as const) {
+      expect(() => validateWorkoutData({ version, revision: 1, active: null, history: [oddDay] })).not.toThrow();
+    }
+    const stored = JSON.stringify(oddDay);
+    const { records, sources } = prepareWorkoutEvidence(history(oddDay), weekend);
+
+    expect(records.map(record => record.label)).toEqual(oddNames.map(([, , shown]) => `${shown} set 1, regular`));
+    oddNames.forEach(([exerciseId, name], index) => {
+      expect(sources.get(`gymbro-set:w-odd:${index + 1}:1`)).toStrictEqual({
+        workoutId: 'w-odd', exerciseId, setId: `s${index + 1}`, kind: 'regular',
+        labelSubstitution: { reason: 'unsafe-characters', storedName: name },
+      });
+    });
+    expect(JSON.stringify(oddDay)).toBe(stored);
+
+    const input = buildModelInput({ question: 'How did Saturday go?', range: weekend }, records);
+    expect(input.evidence.map(item => item.label).sort()).toEqual(records.map(record => record.label).sort());
+  });
+
+  it('keeps two names that differ only in replaced characters apart through their sources', () => {
+    const pair: Workout = { ...legDay, id: 'w-pair', exercises: [
+      { id: 'e-a', name: 'Row\u0001A', sets: [{ id: 's1', reps: 8, weight: 95 }] },
+      { id: 'e-b', name: 'Row\u0002A', sets: [{ id: 's2', reps: 8, weight: 95 }] },
+    ] };
+    const { records, sources } = prepareWorkoutEvidence(history(pair), weekend);
+    expect(records.map(record => record.label)).toEqual(['Row\uFFFDA set 1, regular', 'Row\uFFFDA set 1, regular']);
+    expect(sources.get('gymbro-set:w-pair:1:1')?.labelSubstitution?.storedName).toBe('Row\u0001A');
+    expect(sources.get('gymbro-set:w-pair:2:1')?.labelSubstitution?.storedName).toBe('Row\u0002A');
+  });
+
+  it('keeps ordinary names, tabs, line feeds and paired surrogates exactly, with no substitution entry', () => {
+    const plain: Workout = { ...legDay, id: 'w-plain', exercises: [
+      { id: 'e-tab', name: 'Pull\tUp', sets: [{ id: 's1', reps: 6, weight: 0 }] },
+      { id: 'e-lf', name: 'Face\nPull', sets: [{ id: 's2', reps: 12, weight: 30 }] },
+      { id: 'e-emoji', name: 'Curl 💪', sets: [{ id: 's3', reps: 10, weight: 25 }] },
+    ] };
+    const { records, sources } = prepareWorkoutEvidence(history(legDay, plain), weekend);
+    expect(records.filter(record => record.id.startsWith('gymbro-set:w-plain:')).map(record => record.label))
+      .toEqual(['Pull\tUp set 1, regular', 'Face\nPull set 1, regular', 'Curl 💪 set 1, regular']);
+    expect(byId(records, 'gymbro-set:w-legs:1:2')).toStrictEqual({
+      id: 'gymbro-set:w-legs:1:2', domain: 'exercise', label: 'Back Squat set 2, regular', status: 'recorded',
+      source: { origin: 'GymBro AI', relay: null, sourceRecordId: null },
+      time: { precision: 'interval', start: legDay.startedAt, end: legDay.finishedAt, timeZone: null },
+      measurements: [
+        { name: 'reps', value: 5, unit: 'reps' }, { name: 'weight', value: 225, unit: 'lb' }, { name: 'RPE', value: 8, unit: 'of 10' },
+      ],
+      note: null,
+    });
+    for (const source of sources.values()) expect(source).not.toHaveProperty('labelSubstitution');
+    expect(sources.get('gymbro-set:w-plain:1:1')).toStrictEqual({ workoutId: 'w-plain', exerciseId: 'e-tab', setId: 's1', kind: 'regular' });
+    expect(() => buildModelInput({ question: 'How did Saturday go?', range: weekend }, records)).not.toThrow();
+  });
 });
