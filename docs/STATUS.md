@@ -10,6 +10,24 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Vega activity evidence and coach demo request identity
+
+Codex (GPT-6) prepared [Vega activity evidence](../src/core/vegaActivityEvidence.ts)
+from one recorded summary, preserving elapsed and moving time separately,
+units and the Vega ID. It excludes import filenames and routes, and omits
+zero heart-rate values after independent review. Elapsed time is rounded
+to Vega's seconds. No live source, model call or account join was added.
+A Codex helper fixed the [demo](../src/components/CoachCheckIn.tsx) so
+switching away and back starts a fresh request with its own loading state.
+Its red regression and Chromium checks in Dark and Light at 390 x 844
+verified the replacement behavior.
+
+A full run first exceeded the default timeout in a pre-existing model
+input stress test. Rerun passed for the adapter. The combined adapter,
+demo and evaluation tree passed 2440 tests with 3 skipped in 181 files.
+After rebasing onto the separate workout evidence work, 107 focused tests,
+lint and build passed. Full browser and native/device suites were not run.
+
 ### 2026-12-12 - GymBro workout history as coach evidence
 
 Claude Code (Opus 5.5) added [`prepareWorkoutEvidence`](../src/core/workoutEvidence.ts),

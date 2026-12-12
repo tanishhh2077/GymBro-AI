@@ -70,6 +70,10 @@ in the app. Videos are never uploaded.
   completed GymBro workouts in a window into one cited record per logged set
   (warm-up or regular, own unit, added load or assistance, no targets or
   notes); no screen uses it yet.
+  The [Vega evidence adapter](../src/core/vegaActivityEvidence.ts) prepares
+  recorded endurance summaries with explicit units and timestamps. It is
+  synthetic-tested and has no live caller. The demo discards an earlier
+  result on a new selection, including a return to the same scenario.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   Live HealthKit needs a signed-device check. Strava product access through MCP
