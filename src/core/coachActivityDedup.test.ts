@@ -3,6 +3,7 @@ import { buildModelInput, ModelInputError, type PreparedRecord } from './modelIn
 import { DuplicateLinkError, mergeConfirmedDuplicates, type ConfirmedDuplicateLink } from './coachActivityDedup';
 
 const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
 const start = Date.UTC(2026, 11, 13, 14, 0);
 
 function run(overrides: Partial<PreparedRecord> & Pick<PreparedRecord, 'id'>): PreparedRecord {
@@ -24,7 +25,7 @@ const apple = run({
   id: 'apple-health:workout-1',
   label: 'Outdoor run',
   source: { origin: 'Apple Watch', relay: 'Apple Health', sourceRecordId: 'HK-1' },
-  time: { precision: 'interval', start: start - 10 * 1000, end: start + 30 * MIN + 5 * 1000, timeZone: 'America/Chicago' },
+  time: { precision: 'interval', start, end: start + 30 * MIN, timeZone: 'America/Chicago' },
   readAt: start + 60 * MIN,
   measurements: [
     { name: 'Distance', value: 5200, unit: 'm' },
@@ -34,7 +35,7 @@ const apple = run({
 const vega = run({
   id: 'vega-activity:23',
   source: { origin: 'Garmin', relay: 'Vega', sourceRecordId: '23' },
-  time: { precision: 'interval', start, end: start + 30 * MIN, timeZone: null },
+  time: { precision: 'interval', start, end: start + 30 * MIN, timeZone: 'America/Chicago' },
   readAt: start + 90 * MIN,
   measurements: [
     { name: 'Distance', value: 5200, unit: 'm' },
@@ -47,10 +48,19 @@ const sleep = run({
   time: { precision: 'interval', start: start - 9 * 60 * MIN, end: start - 2 * 60 * MIN, timeZone: null },
 });
 const confirmed = (...recordIds: string[]): ConfirmedDuplicateLink => ({ recordIds, confirmedBy: 'athlete' });
+const withTime = (record: PreparedRecord, time: PreparedRecord['time']): PreparedRecord => ({ ...record, time });
 
 function linkError(run: () => unknown) {
   try { run(); } catch (error) { return error; }
   throw new Error('Expected the call to throw.');
+}
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 describe('mergeConfirmedDuplicates', () => {
@@ -60,10 +70,7 @@ describe('mergeConfirmedDuplicates', () => {
     expect(result.records).toEqual([
       {
         id: apple.id, domain: 'exercise', label: 'Outdoor run', status: 'recorded',
-        source: apple.source,
-        // The merged time spans every member's reported time; each member's own time stays in `merges`.
-        time: { precision: 'interval', start: start - 10 * 1000, end: start + 30 * MIN + 5 * 1000, timeZone: 'America/Chicago' },
-        readAt: apple.readAt,
+        source: apple.source, time: apple.time, readAt: apple.readAt,
         measurements: [
           { name: 'Distance', value: 5200, unit: 'm' },
           { name: 'Active energy', value: 410, unit: 'kcal' },
@@ -85,6 +92,7 @@ describe('mergeConfirmedDuplicates', () => {
         { name: 'Average heart rate', recordIds: [vega.id] },
       ],
     }]]));
+    expect(result.mergedIdOf).toEqual(new Map([[apple.id, apple.id], [vega.id, apple.id]]));
     expect(result.conflicts).toEqual([]);
   });
 
@@ -92,6 +100,19 @@ describe('mergeConfirmedDuplicates', () => {
     const forward = mergeConfirmedDuplicates([apple, vega], [confirmed(apple.id, vega.id)]);
     const reverse = mergeConfirmedDuplicates([vega, apple], [confirmed(vega.id, apple.id)]);
     expect(reverse).toEqual(forward);
+  });
+
+  it('merges three confirmed copies into one record', () => {
+    const strava = run({
+      id: 'strava:900', source: { origin: 'Garmin', relay: 'Strava', sourceRecordId: '900' },
+      time: apple.time, measurements: [{ name: 'Distance', value: 5200, unit: 'm' }],
+    });
+    const result = mergeConfirmedDuplicates([strava, vega, apple, sleep], [confirmed(vega.id, strava.id, apple.id)]);
+    expect(result.records.map(record => record.id)).toEqual([apple.id, sleep.id]);
+    expect(result.merges.get(apple.id)!.members.map(member => member.recordId)).toEqual([apple.id, strava.id, vega.id]);
+    expect(result.merges.get(apple.id)!.measurementSources[0]).toEqual({ name: 'Distance', recordIds: [apple.id, strava.id, vega.id] });
+    expect([...result.mergedIdOf.values()]).toEqual([apple.id, apple.id, apple.id]);
+    expect(result.conflicts).toEqual([]);
   });
 
   it('keeps two separate nearby runs with similar start time and distance as two activities without a link', () => {
@@ -105,6 +126,7 @@ describe('mergeConfirmedDuplicates', () => {
     expect(result.records).toEqual([morning, second]);
     expect(result.records[0]).toBe(morning);
     expect(result.merges.size).toBe(0);
+    expect(result.mergedIdOf.size).toBe(0);
     expect(result.conflicts).toEqual([]);
   });
 
@@ -141,23 +163,47 @@ describe('mergeConfirmedDuplicates', () => {
     ]);
   });
 
-  it('reports differing known time zones and leaves the merged zone unknown', () => {
-    const vegaZoned = { ...vega, time: { ...vega.time, timeZone: 'America/Denver' } } as PreparedRecord;
-    const result = mergeConfirmedDuplicates([apple, vegaZoned], [confirmed(apple.id, vega.id)]);
-    expect(result.records[0].time).toEqual({
-      precision: 'interval', start: start - 10 * 1000, end: start + 30 * MIN + 5 * 1000, timeZone: null,
-    });
-    expect(result.conflicts).toEqual([{ kind: 'time-zone', mergedRecordId: apple.id, reported: [
-      { recordId: apple.id, timeZone: 'America/Chicago' },
-      { recordId: vega.id, timeZone: 'America/Denver' },
+  it('keeps the primary time and reports a time conflict when overlapping copies report different times', () => {
+    const later = withTime(vega, { precision: 'interval', start: start + 20 * MIN, end: start + 50 * MIN, timeZone: null });
+    const result = mergeConfirmedDuplicates([apple, later], [confirmed(apple.id, vega.id)]);
+    expect(result.records[0].time).toEqual(apple.time);
+    expect(result.merges.get(apple.id)!.members.map(member => member.time)).toEqual([apple.time, later.time]);
+    expect(result.conflicts).toEqual([{ kind: 'time', mergedRecordId: apple.id, reported: [
+      { recordId: apple.id, time: apple.time },
+      { recordId: vega.id, time: later.time },
     ] }]);
   });
 
-  it('merges a start-time-only copy that falls within the other copy', () => {
-    const instant = { ...vega, time: { precision: 'instant', at: start, timeZone: null } } as PreparedRecord;
+  it('treats a differing time zone as a time conflict and keeps the primary zone', () => {
+    const zoned = withTime(vega, { ...vega.time, timeZone: 'America/Denver' } as PreparedRecord['time']);
+    const result = mergeConfirmedDuplicates([apple, zoned], [confirmed(apple.id, vega.id)]);
+    expect(result.records[0].time).toEqual(apple.time);
+    expect(result.conflicts).toMatchObject([{ kind: 'time', mergedRecordId: apple.id }]);
+  });
+
+  it('merges a start-time-only copy that falls within the other copy, keeping the primary interval', () => {
+    const instant = withTime(vega, { precision: 'instant', at: start + 5 * MIN, timeZone: null });
     const result = mergeConfirmedDuplicates([apple, instant], [confirmed(apple.id, vega.id)]);
     expect(result.records).toHaveLength(1);
     expect(result.records[0].time).toEqual(apple.time);
+    expect(result.conflicts).toMatchObject([{ kind: 'time' }]);
+  });
+
+  it('accepts an instant exactly on an interval endpoint', () => {
+    for (const at of [start, start + 30 * MIN]) {
+      const instant = withTime(vega, { precision: 'instant', at, timeZone: null });
+      expect(mergeConfirmedDuplicates([apple, instant], [confirmed(apple.id, vega.id)]).records).toHaveLength(1);
+    }
+  });
+
+  it('does not change its inputs', () => {
+    const records = [vega, sleep, { ...apple, time: { ...apple.time, timeZone: null } } as PreparedRecord];
+    const links = [confirmed(vega.id, apple.id)];
+    const before = structuredClone({ records, links });
+    deepFreeze(records);
+    deepFreeze(links);
+    mergeConfirmedDuplicates(records, links);
+    expect({ records, links }).toEqual(before);
   });
 
   it('feeds the merged result through buildModelInput as one session with unlinked records unchanged', () => {
@@ -173,6 +219,17 @@ describe('mergeConfirmedDuplicates', () => {
     expect(input.evidence[1].source).toEqual(apple.source);
     expect(result.merges.get(input.evidence[1].recordId)!.members.map(member => member.source))
       .toEqual([apple.source, vega.source]);
+  });
+
+  it('maps a question about a non-primary copy to the merged record', () => {
+    const result = mergeConfirmedDuplicates([apple, vega], [confirmed(apple.id, vega.id)]);
+    const input = buildModelInput({
+      question: 'How far was this run?',
+      range: { start: start - 60 * MIN, end: start + 60 * MIN },
+      targetRecordId: result.mergedIdOf.get(vega.id),
+    }, result.records);
+    expect(input.question.targetRef).toBe('E1');
+    expect(input.evidence[0].recordId).toBe(apple.id);
   });
 
   it('returns every record unchanged when there are no links', () => {
@@ -226,13 +283,13 @@ describe('mergeConfirmedDuplicates', () => {
     });
 
     it('records that do not overlap in time', () => {
-      const later = { ...vega, time: { precision: 'interval', start: start + 60 * MIN, end: start + 90 * MIN, timeZone: null } } as PreparedRecord;
+      const later = withTime(vega, { precision: 'interval', start: start + 60 * MIN, end: start + 90 * MIN, timeZone: null });
       expect(linkError(() => mergeConfirmedDuplicates([apple, later], [confirmed(apple.id, vega.id)])))
         .toMatchObject({ reason: 'no-time-overlap', linkIndex: 0 });
     });
 
     it('records that only touch at an endpoint', () => {
-      const touching = { ...vega, time: { precision: 'interval', start: apple.time.precision === 'interval' ? apple.time.end : 0, end: start + 90 * MIN, timeZone: null } } as PreparedRecord;
+      const touching = withTime(vega, { precision: 'interval', start: start + 30 * MIN, end: start + 90 * MIN, timeZone: null });
       expect(linkError(() => mergeConfirmedDuplicates([apple, touching], [confirmed(apple.id, vega.id)])))
         .toMatchObject({ reason: 'no-time-overlap' });
     });
@@ -246,7 +303,7 @@ describe('mergeConfirmedDuplicates', () => {
     });
 
     it('a day-level record, whose time within the day is unknown', () => {
-      const day = { ...vega, time: { precision: 'day', date: '2026-12-13', start: Date.UTC(2026, 11, 13), end: Date.UTC(2026, 11, 14), timeZone: 'UTC' } } as PreparedRecord;
+      const day = withTime(vega, { precision: 'day', date: '2026-12-13', start: Date.UTC(2026, 11, 13), end: Date.UTC(2026, 11, 14), timeZone: 'UTC' });
       expect(linkError(() => mergeConfirmedDuplicates([apple, day], [confirmed(apple.id, vega.id)])))
         .toMatchObject({ reason: 'unsupported-time' });
     });
@@ -271,17 +328,45 @@ describe('mergeConfirmedDuplicates', () => {
         .toMatchObject({ reason: 'invalid-request' });
     });
 
-    it('a linked record with an invalid time', () => {
-      const broken = { ...vega, time: { precision: 'interval', start: start + 30 * MIN, end: start, timeZone: null } } as PreparedRecord;
-      const error = linkError(() => mergeConfirmedDuplicates([apple, broken], [confirmed(apple.id, vega.id)]));
+    it('a repeated read of one source workout, even when only one read is linked', () => {
+      const firstRead = { ...apple, id: 'apple-read-1' };
+      const secondRead = { ...apple, id: 'z-apple-read-2' };
+      const error = linkError(() => mergeConfirmedDuplicates([firstRead, secondRead, vega], [confirmed('z-apple-read-2', vega.id)]));
       expect(error).toBeInstanceOf(ModelInputError);
-      expect(error).toMatchObject({ reason: 'invalid-time' });
+      expect(error).toMatchObject({ reason: 'duplicate-source-record' });
     });
 
-    it('a linked record with a malformed measurement', () => {
-      const broken = { ...vega, measurements: [{ name: 'Distance', value: Number.NaN, unit: 'm' }] };
-      expect(linkError(() => mergeConfirmedDuplicates([apple, broken], [confirmed(apple.id, vega.id)])))
-        .toMatchObject({ name: 'ModelInputError', reason: 'invalid-record' });
+    it('a repeated read of one source record among unlinked records', () => {
+      expect(linkError(() => mergeConfirmedDuplicates([sleep, { ...sleep, id: 'sleep-again' }], [])))
+        .toMatchObject({ name: 'ModelInputError', reason: 'duplicate-source-record' });
+    });
+
+    it('but not records that share a source without a source record identifier', () => {
+      const noId = { origin: 'GymBro AI', relay: null, sourceRecordId: null };
+      const records = [run({ id: 'g1', source: noId }), run({ id: 'g2', source: noId })];
+      expect(mergeConfirmedDuplicates(records, []).records).toEqual(records);
+    });
+
+    const invalidMembers: [string, Partial<PreparedRecord>, string][] = [
+      ['an empty label', { label: ' ' }, 'invalid-record'],
+      ['a label that is too long', { label: 'x'.repeat(121) }, 'invalid-record'],
+      ['a note with a control character', { note: 'bad\u0000note' }, 'invalid-record'],
+      ['a source with neither origin nor relay', { source: { origin: null, relay: null, sourceRecordId: '23' } }, 'invalid-record'],
+      ['a source record identifier that is not text', { source: { origin: 'Garmin', relay: 'Vega', sourceRecordId: 23 as unknown as string } }, 'invalid-record'],
+      ['an invalid read time', { readAt: -1 }, 'invalid-time'],
+      ['an unknown time zone', { time: { precision: 'interval', start, end: start + 30 * MIN, timeZone: 'Mars/Olympus' } }, 'invalid-time'],
+      ['an interval that ends before it starts', { time: { precision: 'interval', start: start + 30 * MIN, end: start, timeZone: null } }, 'invalid-time'],
+      ['an interval longer than 31 days', { time: { precision: 'interval', start: start - 31 * DAY, end: start + 1, timeZone: null } }, 'invalid-time'],
+      ['an unknown status', { status: 'done' as PreparedRecord['status'] }, 'invalid-record'],
+      ['an unknown domain', { domain: 'cardio' as PreparedRecord['domain'] }, 'invalid-record'],
+      ['a malformed measurement', { measurements: [{ name: 'Distance', value: Number.NaN, unit: 'm' }] }, 'invalid-record'],
+      ['a measurement without a unit', { measurements: [{ name: 'Distance', value: 1, unit: '' }] }, 'missing-unit'],
+      ['more than 12 measurements', { measurements: Array.from({ length: 13 }, (_, index) => ({ name: `m${index}`, value: index, unit: 'u' })) }, 'invalid-record'],
+    ];
+    it.each(invalidMembers)('a non-primary linked member with %s', (_name, change, reason) => {
+      const error = linkError(() => mergeConfirmedDuplicates([apple, { ...vega, ...change }], [confirmed(apple.id, vega.id)]));
+      expect(error).toBeInstanceOf(ModelInputError);
+      expect(error).toMatchObject({ reason });
     });
   });
 });

@@ -11,25 +11,33 @@
  * endpoint (an instant counts on an interval's endpoints). A link that fails these checks is
  * likely a mistake and is rejected rather than merged.
  *
+ * Repeated reads of one source record (the same origin, relay and non-null source record ID, the
+ * rule buildModelInput applies) are rejected across all input records, linked or not. Otherwise a
+ * second read could hide behind a merge whose primary is another source and be counted twice.
+ *
+ * Every linked record is checked for the fields the merge drops or carries into `merges` (label,
+ * note, source, read time, time and time zone, measurements), with buildModelInput's error reasons.
+ * Unlinked records are left for buildModelInput to validate.
+ *
  * The merged record:
  * - The primary member is the linked record whose ID sorts first in code-unit order, so neither
  *   the record order nor the link order changes the result. The merged record keeps the primary's
- *   ID, label, source, read time and note; `merges` maps that ID to every member's ID, source,
- *   time and read time, primary first and then by ID.
- * - Its time spans every member's reported time, from the earliest start to the latest end; it
- *   stays an instant only when all members are the same instant. Members' own times stay in
- *   `merges`. A known time zone is kept when every member that states one agrees; differing
- *   zones leave the merged zone unknown (null) and are reported as a conflict.
+ *   ID, label, source, read time, note and time. `merges` maps that ID to every member's ID,
+ *   source, time and read time, primary first and then by ID; `mergedIdOf` maps every member ID
+ *   to the merged ID, so a question about any copy can find the merged record.
+ * - When members report different times (start, end, precision or time zone), the merged record
+ *   keeps the primary's own time and a `time` conflict lists every member's time. A span covering
+ *   all members would be a time that no source reported.
  * - A measurement kept from members is one that every member reporting its name gives the same
  *   value and unit, compared exactly. Units are never converted, so 5200 m and 5.2 km conflict.
  *   A conflicting measurement is reported and left out instead of picked or averaged.
  *   `measurementSources` attributes each kept measurement to the members that reported it.
  *
  * Unlinked records are returned as the same objects, in input order; each merged record takes the
- * input position of its earliest-listed member.
+ * input position of its earliest-listed member. Inputs are never modified.
  */
 import {
-  MAX_INPUT_RECORDS, MODEL_INPUT_LIMITS, ModelInputError,
+  DOMAIN_ORDER, MAX_INPUT_RECORDS, MODEL_INPUT_LIMITS, ModelInputError,
   type Measurement, type PreparedRecord, type RecordSource, type RecordTime,
 } from './modelInput';
 
@@ -44,10 +52,12 @@ export interface MergedActivity {
 export type MergeConflict =
   | { kind: 'measurement'; mergedRecordId: string; name: string;
     reported: { recordId: string; value: number; unit: string }[] }
-  | { kind: 'time-zone'; mergedRecordId: string; reported: { recordId: string; timeZone: string | null }[] };
+  | { kind: 'time'; mergedRecordId: string; reported: { recordId: string; time: RecordTime }[] };
 export interface DeduplicatedActivities {
   records: PreparedRecord[];
   merges: Map<string, MergedActivity>;
+  /** Every linked record ID, primary included, mapped to the ID of the record it was merged into. */
+  mergedIdOf: Map<string, string>;
   conflicts: MergeConflict[];
 }
 
@@ -84,18 +94,29 @@ export function mergeConfirmedDuplicates(
     throw new ModelInputError('too-many-records', `Duplicate merging accepts at most ${MAX_INPUT_RECORDS} records.`);
   }
   const positions = new Map<string, number>();
+  const sourceKeys = new Set<string>();
   records.forEach((record, index) => {
-    if (!isRecord(record) || !isText(record.id)) {
+    if (!isRecord(record) || !isText(record.id, MODEL_INPUT_LIMITS.id)) {
       throw new ModelInputError('invalid-id', `Record ${index + 1} needs an identifier of 1 to ${MODEL_INPUT_LIMITS.id} characters.`);
     }
     if (positions.has(record.id)) throw new ModelInputError('duplicate-id', `Record ${index + 1} reuses the identifier of another record.`);
     positions.set(record.id, index);
+    const source = record.source as unknown;
+    if (isRecord(source) && typeof source.sourceRecordId === 'string') {
+      const key = JSON.stringify([source.origin, source.relay, source.sourceRecordId]);
+      if (sourceKeys.has(key)) {
+        throw new ModelInputError('duplicate-source-record',
+          `Record ${index + 1} repeats a source record identifier from the same origin and relay; remove repeated reads before merging.`);
+      }
+      sourceKeys.add(key);
+    }
   });
 
   const groups = validateLinks(links, records, positions);
   const replacement = new Map<number, PreparedRecord>();
   const skipped = new Set<number>();
   const merges = new Map<string, MergedActivity>();
+  const mergedIdOf = new Map<string, string>();
   const conflicts: MergeConflict[] = [];
   for (const { linkIndex, members } of groups) {
     const { record, merged, found } = mergeGroup(members, linkIndex);
@@ -103,6 +124,7 @@ export function mergeConfirmedDuplicates(
     for (const member of members) skipped.add(positions.get(member.id)!);
     replacement.set(first, record);
     merges.set(record.id, merged);
+    for (const member of merged.members) mergedIdOf.set(member.recordId, record.id);
     conflicts.push(...found);
   }
 
@@ -115,7 +137,7 @@ export function mergeConfirmedDuplicates(
   // Report conflicts in the order their merged records appear in the output.
   const order = new Map(output.map((record, index) => [record.id, index]));
   conflicts.sort((a, b) => order.get(a.mergedRecordId)! - order.get(b.mergedRecordId)!);
-  return { records: output, merges, conflicts };
+  return { records: output, merges, mergedIdOf, conflicts };
 }
 
 function validateLinks(links: unknown, records: readonly PreparedRecord[], positions: Map<string, number>) {
@@ -153,7 +175,8 @@ function mergeGroup(group: PreparedRecord[], linkIndex: number) {
   const where = `Duplicate link ${linkIndex + 1}`;
   const members = [...group].sort((a, b) => compareText(a.id, b.id));
   const primary = members[0];
-  const spans = members.map(member => {
+  const spans = members.map(member => validateMember(member, where, linkIndex));
+  for (const member of members) {
     if (!LINKABLE_DOMAINS.includes(member.domain)) {
       throw new DuplicateLinkError('unsupported-domain',
         `${where} names record "${member.id}"; only exercise and activity records can be merged.`, linkIndex, member.id);
@@ -167,9 +190,7 @@ function mergeGroup(group: PreparedRecord[], linkIndex: number) {
         `${where} names planned record "${member.id}"; only recorded sessions can be merged, and a plan is never merged with a recording.`,
         linkIndex, member.id);
     }
-    validateMeasurements(member);
-    return memberSpan(member, where, linkIndex);
-  });
+  }
   for (let i = 0; i < spans.length; i++) {
     for (let j = i + 1; j < spans.length; j++) {
       if (!overlaps(spans[i], spans[j])) {
@@ -179,18 +200,13 @@ function mergeGroup(group: PreparedRecord[], linkIndex: number) {
       }
     }
   }
-  const start = Math.min(...spans.map(span => span.start));
-  const end = Math.max(...spans.map(span => span.end));
-  if (end - start > MAX_SPAN_MS) {
-    throw new ModelInputError('invalid-time', `${where} would produce a session longer than 31 days.`);
-  }
 
   const found: MergeConflict[] = [];
-  const zones = members.map(member => ({ recordId: member.id, timeZone: member.time.timeZone }));
-  const known = new Set(zones.map(zone => zone.timeZone).filter(zone => zone !== null));
-  if (known.size > 1) found.push({ kind: 'time-zone', mergedRecordId: primary.id, reported: zones });
-  const timeZone = known.size === 1 ? [...known][0] : null;
-  const time: RecordTime = start === end ? { precision: 'instant', at: start, timeZone } : { precision: 'interval', start, end, timeZone };
+  const primaryTime = timeKey(primary.time);
+  if (members.some(member => timeKey(member.time) !== primaryTime)) {
+    found.push({ kind: 'time', mergedRecordId: primary.id,
+      reported: members.map(member => ({ recordId: member.id, time: { ...member.time } })) });
+  }
 
   const byName = new Map<string, { recordId: string; value: number; unit: string }[]>();
   for (const member of members) {
@@ -218,7 +234,7 @@ function mergeGroup(group: PreparedRecord[], linkIndex: number) {
 
   const record: PreparedRecord = {
     id: primary.id, domain: primary.domain, label: primary.label, status: primary.status,
-    source: { ...primary.source }, time, readAt: primary.readAt ?? null, measurements, note: primary.note,
+    source: { ...primary.source }, time: { ...primary.time }, readAt: primary.readAt ?? null, measurements, note: primary.note,
   };
   const merged: MergedActivity = {
     members: members.map(member => ({
@@ -229,32 +245,76 @@ function mergeGroup(group: PreparedRecord[], linkIndex: number) {
   return { record, merged, found };
 }
 
-function memberSpan(member: PreparedRecord, where: string, linkIndex: number): Span {
+/** Checks the fields a merge drops or carries, with buildModelInput's reasons, and returns the record's time span. */
+function validateMember(member: PreparedRecord, where: string, linkIndex: number): Span {
+  const record = `${where}: record "${member.id}"`;
+  const invalid = (detail: string) => new ModelInputError('invalid-record', `${record} ${detail}`);
+  if (!DOMAIN_ORDER.includes(member.domain)) throw invalid('has an unsupported domain.');
+  if (member.status !== 'recorded' && member.status !== 'planned') throw invalid('must be recorded or planned.');
+  if (!isText(member.label, MODEL_INPUT_LIMITS.label)) throw invalid(`needs a label of at most ${MODEL_INPUT_LIMITS.label} characters.`);
+  if (member.note !== null && !isText(member.note, MODEL_INPUT_LIMITS.note)) {
+    throw invalid(`has a note that is empty, malformed or longer than ${MODEL_INPUT_LIMITS.note} characters.`);
+  }
+  const source = member.source as unknown;
+  if (!isRecord(source) || !validSourceName(source.origin) || !validSourceName(source.relay)
+      || (source.origin === null && source.relay === null)
+      || (source.sourceRecordId !== null && !isText(source.sourceRecordId, MODEL_INPUT_LIMITS.id))) {
+    throw invalid('needs a known origin or relay and a valid source record identifier or null.');
+  }
+  if (member.readAt != null && !isTime(member.readAt)) {
+    throw new ModelInputError('invalid-time', `${record} has an invalid source read time.`);
+  }
+  validateMeasurements(member.measurements, invalid, record);
+  return validateTime(member, where, record, linkIndex);
+}
+
+function validateMeasurements(measurements: unknown, invalid: (detail: string) => ModelInputError, record: string) {
+  if (!Array.isArray(measurements) || measurements.length > MODEL_INPUT_LIMITS.measurements) {
+    throw invalid(`may list at most ${MODEL_INPUT_LIMITS.measurements} measurements.`);
+  }
+  const names = new Set<string>();
+  for (const measurement of measurements as unknown[]) {
+    if (!isRecord(measurement) || !isText(measurement.name, MODEL_INPUT_LIMITS.measurementName) || names.has(measurement.name)) {
+      throw invalid('has a measurement without a valid, unique name.');
+    }
+    names.add(measurement.name);
+    if (typeof measurement.value !== 'number' || !Number.isFinite(measurement.value)) {
+      throw invalid('has a measurement whose value is not a finite number.');
+    }
+    if (!isText(measurement.unit, MODEL_INPUT_LIMITS.unit)) {
+      throw new ModelInputError('missing-unit', `${record} has a measurement without a unit.`);
+    }
+  }
+}
+
+function validateTime(member: PreparedRecord, where: string, record: string, linkIndex: number): Span {
+  const invalid = (detail: string) => new ModelInputError('invalid-time', `${record} ${detail}`);
   const time = member.time as unknown;
-  if (!isRecord(time)) throw new ModelInputError('invalid-time', `${where}: record "${member.id}" has no time.`);
+  if (!isRecord(time)) throw invalid('has no time.');
   if (time.precision === 'day') {
     throw new DuplicateLinkError('unsupported-time',
       `${where} names day-level record "${member.id}"; its time within the day is unknown, so overlap cannot be checked.`,
       linkIndex, member.id);
   }
-  if (time.precision === 'instant' && isTime(time.at)) return { start: time.at, end: time.at };
-  if (time.precision === 'interval' && isTime(time.start) && isTime(time.end) && time.end > time.start) {
-    return { start: time.start, end: time.end };
+  let span: Span;
+  if (time.precision === 'instant') {
+    if (!isTime(time.at)) throw invalid('has an invalid instant.');
+    span = { start: time.at, end: time.at };
+  } else if (time.precision === 'interval') {
+    if (!isTime(time.start) || !isTime(time.end) || time.end <= time.start || time.end - time.start > MAX_SPAN_MS) {
+      throw invalid('must end after it starts and span at most 31 days.');
+    }
+    span = { start: time.start, end: time.end };
+  } else {
+    throw invalid('has an unsupported time precision.');
   }
-  throw new ModelInputError('invalid-time', `${where}: record "${member.id}" needs a valid instant, or an interval that ends after it starts.`);
+  if (time.timeZone !== null && !validZone(time.timeZone)) throw invalid('has an unknown or invalid time zone.');
+  return span;
 }
 
-function validateMeasurements(member: PreparedRecord) {
-  const where = `Record "${member.id}"`;
-  if (!Array.isArray(member.measurements)) throw new ModelInputError('invalid-record', `${where} needs a list of measurements.`);
-  const names = new Set<string>();
-  for (const measurement of member.measurements as unknown[]) {
-    if (!isRecord(measurement) || typeof measurement.name !== 'string' || names.has(measurement.name)
-        || typeof measurement.value !== 'number' || !Number.isFinite(measurement.value) || typeof measurement.unit !== 'string') {
-      throw new ModelInputError('invalid-record', `${where} has a measurement without a unique name, a finite value and a unit.`);
-    }
-    names.add(measurement.name);
-  }
+function timeKey(time: RecordTime) {
+  return time.precision === 'instant' ? JSON.stringify([time.precision, time.at, time.timeZone])
+    : JSON.stringify([time.precision, time.start, time.end, time.timeZone]);
 }
 
 // Matches buildModelInput: an instant counts on an interval's endpoints; intervals must overlap by more than a touch.
@@ -264,8 +324,29 @@ function overlaps(a: Span, b: Span) {
   return a.start < b.end && b.start < a.end;
 }
 
-function isText(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0 && value.length <= MODEL_INPUT_LIMITS.id;
+function validSourceName(name: unknown) { return name === null || isText(name, MODEL_INPUT_LIMITS.source); }
+
+function validZone(zone: unknown) {
+  if (typeof zone !== 'string' || zone.length === 0 || zone.length > MODEL_INPUT_LIMITS.timeZone) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; }
+}
+
+function isText(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= max && !hasUnsafeText(value);
+}
+
+// The same text rule as buildModelInput: no control characters other than tab and newline, and no unpaired surrogates.
+function hasUnsafeText(value: string) {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if ((code < 0x20 && code !== 0x09 && code !== 0x0a) || code === 0x7f) return true;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+      i++;
+    } else if (code >= 0xdc00 && code <= 0xdfff) return true;
+  }
+  return false;
 }
 
 function isTime(value: unknown): value is number {
