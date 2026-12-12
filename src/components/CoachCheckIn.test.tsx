@@ -3,7 +3,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
-import { buildCoachDemoInput, createFakeCoachModel, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
+import {
+  buildCoachDemoInput, buildCoachDemoInputFrom, createCoachDemoRecords, createFakeCoachModel, runCoachDemo, type CoachDemoScenario,
+} from '@/core/coachCheckInDemo';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
 import { buildModelInput, type EvidenceDomain, type ModelInput, type PreparedRecord } from '@/core/modelInput';
@@ -142,6 +144,61 @@ it('shows each sent record with its own origin and relay when no interpretation 
     expect(rows[index].textContent).toContain(item.label);
     expect(rows[index].textContent).toContain(sourceText(item.source));
   });
+});
+
+/**
+ * The demo records with a date-only dinner before the Dec 4 run, so that run's meal interval is
+ * unavailable and its note says why, plus a probe note on the Dec 7 run.
+ */
+function unavailableIntervalInput() {
+  const records = createCoachDemoRecords();
+  records.meals.find(meal => meal.id === 'meal-dec-03')!.time = { precision: 'day', date: '2026-12-03', timeZone: 'America/Chicago' };
+  records.runs.find(run => run.id === 'run-dec-07')!.note = 'Probe note on a record the answer never cites.';
+  const input = buildCoachDemoInputFrom(records);
+  const record = (recordId: string) => input.evidence.find(item => item.recordId === recordId)!;
+  // Guard: the fixture must really withhold the interval, or the note tests would prove nothing.
+  expect(record('run-dec-04').note).toBe('Time since last logged meal is unavailable: the paired meal has no exact time.');
+  expect(record('run-dec-04').measurements.map(measurement => measurement.name)).not.toContain('time since last logged meal');
+  return { input, record };
+}
+const occurrences = (text: string | null | undefined, part: string) => (text ?? '').split(part).length - 1;
+
+it('shows an unavailable-interval note with its record wherever the screen lists that record', async () => {
+  const { input, record } = unavailableIntervalInput();
+  const run04 = record('run-dec-04');
+  const result = checkModelResponse(input, 'note-probe', {
+    format: MODEL_RESPONSE_FORMAT, version: 1, requestId: 'note-probe', status: 'answer',
+    statements: [
+      { kind: 'observation', ref: run04.ref, measurement: 'perceived effort' },
+      { kind: 'inference', refs: [run04.ref, record('run-dec-02').ref], text: 'A probe inference.' },
+    ],
+  });
+  expect(result.status).toBe('accepted');
+  await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result })} />));
+  await settle();
+
+  const observed = [...container.querySelectorAll('h3')].find(heading => heading.textContent === 'What the records show')!.parentElement!;
+  expect(observed.querySelector('li')?.textContent).toContain(run04.note);
+  const cited = [...container.querySelector('details')!.querySelectorAll('li')];
+  expect(cited.map(row => occurrences(row.textContent, run04.note!))).toEqual([1, 0]);
+  // Shown in the observed row and the cited row only, never in the model's own text.
+  expect(occurrences(container.textContent, run04.note!)).toBe(2);
+  const modelText = [...container.querySelectorAll('[aria-labelledby="coach-answer-title"] p')].find(p => p.textContent === 'A probe inference.');
+  expect(modelText?.textContent).not.toContain(run04.note);
+  expect(container.textContent).not.toContain('Probe note on a record the answer never cites.');
+});
+
+it('shows each sent record note in the fallback list', async () => {
+  const { input, record } = unavailableIntervalInput();
+  const result = checkModelResponse(input, 'note-probe', 'not an answer');
+  await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result })} />));
+  await settle();
+  const rows = [...container.querySelector('[aria-labelledby="coach-fallback-title"]')!.querySelectorAll('li')];
+  const rowOf = (recordId: string) => rows[input.evidence.indexOf(record(recordId))];
+  expect(rows).toHaveLength(input.evidence.length);
+  expect(occurrences(rowOf('run-dec-04').textContent, record('run-dec-04').note!)).toBe(1);
+  expect(rowOf('run-dec-07').textContent).toContain('Probe note on a record the answer never cites.');
+  expect(rowOf('run-dec-02').textContent).not.toMatch(/unavailable|Probe note/);
 });
 
 /** Runs `body` with Node's default time zone set to `zone`, the zone a phone setting would change. */

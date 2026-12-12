@@ -92,6 +92,12 @@ const sourceName = (source: { origin: string | null; relay: string | null }) =>
   `${source.origin ?? 'Unknown origin'}${source.relay ? ` via ${source.relay}` : ''}`;
 const measurementText = ({ name, value, unit }: { name: string; value: number; unit: string }) =>
   `${name.charAt(0).toUpperCase()}${name.slice(1)} ${value} ${unit}`;
+/**
+ * A record's note is part of the record GymBro sent, not model text. It sits under the values
+ * because it often says why one is missing, such as a meal interval that could not be measured.
+ */
+const RecordNote = ({ item }: { item: EvidenceItem }) => item.note === null ? null
+  : <p className="text-slate-400">{item.note}</p>;
 
 function EvidenceList({ items }: { items: EvidenceItem[] }) {
   return <ul className="divide-y divide-white/10">
@@ -99,6 +105,7 @@ function EvidenceList({ items }: { items: EvidenceItem[] }) {
       <p className="font-semibold text-white">{item.label}{item.status === 'planned' && <span className="font-normal text-slate-400"> · planned</span>}</p>
       <p className="text-slate-400">{domainNames[item.domain]} · {formatTime(item.time)}</p>
       {item.measurements.length > 0 && <p className="text-slate-300">{item.measurements.map(measurementText).join(' · ')}</p>}
+      <RecordNote item={item} />
       <p className="text-slate-400">{sourceName(item.source)}</p>
       {item.partlyOutsideRange && <p className="text-slate-400">Extends past the period checked.</p>}
     </li>)}
@@ -175,6 +182,7 @@ function Interpretation({ result, selection }: { result: AcceptedCoachResponse; 
             return <li key={item.ref} className="break-words py-2 text-sm">
               <p className="text-slate-300">{item.label} · {formatTime(item.time)}</p>
               {values.map(value => <p key={value.name} className="figure text-base text-white">{measurementText(value)}</p>)}
+              <RecordNote item={item} />
               {/* An observed record may be cited by no inference, so its source is shown here too. */}
               <p className="text-slate-400">{sourceName(item.source)}</p>
             </li>;
