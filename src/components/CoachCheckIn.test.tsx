@@ -123,6 +123,25 @@ it('aborts the previous run when the scenario changes and on unmount, and never 
   root = createRoot(container);
 });
 
+it('shows loading when returning to an earlier scenario until the new run finishes', async () => {
+  const accepted = await runCoachDemo('accepted');
+  const completions: Array<(result: typeof accepted) => void> = [];
+  const run = vi.fn(() => new Promise<typeof accepted>(resolve => { completions.push(resolve); }));
+  await act(async () => root.render(<CoachCheckIn run={run} />));
+  await act(async () => completions[0](accepted));
+  expect(container.textContent).toContain('Written by AI');
+
+  await act(async () => scenarioRadio('unknown-reference').click());
+  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Asking the demo model/);
+  await act(async () => scenarioRadio('accepted').click());
+
+  expect(run).toHaveBeenCalledTimes(3);
+  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Asking the demo model/);
+  expect(container.textContent).not.toContain('Written by AI');
+  await act(async () => completions[2](accepted));
+  expect(container.textContent).toContain('Written by AI');
+});
+
 it('reports a demo that fails to run and can try again', async () => {
   let calls = 0;
   const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>

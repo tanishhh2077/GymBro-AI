@@ -159,23 +159,22 @@ function Fallback({ result }: { result: CoachFallback }) {
 export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
   const [input] = useState(buildCoachDemoInput);
   const planned = input.evidence.find(item => item.ref === input.question.targetRef);
-  const [scenario, setScenario] = useState<CoachDemoScenario>('accepted');
-  const [attempt, setAttempt] = useState(0);
-  // Each outcome names the request it answers, so an earlier answer reads as still loading.
-  const request = `${scenario}:${attempt}`;
-  const [settled, setSettled] = useState<{ request: string } & ({ result: CoachResult } | { error: string })>();
+  // Each selection or retry gets its own request, even when the scenario repeats.
+  const [request, setRequest] = useState<{ scenario: CoachDemoScenario }>({ scenario: 'accepted' });
+  const { scenario } = request;
+  const [settled, setSettled] = useState<{ request: typeof request } & ({ result: CoachResult } | { error: string })>();
   const outcome = settled?.request === request ? settled : null;
 
   useEffect(() => {
     const controller = new AbortController();
-    run(scenario, controller.signal).then(
+    run(request.scenario, controller.signal).then(
       ({ result }) => { if (!controller.signal.aborted) setSettled({ request, result }); },
       (error: unknown) => {
         if (!controller.signal.aborted) setSettled({ request, error: error instanceof Error ? error.message : 'Unknown error.' });
       },
     );
     return () => controller.abort();
-  }, [run, scenario, request]);
+  }, [run, request]);
 
   return <section aria-labelledby="coach-title" className="mx-auto max-w-xl space-y-5 pb-8">
     <header className="page-heading">
@@ -195,7 +194,7 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
       <div role="radiogroup" aria-labelledby="coach-scenario-title" className="divide-y divide-white/10">
         {COACH_DEMO_SCENARIOS.map(option => <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
           <input type="radio" name="coach-demo-scenario" value={option.id} checked={scenario === option.id}
-            onChange={() => setScenario(option.id)} className="mt-0.5 h-5 w-5 shrink-0" />
+            onChange={() => setRequest({ scenario: option.id })} className="mt-0.5 h-5 w-5 shrink-0" />
           <span><span className="block text-white">{option.label}</span><span className="block text-sm text-slate-400">{option.description}</span></span>
         </label>)}
       </div>
@@ -204,7 +203,7 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
     {outcome === null && <p role="status" className="text-sm text-slate-400">Asking the demo model…</p>}
     {outcome && 'error' in outcome && <div role="alert" className="space-y-2 text-sm text-warn">
       <p>The demo could not run. {outcome.error}</p>
-      <button type="button" className="btn-ghost" onClick={() => setAttempt(value => value + 1)}>Try again</button>
+      <button type="button" className="btn-ghost" onClick={() => setRequest({ scenario })}>Try again</button>
     </div>}
     {outcome && 'result' in outcome && (outcome.result.status === 'accepted'
       ? <Interpretation result={outcome.result} /> : <Fallback result={outcome.result} />)}
