@@ -66,15 +66,23 @@ export interface CoachModelRequest { requestId: string; input: ModelInput }
 export type CoachModel = (request: CoachModelRequest, signal: AbortSignal) => Promise<unknown>;
 export interface CoachRequestOptions { requestId: string; signal?: AbortSignal; timeoutMs?: number }
 
-export async function requestCoachResponse(
-  input: ModelInput, model: CoachModel, { requestId, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: CoachRequestOptions,
-): Promise<CoachResult> {
+/**
+ * Throws the TypeError `requestCoachResponse` throws for options it can never send, so a caller
+ * can refuse them before doing earlier work such as reading a source.
+ */
+export function checkCoachRequestOptions({ requestId, timeoutMs = DEFAULT_TIMEOUT_MS }: CoachRequestOptions): void {
   if (!isText(requestId, MODEL_RESPONSE_LIMITS.requestId)) {
     throw new TypeError(`The request identifier must be text of 1 to ${MODEL_RESPONSE_LIMITS.requestId} characters.`);
   }
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MODEL_RESPONSE_LIMITS.timeoutMs) {
     throw new TypeError(`The model timeout must be a whole number of milliseconds from 1 to ${MODEL_RESPONSE_LIMITS.timeoutMs}.`);
   }
+}
+
+export async function requestCoachResponse(
+  input: ModelInput, model: CoachModel, { requestId, signal, timeoutMs = DEFAULT_TIMEOUT_MS }: CoachRequestOptions,
+): Promise<CoachResult> {
+  checkCoachRequestOptions({ requestId, timeoutMs });
   if (signal?.aborted) return fallback(input, 'cancelled');
   if (input.evidence.length === 0) return fallback(input, 'no-evidence');
 

@@ -10,6 +10,8 @@
  *   change during the model call could no longer stop it.
  * - The caller's own signal cancels the run the same way, with the reason `cancelled`; the
  *   confirmation stays.
+ * - A request identifier, timeout, question or range the later stages would refuse is thrown
+ *   before the read opens, with those stages' own errors, so no source is read for it.
  * - A current result keeps the existing shapes: the session's delivered outcome carrying the
  *   model module's accepted answer or fallback. A failure while the binding is current is
  *   rethrown after the read is released; one after the binding went stale is a discard.
@@ -18,7 +20,7 @@ import type {
   CoachSource, CoachSourceSession, DeliveryOutcome, SourceRead, SourceReadAborted,
 } from './coachSourceSession';
 import { buildModelInput, type AvailabilityGap, type ModelInputRequest, type PreparedRecord } from './modelInput';
-import { requestCoachResponse, type CoachModel, type CoachResult } from './modelResponse';
+import { checkCoachRequestOptions, requestCoachResponse, type CoachModel, type CoachResult } from './modelResponse';
 
 export interface SourceEvidence { records: readonly PreparedRecord[]; gaps: readonly AvailabilityGap[] }
 /** Reads the confirmed source; must stop work when `signal` aborts. */
@@ -41,6 +43,10 @@ export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<
   if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
     throw new TypeError('The caller signal must be an AbortSignal.');
   }
+  // A request that can never be sent is a caller error: refuse it before any health data is
+  // read, and throw it even if the binding would have gone stale during that read.
+  checkCoachRequestOptions({ requestId, timeoutMs });
+  checkQuestion(question);
   const read = session.startRead(source);
   const onAbort = () => session.cancel(read);
   signal?.addEventListener('abort', onAbort, { once: true });
@@ -70,6 +76,13 @@ export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<
     // Does nothing once the read was delivered or discarded; otherwise releases it.
     session.cancel(read);
   }
+}
+
+// Runs buildModelInput's own question and range checks with no records, so their rules stay in
+// one place. The subject is left out: it can only be matched against the records read.
+function checkQuestion(question: ModelInputRequest) {
+  const { question: text, range } = (question ?? {}) as Partial<ModelInputRequest>;
+  buildModelInput({ question: text, range } as ModelInputRequest, [], []);
 }
 
 // The session aborts a read's signal only with SourceReadAborted, which names the reason.

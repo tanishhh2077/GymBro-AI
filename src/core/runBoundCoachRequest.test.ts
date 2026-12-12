@@ -3,8 +3,10 @@ import {
   CoachSourceError, createCoachSourceSession, SourceReadAborted,
   type CoachSource, type CoachSourceSession, type LibraryIdentity,
 } from './coachSourceSession';
-import type { AvailabilityGap, PreparedRecord } from './modelInput';
-import { MODEL_RESPONSE_FORMAT, type CoachModel, type CoachModelRequest } from './modelResponse';
+import { buildModelInput, type AvailabilityGap, type ModelInputRequest, type PreparedRecord } from './modelInput';
+import {
+  MODEL_RESPONSE_FORMAT, MODEL_RESPONSE_LIMITS, requestCoachResponse, type CoachModel, type CoachModelRequest,
+} from './modelResponse';
 import { runBoundCoachRequest, type BoundCoachRequest, type SourceEvidence } from './runBoundCoachRequest';
 
 // Synthetic identities, records and model replies only; no real accounts, providers or health data.
@@ -318,6 +320,72 @@ describe('runBoundCoachRequest', () => {
 
     await expect(run(session, { readSource, signal: {} as AbortSignal })).rejects.toBeInstanceOf(TypeError);
     expect(readSource).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it.each([
+    ['an empty request identifier', { requestId: '' }],
+    ['a request identifier over the limit', { requestId: 'r'.repeat(MODEL_RESPONSE_LIMITS.requestId + 1) }],
+    ['a zero timeout', { timeoutMs: 0 }],
+    ['a fractional timeout', { timeoutMs: 1.5 }],
+    ['a timeout over the limit', { timeoutMs: MODEL_RESPONSE_LIMITS.timeoutMs + 1 }],
+  ])('refuses %s with the model call\'s own error before reading the source', async (_, overrides) => {
+    const session = confirmed(alex);
+    const readSource = vi.fn(async () => evidence);
+    const model = vi.fn<CoachModel>();
+    const input = buildModelInput(question, evidence.records, evidence.gaps);
+    const expected: unknown = await requestCoachResponse(input, model, { requestId, ...overrides }).catch(error => error);
+    expect(expected).toBeInstanceOf(TypeError);
+
+    const thrown: unknown = await run(session, { readSource, model, ...overrides }).catch(error => error);
+    expect(thrown).toBeInstanceOf(TypeError);
+    expect((thrown as Error).message).toBe((expected as Error).message);
+    expect(readSource).not.toHaveBeenCalled();
+    expect(model).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it.each([
+    ['an empty question', { ...question, question: '' }],
+    ['a blank question', { ...question, question: '   ' }],
+    ['a range that ends before it starts', { ...question, range: { start: range.end, end: range.start } }],
+    ['a missing request', null as unknown as ModelInputRequest],
+  ])('refuses %s with the model input error before reading the source', async (_, bad) => {
+    const session = confirmed(alex);
+    const readSource = vi.fn(async () => evidence);
+    const model = vi.fn<CoachModel>();
+    let expected: unknown;
+    try { buildModelInput(bad, evidence.records, evidence.gaps); } catch (error) { expected = error; }
+    expect(expected).toMatchObject({ name: 'ModelInputError', reason: 'invalid-request' });
+
+    const thrown: unknown = await run(session, { readSource, model, question: bad }).catch(error => error);
+    expect(thrown).toBeInstanceOf((expected as Error).constructor);
+    expect(thrown).toMatchObject({ reason: 'invalid-request', message: (expected as Error).message });
+    expect(readSource).not.toHaveBeenCalled();
+    expect(model).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('throws an invalid request even when the caller has already cancelled', async () => {
+    const session = confirmed(alex);
+    const caller = new AbortController();
+    caller.abort();
+    const readSource = vi.fn(async () => evidence);
+
+    await expect(run(session, { readSource, signal: caller.signal, requestId: '' })).rejects.toBeInstanceOf(TypeError);
+    expect(readSource).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('matches the question subject only against the records read', async () => {
+    const session = confirmed(alex);
+    const delivered = await run(session, { question: { ...question, targetRecordId: 'sleep-1' } });
+    expect(delivered).toMatchObject({ status: 'delivered', value: { status: 'accepted' } });
+
+    const readSource = vi.fn(async () => evidence);
+    await expect(run(session, { readSource, question: { ...question, targetRecordId: 'not-read' } }))
+      .rejects.toMatchObject({ name: 'ModelInputError', reason: 'invalid-request' });
+    expect(readSource).toHaveBeenCalledTimes(1);
     expectReleased(session);
   });
 
