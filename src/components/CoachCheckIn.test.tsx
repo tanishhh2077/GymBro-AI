@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { buildCoachDemoInput, createFakeCoachModel, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
-import { buildModelInput, type ModelInput } from '@/core/modelInput';
+import { buildModelInput, type EvidenceDomain, type ModelInput, type PreparedRecord } from '@/core/modelInput';
 import { MODEL_RESPONSE_FORMAT, checkModelResponse, type CoachResult } from '@/core/modelResponse';
 import App from '@/App';
 import { AppSettings } from './AppSettings';
@@ -258,6 +258,102 @@ it('shows loading when returning to an earlier scenario until the new run finish
   expect(container.textContent).not.toContain('Written by AI');
   await act(async () => completions[2](accepted));
   expect(container.textContent).toContain('Written by AI');
+});
+
+/**
+ * A synthetic request with nine records and a cap of three, so the input builder leaves six out:
+ * two training records, one meal (a single instant) and three sleep readings. It also has one gap.
+ */
+function cappedInput() {
+  const source = { origin: 'Sample watch', relay: null, sourceRecordId: null };
+  const record = (id: string, domain: EvidenceDomain, hour: number): PreparedRecord => ({
+    id, domain, label: `Probe ${id}`, status: 'recorded', note: null, source, measurements: [],
+    time: { precision: 'instant', at: Date.UTC(2026, 11, 8, hour), timeZone: null },
+  });
+  const input = buildModelInput({
+    question: 'Probe question.', range: { start: Date.UTC(2026, 11, 8), end: Date.UTC(2026, 11, 9) },
+  }, [
+    record('run-1', 'exercise', 6), record('run-2', 'exercise', 7), record('run-3', 'exercise', 8),
+    record('meal-1', 'nutrition', 9), record('meal-2', 'nutrition', 10),
+    record('sleep-1', 'sleep', 1), record('sleep-2', 'sleep', 2), record('sleep-3', 'sleep', 3), record('sleep-4', 'sleep', 4),
+  ], [{ id: 'probe-gap', domain: 'wellbeing', reason: 'not-connected', detail: 'Probe check-in gap.',
+    source: { origin: 'GymBro AI', relay: null }, start: Date.UTC(2026, 11, 8, 12), end: Date.UTC(2026, 11, 8, 14) }],
+  { maxEvidence: 3 });
+  // Guard: the fixture must really be capped, or the notice tests would prove nothing.
+  expect(input.selection.omitted.map(({ domain, count }) => [domain, count]))
+    .toEqual([['exercise', 2], ['nutrition', 1], ['sleep', 3]]);
+  return input;
+}
+const acceptedFor = (input: ModelInput) => checkModelResponse(input, 'cap-probe', {
+  format: MODEL_RESPONSE_FORMAT, version: 1, requestId: 'cap-probe', status: 'answer',
+  statements: [{ kind: 'inference', refs: [input.evidence[0].ref], text: 'A probe inference.' }],
+});
+const omittedNotice = () => container.querySelector('[aria-labelledby="coach-omitted-title"]');
+
+it('lists the categories and counts of records the evidence cap left out of the request', async () => {
+  const input = cappedInput();
+  for (const result of [acceptedFor(input), checkModelResponse(input, 'cap-probe', 'not an answer')]) {
+    await act(async () => root.render(<></>));
+    await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result })} />));
+    await settle();
+    const notice = omittedNotice();
+    expect(notice?.querySelector('h2')?.textContent).toBe('Records not sent');
+    expect(notice?.textContent).toContain('GymBro sends at most 3 records in one request.');
+    expect(notice?.textContent).toContain('This period had 9, so the model did not see these 6.');
+    const rows = [...notice!.querySelectorAll('li')].map(row => row.textContent);
+    expect(rows).toEqual([
+      'Training: 2 recordsTue, Dec 8, 6:00 AM to 7:00 AM UTC',
+      'Nutrition: 1 recordTue, Dec 8, 9:00 AM UTC',
+      'Sleep: 3 recordsTue, Dec 8, 1:00 AM to 3:00 AM UTC',
+    ]);
+  }
+});
+
+it('shows no omitted-records notice when the request sent every record in the period', async () => {
+  const { input } = await runCoachDemo('accepted');
+  expect(input.selection.truncated).toBe(false);
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+  expect(container.textContent).toContain('Written by AI');
+  expect(omittedNotice()).toBeNull();
+  expect(container.textContent).not.toContain('Records not sent');
+});
+
+it('keeps records left out by the cap separate from missing-data gaps', async () => {
+  const input = cappedInput();
+  await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result: acceptedFor(input) })} />));
+  await settle();
+  const notice = omittedNotice()!;
+  const missing = container.querySelector('[aria-labelledby="coach-gaps-title"]')!;
+  expect(notice.contains(missing) || missing.contains(notice)).toBe(false);
+  expect(missing.textContent).toContain('Probe check-in gap.');
+  expect(notice.textContent).not.toContain('Probe check-in gap.');
+  expect(missing.textContent).not.toMatch(/not sent|records? left out|did not see/i);
+  expect(missing.querySelectorAll('li')).toHaveLength(input.gaps.length);
+});
+
+it('shows the omitted-records notice only for the request whose result is current', async () => {
+  const capped = { input: cappedInput(), result: acceptedFor(cappedInput()) };
+  const full = await runCoachDemo('accepted');
+  const resolvers: Array<(value: { input: ModelInput; result: CoachResult }) => void> = [];
+  const run = () => new Promise<{ input: ModelInput; result: CoachResult }>(resolve => { resolvers.push(resolve); });
+  await act(async () => root.render(<CoachCheckIn run={run} />));
+  await act(async () => resolvers[0](capped));
+  expect(omittedNotice()).not.toBeNull();
+
+  // A new selection hides the earlier request's notice while loading.
+  await act(async () => scenarioRadio('unknown-reference').click());
+  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Asking the demo model/);
+  expect(omittedNotice()).toBeNull();
+  // A late capped answer to the abandoned second request must not reach the screen.
+  await act(async () => scenarioRadio('accepted').click());
+  await act(async () => resolvers[1](capped));
+  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Asking the demo model/);
+  expect(omittedNotice()).toBeNull();
+  // The current request sent every record, so its result carries no notice.
+  await act(async () => resolvers[2](full));
+  expect(container.textContent).toContain('Written by AI');
+  expect(omittedNotice()).toBeNull();
 });
 
 it('shows a gap that starts and ends at the same instant as one labelled UTC time, including midnight', async () => {

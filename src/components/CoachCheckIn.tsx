@@ -78,6 +78,16 @@ function formatSpan(startIso: string, endIso: string) {
   return utcClockSpan(start, end, 'until');
 }
 
+/**
+ * Left-out records run from the earliest start to the latest end. An instant can sit on either
+ * bound, so the end is not exclusive and whole days are never assumed.
+ */
+function formatOmittedSpan(startIso: string, endIso: string) {
+  const start = Date.parse(startIso);
+  const end = Date.parse(endIso);
+  return start === end ? `${utcMoment(start)} UTC` : utcClockSpan(start, end, 'to');
+}
+
 const sourceName = (source: { origin: string | null; relay: string | null }) =>
   `${source.origin ?? 'Unknown origin'}${source.relay ? ` via ${source.relay}` : ''}`;
 const measurementText = ({ name, value, unit }: { name: string; value: number; unit: string }) =>
@@ -119,7 +129,30 @@ function Gaps({ gaps, mentioned }: { gaps: GapItem[]; mentioned?: Set<string> })
   </section>;
 }
 
-function Interpretation({ result }: { result: AcceptedCoachResponse }) {
+const recordCount = (count: number) => `${count} ${count === 1 ? 'record' : 'records'}`;
+
+/**
+ * Records that existed in the period but did not fit under the request's evidence cap. They are
+ * not missing data: GymBro holds them, the model never saw them, so they stay out of the gap list.
+ */
+function OmittedRecords({ selection }: { selection: ModelInput['selection'] }) {
+  if (!selection.truncated) return null;
+  const left = selection.omitted.reduce((total, entry) => total + entry.count, 0);
+  return <section aria-labelledby="coach-omitted-title" className="home-section">
+    <div className="section-title"><h2 id="coach-omitted-title">Records not sent</h2></div>
+    <p className="text-sm text-slate-400">
+      GymBro sends at most {selection.maxEvidence} records in one request. This period had {selection.inRange}, so the model did not see these {left}.
+    </p>
+    <ul className="divide-y divide-white/10">
+      {selection.omitted.map(entry => <li key={entry.domain} className="break-words py-2 text-sm">
+        <p className="font-semibold text-white">{domainNames[entry.domain]}: {recordCount(entry.count)}</p>
+        <p className="text-slate-400">{formatOmittedSpan(entry.start, entry.end)}</p>
+      </li>)}
+    </ul>
+  </section>;
+}
+
+function Interpretation({ result, selection }: { result: AcceptedCoachResponse; selection: ModelInput['selection'] }) {
   const evidence = result.sources.evidence;
   const observations = result.statements.flatMap(statement => statement.kind === 'observation' ? [statement] : []);
   const inferences = result.statements.flatMap(statement => statement.kind === 'inference' ? [statement] : []);
@@ -159,11 +192,12 @@ function Interpretation({ result }: { result: AcceptedCoachResponse }) {
         <CitedRecords refs={suggestion.refs} evidence={evidence} />
       </div>)}
     </section>
+    <OmittedRecords selection={selection} />
     <Gaps gaps={result.sources.gaps} mentioned={mentioned} />
   </>;
 }
 
-function Fallback({ result }: { result: CoachFallback }) {
+function Fallback({ result, selection }: { result: CoachFallback; selection: ModelInput['selection'] }) {
   const explanation = result.reason === 'rejected'
     ? `GymBro did not show the model's answer. ${result.problem ? problemSentences[result.problem.code] : problemSentences.malformed}`
     : fallbackSentences[result.reason];
@@ -175,6 +209,7 @@ function Fallback({ result }: { result: CoachFallback }) {
       {result.evidence.length === 0 ? <p className="text-sm text-slate-400">No records are available.</p>
         : <EvidenceList items={result.evidence} />}
     </section>
+    <OmittedRecords selection={selection} />
     <Gaps gaps={result.gaps} />
   </>;
 }
@@ -186,13 +221,14 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
   // Each selection or retry gets its own request, even when the scenario repeats.
   const [request, setRequest] = useState<{ scenario: CoachDemoScenario }>({ scenario: 'accepted' });
   const { scenario } = request;
-  const [settled, setSettled] = useState<{ request: typeof request } & ({ result: CoachResult } | { error: string })>();
+  // The settled request keeps the input the run actually sent, so coverage notes describe that request.
+  const [settled, setSettled] = useState<{ request: typeof request } & ({ input: ModelInput; result: CoachResult } | { error: string })>();
   const outcome = settled?.request === request ? settled : null;
 
   useEffect(() => {
     const controller = new AbortController();
     run(request.scenario, controller.signal).then(
-      ({ result }) => { if (!controller.signal.aborted) setSettled({ request, result }); },
+      ({ input: sent, result }) => { if (!controller.signal.aborted) setSettled({ request, input: sent, result }); },
       (error: unknown) => {
         if (!controller.signal.aborted) setSettled({ request, error: error instanceof Error ? error.message : 'Unknown error.' });
       },
@@ -230,6 +266,7 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
       <button type="button" className="btn-ghost" onClick={() => setRequest({ scenario })}>Try again</button>
     </div>}
     {outcome && 'result' in outcome && (outcome.result.status === 'accepted'
-      ? <Interpretation result={outcome.result} /> : <Fallback result={outcome.result} />)}
+      ? <Interpretation result={outcome.result} selection={outcome.input.selection} />
+      : <Fallback result={outcome.result} selection={outcome.input.selection} />)}
   </section>;
 }
