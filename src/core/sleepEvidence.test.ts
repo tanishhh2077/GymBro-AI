@@ -80,6 +80,16 @@ describe('normalizeSleep', () => {
     expect(result.contributingRecordIds).toEqual(['asleep-block', 'awake-mid']);
   });
 
+  it('removes overlapping awake samples once and only where they overlap asleep time', () => {
+    const samples = [
+      sample('asleep-block', 'asleep', at(23), at(29)),
+      sample('awake-a', 'awake', at(25), at(26)), sample('awake-b', 'awake', at(25.5), at(26.5)),
+      sample('awake-morning', 'awake', at(28.5), at(30)),
+    ];
+    // Six hours asleep, minus 25:00-26:30 and the half hour of morning waking before 29:00.
+    expect(available(normalizeSleep(request, samples)).asleepMs).toBe(4 * hour);
+  });
+
   it('counts a repeated read of the same record once and names it once', () => {
     const light = sample('light-1', 'light', at(23), at(29));
     const result = available(normalizeSleep(request, [light, { ...light, source: { ...light.source } }, light]));
