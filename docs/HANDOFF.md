@@ -100,6 +100,19 @@ in the app. Videos are never uploaded.
   [sleep evidence](../src/core/sleepEvidence.ts) counts the union of asleep
   stages in a window minus awake time and returns gaps, never zero sleep.
   Both are synthetic-tested with no caller yet.
+  The demo now builds its request with
+  [buildCoachTrainingInput](../src/core/coachTrainingInput.ts) and measures
+  each paired meal-to-run interval with `measureLoggedMealTiming` (a date-only
+  meal gives no interval). The screen lists records the evidence cap left out,
+  separate from missing data, and shows a point gap as one UTC time.
+  [runBoundCoachRequest](../src/core/runBoundCoachRequest.ts) keeps one source
+  read open through the source and model stages, so a library switch,
+  sign-out or disconnect discards the old result.
+  [compareRecordedRuns](../src/core/coachRunComparison.ts) gives `to - from`
+  differences for same-name, same-unit measures of two recorded runs.
+  `node tests/coach/replayCandidates.mjs <replies.json>` replays saved model
+  replies against the evaluation cases (no score, no model call). The bound
+  request and run comparison have no caller yet.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   The [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs)

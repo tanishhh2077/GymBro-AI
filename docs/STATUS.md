@@ -10,6 +10,47 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Coach batch: real demo preparation, bound request, replay, run comparison, coverage
+
+Claude Code (Opus 5.5) coordinated five parallel Opus 5.5 agents in separate
+worktrees and two fresh Opus 5.5 reviewers, then integrated the branches in
+one linear stack. Synthetic data only; nothing pushed.
+
+- [Demo](../src/core/coachCheckInDemo.ts): the request is built through
+  `buildCoachTrainingInput` (meals through the nutrition adapter) and each
+  explicit meal-run pair is measured by `measureLoggedMealTiming`; a date-only
+  meal withholds the interval and the run's note says why. Default output is
+  unchanged (deep-equal check). Carries copies of Codex's `efba611` and
+  `9818760` from `feat/coach-training-input`, so that branch's two commits
+  are now on master; rebasing it drops them.
+- [Bound request](../src/core/runBoundCoachRequest.ts): one source-session
+  read spans the source read and the model call; only the final result
+  goes through `deliver`. Independent review: Medium, a source result with no
+  `gaps` list reached `buildModelInput` as "no gaps"; Low, a non-AbortSignal
+  caller signal left a read pending. Both fixed with failing-first tests.
+- [Candidate replay](../tests/coach/candidateReplay.ts): reads a bounded
+  (1 MiB) replies file, refuses repeated keys, unknown case ids and bad
+  shapes, lists cases with no reply and prints structural findings apart
+  from claims a person must judge. No score.
+- [Run comparison](../src/core/coachRunComparison.ts): `to - from` for
+  measures both recorded runs report under the same name and unit; refuses
+  planned runs, repeated, unknown or gap references. Independent review: no
+  blocking defect; a case-sensitivity test gap was closed.
+- [Check-in screen](../src/components/CoachCheckIn.tsx): "Records not sent"
+  lists categories and counts the evidence cap left out, from the request
+  returned with the current result, separate from missing data; point gaps
+  show as one labelled UTC time, including midnight. Screens inspected at
+  390 x 844 in Light and Dark (cap lowered in the browser only).
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 195 files, 2697
+passed, 3 skipped; lint and build pass. Browser and device suites not run.
+Backlog (Low): bound request validates `requestId`/`timeoutMs` only after the
+source read and has no source-read timeout; effort comparison is reachable
+only with demo data and `ComparedRun` carries no activity label; a changed
+demo meal time can make the scripted fake answer fall back; the screen does
+not show record notes. Codex's `fix/coach-instant-gap-endpoint` is not
+merged; rerun the full suite when it lands.
+
 ### 2026-12-12 - Full test suite no longer times out under load
 
 Claude Code (Opus 5.5) delegated to one Opus 5.5 agent. Intermittent
