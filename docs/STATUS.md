@@ -17,8 +17,10 @@ A fresh Codex review identified missing outcomes for the exact Sunday example
 and a source-to-library identity gap. The [draft](superpowers/specs/2026-12-12-cross-source-training-insights.md)
 addresses both and proposes an on-device synthetic check-in first. No app
 code, live connector, device test or scientific validation in this step.
-Next for this feature: review the revised outcomes before implementing the
-check-in, then verify native provider access before enabling live data.
+The user then clarified that the model should infer relationships across
+domains and GymBro should prepare enough context for the model. The first
+implementation task is the synthetic model-input contract. Live provider
+access and real-model data flow still require verification.
 
 ### 2026-12-12 - Training redesign merged with a chalk-and-iron identity
 

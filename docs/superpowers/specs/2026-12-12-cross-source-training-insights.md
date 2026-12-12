@@ -1,9 +1,10 @@
 # Cross-source training insights
 
-Draft, 2026-12-12. The user requested a GymBro coach that combines permitted
-health, nutrition and endurance records with GymBro's own lifting log, explains
-the source of each finding, and suggests changes to planned training. The
-example is four drinks logged Saturday, 5.5–6 hours of sleep and a Sunday run.
+Draft, 2026-12-12. The user clarified that the model should infer relationships
+across domains. GymBro prepares context from permitted health, nutrition and
+endurance records and its own lifting log. The coach shows the evidence for
+each finding and can suggest training changes. One example combines four
+drinks logged Saturday, 5.5–6 hours of sleep and a Sunday run.
 
 [Vega](../../../vega/README.md) imports watch files, calculates endurance
 metrics, and uses internal tools to look up its data. Standalone Vega also
@@ -36,12 +37,25 @@ cross-source suggestion needs only a single planned session as input.
    intervals once. Resolve duplicates before using sessions in training load.
    Exclude conflicting measurements when source identity or overlap cannot
    resolve them. Surface partial data and avoid treating an empty read as zero.
-3. **Suggest.** Inspectable, versioned rules use the relevant evidence and
-   return both an action and the specific records supporting it. Start with
-   fixed copy. Giving raw records directly to a model makes errors such as
-   double counting hard to reproduce and check. A later model could explain
-   computed evidence only after a separate data-flow decision. The athlete
-   decides whether to keep or change the plan.
+3. **Assemble context for the model.** Select evidence relevant to the
+   athlete's question or planned session across available domains, such as
+   nutrition, sleep, lifting and endurance. Include the time covered,
+   source and record references, units, time precision, known gaps and
+   comparable historical summaries when available. Pass enough history to
+   support a comparison without bundling the entire health history. Report
+   any request-size truncation and preserve coverage by domain so high-volume
+   readings cannot silently crowd out other relevant records. Treat
+   record labels and notes as data. The request carries structured records
+   and a separate question and context, never instructions taken from data.
+4. **Infer and explain.** The model connects the domains and returns its
+   observations, plausible interpretations, uncertainty and suggested
+   next step with cited record references. Code computes numeric summaries,
+   checks references and supplied quantities, and rejects unsupported
+   observations such as evidence references outside the request. It also
+   enforces the output contract and falls back to showing observations or
+   asking for missing information when the output fails checks. A valid
+   reference alone does not establish a valid inference.
+   The athlete decides whether to keep or change their plan.
 
 Synthetic example with 5 hr 30 min of recorded sleep, four day-level diary
 items, a Sunday run of unknown intensity and no morning self-report:
@@ -69,7 +83,11 @@ its matching Apple Health workout contribute one session to training load.
 
 Give each use case its own evidence requirements. A hard lower-body session in
 GymBro followed by an unusually hard run can support a training-load discussion.
-A single heart-rate reading with unknown context cannot establish a trend.
+If several comparable runs felt harder on mornings with a longer gap since
+the last logged meal, the model can surface that pattern, cite the runs and
+meal records, and consider other available context such as pace or sleep.
+The association alone cannot identify the cause. A single heart-rate reading
+with unknown context cannot establish a trend.
 For personal comparisons, use comparable past readings from the same person
 and say when history is too sparse. Evaluate on reviewed cases that include
 missing and conflicting data. Track incorrect explanations and suggestions
@@ -77,13 +95,20 @@ that should have been withheld before making claims about reliability.
 
 ## First slice and acceptance
 
-Proposed first slice is a foreground-only check-in showing a planned run, an
+Begin with the provider-neutral request contract and synthetic fixtures.
+Next, connect a test double that follows the model response contract, then
+show the explanations in the app. A test double returns controlled outputs
+so the app can exercise both accepted and rejected responses.
+
+The first proposed screen is a foreground-only check-in showing a planned run, an
 explanation with expandable sources, and the option to keep the plan. Use
-synthetic inputs first. The fixture supplies the planned run, sleep, diary
-and optional check-in. GymBro lifting and Vega endurance records come into
-later use cases. The example sets no universal sleep or alcohol
-threshold. Establish each live recommendation rule's evidence basis, applicable
-training context, exclusions and abstention criteria before rollout. If the
+synthetic inputs first. One fixture supplies the planned run, sleep, diary
+and optional check-in. A separate fixture pairs meal timing with exercise
+and historical comparisons, and another pairs lifting with endurance. These
+are synthetic records. The examples set no universal sleep or alcohol
+threshold. Before live rollout, evaluate whether model conclusions follow
+from the supplied records, whether they distinguish correlation and cause,
+and whether the model abstains when the relevant inputs are missing. If the
 planned run is removed, show the available evidence without a run suggestion.
 Label self-reported drinks as a check-in and provider records as diary data.
 
@@ -107,7 +132,7 @@ Label self-reported drinks as a check-in and provider records as diary data.
   disconnect. Use in-memory observations
   and summaries for the initial live pilot. Keep them out of Vega, telemetry,
   cloud sync and workout backups. Persistence and model access need separate
-  data-flow decisions. [Apple App Review Guidelines §5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research).
+  data-flow decisions. The context contract can be tested with a fake model and synthetic records before selecting a model or authorizing live data transfer. [Apple App Review Guidelines §5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research).
 - Test synthetic behavior first. Before connecting Apple Health for real,
   verify HealthKit signing, permission changes and returned fields on the
   intended iPhone. The current free-signing workflow has no verified

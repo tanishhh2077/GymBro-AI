@@ -55,8 +55,8 @@ in the app. Videos are never uploaded.
   the native connection design.
 - **Cross-source training insights (proposal):** the
   [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
-  defines a synthetic check-in as the first slice, with evidence from each
-  source and explicit gaps. Live HealthKit access needs a signed-device check.
+  puts cross-domain inference in the model and evidence preparation in GymBro.
+  Start with a synthetic request containing source-linked records and gaps. Live HealthKit access needs a signed-device check.
   Strava's published terms block the requested product use of its MCP without
   separate authorization. This proposal adds no app behavior and does not
   expand D-071's native Vega scope.
