@@ -433,6 +433,46 @@ it('shows a gap that starts and ends at the same instant as one labelled UTC tim
   expect(east).toEqual(['Tue, Dec 8, 12:00 AM UTC', 'Tue, Dec 8, 6:30 AM UTC']);
 });
 
+/** Headings in document order with their levels, as a screen reader's heading list shows them. */
+const outline = () => [...container.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+  .map(heading => `${heading.tagName.toLowerCase()} ${heading.textContent}`);
+/** The last heading before a node: the part of the screen a heading jump puts it in. */
+const headingBefore = (node: Node) => [...container.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+  .filter(heading => heading.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)?.textContent;
+/** Sections, which screen readers list as regions only when named, by the text of the heading that names them. */
+const regions = () => [...container.querySelectorAll('section')]
+  .map(section => document.getElementById(section.getAttribute('aria-labelledby') ?? '')?.textContent ?? '(unnamed)');
+
+it('puts the model inferences under their own heading, never under the records heading', async () => {
+  const { result } = await runCoachDemo('accepted');
+  if (result.status !== 'accepted') throw new Error('The accepted demo was refused.');
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+  expect(outline()).toEqual([
+    'h1 Coach check-in', 'h2 Planned session', 'h2 Fake model answer', "h2 The model's interpretation",
+    'h3 What the records show', 'h3 What the model infers', 'h3 Provisional suggestion', 'h2 Missing data',
+  ]);
+  const inferences = result.statements.flatMap(statement => statement.kind === 'inference' ? [statement.text.text] : []);
+  // Guard: the demo must really pair observations with inferences, or the order would prove nothing.
+  expect(inferences.length).toBeGreaterThan(0);
+  for (const text of inferences) {
+    const paragraph = [...container.querySelectorAll('p')].find(p => p.textContent === text)!;
+    expect(headingBefore(paragraph)).toBe('What the model infers');
+  }
+  expect(regions()).toEqual(['Coach check-in', 'Planned session', 'Fake model answer', "The model's interpretation", 'Missing data']);
+});
+
+it('keeps records not sent at the same heading level as missing data', async () => {
+  const input = cappedInput();
+  await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result: acceptedFor(input) })} />));
+  await settle();
+  expect(outline()).toEqual([
+    'h1 Coach check-in', 'h2 Planned session', 'h2 Fake model answer', "h2 The model's interpretation",
+    'h3 What the model infers', 'h2 Records not sent', 'h2 Missing data',
+  ]);
+  expect(regions()).toEqual(['Coach check-in', 'Planned session', 'Fake model answer', "The model's interpretation", 'Records not sent', 'Missing data']);
+});
+
 it('reports a demo that fails to run and can try again', async () => {
   let calls = 0;
   const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>

@@ -189,10 +189,16 @@ function Interpretation({ result, selection }: { result: AcceptedCoachResponse; 
           })}
         </ul>
       </div>}
-      {inferences.map((inference, index) => <div key={index}>
-        <p className="break-words">{inference.text.text}</p>
-        <CitedRecords refs={inference.refs} evidence={evidence} />
-      </div>)}
+      {/* Model text gets its own heading, so a heading jump never files it under the records above. */}
+      {inferences.length > 0 && <div>
+        <h3 className="font-semibold text-white">What the model infers</h3>
+        <div className="space-y-4">
+          {inferences.map((inference, index) => <div key={index}>
+            <p className="break-words">{inference.text.text}</p>
+            <CitedRecords refs={inference.refs} evidence={evidence} />
+          </div>)}
+        </div>
+      </div>}
       {suggestions.map((suggestion, index) => <div key={index} className="border-t border-white/10 pt-3">
         <h3 className="font-semibold text-white">Provisional suggestion</h3>
         <p className="break-words">{suggestion.text.text}</p>
@@ -257,7 +263,7 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
       <p className="break-words text-white">{input.question.text}</p>
     </section>
 
-    <section className="home-section">
+    <section aria-labelledby="coach-scenario-title" className="home-section">
       <div className="section-title"><h2 id="coach-scenario-title">Fake model answer</h2></div>
       <div role="radiogroup" aria-labelledby="coach-scenario-title" className="divide-y divide-white/10">
         {COACH_DEMO_SCENARIOS.map(option => <label key={option.id} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
