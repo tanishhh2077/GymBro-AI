@@ -97,6 +97,13 @@ describe('prepareCoachCheckInEvidence', () => {
     })).toThrow(ModelInputError);
   });
 
+  it('accepts a check-in at the planned start and rejects one a millisecond later', () => {
+    const plannedRun = { id: 'on-time', start: scope.checkIn!.at, intensity: 'easy' as const };
+    expect(prepareCoachCheckInEvidence({ ...scope, plannedRun }).records).toHaveLength(2);
+    expect(() => prepareCoachCheckInEvidence({ ...scope, plannedRun: { ...plannedRun, start: plannedRun.start - 1 } }))
+      .toThrow(expect.objectContaining({ reason: 'invalid-time' }));
+  });
+
   it('rejects an out-of-window answer, invalid plan, invalid source ID and reversed window', () => {
     expect(() => prepareCoachCheckInEvidence({
       ...scope, checkIn: { id: 'later', at: window.end, feeling: 'well' },
