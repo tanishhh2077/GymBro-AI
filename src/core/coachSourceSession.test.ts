@@ -223,8 +223,53 @@ describe('invalidation', () => {
 
   it('keys account libraries unambiguously', () => {
     expectError(() => createCoachSourceSession({ kind: 'account', namespace: 'localhost:54321', accountId: 'a:b' }), 'invalid-library');
-    const session = createCoachSourceSession({ kind: 'account', namespace: 'localhost:54321', accountId: 'a' });
+    const port: LibraryIdentity = { kind: 'account', namespace: 'localhost:54321', accountId: 'a' };
+    const session = createCoachSourceSession(port);
+    session.confirm({ source: health, library: port });
+    const read = session.startRead(health);
     expect(session.switchLibrary({ kind: 'account', namespace: 'localhost', accountId: 'a' })).toBe(true);
+    expect(session.bindings()).toEqual([]);
+    expectAborted(read, 'library-changed');
+    expect(session.deliver(read, sleep)).toEqual({ status: 'discarded', reason: 'library-changed' });
+  });
+
+  it('keeps a read refused after the same account signs out, back in and confirms again', () => {
+    const session = createCoachSourceSession(alex);
+    session.confirm({ source: health, library: alex });
+    const oldRead = session.startRead(health);
+    session.signOut();
+    session.switchLibrary(alex);
+    session.confirm({ source: health, library: alex });
+    expect(session.deliver(oldRead, sleep)).toEqual({ status: 'discarded', reason: 'signed-out' });
+    expect(session.deliver(session.startRead(health), sleep)).toMatchObject({ status: 'delivered', library: alex });
+  });
+
+  it('refuses a read from an earlier visit to the same library by its generation', () => {
+    // Returning to the guest library makes the read's library current again, so only the
+    // generation tells the old read from one started under the new confirmation.
+    const session = createCoachSourceSession(guest);
+    session.confirm({ source: health, library: guest });
+    const oldRead = session.startRead(health);
+    session.switchLibrary(alex);
+    session.switchLibrary(guest);
+    session.confirm({ source: health, library: guest });
+    expect(session.deliver(oldRead, sleep)).toMatchObject({ status: 'discarded' });
+    expect(session.deliver(session.startRead(health), sleep)).toMatchObject({ status: 'delivered', library: guest });
+  });
+
+  it('lets an abort listener confirm and read for the newly open library without reviving the old read', () => {
+    const session = createCoachSourceSession(alex);
+    session.confirm({ source: health, library: alex });
+    const oldRead = session.startRead(health);
+    let newRead: SourceRead | undefined;
+    oldRead.signal.addEventListener('abort', () => {
+      session.confirm({ source: health, library: sam });
+      newRead = session.startRead(health);
+    }, { once: true });
+    session.switchLibrary(sam);
+    expect(newRead?.signal.aborted).toBe(false);
+    expect(session.deliver(oldRead, sleep)).toEqual({ status: 'discarded', reason: 'library-changed' });
+    expect(session.deliver(newRead!, sleep)).toEqual({ status: 'delivered', library: sam, source: health, value: sleep });
   });
 
   it('aborts every pending read and refuses further use once closed', () => {
@@ -273,6 +318,27 @@ describe('read helper', () => {
     }));
     session.disconnect(vegaA);
     await expect(pending).resolves.toEqual({ status: 'discarded', reason: 'disconnected' });
+  });
+
+  it('releases the read and rethrows when a reader throws before returning a promise', async () => {
+    const session = createCoachSourceSession(guest);
+    session.confirm({ source: health, library: guest });
+    const failure = new Error('Synthetic synchronous failure');
+    const reader = (): Promise<typeof sleep> => { throw failure; };
+    await expect(session.read(health, reader)).rejects.toBe(failure);
+    expect(session.pendingReads()).toBe(0);
+    expect(session.isConfirmed(health)).toBe(true);
+  });
+
+  it('returns a closed outcome when the session closes while the reader is waiting', async () => {
+    const session = createCoachSourceSession(guest);
+    session.confirm({ source: health, library: guest });
+    let finish!: (value: typeof sleep) => void;
+    const pending = session.read(health, () => new Promise(resolve => { finish = resolve; }));
+    session.close();
+    finish(sleep);
+    await expect(pending).resolves.toEqual({ status: 'discarded', reason: 'session-closed' });
+    expect(session.pendingReads()).toBe(0);
   });
 
   it('releases the read and rethrows when a current reader fails', async () => {

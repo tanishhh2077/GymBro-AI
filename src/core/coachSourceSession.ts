@@ -89,6 +89,11 @@ export interface CoachSourceSession {
   read: <T>(source: CoachSource, reader: (signal: AbortSignal) => Promise<T>) => Promise<DeliveryOutcome<T>>;
   /** Returns false when `library` is already open, such as on a session token refresh. */
   switchLibrary: (library: LibraryIdentity) => boolean;
+  /**
+   * For an explicit sign-out only; throws `not-signed-in` while the guest library is open.
+   * Auth listeners also report "no account" for a guest at startup, so follow the app's
+   * library identity with `switchLibrary` (as AccountRoot.tsx does for its library key).
+   */
   signOut: () => void;
   /** Returns false when the source was not confirmed. */
   disconnect: (source: CoachSource) => boolean;
@@ -148,6 +153,14 @@ export function createCoachSourceSession(initial: LibraryIdentity): CoachSourceS
     const reason = discarded.get(read);
     if (reason) return { status: 'discarded', reason };
     if (!pending.has(read)) return { status: 'discarded', reason: 'already-settled' };
+    // Invalidation already removes stale reads from `pending`; this keeps the guarantee if
+    // that bookkeeping is ever wrong. A generation is unique, so it also fixes the library.
+    const stale: Exclude<DiscardReason, 'already-settled'> | null = libraryKey(read.library) !== libraryKey(active)
+      ? 'library-changed' : bindings.get(sourceKey(read.source))?.generation !== read.generation ? 'disconnected' : null;
+    if (stale) {
+      drop([read], stale);
+      return { status: 'discarded', reason: stale };
+    }
     pending.delete(read);
     return { status: 'delivered', library: read.library, source: read.source, value };
   }
