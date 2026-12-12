@@ -1,7 +1,9 @@
 /**
  * Synthetic data and a scripted stand-in model for the development-only coach check-in screen.
  * Nothing here reads a health store, calls a model or keeps data: the records are invented, and
- * the "model" returns a fixed answer so the screen can show both outcomes of requestCoachResponse.
+ * the "model" returns a scripted answer so the screen can show both outcomes of requestCoachResponse.
+ * The script's numbers and citations come from the request it receives, so a changed meal time
+ * still gets a consistent answer and an unavailable interval is never cited.
  *
  * The example follows the cross-source design's meal-timing case: four comparable easy morning
  * runs, the last diary meal before each, a planned run and two coverage gaps. The records pass
@@ -154,31 +156,62 @@ export function buildCoachDemoInput(): ModelInput {
   return buildCoachDemoInputFrom(createCoachDemoRecords());
 }
 
+/** What the scripted answer says about one run, read from the request rather than from the constants above. */
+interface RunFacts { ref: string; effort: number; hours: number | undefined }
+
+/** "7 and 8", or one number when both runs have the same value. */
+const both = (first: number, second: number) => first === second ? `${first}` : `${first} and ${second}`;
+
+/**
+ * One sentence about a pair of runs: their efforts, then the hours since the meal before each.
+ * An interval the request does not carry is called unavailable, never estimated.
+ */
+function pairSentence(pair: [RunFacts, RunFacts], subject: (efforts: string) => string, meal: string) {
+  // Lower effort first, so the efforts and hours read in the same order.
+  const [a, b] = [...pair].sort((x, y) => x.effort - y.effort || (x.hours ?? Infinity) - (y.hours ?? Infinity));
+  const who = subject(both(a.effort, b.effort));
+  if (a.hours !== undefined && b.hours !== undefined) return `${who} came ${both(a.hours, b.hours)} hours after ${meal}.`;
+  if (a.hours === undefined && b.hours === undefined) return `${who}: the time since a logged meal is unavailable for both.`;
+  const [known, unknown] = a.hours !== undefined ? [a, b] : [b, a];
+  const name = (run: RunFacts) => a.effort === b.effort ? (run === known ? 'one' : 'the other') : `the one rated ${run.effort}`;
+  return `${who}: ${name(known)} came ${known.hours} hours after your last logged meal, and the time since a logged `
+    + `meal is unavailable for ${name(unknown)}.`;
+}
+
 function demoAnswer({ requestId, input }: CoachModelRequest, scenario: CoachDemoScenario) {
-  const ref = (recordId: string) => input.evidence.find(item => item.recordId === recordId)!.ref;
-  const runRefs = runs.map(({ day }) => ref(`run-dec-${pad(day)}`));
-  const mealRefs = meals.map(({ day }) => ref(`meal-dec-${pad(day)}`));
-  const [run02, run04, run07, run10] = runRefs;
-  const comparison = [...runRefs, ...mealRefs];
+  const find = (recordId: string) => input.evidence.find(item => item.recordId === recordId);
+  const ref = (recordId: string) => find(recordId)!.ref;
+  const facts = (recordId: string): RunFacts => {
+    const item = find(recordId)!;
+    const value = (name: string) => item.measurements.find(measurement => measurement.name === name)?.value;
+    return { ref: item.ref, effort: value('perceived effort')!, hours: value(MEAL_GAP) };
+  };
+  const [run02, run04, run07, run10] = runs.map(({ day }) => facts(`run-dec-${pad(day)}`));
+  // A meal the request does not carry cannot be cited.
+  const mealRefs = meals.flatMap(({ day }) => find(`meal-dec-${pad(day)}`)?.ref ?? []);
+  const comparison = [run02.ref, run04.ref, run07.ref, run10.ref, ...mealRefs];
+  const hardest = [run04, run10] as [RunFacts, RunFacts];
+  const text = [
+    pairSentence(hardest, efforts => `The two runs you rated hardest (${efforts} out of 10)`, 'your last logged meal'),
+    // "One" refers back to a meal only when the first sentence gave a time after one.
+    pairSentence([run02, run07], efforts => `The two you rated ${efforts} out of 10`,
+      hardest.some(run => run.hours !== undefined) ? 'one' : 'your last logged meal'),
+    'Distance was the same and pace was similar on all four.',
+  ].join(' ');
   return {
     format: MODEL_RESPONSE_FORMAT, version: 1, requestId, status: 'answer',
     statements: [
-      { kind: 'observation', ref: run04, measurement: 'perceived effort' },
-      { kind: 'observation', ref: run10, measurement: 'perceived effort' },
-      { kind: 'observation', ref: run02, measurement: 'perceived effort' },
-      { kind: 'observation', ref: run07, measurement: 'perceived effort' },
-      { kind: 'observation', ref: run04, measurement: 'time since last logged meal' },
-      { kind: 'observation', ref: run10, measurement: 'time since last logged meal' },
+      ...[run04, run10, run02, run07].map(run => ({ kind: 'observation', ref: run.ref, measurement: 'perceived effort' })),
+      // Only an interval the request carries can be cited; a withheld one is explained by its run's note.
+      ...hardest.flatMap(run => run.hours === undefined ? [] : [{ kind: 'observation', ref: run.ref, measurement: MEAL_GAP }]),
       { kind: 'inference',
         // The scripted fault: a reference outside the request, which the checker must refuse.
         refs: scenario === 'unknown-reference' ? [...comparison, 'E99'] : comparison,
-        text: 'The two runs you rated hardest (7 and 8 out of 10) came 13.5 and 14 hours after your last logged '
-          + 'meal. The two you rated 4 out of 10 came 8.5 and 9.5 hours after one. Distance was the same and '
-          + 'pace was similar on all four.' },
-      { kind: 'inference', refs: [run04, run10],
+        text },
+      { kind: 'inference', refs: [run04.ref, run10.ref],
         text: 'Four runs are too few to tell whether meal timing causes the difference. Without a morning '
           + 'check-in, how you felt before each run is unknown, and that could explain it as well.' },
-      { kind: 'suggestion', refs: [ref('run-plan'), run04, run10],
+      { kind: 'suggestion', refs: [ref('run-plan'), run04.ref, run10.ref],
         text: 'If you want to test this, eat a small snack before Sunday\'s planned easy run and rate how it '
           + 'feels afterwards.' },
       ...input.gaps.map(gap => ({ kind: 'gap', ref: gap.ref })),

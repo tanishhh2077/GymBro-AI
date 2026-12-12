@@ -12,6 +12,17 @@ const mealGapOf = (input: ModelInput, recordId: string) =>
   recordOf(input, recordId).measurements.find(measurement => measurement.name === 'time since last logged meal');
 const hourMs = 60 * 60 * 1000;
 
+/** The fake model's accepted answer to `input`; fails the test when the checker refuses it. */
+async function acceptedFor(input: ModelInput) {
+  const raw = await createFakeCoachModel('accepted')({ requestId: 'probe', input }, new AbortController().signal);
+  const result = checkModelResponse(input, 'probe', raw);
+  if (result.status !== 'accepted') throw new Error(`The fake model's answer was refused: ${JSON.stringify(result.problem)}`);
+  return result;
+}
+/** The scripted inference that compares the runs' efforts with their meal intervals. */
+const comparisonText = async (input: ModelInput) =>
+  (await acceptedFor(input)).statements.flatMap(statement => statement.kind === 'inference' ? [statement.text.text] : [])[0];
+
 describe('coach check-in demo input', () => {
   it('asks about the comparable runs with the planned run as the question subject', () => {
     const input = buildCoachDemoInput();
@@ -110,6 +121,50 @@ describe('coach check-in demo scenarios', () => {
     const input = buildCoachDemoInput();
     const raw = await createFakeCoachModel('accepted')({ requestId: 'other-request', input }, new AbortController().signal);
     expect(checkModelResponse(input, 'other-request', raw).status).toBe('accepted');
+  });
+
+  it('keeps the default scripted comparison text', async () => {
+    const input = buildCoachDemoInput();
+    expect(await comparisonText(input)).toBe('The two runs you rated hardest (7 and 8 out of 10) came 13.5 and 14 hours '
+      + 'after your last logged meal. The two you rated 4 out of 10 came 8.5 and 9.5 hours after one. Distance was '
+      + 'the same and pace was similar on all four.');
+  });
+
+  it('quotes the hours measured in the request it receives after a meal time moves', async () => {
+    const records = createCoachDemoRecords();
+    const dinner = records.meals.find(meal => meal.id === 'meal-dec-03')!;
+    if (dinner.time.precision !== 'instant') throw new Error('The demo dinner should have an exact time.');
+    dinner.time = { ...dinner.time, at: dinner.time.at - hourMs };
+    const input = buildCoachDemoInputFrom(records);
+    expect(mealGapOf(input, 'run-dec-04')?.value).toBe(14.5);
+
+    const result = await acceptedFor(input);
+    expect(result.statements).toContainEqual({ kind: 'observation', ref: recordOf(input, 'run-dec-04').ref,
+      measurement: { name: 'time since last logged meal', value: 14.5, unit: 'h' } });
+    expect(await comparisonText(input)).toBe('The two runs you rated hardest (7 and 8 out of 10) came 14.5 and 14 hours '
+      + 'after your last logged meal. The two you rated 4 out of 10 came 8.5 and 9.5 hours after one. Distance was '
+      + 'the same and pace was similar on all four.');
+  });
+
+  it('does not cite an unavailable interval and says it is unavailable when a paired meal has only a date', async () => {
+    const records = createCoachDemoRecords();
+    records.meals.find(meal => meal.id === 'meal-dec-03')!.time = { precision: 'day', date: '2026-12-03', timeZone: 'America/Chicago' };
+    const input = buildCoachDemoInputFrom(records);
+    const run04 = recordOf(input, 'run-dec-04');
+    expect(mealGapOf(input, 'run-dec-04')).toBeUndefined();
+
+    const result = await acceptedFor(input);
+    const mealGapCitations = result.statements.flatMap(statement =>
+      statement.kind === 'observation' && statement.measurement?.name === 'time since last logged meal' ? [statement.ref] : []);
+    expect(mealGapCitations).toEqual([recordOf(input, 'run-dec-10').ref]);
+    // The run is still cited for its effort, so the screen lists it with the note that says why.
+    expect(result.sources.evidence).toContainEqual(run04);
+    expect(await comparisonText(input)).toBe('The two runs you rated hardest (7 and 8 out of 10): the one rated 8 came '
+      + '14 hours after your last logged meal, and the time since a logged meal is unavailable for the one rated 7. '
+      + 'The two you rated 4 out of 10 came 8.5 and 9.5 hours after one. Distance was the same and pace was similar '
+      + 'on all four.');
+    const raw = await createFakeCoachModel('unknown-reference')({ requestId: 'probe', input }, new AbortController().signal);
+    expect(checkModelResponse(input, 'probe', raw)).toMatchObject({ status: 'fallback', problem: { code: 'unknown-reference' } });
   });
 
   it('returns a cancelled fallback without evidence when the run is aborted', async () => {
