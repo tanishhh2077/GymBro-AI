@@ -4,13 +4,16 @@
  * the "model" returns a fixed answer so the screen can show both outcomes of requestCoachResponse.
  *
  * The example follows the cross-source design's meal-timing case: four comparable easy morning
- * runs, the last diary meal before each, a planned run and two coverage gaps. The time since the
- * last logged meal is a summary an earlier preparation stage would compute; here it is fixed data.
+ * runs, the last diary meal before each, a planned run and two coverage gaps. The records pass
+ * through the same preparation as real data: buildCoachTrainingInput, with the meals going through
+ * the nutrition adapter. The time since the last logged meal is still fixed data here.
  */
-import { buildModelInput, type AvailabilityGap, type ModelInput, type PreparedRecord } from './modelInput';
+import { buildCoachTrainingInput } from './coachTrainingInput';
+import type { AvailabilityGap, ModelInput, PreparedRecord } from './modelInput';
 import {
   MODEL_RESPONSE_FORMAT, requestCoachResponse, type CoachModel, type CoachModelRequest, type CoachResult,
 } from './modelResponse';
+import type { NutritionEntry } from './nutritionEvidence';
 
 export type CoachDemoScenario = 'accepted' | 'unknown-reference';
 
@@ -47,48 +50,67 @@ const meals = [
 ];
 const pad = (day: number) => String(day).padStart(2, '0');
 
-function demoRecords(): PreparedRecord[] {
-  const runRecords = runs.map(({ day, minutes, effort, mealGap }, n): PreparedRecord => ({
-    id: `run-dec-${pad(day)}`, domain: 'exercise', label: 'Easy run', status: 'recorded', note: null,
-    source: { ...watch, sourceRecordId: `sample-run-${n + 1}` },
-    time: { precision: 'interval', start: localTime(day, 6, 30), end: localTime(day, 6, 30) + minutes * minute, timeZone: zone },
-    measurements: [
-      { name: 'distance', value: 6, unit: 'km' },
-      { name: 'duration', value: minutes, unit: 'min' },
-      { name: 'perceived effort', value: effort, unit: 'of 10' },
-      { name: 'time since last logged meal', value: mealGap, unit: 'h' },
-    ],
-  }));
-  const mealRecords = meals.map(({ day, hours, minutes, label, energy }, n): PreparedRecord => ({
-    id: `meal-dec-${pad(day)}`, domain: 'nutrition', label, status: 'recorded', note: null,
-    // One meal reached the health store without saying which app logged it.
-    source: n === 2 ? { origin: null, relay: 'Sample health store', sourceRecordId: null } : { ...diary, sourceRecordId: `sample-meal-${n + 1}` },
-    time: { precision: 'instant', at: localTime(day, hours, minutes), timeZone: zone },
-    measurements: [{ name: 'energy', value: energy, unit: 'kcal' }],
-  }));
-  const plannedRun: PreparedRecord = {
-    id: 'run-plan', domain: 'exercise', label: 'Planned easy run', status: 'planned', note: null,
-    source: { origin: 'GymBro AI', relay: null, sourceRecordId: null },
-    time: { precision: 'interval', start: localTime(13, 6, 30), end: localTime(13, 7, 15), timeZone: zone },
-    measurements: [{ name: 'planned distance', value: 6, unit: 'km' }],
-  };
-  return [...runRecords, ...mealRecords, plannedRun];
+/** The demo's invented records, in the forms the preparation stages accept. */
+export interface CoachDemoRecords {
+  runs: PreparedRecord[];
+  meals: NutritionEntry[];
+  plannedRun: PreparedRecord;
+  gaps: AvailabilityGap[];
 }
 
-const demoGaps: AvailabilityGap[] = [
-  { id: 'gap-diary-dec-08', domain: 'nutrition', reason: 'not-recorded', detail: 'The sample diary has no entries on this day.',
-    source: diary, start: localTime(8, 0), end: localTime(9, 0) },
-  { id: 'gap-check-in', domain: 'wellbeing', reason: 'not-connected',
-    detail: 'No morning check-in was supplied, so how each run felt beforehand is unknown.',
-    source: { origin: 'GymBro AI', relay: null }, start: localTime(1, 0), end: localTime(14, 0) },
-];
+/** A fresh copy each call, so a test can change one record without affecting the demo. */
+export function createCoachDemoRecords(): CoachDemoRecords {
+  return {
+    runs: runs.map(({ day, minutes, effort, mealGap }, n): PreparedRecord => ({
+      id: `run-dec-${pad(day)}`, domain: 'exercise', label: 'Easy run', status: 'recorded', note: null,
+      source: { ...watch, sourceRecordId: `sample-run-${n + 1}` },
+      time: { precision: 'interval', start: localTime(day, 6, 30), end: localTime(day, 6, 30) + minutes * minute, timeZone: zone },
+      measurements: [
+        { name: 'distance', value: 6, unit: 'km' },
+        { name: 'duration', value: minutes, unit: 'min' },
+        { name: 'perceived effort', value: effort, unit: 'of 10' },
+        { name: 'time since last logged meal', value: mealGap, unit: 'h' },
+      ],
+    })),
+    meals: meals.map(({ day, hours, minutes, label, energy }, n): NutritionEntry => ({
+      id: `meal-dec-${pad(day)}`, label,
+      // One meal reached the health store without saying which app logged it.
+      source: n === 2 ? { origin: null, relay: 'Sample health store', sourceRecordId: null } : { ...diary, sourceRecordId: `sample-meal-${n + 1}` },
+      time: { precision: 'instant', at: localTime(day, hours, minutes), timeZone: zone },
+      nutrients: [{ name: 'energy', amount: energy, unit: 'kcal' }],
+    })),
+    plannedRun: {
+      id: 'run-plan', domain: 'exercise', label: 'Planned easy run', status: 'planned', note: null,
+      source: { origin: 'GymBro AI', relay: null, sourceRecordId: null },
+      time: { precision: 'interval', start: localTime(13, 6, 30), end: localTime(13, 7, 15), timeZone: zone },
+      measurements: [{ name: 'planned distance', value: 6, unit: 'km' }],
+    },
+    gaps: [
+      { id: 'gap-diary-dec-08', domain: 'nutrition', reason: 'not-recorded', detail: 'The sample diary has no entries on this day.',
+        source: diary, start: localTime(8, 0), end: localTime(9, 0) },
+      { id: 'gap-check-in', domain: 'wellbeing', reason: 'not-connected',
+        detail: 'No morning check-in was supplied, so how each run felt beforehand is unknown.',
+        source: { origin: 'GymBro AI', relay: null }, start: localTime(1, 0), end: localTime(14, 0) },
+    ],
+  };
+}
+
+/** Prepare the request the way a live check-in would, from the given records. */
+export function buildCoachDemoInputFrom({ runs, meals, plannedRun, gaps }: CoachDemoRecords): ModelInput {
+  return buildCoachTrainingInput({
+    request: {
+      question: 'Why did some of my recent easy morning runs feel harder than others?',
+      range: { start: localTime(1, 0), end: localTime(14, 0) },
+      targetRecordId: plannedRun.id,
+    },
+    nutrition: { request: { nutrients: ['energy'] }, entries: meals },
+    prepared: [...runs, plannedRun],
+    gaps,
+  }).modelInput;
+}
 
 export function buildCoachDemoInput(): ModelInput {
-  return buildModelInput({
-    question: 'Why did some of my recent easy morning runs feel harder than others?',
-    range: { start: localTime(1, 0), end: localTime(14, 0) },
-    targetRecordId: 'run-plan',
-  }, demoRecords(), demoGaps);
+  return buildCoachDemoInputFrom(createCoachDemoRecords());
 }
 
 function demoAnswer({ requestId, input }: CoachModelRequest, scenario: CoachDemoScenario) {
