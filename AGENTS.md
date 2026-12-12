@@ -204,6 +204,31 @@ Vite copies every file in `public/` into the built site unchanged, where anyone 
 - Keep runtime loading local. A remote model or runtime URL changes network and privacy behavior and needs an accepted decision.
 - A filename or a successful file request does not show that model initialization, inference, or phone support works. Validate a replacement with real footage, including missing poses.
 
+## Visual design
+
+The user rejects interfaces that look generically AI-generated and wants a
+premium, deliberate look. [DESIGN.md](docs/DESIGN.md) records this app's
+identity (chalk and iron), tokens, type and layout rules; follow it, and change
+it only when the identity itself changes.
+
+- Start from the subject and the person using it (a lifter between sets), not a
+  template. One element per screen may be loud; keep the rest quiet.
+- Avoid by default: purple/blue gradients, glassmorphism, glows, drop shadows on
+  every surface, cards nested in cards or wrapping every item, identical radius
+  on everything, pill badges, emoji icons, decorative photos or floating shapes,
+  all-caps eyebrow labels, and a highlighted word inside a heading.
+- Use the existing tokens and components (`src/components/ui-*`, shadcn-style on
+  Radix) before adding new ones. Draw icons from Radix icons or the matching
+  inline set in `src/components/icons.tsx`. New fonts, images or component
+  libraries need recorded provenance and licence.
+- Design every state: hover/pressed, focus, disabled, loading, empty, error and
+  success. Keep 44 px touch targets, 4.5:1 text contrast, Larger text support,
+  reduced motion and native iOS/Android conventions.
+- Motion answers an action; nothing animates on its own.
+- Before calling UI work done, render the changed screens at 390 × 844 in Dark
+  and Light with synthetic data, look at them, and fix what looks generic or
+  unfinished. A passing test is not a visual review.
+
 ## Coding practice
 
 - Keep each change to one plan step. Do not mix in refactors, reformatting, or unrelated fixes; record those as separate follow-ups.

@@ -10,7 +10,31 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2026-12-11 (latest) - Coach insight follows D-071
+### 2026-12-12 (latest) - Training redesign merged with a chalk-and-iron identity
+
+Claude Code (Opus 5.5). Self-reviewed; styling and navigation only, no
+data, storage, network or analysis change.
+
+- Merged the unpushed December training redesign (`feat/product-training-experience`:
+  shadcn-style controls on Radix, a four-tab bar, Home secondary screens in a
+  settings sheet, the focused workout screen) with master. Endurance (dev only)
+  is a settings-sheet row; its opt-in browser test opens it there.
+- `style(ui)`: the visual identity in [DESIGN.md](DESIGN.md). Steel surfaces
+  and chalk text on the unchanged page colours, plate yellow only for the
+  primary action and current-tab marker, Barlow Condensed for titles and
+  numbers of record, rules instead of nested cards, tighter radius hierarchy,
+  no shadows or glows, docked tab bar. The equipment photo and its credit are
+  removed. A contrast test now covers primary-action text.
+- AGENTS gains a Visual design section pointing to DESIGN.md.
+- Checks: `npm test` 2343 passed / 3 skipped (175 files); lint clean; build
+  passed; `npm run test:browser` 80 passed / 2 skipped (opt-in Vega cases).
+  An earlier browser run had 2 failures from a dev-server reload caused by
+  editing the Tailwind config mid-run; the rerun on final code passed.
+  Screens were reviewed as 390x844 screenshots in Dark and Light.
+- Not run: Android emulator, iPhone. Not shown: how the look is received by
+  users, or on a real phone in gym lighting.
+
+### 2026-12-11 (evening) - Coach insight follows D-071
 
 Claude Code (Opus 5.5). Self-reviewed; display-only change, no account,
 network or data change.

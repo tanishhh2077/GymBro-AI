@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-11-28, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-12, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -53,6 +53,10 @@ in the app. Videos are never uploaded.
   data and coach-text limits; the insight follows them (no self-rated
   confidence; "Demo coach" or "Written by AI" label). Next Endurance step:
   the native connection design.
+- **Look and navigation:** four-tab bar (Workout, History, Progress,
+  Analyze) with other screens in the settings sheet, and the chalk-and-iron
+  identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
+  and is checked as rendered screenshots in Dark and Light.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-059);
   recent work was data-loss safeguards, backup interruption checks, Android
   sharing scope and account-startup safety. See the 2026-11-1x STATUS entries.
