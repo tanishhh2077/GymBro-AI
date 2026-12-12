@@ -25,12 +25,3 @@ font from https://github.com/google/fonts/tree/main/ofl/barlowcondensed
 The full SIL Open Font License 1.1 is retained in `BARLOW-OFL.txt` and Help.
 Both fonts load locally without font-service requests.
 
-`training-room.jpg` is a decorative equipment photograph by Danielle Cerullo:
-https://unsplash.com/photos/woman-standing-surrounded-by-exercise-equipment-CQfNt66ttZM
-It was downloaded at 1200px from Unsplash's image service, photo ID
-`photo-1534438327276-14e5300c3a48`, JPEG quality 85. SHA-256:
-`6a6e66b9b8920abe0b4a5d71a0c457f0c45261f0abbf42dd9e05f58f1feb9a2f`.
-The https://unsplash.com/license permits commercial use and modification.
-The original is unchanged; CSS crops to the left-hand equipment, excluding
-people. It is bundled locally, never used as analysis input, and represents
-neither the user's gym nor their workout. Credit is also available in Help.

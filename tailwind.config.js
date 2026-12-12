@@ -59,7 +59,8 @@ export default {
         danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
       },
       fontFamily: {
-        display: ["Archivo", "ui-sans-serif", "system-ui", "sans-serif"],
+        // The condensed face is for titles and numbers of record only.
+        display: ["Barlow Condensed", "Archivo", "ui-sans-serif", "sans-serif"],
         sans: [
           "Archivo",
           "ui-sans-serif",
@@ -70,11 +71,19 @@ export default {
         ],
         mono: ["ui-monospace", "SFMono-Regular", "monospace"],
       },
+      // Flat steel surfaces: no glows. Kept as names so existing classes resolve.
       boxShadow: {
-        glow: "0 3px 12px -8px rgb(var(--accent-rgb) / .3)",
-        "glow-blue":
-          "0 0 0 1px rgba(56,189,248,0.15), 0 8px 40px -12px rgba(56,189,248,0.35)",
+        glow: "none",
+        "glow-blue": "none",
         card: 'var(--shadow-card)',
+      },
+      // Tighter corners with a visible hierarchy: controls lg, panels xl,
+      // sheets 2xl. The default scale rounded every container alike.
+      borderRadius: {
+        lg: ".375rem",
+        xl: ".5rem",
+        "2xl": ".625rem",
+        "3xl": ".75rem",
       },
       backgroundImage: {
         grid: "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",

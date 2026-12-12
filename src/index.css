@@ -19,35 +19,42 @@
 @tailwind utilities;
 
 @layer base {
+  /* Chalk and iron: blued-steel page, steel surfaces, chalk text and one
+     plate-yellow action. The page colours (ink-950) match the native window
+     and system-bar colours, so change them only together with those files. */
   :root {
     color-scheme: dark;
     --ink-950-rgb: 5 7 13;
-    --ink-900-rgb: 10 14 23;
-    --ink-850-rgb: 14 19 32;
-    --ink-800-rgb: 19 26 42;
-    --ink-700-rgb: 28 39 64;
-    --ink-600-rgb: 40 54 85;
-    --foreground-rgb: 255 255 255;
-    --body-rgb: 226 232 240;
-    --secondary-rgb: 203 213 225;
-    --muted-rgb: 148 163 184;
-    --subtle-rgb: 118 133 155;
-    --accent-rgb: 151 184 255;
-    --action-rgb: 255 174 134;
-    --on-action-rgb: 34 18 12;
-    --accent-hover-rgb: 180 204 255;
-    --accent-soft-rgb: 221 232 255;
-    --on-accent-rgb: 5 7 13;
-    --electric-rgb: 56 189 248;
-    --chart-right-rgb: 235 171 114;
-    --warn-rgb: 251 191 36;
-    --danger-rgb: 251 113 133;
-    --pink-rgb: 227 168 120;
-    --pink-text-rgb: 238 184 140;
-    --gradient-middle-rgb: 110 231 183;
+    --ink-900-rgb: 15 18 24;
+    --ink-850-rgb: 20 24 31;
+    --ink-800-rgb: 27 31 40;
+    --ink-700-rgb: 39 44 55;
+    --ink-600-rgb: 56 62 75;
+    --foreground-rgb: 240 241 236;
+    --body-rgb: 222 224 220;
+    --secondary-rgb: 196 199 198;
+    --muted-rgb: 158 162 166;
+    --subtle-rgb: 140 145 152;
+    /* Interactive text is pale straw: it reads as a control without
+       competing with the one saturated action. */
+    --accent-rgb: 233 214 150;
+    --action-rgb: 242 194 48;
+    --on-action-rgb: 12 10 4;
+    --accent-hover-rgb: 245 228 175;
+    --accent-soft-rgb: 250 240 205;
+    --on-accent-rgb: 12 10 4;
+    /* Plate yellow as decoration only (markers), never as text on light pages. */
+    --marker-rgb: 242 194 48;
+    --electric-rgb: 120 170 255;
+    --chart-right-rgb: 94 214 160;
+    --warn-rgb: 255 145 77;
+    --danger-rgb: 255 107 107;
+    --pink-rgb: 120 170 255;
+    --pink-text-rgb: 150 188 255;
+    --gradient-middle-rgb: 94 214 160;
     /* Field outlines: 3:1 against every surface (WCAG 1.4.11). */
-    --field-border-rgb: 100 116 139;
-    --shadow-card: 0 1px 0 rgb(255 255 255 / 0.035) inset, 0 8px 24px -20px rgb(0 0 0 / 0.4);
+    --field-border-rgb: 108 116 128;
+    --shadow-card: none;
     /* Capacitor supplies Android values; iOS/browser use the CSS environment. */
     --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
     --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -55,34 +62,37 @@
     --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   }
 
+  /* Light keeps the identity with an iron action: yellow text on white fails
+     contrast, so accent text becomes ochre and yellow stays a marker. */
   :root[data-theme="light"] {
     color-scheme: light;
     --ink-950-rgb: 245 247 251;
     --ink-900-rgb: 255 255 255;
-    --ink-850-rgb: 248 250 252;
-    --ink-800-rgb: 241 245 249;
-    --ink-700-rgb: 226 232 240;
-    --ink-600-rgb: 203 213 225;
-    --foreground-rgb: 15 23 42;
-    --body-rgb: 30 41 59;
-    --secondary-rgb: 51 65 85;
-    --muted-rgb: 71 85 105;
-    --subtle-rgb: 85 99 119;
-    --accent-rgb: 49 87 193;
-    --action-rgb: 174 55 23;
-    --on-action-rgb: 255 255 255;
-    --accent-hover-rgb: 35 67 160;
-    --accent-soft-rgb: 49 87 193;
+    --ink-850-rgb: 250 251 252;
+    --ink-800-rgb: 237 240 244;
+    --ink-700-rgb: 221 225 231;
+    --ink-600-rgb: 196 202 210;
+    --foreground-rgb: 16 18 23;
+    --body-rgb: 34 38 46;
+    --secondary-rgb: 58 63 73;
+    --muted-rgb: 84 90 101;
+    --subtle-rgb: 92 98 109;
+    --accent-rgb: 122 82 0;
+    --action-rgb: 16 18 23;
+    --on-action-rgb: 245 247 251;
+    --accent-hover-rgb: 98 66 0;
+    --accent-soft-rgb: 122 82 0;
     --on-accent-rgb: 255 255 255;
-    --electric-rgb: 3 105 161;
-    --chart-right-rgb: 150 75 24;
-    --warn-rgb: 146 64 14;
-    --danger-rgb: 190 18 60;
-    --pink-rgb: 145 77 29;
-    --pink-text-rgb: 145 77 29;
-    --gradient-middle-rgb: 4 120 87;
-    --field-border-rgb: 125 137 156;
-    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 14px 32px -20px rgb(15 23 42 / 0.18);
+    --marker-rgb: 232 178 18;
+    --electric-rgb: 37 87 200;
+    --chart-right-rgb: 22 120 80;
+    --warn-rgb: 168 72 0;
+    --danger-rgb: 190 30 45;
+    --pink-rgb: 37 87 200;
+    --pink-text-rgb: 37 87 200;
+    --gradient-middle-rgb: 22 120 80;
+    --field-border-rgb: 120 128 140;
+    --shadow-card: none;
   }
 
   html,
@@ -94,6 +104,8 @@
   body {
     @apply bg-ink-950 text-slate-200 antialiased;
     font-feature-settings: "cv11", "ss01";
+    /* Barlow Condensed ships one weight; never let the browser fake bold. */
+    font-synthesis-weight: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -185,29 +197,39 @@
 }
 
 @layer components {
-  /* No backdrop blur: cards sit on the flat page background, where blurring
-     changes no visible pixel but repaints every card on each scrolled frame. */
+  /* Flat steel panels: a hairline, no shadow. Hierarchy comes from type and
+     rules, not from stacking boxes inside boxes. */
   .card {
-    @apply bg-ink-900 border border-white/10 rounded-2xl shadow-card;
+    @apply bg-ink-900 border rounded-xl;
+    border-color: rgb(var(--foreground-rgb) / .09);
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold
            min-h-11 transition duration-150 select-none active:translate-y-px disabled:opacity-40 disabled:pointer-events-none;
   }
   .btn-primary {
     @apply btn;
     background: rgb(var(--action-rgb));
     color: rgb(var(--on-action-rgb));
-    box-shadow: 0 2px 0 rgb(0 0 0 / .12), 0 5px 16px -10px rgb(var(--action-rgb) / .6);
   }
   .btn-primary:hover { filter: brightness(1.06); }
   .btn-ghost {
-    @apply btn bg-white/5 text-slate-200 hover:bg-white/10 active:bg-white/10 border border-white/10;
+    @apply btn text-slate-200 border;
+    border-color: rgb(var(--foreground-rgb) / .16);
   }
+  .btn-ghost:hover, .btn-ghost:active { background: rgb(var(--foreground-rgb) / .05); }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium;
+    @apply inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium;
+  }
+
+  /* Numbers of record (weights, reps, times, totals) in the condensed face. */
+  .figure {
+    font-family: "Barlow Condensed", "Archivo", sans-serif;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
   }
 }
 
@@ -249,7 +271,7 @@ html[data-text-size="larger"] { font-size: 125%; }
 
 /* Shared interaction and type scale. Keep page ancestors untransformed so
    native-like fixed dialogs retain their viewport positioning. */
-h1, h2, h3 { letter-spacing: -0.035em; }
+h1, h2, h3 { letter-spacing: -0.02em; }
 button { min-height: 2.75rem; min-width: 2.75rem; touch-action: manipulation; }
 button:focus-visible, summary:focus-visible, a:focus-visible {
   outline: 2px solid rgb(var(--accent-rgb));
@@ -261,49 +283,163 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 td, dd { font-variant-numeric: tabular-nums; }
 input, select, textarea { font-variant-numeric: tabular-nums; }
-.set-entry > div:first-child input { min-height: 3.25rem; font-size: 1.25rem; font-weight: 600; }
+
+/* Screen titles and large totals use the condensed face, like the stencilled
+   numbers on plates and racks. Body text stays in Archivo. */
+main h1, .session-title {
+  font-family: "Barlow Condensed", "Archivo", sans-serif;
+  font-weight: 600;
+  font-size: clamp(2.5rem, 10vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: -.01em;
+  color: rgb(var(--foreground-rgb));
+}
+main dd:is(.text-2xl, .text-3xl, .text-4xl) {
+  font-family: "Barlow Condensed", "Archivo", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+main dd.text-2xl { font-size: 2rem; line-height: 1.05; }
+main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
+
+.set-entry > div:first-child input {
+  min-height: 3.5rem;
+  font-family: "Barlow Condensed", "Archivo", sans-serif;
+  font-size: 1.875rem;
+  font-weight: 600;
+  background: rgb(var(--ink-850-rgb));
+}
 .set-table th, .set-table td { padding: .625rem .5rem; vertical-align: top; }
+/* Reps and weight are what a lifter checks between sets. */
+.set-table td:nth-child(2), .set-table td:nth-child(3) {
+  font-family: "Barlow Condensed", "Archivo", sans-serif;
+  font-size: 1.375rem; font-weight: 600; line-height: 1.15; color: rgb(var(--foreground-rgb));
+}
+.set-table td:nth-child(3) :is(span, small) { font-family: "Archivo", sans-serif; font-weight: 400; }
+.set-table th { font-size: .75rem; font-weight: 600; color: rgb(var(--muted-rgb)); }
 .set-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .125rem; }
-.app-header { background: rgb(var(--ink-950-rgb) / .96); border-bottom: 1px solid rgb(var(--foreground-rgb) / .07); }
+
+.app-header { background: rgb(var(--ink-950-rgb)); border-bottom: 1px solid rgb(var(--foreground-rgb) / .07); }
 .app-toolbar { display: flex; align-items: center; justify-content: space-between; max-width: 52rem; margin: auto; padding: .375rem 1rem; color: rgb(var(--muted-rgb)); font-size: .8125rem; font-weight: 600; }
-.bottom-navigation { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .25rem; border-top: 1px solid rgb(var(--foreground-rgb) / .12); padding: .5rem max(1rem,var(--app-safe-right)) calc(.5rem + var(--app-safe-bottom)) max(1rem,var(--app-safe-left)); background: rgb(var(--ink-900-rgb)); }
-.bottom-navigation button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .375rem .125rem; min-width: 0; color: rgb(var(--muted-rgb)); font-size: .6875rem; font-weight: 600; border-radius: .5rem; }
+
+/* A docked tab bar, as on iOS and Android: it owns the bottom edge instead of
+   floating over content. The current tab carries a plate-yellow marker. */
+.bottom-navigation {
+  position: fixed; inset: auto 0 0; z-index: 40;
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .25rem;
+  padding: 0 max(max(.5rem,var(--app-safe-right)), calc((100% - 44rem) / 2)) var(--app-safe-bottom) max(max(.5rem,var(--app-safe-left)), calc((100% - 44rem) / 2));
+  background: rgb(var(--ink-900-rgb));
+  border-top: 1px solid rgb(var(--foreground-rgb) / .1);
+}
+.bottom-navigation button {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem;
+  min-width: 0; min-height: 3.5rem; padding: .5rem .125rem .375rem;
+  color: rgb(var(--muted-rgb)); font-size: .6875rem; font-weight: 600;
+}
 .bottom-navigation button svg { width: 1.375rem; height: 1.375rem; }
-.bottom-navigation button[aria-current="page"] { color: rgb(var(--accent-rgb)); background: rgb(var(--accent-rgb) / .08); }
-.workout-landing { max-width: 42rem; margin: auto; }
-.page-heading { margin: .25rem 0 1.75rem; }
-.page-heading h1 { font-size: 2rem; font-weight: 700; line-height: 1.2; color: rgb(var(--foreground-rgb)); }
-.page-heading p { margin-top: .5rem; font-size: .875rem; color: rgb(var(--muted-rgb)); }
-.quick-start { padding-bottom: 1.75rem; }
-.routine-section { padding-block: 1.5rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
-.section-title { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem; margin-bottom: .875rem; }
-.section-title h2 { font-size: 1.125rem; font-weight: 650; color: rgb(var(--foreground-rgb)); }
-.routine-empty { border: 1px dashed rgb(var(--foreground-rgb) / .2); border-radius: .625rem; padding: 1.5rem; }
-.routine-empty h3 { font-size: 1rem; font-weight: 600; color: rgb(var(--foreground-rgb)); }
-.routine-empty p { max-width: 22rem; margin-block: .5rem 1.25rem; font-size: .875rem; line-height: 1.6; color: rgb(var(--muted-rgb)); }
-.routine-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; margin-bottom: .75rem; background: rgb(var(--ink-900-rgb)); border: 1px solid rgb(var(--foreground-rgb) / .12); border-radius: .625rem; }
-.routine-list__body { flex: 1 1 12rem; min-width: 0; }
-.routine-list h3 { font-weight: 650; color: rgb(var(--foreground-rgb)); overflow-wrap: anywhere; }
-.routine-list p { font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); margin-top: .375rem; overflow-wrap: anywhere; }
-.last-session { padding-top: 1.5rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
-.last-session__row { display: flex; width: 100%; min-width: 0; text-align: left; justify-content: space-between; align-items: center; gap: 1rem; padding-bottom: 1.25rem; }
-.last-session__row strong { display: block; overflow-wrap: anywhere; font-weight: 600; color: rgb(var(--foreground-rgb)); }
-.last-session__row span span { display: block; margin-top: .375rem; color: rgb(var(--muted-rgb)); font-size: .8125rem; }
-.settings-sheet { max-height: calc(100dvh - var(--app-safe-top) - 1rem); overflow-y: auto; border-radius: 1rem 1rem 0 0; border-color: rgb(var(--foreground-rgb) / .15); padding-bottom: calc(1.5rem + var(--app-safe-bottom)); color: rgb(var(--foreground-rgb)); }
+.bottom-navigation button[aria-current="page"] { color: rgb(var(--foreground-rgb)); }
+.bottom-navigation button[aria-current="page"]::before {
+  content: ""; position: absolute; top: -1px; left: 50%; width: 2rem; height: 3px;
+  transform: translateX(-50%); border-radius: 0 0 2px 2px; background: rgb(var(--marker-rgb));
+}
+
+.settings-sheet { max-height: calc(100dvh - var(--app-safe-top) - 1rem); overflow-y: auto; border-radius: .75rem .75rem 0 0; border-color: rgb(var(--foreground-rgb) / .15); padding-bottom: calc(1.5rem + var(--app-safe-bottom)); color: rgb(var(--foreground-rgb)); }
 .settings-group { margin-block: 1.25rem; padding-block: 1rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
 .settings-row { display: flex; justify-content: space-between; width: 100%; white-space: normal; text-align: left; }
 .exercise-settings[open] > summary { margin-bottom: 1rem; }
-@media (min-width: 768px) { .bottom-navigation { left: 50%; right: auto; width: min(100%,52rem); transform: translateX(-50%); border-inline: 1px solid rgb(var(--foreground-rgb) / .1); } .settings-sheet { max-width: 36rem; margin-inline: auto; } }
+@media (min-width: 768px) { .settings-sheet { max-width: 36rem; margin-inline: auto; } }
+
 .storage-status { display: flex; align-items: center; gap: .5rem; margin-bottom: 1.25rem; color: rgb(var(--muted-rgb)); font-size: .6875rem; line-height: 1.5; }
 .storage-status:not(:empty)::before { content: ""; width: .3rem; height: .3rem; flex-shrink: 0; border-radius: 50%; background: currentColor; }
+
+/* Section rhythm: a hairline and a heading separate sections; rows inside a
+   section are separated by hairlines, not wrapped in cards. */
 .home-section { border-top: 1px solid rgb(var(--foreground-rgb) / .1); padding-top: 1.5rem; }
+.section-title { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem; margin-bottom: .5rem; }
+.section-title h2 { font-size: 1.125rem; font-weight: 650; color: rgb(var(--foreground-rgb)); }
 .weekly-metrics { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 1rem; }
 .weekly-metrics > div { grid-column: span 2; min-width: 0; }
 .weekly-metrics dt { font-size: .75rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
-.weekly-metrics dd { margin-top: .375rem; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.04em; font-weight: 650; color: rgb(var(--foreground-rgb)); overflow-wrap: anywhere; }
+.weekly-metrics dd { margin-top: .25rem; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 2.25rem; line-height: 1; font-weight: 600; color: rgb(var(--foreground-rgb)); overflow-wrap: anywhere; }
 .weekly-metrics > div:nth-child(n+4) { grid-column: span 3; border-top: 1px solid rgb(var(--foreground-rgb) / .08); padding-top: .875rem; }
-.weekly-metrics > div:nth-child(n+4) dd { font-size: 1.25rem; }
+.weekly-metrics > div:nth-child(n+4) dd { font-size: 1.625rem; }
 
+/* Home: the start action is the one loud element on the screen. */
+.workout-landing { max-width: 42rem; margin: auto; }
+.page-heading { margin: .25rem 0 1.5rem; }
+.page-heading p { margin-top: .5rem; font-size: .875rem; color: rgb(var(--muted-rgb)); }
+.quick-start { padding-bottom: 2rem; }
+.training-start {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
+  width: 100%; min-height: 8.5rem; padding: 1.25rem 1.25rem 1.25rem 1.375rem;
+  border-radius: .5rem; text-align: left;
+  color: rgb(var(--on-action-rgb)); background: rgb(var(--action-rgb));
+  transition: filter 150ms;
+}
+.training-start:active { filter: brightness(.94); }
+.training-start:disabled { opacity: .5; }
+.training-start__content { min-width: 0; }
+.training-start__title { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 2.375rem; font-weight: 600; line-height: 1; }
+.training-start__detail { display: block; margin-top: .5rem; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; opacity: .78; }
+.training-start__icon { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 50%; color: rgb(var(--action-rgb)); background: rgb(var(--on-action-rgb)); }
+.training-start__icon svg { width: 1.5rem; height: 1.5rem; }
+
+.routine-section, .last-session { padding-block: 1.25rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
+.routine-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding-block: 1rem; border-bottom: 1px solid rgb(var(--foreground-rgb) / .08); }
+.routine-list > li:last-child { border-bottom: 0; }
+.routine-list__body { flex: 1 1 12rem; min-width: 0; }
+.routine-list h3 { font-size: 1.0625rem; font-weight: 650; line-height: 1.3; color: rgb(var(--foreground-rgb)); overflow-wrap: anywhere; }
+.routine-list p { font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); margin-top: .25rem; overflow-wrap: anywhere; }
+.routine-empty { padding-block: .5rem; }
+.routine-empty h3 { font-size: 1rem; font-weight: 600; color: rgb(var(--foreground-rgb)); }
+.routine-empty p { max-width: 22rem; margin-block: .375rem 1rem; font-size: .875rem; line-height: 1.6; color: rgb(var(--muted-rgb)); }
+.last-session__row { display: flex; width: 100%; min-width: 0; text-align: left; justify-content: space-between; align-items: center; gap: 1rem; padding-block: .5rem 1rem; }
+.last-session__row strong { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 650; color: rgb(var(--foreground-rgb)); }
+.last-session__row span span { display: block; margin-top: .25rem; color: rgb(var(--muted-rgb)); font-size: .8125rem; }
+
+/* Workout: each exercise is a ledger section under a heavy rule. */
+.workout-session { max-width: 44rem; margin-inline: auto; }
+.session-header { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+.session-header > div { flex: 1 1 12rem; }
+.finish-panel { min-width: 0; max-width: 100%; }
+.finish-panel:has([role="alert"]) { flex: 1 1 100%; }
+.finish-workout-button { white-space: normal; }
+.exercise-workspace { padding-top: 1rem; border-top: 2px solid rgb(var(--foreground-rgb) / .22); }
+.exercise-workspace h2 { font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 1.875rem; font-weight: 600; line-height: 1.05; letter-spacing: 0; }
+.set-entry-actions > button[type="submit"] { flex: 1 1 6rem; }
+.set-save-feedback { min-height: 1.5rem; font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
+.set-save-feedback--saved { color: rgb(var(--accent-rgb)); }
+.set-save-feedback--error { color: rgb(var(--danger-rgb)); }
+.previous-values { margin-block: .5rem 1rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
+.previous-values summary { font-size: .8125rem; color: rgb(var(--muted-rgb)); }
+.previous-values summary span { float: right; font-variant-numeric: tabular-nums; }
+
+/* Rest timer: a steel panel; the docked copy sits on the tab bar's edge. */
+.rest-panel { padding: 1rem; margin-bottom: 1.5rem; border: 1px solid rgb(var(--foreground-rgb) / .12); border-radius: .5rem; background: rgb(var(--ink-900-rgb)); }
+.rest-panel__status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+.rest-panel__status output { font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 2.5rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.timer-controls > summary { display: none; }
+.rest-panel--docked {
+  position: fixed; z-index: 35; bottom: calc(3.5rem + 1px + var(--app-safe-bottom)); left: 0; right: 0; margin: 0;
+  padding: .375rem max(1rem, calc((100% - 44rem) / 2 + 1rem));
+  border: 0; border-top: 1px solid rgb(var(--foreground-rgb) / .1); border-radius: 0;
+  background: rgb(var(--ink-850-rgb));
+}
+.rest-panel--docked .rest-panel__status { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .75rem; }
+.rest-panel--docked .rest-panel__status h2 { font-size: .75rem; }
+.rest-panel--docked .rest-panel__status p { font-size: .6875rem; margin-top: 0; }
+.rest-panel--docked .rest-panel__status p:has(+ p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest-panel--docked .rest-panel__status output { font-size: 2rem; }
+.rest-panel--docked .rest-panel__action button { font-size: .6875rem; padding: .5rem .625rem; }
+.rest-panel--docked .timer-controls > summary { display: list-item; min-height: 2.75rem; padding-block: .75rem; font-size: .75rem; color: rgb(var(--muted-rgb)); }
+.rest-panel--docked .timer-controls__body { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
+.rest-panel--docked > p[id$="-limits"], .rest-panel--docked .rest-action-detail { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.app-has-docked-timer .app-safe-bottom { padding-bottom: calc(18rem + var(--app-safe-bottom)); }
+.app-has-docked-timer main { padding-top: .75rem; }
+.app-has-docked-timer .storage-status { margin-bottom: .75rem; }
+.app-keyboard-open .bottom-navigation { display: none; }
+.app-keyboard-open .rest-panel--docked { position: static; margin-block: 1rem; padding-inline: 1rem; border: 1px solid rgb(var(--foreground-rgb) / .12); border-radius: .5rem; }
+.app-keyboard-open.app-has-docked-timer .app-safe-bottom { padding-bottom: 2rem; }
 
 @media (max-width: 639px) {
   .set-table, .set-table thead, .set-table tbody { display: block; }
@@ -315,89 +451,4 @@ input, select, textarea { font-variant-numeric: tabular-nums; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn:active { transform: none; }
-}
-
-/* Equipment belongs to the start action, not every screen. All other surfaces
-   stay quiet enough to read real workout values at a glance. */
-.page-heading h1, .session-title {
-  font-family: "Barlow Condensed", "Archivo", sans-serif;
-  font-weight: 600;
-  font-size: clamp(3rem, 12vw, 4.25rem);
-  line-height: .98;
-  letter-spacing: -.025em;
-}
-.page-heading { margin-bottom: 1.5rem; }
-.page-heading p { margin-top: .75rem; }
-.training-start {
-  position: relative; isolation: isolate; overflow: hidden; width: 100%;
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
-  min-height: 13rem; padding: 1.5rem; border-radius: 1.375rem; text-align: left;
-  color: #fff; background: #17212b;
-  box-shadow: 0 14px 24px -18px #05070d, inset 0 0 0 1px rgb(255 255 255 / .16);
-}
-.training-start::before {
-  content: ""; position: absolute; inset: 0; z-index: -2;
-  /* Left crop shows equipment only; the full licensed source stays unmodified. */
-  background: url("./assets/training-room.jpg") left center / 210% auto no-repeat;
-}
-.training-start::after {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(0deg, rgb(5 12 20 / .94), rgb(5 12 20 / .15) 95%);
-}
-.training-start:disabled { opacity: .5; }
-.training-start__content { min-width: 0; }
-.training-start__title { display: block; font-size: 1.75rem; font-family: "Barlow Condensed", sans-serif; font-weight: 600; line-height: 1.1; }
-.training-start__detail { display: block; margin-top: .5rem; font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; color: #d8e0e8; }
-.training-start__icon { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 50%; color: rgb(var(--on-action-rgb)); background: rgb(var(--action-rgb)); transition: background-color 150ms; }
-.training-start__icon svg { width: 1.5rem; height: 1.5rem; }
-.training-start:active .training-start__icon { background: #fff; color: #17212b; }
-.routine-section { padding-top: 0; border-top: 0; }
-.section-title h2 { font-size: 1.25rem; }
-.routine-list > li { padding: 1.125rem; border-radius: 1.125rem; border-color: rgb(var(--foreground-rgb) / .08); box-shadow: var(--shadow-card); }
-.routine-list h3 { font-size: 1.125rem; line-height: 1.3; }
-.routine-empty { background: rgb(var(--ink-900-rgb)); border-style: solid; border-color: rgb(var(--foreground-rgb) / .08); box-shadow: var(--shadow-card); border-radius: 1.125rem; }
-.last-session__row { padding: 1.125rem; border-radius: 1rem; background: rgb(var(--ink-900-rgb)); margin-bottom: .75rem; }
-.bottom-navigation { left: max(.75rem,var(--app-safe-left)); right: max(.75rem,var(--app-safe-right)); bottom: calc(.75rem + var(--app-safe-bottom)); width: auto; border: 1px solid rgb(var(--foreground-rgb) / .13); border-radius: 1.25rem; padding: .5rem; box-shadow: 0 8px 30px -12px rgb(0 0 0 / .35); }
-.bottom-navigation button { border-radius: .875rem; min-height: 3rem; }
-.bottom-navigation button[aria-current="page"] { background: rgb(var(--action-rgb) / .12); color: rgb(var(--action-rgb)); }
-.workout-session { max-width: 44rem; margin-inline: auto; }
-.session-header { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
-.session-header > div { flex: 1 1 12rem; }
-.session-title { font-size: 2.75rem; }
-.finish-panel { min-width: 0; max-width: 100%; }
-.finish-panel:has([role="alert"]) { flex: 1 1 100%; }
-.finish-workout-button { white-space: normal; }
-.exercise-workspace { padding: 1.125rem; background: rgb(var(--ink-900-rgb)); border: 1px solid rgb(var(--foreground-rgb) / .1); border-radius: 1.25rem; box-shadow: var(--shadow-card); }
-.exercise-workspace h2 { font-size: 1.375rem; letter-spacing: -.035em; }
-.set-entry > div:first-child input { min-height: 3.5rem; font-size: 1.5rem; background: rgb(var(--ink-850-rgb)); }
-.set-entry-actions > button[type="submit"] { flex: 1 1 6rem; }
-.set-save-feedback { min-height: 1.5rem; font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
-.set-save-feedback--saved { color: rgb(var(--action-rgb)); }
-.set-save-feedback--error { color: rgb(var(--danger-rgb)); }
-.previous-values { margin-block: .5rem 1rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
-.previous-values summary { font-size: .8125rem; color: rgb(var(--muted-rgb)); }
-.previous-values summary span { float: right; font-variant-numeric: tabular-nums; }
-.rest-panel { padding: 1rem; margin-bottom: 1.5rem; border: 1px solid rgb(var(--foreground-rgb) / .16); border-radius: 1.25rem; background: rgb(var(--ink-900-rgb)); box-shadow: var(--shadow-card); }
-.rest-panel__status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
-.rest-panel__status output { font-family: "Archivo", sans-serif; font-size: 1.875rem; letter-spacing: -.04em; }
-.timer-controls > summary { display: none; }
-.rest-panel--docked { position: fixed; z-index: 35; bottom: calc(5.5rem + var(--app-safe-bottom)); left: max(.75rem,var(--app-safe-left)); right: max(.75rem,var(--app-safe-right)); margin: 0; padding: .5rem 1rem; box-shadow: 0 8px 30px -12px rgb(0 0 0 / .4); }
-.rest-panel--docked .rest-panel__status { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .75rem; }
-.rest-panel--docked .rest-panel__status h2 { font-size: .75rem; }
-.rest-panel--docked .rest-panel__status p { font-size: .6875rem; margin-top: 0; }
-.rest-panel--docked .rest-panel__status p:has(+ p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rest-panel--docked .rest-panel__action button { font-size: .6875rem; padding: .5rem .625rem; }
-.rest-panel--docked .timer-controls > summary { display: list-item; min-height: 2.75rem; padding-block: .75rem; font-size: .75rem; color: rgb(var(--muted-rgb)); }
-.rest-panel--docked .timer-controls__body { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
-.rest-panel--docked > p[id$="-limits"], .rest-panel--docked .rest-action-detail { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.app-has-docked-timer .app-safe-bottom { padding-bottom: calc(18rem + var(--app-safe-bottom)); }
-.app-has-docked-timer main { padding-top: .75rem; }
-.app-has-docked-timer .storage-status { margin-bottom: .75rem; }
-.rest-panel--docked { background: rgb(var(--ink-850-rgb)); border-radius: 1rem; }
-.app-keyboard-open .bottom-navigation { display: none; }
-.app-keyboard-open .rest-panel--docked { position: static; width: auto; transform: none; margin-block: 1rem; }
-.app-keyboard-open.app-has-docked-timer .app-safe-bottom { padding-bottom: 2rem; }
-@media (min-width: 768px) {
-  .bottom-navigation, .rest-panel--docked { left: 50%; right: auto; width: min(calc(100% - 2rem),44rem); transform: translateX(-50%); }
-  .training-start { min-height: 15rem; }
 }
