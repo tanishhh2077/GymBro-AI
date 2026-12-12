@@ -88,6 +88,22 @@ describe('prepareVegaActivityEvidence', () => {
     ]);
   });
 
+  it('records negative zero as zero, so a later difference cannot display as "-0"', () => {
+    const summary = {
+      ...activity, distance_m: -0, elapsed_s: -0, moving_s: -0, elevation_gain_m: -0,
+      avg_hr: -0, max_hr: -0, avg_power_w: -0,
+    };
+    const record = prepareVegaActivityEvidence(summary, -0);
+
+    expect(record.measurements.map(({ name, value }) => [name, Object.is(value, 0)])).toEqual([
+      ['Distance', true], ['Elapsed time', true], ['Moving time', true], ['Elevation gain', true], ['Average power', true],
+    ]);
+    expect(Object.is(record.readAt, 0)).toBe(true);
+    expect(record.time).toEqual({ precision: 'instant', at: start, timeZone: null });
+    // The run comparison subtracts recorded values: 0 - 0 is 0, but -0 - 0 is -0.
+    expect(Object.is(record.measurements[0].value - 0, 0)).toBe(true);
+  });
+
   it.each([
     { started_at: '2026-12-12T23:55:00' },
     { started_at: '2026-02-30T12:00:00Z' },

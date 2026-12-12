@@ -41,6 +41,12 @@ function parseStart(timestamp: string): number {
   throw new ModelInputError('invalid-time', 'Vega activity evidence needs a valid start time with an explicit offset.');
 }
 
+// -0 passes `value < 0` and equals 0, yet arithmetic keeps its sign and Intl formats it as "-0".
+// JSON cannot carry -0, so it can only come from in-app arithmetic and still means a recorded zero.
+function positiveZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
 /** Prepare one recorded summary; filenames, routes and Vega coach text never enter the evidence. */
 export function prepareVegaActivityEvidence(
   activity: VegaActivityEvidenceFields, readAt: number | null = null,
@@ -65,7 +71,7 @@ export function prepareVegaActivityEvidence(
     }
     // Vega treats zero heart rate as lost sensor contact.
     if (unit === 'bpm' && value === 0) continue;
-    measurements.push({ name, value, unit });
+    measurements.push({ name, value: positiveZero(value), unit });
   }
 
   const elapsedSeconds = activity.elapsed_s ?? 0;
@@ -83,7 +89,7 @@ export function prepareVegaActivityEvidence(
     time: elapsedSeconds > 0
       ? { precision: 'interval', start, end: start + elapsedSeconds * 1000, timeZone: null }
       : { precision: 'instant', at: start, timeZone: null },
-    readAt,
+    readAt: readAt === null ? null : positiveZero(readAt),
     measurements,
     note: null,
   };
