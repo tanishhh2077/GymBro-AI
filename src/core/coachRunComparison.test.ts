@@ -199,6 +199,22 @@ describe('compareRecordedRuns', () => {
     ] }));
   });
 
+  it('reports a zero difference as 0, never -0, so a formatted difference cannot read "-0"', () => {
+    // -0 - 0 is -0. Vega stores -0 as 0, but another source, or parsed JSON text, can still carry -0.
+    const input = buildInput(
+      { ...earlierRun, measurements: [{ name: 'Elevation gain', value: 0, unit: 'm' }] },
+      { ...laterRun, measurements: [{ name: 'Elevation gain', value: -0, unit: 'm' }] },
+    );
+    expect(Object.is(input.evidence[1].measurements[0].value, -0)).toBe(true);
+
+    const result = compareRecordedRuns(input, { fromRef: 'E1', toRef: 'E2', measurements: ['Elevation gain'] });
+
+    if (result.status !== 'compared' || result.measures[0].status !== 'available') throw new Error('expected a difference');
+    // toBe compares with Object.is, which tells 0 from -0.
+    expect(result.measures[0].difference).toBe(0);
+    expect(new Intl.NumberFormat('en-US').format(result.measures[0].difference)).toBe('0');
+  });
+
   it('marks a difference that overflows a finite number as unavailable', () => {
     const input = buildInput(
       { ...earlierRun, measurements: [{ name: 'Distance', value: -1.7e308, unit: 'm' }] },

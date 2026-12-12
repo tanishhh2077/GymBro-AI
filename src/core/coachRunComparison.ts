@@ -103,5 +103,6 @@ function compareMeasure(measurement: string, from: MeasuredValue | null, to: Mea
   const difference = to.value - from.value;
   // Two finite values can still overflow, for example 1.7e308 - (-1.7e308).
   if (!Number.isFinite(difference)) return { measurement, status: 'unavailable', reason: 'difference-not-finite', from, to };
-  return { measurement, status: 'available', unit: from.unit, difference, from, to };
+  // -0 - 0 is -0, which Intl.NumberFormat prints as "-0"; the two values are equal, so the difference is 0.
+  return { measurement, status: 'available', unit: from.unit, difference: difference === 0 ? 0 : difference, from, to };
 }
