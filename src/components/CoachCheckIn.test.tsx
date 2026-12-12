@@ -3,11 +3,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
-import { createFakeCoachModel, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
+import { buildCoachDemoInput, createFakeCoachModel, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
 import type { ModelInput } from '@/core/modelInput';
-import type { CoachResult } from '@/core/modelResponse';
+import { MODEL_RESPONSE_FORMAT, checkModelResponse, type CoachResult } from '@/core/modelResponse';
 import App from '@/App';
 import { AppSettings } from './AppSettings';
 import { CoachCheckIn } from './CoachCheckIn';
@@ -95,6 +95,53 @@ it('refuses an answer that cites a record GymBro never sent and shows only the s
   expect(container.textContent).toContain('Unknown origin');
   const missing = container.querySelector('[aria-labelledby="coach-gaps-title"]')!;
   for (const gap of input.gaps) if (gap.detail) expect(missing.textContent).toContain(gap.detail);
+});
+
+const sourceText = ({ origin, relay }: { origin: string | null; relay: string | null }) =>
+  `${origin ?? 'Unknown origin'}${relay ? ` via ${relay}` : ''}`;
+
+it('shows the origin and relay of records the model observed without citing them in an inference', async () => {
+  const input = buildCoachDemoInput();
+  const ref = (recordId: string) => input.evidence.find(item => item.recordId === recordId)!.ref;
+  // The meal on Dec 6 reached the health store without an origin; the run came from the watch.
+  const observedOnly = [ref('meal-dec-06'), ref('run-dec-02')];
+  const result = checkModelResponse(input, 'source-probe', {
+    format: MODEL_RESPONSE_FORMAT, version: 1, requestId: 'source-probe', status: 'answer',
+    statements: [
+      { kind: 'observation', ref: observedOnly[0], measurement: 'energy' },
+      { kind: 'observation', ref: observedOnly[1], measurement: 'perceived effort' },
+      { kind: 'inference', refs: [ref('meal-dec-01')], text: 'A probe inference that cites a different record.' },
+    ],
+  });
+  expect(result.status).toBe('accepted');
+  await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result })} />));
+  await settle();
+
+  const shown = [...container.querySelectorAll('h3')].find(heading => heading.textContent === 'What the records show')!.parentElement!;
+  const rows = [...shown.querySelectorAll('li')];
+  const observed = input.evidence.filter(item => observedOnly.includes(item.ref));
+  expect(rows).toHaveLength(observed.length);
+  observed.forEach((item, index) => {
+    expect(rows[index].textContent).toContain(item.label);
+    expect(rows[index].textContent).toContain(sourceText(item.source));
+  });
+  expect(shown.textContent).toContain('Unknown origin via Sample health store');
+  expect(shown.textContent).toContain('Sample watch via Sample health store');
+});
+
+it('shows each sent record with its own origin and relay when no interpretation is shown', async () => {
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+  await act(async () => scenarioRadio('unknown-reference').click());
+  await settle();
+  const { input } = await runCoachDemo('unknown-reference');
+  const fallback = container.querySelector('[aria-labelledby="coach-fallback-title"]')!;
+  const rows = [...fallback.querySelectorAll('li')];
+  expect(rows).toHaveLength(input.evidence.length);
+  input.evidence.forEach((item, index) => {
+    expect(rows[index].textContent).toContain(item.label);
+    expect(rows[index].textContent).toContain(sourceText(item.source));
+  });
 });
 
 it('aborts the previous run when the scenario changes and on unmount, and never shows a stale result', async () => {

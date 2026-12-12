@@ -120,6 +120,8 @@ function Interpretation({ result }: { result: AcceptedCoachResponse }) {
             return <li key={item.ref} className="break-words py-2 text-sm">
               <p className="text-slate-300">{item.label} · {formatTime(item.time)}</p>
               {values.map(value => <p key={value.name} className="figure text-base text-white">{measurementText(value)}</p>)}
+              {/* An observed record may be cited by no inference, so its source is shown here too. */}
+              <p className="text-slate-400">{sourceName(item.source)}</p>
             </li>;
           })}
         </ul>
