@@ -37,17 +37,21 @@ const fallbackSentences: Record<Exclude<FallbackReason, 'rejected'>, string> = {
 const dayFormat: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' };
 const timeFormat: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
 
-/** Times show in the event's own zone when it is known; a diary day shows its date only. */
+/**
+ * Times show in the event's own zone when it is known, and in labelled UTC when it is not, so
+ * the phone's zone never moves them; a diary day shows its date only.
+ */
 function formatTime(time: EvidenceTime) {
   if (time.precision === 'day') {
     const [year, month, day] = time.date.split('-').map(Number);
     return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(undefined, { ...dayFormat, timeZone: 'UTC' });
   }
-  const timeZone = time.timeZone ?? undefined;
+  const timeZone = time.timeZone ?? 'UTC';
+  const label = time.timeZone === null ? ' UTC' : '';
   const at = new Date(time.precision === 'instant' ? time.at : time.start);
   const start = `${at.toLocaleDateString(undefined, { ...dayFormat, timeZone })}, ${at.toLocaleTimeString(undefined, { ...timeFormat, timeZone })}`;
-  if (time.precision === 'instant') return start;
-  return `${start}–${new Date(time.end).toLocaleTimeString(undefined, { ...timeFormat, timeZone })}`;
+  if (time.precision === 'instant') return `${start}${label}`;
+  return `${start}–${new Date(time.end).toLocaleTimeString(undefined, { ...timeFormat, timeZone })}${label}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { buildCoachDemoInput, createFakeCoachModel, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
-import type { ModelInput } from '@/core/modelInput';
+import { buildModelInput, type ModelInput } from '@/core/modelInput';
 import { MODEL_RESPONSE_FORMAT, checkModelResponse, type CoachResult } from '@/core/modelResponse';
 import App from '@/App';
 import { AppSettings } from './AppSettings';
@@ -187,6 +187,32 @@ it('shows missing-data spans in labelled UTC whatever the device time zone', asy
   expect(east).toContain('Tue, Dec 8 UTC');
   expect(east).toContain('Tue, Dec 8 to Wed, Dec 9 UTC');
   expect(east).toContain('Tue, Dec 8, 6:00 AM until 11:00 AM UTC');
+});
+
+it('shows times from records with an unknown time zone in labelled UTC whatever the device time zone', async () => {
+  const source = { origin: 'Sample watch', relay: null, sourceRecordId: null };
+  const input = buildModelInput({
+    question: 'Probe question.', range: { start: Date.UTC(2026, 11, 8), end: Date.UTC(2026, 11, 9) },
+  }, [
+    { id: 'probe-instant', domain: 'body', label: 'Probe weight', status: 'recorded', note: null, source, measurements: [],
+      time: { precision: 'instant', at: Date.UTC(2026, 11, 8, 6), timeZone: null } },
+    { id: 'probe-interval', domain: 'exercise', label: 'Probe run', status: 'recorded', note: null, source, measurements: [],
+      time: { precision: 'interval', start: Date.UTC(2026, 11, 8, 6, 30), end: Date.UTC(2026, 11, 8, 7, 15), timeZone: null } },
+  ]);
+  const result = checkModelResponse(input, 'zone-probe', 'not an answer');
+  expect(result.status).toBe('fallback');
+  const recordsText = (zone: string) => inTimeZone(zone, async () => {
+    await act(async () => root.render(<></>));
+    await act(async () => root.render(<CoachCheckIn run={async () => ({ input, result })} />));
+    await settle();
+    return container.querySelector('[aria-labelledby="coach-fallback-title"]')!.textContent;
+  });
+
+  const east = await recordsText('Pacific/Kiritimati');
+  const west = await recordsText('Pacific/Honolulu');
+  expect(east).toBe(west);
+  expect(east).toContain('Tue, Dec 8, 6:00 AM UTC');
+  expect(east).toContain('Tue, Dec 8, 6:30 AM–7:15 AM UTC');
 });
 
 it('aborts the previous run when the scenario changes and on unmount, and never shows a stale result', async () => {
