@@ -125,11 +125,15 @@ export function normalizeSleep(request: SleepRequest, samples: readonly SleepSam
   const contributingRecordIds = [...new Set([...countedSleep, ...removedAwake].map(sample => sample.source.sourceRecordId))]
     .sort(compareText);
   const { origin, relay } = staged[0].source;
+  const clippedAtWindowEdge = countedSleep.some(sample => sample.start < window.start || sample.end > window.end);
+  // A record cut at the edge also counts in the neighbouring window, and buildModelInput rejects
+  // two records naming one source record, so only a record wholly inside the window is named.
+  const sourceRecordId = contributingRecordIds.length === 1 && !clippedAtWindowEdge ? contributingRecordIds[0] : null;
   return {
     status: 'available',
     record: {
       id: request.id, domain: 'sleep', label: 'Asleep', status: 'recorded',
-      source: { origin, relay, sourceRecordId: contributingRecordIds.length === 1 ? contributingRecordIds[0] : null },
+      source: { origin, relay, sourceRecordId },
       time: { precision: 'interval', start: window.start, end: window.end, timeZone: window.timeZone },
       readAt: request.readAt ?? null,
       measurements: [{ name: 'asleep', value: asleepMs / 60_000, unit: 'min' }],
@@ -137,7 +141,7 @@ export function normalizeSleep(request: SleepRequest, samples: readonly SleepSam
     },
     asleepMs,
     contributingRecordIds,
-    clippedAtWindowEdge: countedSleep.some(sample => sample.start < window.start || sample.end > window.end),
+    clippedAtWindowEdge,
   };
 }
 

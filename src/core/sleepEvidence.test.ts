@@ -174,6 +174,19 @@ describe('normalizeSleep', () => {
     expect(result.clippedAtWindowEdge).toBe(true);
   });
 
+  it('does not name a record cut at the window edge, so adjacent windows can share one model input', () => {
+    // One unbroken asleep record from 02:00 to 12:30 crosses the noon boundary between two daily windows.
+    const sleepIn = sample('sleep-in', 'asleep', at(26), at(36.5));
+    const first = available(normalizeSleep({ ...request, id: 'sleep-a', window: { start: at(12), end: at(36), timeZone } }, [sleepIn]));
+    const second = available(normalizeSleep({ ...request, id: 'sleep-b', window: { start: at(36), end: at(60), timeZone } }, [sleepIn]));
+
+    expect(first.asleepMs + second.asleepMs).toBe(10.5 * hour);
+    expect([first.contributingRecordIds, second.contributingRecordIds]).toEqual([['sleep-in'], ['sleep-in']]);
+    expect(() => buildModelInput({ question: 'How did I sleep?', range: { start: at(12), end: at(60) } },
+      [first.record, second.record])).not.toThrow();
+    expect([first.record.source.sourceRecordId, second.record.source.sourceRecordId]).toEqual([null, null]);
+  });
+
   it('keeps the read time and accepts minutes that are not whole', () => {
     const readAt = at(37);
     const result = available(normalizeSleep({ ...request, readAt }, [sample('short', 'light', at(23), at(23) + 90 * 1000)]));
