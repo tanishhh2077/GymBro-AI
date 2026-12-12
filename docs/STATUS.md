@@ -10,6 +10,25 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Synthetic coach check-in screen
+
+Claude Code (Opus 5.5) built a development-only screen, Settings > "Coach
+check-in (demo)", that runs both coach contracts on synthetic records. A
+forked Claude helper wrote the screen and its settings entry; the main
+session wrote the [demo data and fake model](../src/core/coachCheckInDemo.ts),
+reviewed the screen and did the visual check. The example is meal timing
+before four comparable easy runs, with a planned run as the question subject
+and two gaps (an empty diary day, no morning check-in). The accepted answer
+shows code-copied values, the model's text labelled as unchecked AI text, and
+expandable cited records with origin and relay. The other answer cites `E99`,
+a record never sent, so the screen falls back to the records and gaps only.
+Production builds contain only the two inert label strings, as with
+Endurance. Self-reviewed: display only, no data, storage, network or analysis
+change. Checks: 179 files, 2391 passed and 3 skipped; lint and build passed;
+rendered at 390 x 844 in Dark and Light with both answers. Browser suite and
+devices not run. Backlog: native radios show the browser's blue in Light app
+wide; gap dates use the device time zone because gaps carry none.
+
 ### 2026-12-12 - Synthetic coach response checker
 
 Claude Code (Opus 5.5) implemented the [response contract](../src/core/modelResponse.ts)

@@ -58,9 +58,12 @@ in the app. Videos are never uploaded.
   puts cross-domain inference in the model and evidence preparation in GymBro.
   The [input builder](../src/core/modelInput.ts) packages cited evidence.
   The [response checker](../src/core/modelResponse.ts) resolves observations
-  from that evidence and preserves known gaps. Tests use fake models.
-  Next: exercise both contracts in a synthetic app screen. Live inference
-  quality still needs a separate evaluation.
+  from that evidence and preserves known gaps. In `npm run dev`, Settings >
+  "Coach check-in (demo)" runs both on synthetic meal-timing records with a
+  fake model: one accepted answer and one fallback for a citation GymBro
+  never sent. Not in production builds. Next: a live model or real health
+  data each need a separate decision; live inference quality still needs a
+  separate evaluation.
   Live HealthKit needs a signed-device check. Strava product access through MCP
   needs separate authorization. D-071 still governs Vega.
 - **Look and navigation:** four-tab bar (Workout, History, Progress,
