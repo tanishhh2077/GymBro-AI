@@ -10,6 +10,18 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Synthetic coach response checker
+
+Claude Code (Opus 5.5) implemented the [response contract](../src/core/modelResponse.ts)
+with injected fake models. Codex (GPT-6) fixed independent review findings
+on malformed arrays and adapter objects, request snapshots, coverage gaps,
+and cancellation. The checker resolves observations from the original
+records. Interpretation and suggestions stay labeled as model-generated.
+Full suite passed with 2375 tests and 3 skips in 177 files before the final
+cancellation fix. After that fix, all 33 focused tests, lint, and build
+passed. Browser and native checks skipped for this pure module. No live
+model or app screen yet. Next: exercise the contracts in a synthetic screen.
+
 ### 2026-12-12 - Synthetic model evidence builder
 
 Claude Code (Opus 5.5) implemented the [input contract](../src/core/modelInput.ts).

@@ -56,9 +56,11 @@ in the app. Videos are never uploaded.
 - **Cross-source training insights:** the
   [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
   puts cross-domain inference in the model and evidence preparation in GymBro.
-  The [synthetic input builder](../src/core/modelInput.ts) preserves evidence
-  sources, gaps and the question's target. It has no app or model caller yet.
-  Next: build the response contract and exercise it with a model test double.
+  The [input builder](../src/core/modelInput.ts) packages cited evidence.
+  The [response checker](../src/core/modelResponse.ts) resolves observations
+  from that evidence and preserves known gaps. Tests use fake models.
+  Next: exercise both contracts in a synthetic app screen. Live inference
+  quality still needs a separate evaluation.
   Live HealthKit needs a signed-device check. Strava product access through MCP
   needs separate authorization. D-071 still governs Vega.
 - **Look and navigation:** four-tab bar (Workout, History, Progress,
