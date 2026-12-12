@@ -10,6 +10,46 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Five coach evidence slices
+
+Claude Code (Opus 5.5) coordinated five parallel agents (Opus 5.5), one
+branch and worktree each, from master 50bd7e3. All used synthetic data;
+none added a live source, model call, persistence or network access.
+
+- [Duplicate merging](../src/core/coachActivityDedup.ts): merges only
+  athlete-confirmed links; keeps every member's source in `merges` and a
+  `mergedIdOf` lookup; the merged record keeps the primary (first ID)
+  member's time; differing measurements or times are reported and the
+  measurements dropped. A fresh review found two Medium defects (a repeated
+  source read hidden behind a merge, counting one run twice; an invented
+  union time span) and three Low ones; all were fixed and the reviewer's
+  probes re-checked. Exact-match measurement comparison remains, so real
+  copies will often lose distance or duration (user decision).
+- [Source session](../src/core/coachSourceSession.ts): in-memory bindings of
+  a confirmed health store or external account to the active library;
+  sign-out, library switch, disconnect and close abort pending reads, late
+  results are discarded with a reason, and reconnection needs a fresh
+  confirmation. A fresh review found no Critical/High/Medium issue; its
+  three Low findings (generation check, weak test, sign-out note) were fixed.
+- [Coach demo](../src/components/CoachCheckIn.tsx): origin and relay for
+  every observed record; gap spans and zone-less times in labelled UTC, with
+  regressions run under two process time zones. Self-reviewed with Chromium
+  screenshots at 390 x 844 in Light and Dark. Gaps still carry no source
+  zone in the model input contract.
+- [Workout evidence](../src/core/workoutEvidence.ts): fixes the backlog item
+  in the workout evidence entry below; control characters and lone
+  surrogates in a stored exercise name become U+FFFD in the label, with the
+  stored name recorded. Self-reviewed.
+- [Evaluation report](../tests/coach/report.ts): `node tests/coach/printReport.mjs`
+  prints a deterministic report of replayed fixture replies; its command
+  test adds about 9 s to `npm test`. Self-reviewed.
+
+Each branch passed focused tests, then full tests, lint and build on Node
+22.23.2. Integrated one at a time by rebase and fast-forward, with the full
+checks rerun at each step; final master passed 2544 tests with 3 skipped in
+185 files, plus lint and build. Browser, Android and device suites were not
+run. Neither new core module has a caller yet.
+
 ### 2026-12-12 - Vega activity evidence and coach demo request identity
 
 Codex (GPT-6) prepared [Vega activity evidence](../src/core/vegaActivityEvidence.ts)

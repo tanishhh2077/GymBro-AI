@@ -66,14 +66,31 @@ in the app. Videos are never uploaded.
   of evidence, with expected facts, supporting records, claims a reviewer must
   reject and replayed fake replies; `runEvaluationCase` accepts any model.
   Code checks citations and gaps only; a person still judges the wording.
+  `node tests/coach/printReport.mjs` (add `--write` for
+  `test-results/coach-evaluation-report.md`) prints a deterministic report of
+  every replayed case: outcome, structural issues and the claims a person
+  must still judge. It calls no model and gives no score.
   The [workout evidence adapter](../src/core/workoutEvidence.ts) turns
   completed GymBro workouts in a window into one cited record per logged set
   (warm-up or regular, own unit, added load or assistance, no targets or
-  notes); no screen uses it yet.
+  notes); no screen uses it yet. A stored exercise name with characters the
+  model input refuses gets U+FFFD in its label, and its `sources` entry keeps
+  the exact stored name.
   The [Vega evidence adapter](../src/core/vegaActivityEvidence.ts) prepares
   recorded endurance summaries with explicit units and timestamps. It is
   synthetic-tested and has no live caller. The demo discards an earlier
-  result on a new selection, including a return to the same scenario.
+  result on a new selection, including a return to the same scenario. It
+  shows origin and relay for every observed record, and gap spans and times
+  without a known zone in labelled UTC.
+  [Duplicate merging](../src/core/coachActivityDedup.ts) joins records only
+  through an athlete-confirmed link, keeps every copy's source, reports and
+  drops differing measurements and times, and refuses repeated source reads.
+  The [source session](../src/core/coachSourceSession.ts) binds a confirmed
+  health store or external account to one library in memory and discards
+  reads on sign-out, library switch or disconnect. Neither has a caller yet.
+  Open for the user: whether duplicate measurements may differ by a
+  tolerance (exact match now), and how a screen should treat Vega's unknown
+  time zone, which makes every Apple/Vega merge report a time conflict.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   Live HealthKit needs a signed-device check. Strava product access through MCP
