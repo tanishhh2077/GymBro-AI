@@ -18,8 +18,10 @@
  * Reads of one source record with identical label, time and nutrients count once, keeping the
  * smallest entry ID and the latest read time. Reads that differ have no rule here that says which
  * is right, so none of them becomes evidence; the conflict is listed and reported to the model as
- * an `unavailable` gap over the reads' times (one millisecond when they share a single instant,
- * since a gap must have a span). Entries without a source record identifier are never merged:
+ * one `unavailable` gap per distinct time the reads give: the read's local day, or one millisecond
+ * at an exact time, since a gap must have a span. One gap over all the reads could span the weeks
+ * between an entry and its moved copy, past buildModelInput's 31-day limit and over meals that
+ * were recorded. Entries without a source record identifier are never merged:
  * two identical "Beer" entries can be two drinks. The same meal reached through two different
  * relays has two identities and is not detected here.
  *
@@ -76,7 +78,7 @@ export interface NutritionEntry {
 export interface NutritionRequest { nutrients: string[] }
 
 export interface MissingNutrients { recordId: string; nutrients: string[] }
-export interface NutritionConflict { source: RecordSource; entryIds: string[]; gapId: string }
+export interface NutritionConflict { source: RecordSource; entryIds: string[]; gapIds: string[] }
 
 export interface NutritionEvidence {
   records: PreparedRecord[];
@@ -119,15 +121,19 @@ export function prepareNutritionEvidence(request: NutritionRequest, entries: rea
       continue;
     }
     const { origin, relay, sourceRecordId } = reads[0].entry.source;
-    const gapId = CONFLICT_PREFIX + reads[0].entry.id;
-    const start = Math.min(...reads.map(read => read.start));
-    const end = Math.max(...reads.map(read => read.end));
-    conflicts.push({ source: { origin, relay, sourceRecordId }, entryIds: reads.map(read => read.entry.id), gapId });
-    gaps.push({
-      id: gapId, domain: 'nutrition', reason: 'unavailable',
-      detail: `${reads.length} reads of one source record disagree, so the entry is left out.`,
-      source: { origin, relay }, start, end: end > start ? end : start + 1,
-    });
+    const detail = `${reads.length} reads of one source record disagree, so the entry is left out.`;
+    const spans = new Set<string>();
+    const gapIds: string[] = [];
+    // Reads are in ID order, so each span's gap takes the smallest ID of the reads that give it.
+    for (const { entry, start, end } of reads) {
+      const gapEnd = end > start ? end : start + 1;
+      const span = `${start} ${gapEnd}`;
+      if (spans.has(span)) continue;
+      spans.add(span);
+      gapIds.push(CONFLICT_PREFIX + entry.id);
+      gaps.push({ id: CONFLICT_PREFIX + entry.id, domain: 'nutrition', reason: 'unavailable', detail, source: { origin, relay }, start, end: gapEnd });
+    }
+    conflicts.push({ source: { origin, relay, sourceRecordId }, entryIds: reads.map(read => read.entry.id), gapIds });
   }
 
   const missing: MissingNutrients[] = [];
@@ -144,7 +150,7 @@ export function prepareNutritionEvidence(request: NutritionRequest, entries: rea
         measurements: entry.nutrients.map(({ name, amount, unit }) => ({ name, value: amount, unit })),
       };
     });
-  conflicts.sort((a, b) => compareText(a.gapId, b.gapId));
+  conflicts.sort((a, b) => compareText(a.entryIds[0], b.entryIds[0]));
   gaps.sort((a, b) => compareText(a.id, b.id));
   return { records, gaps, missing, conflicts };
 }

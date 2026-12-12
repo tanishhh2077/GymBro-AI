@@ -127,12 +127,15 @@ describe('prepareNutritionEvidence', () => {
     const { records, conflicts, gaps, missing } = prepareNutritionEvidence(request, [moved, unrelated, edited, lunch]);
 
     expect(records.map(record => record.id)).toEqual(['other']);
-    expect(conflicts).toEqual([{ source, entryIds: ['lunch-a', 'lunch-b', 'lunch-c'], gapId: 'nutrition-conflict:lunch-a' }]);
-    expect(gaps).toEqual([{
-      id: 'nutrition-conflict:lunch-a', domain: 'nutrition', reason: 'unavailable',
+    expect(conflicts).toEqual([{ source, entryIds: ['lunch-a', 'lunch-b', 'lunch-c'],
+      gapIds: ['nutrition-conflict:lunch-a', 'nutrition-conflict:lunch-c'] }]);
+    // lunch-a and lunch-b share 12:00, so they share one gap; lunch-c's 13:00 gets its own.
+    const gap = (id: string, at: number) => ({
+      id, domain: 'nutrition', reason: 'unavailable',
       detail: '3 reads of one source record disagree, so the entry is left out.',
-      source: { origin: source.origin, relay: source.relay }, start: chicago(11, 12), end: chicago(11, 13),
-    }]);
+      source: { origin: source.origin, relay: source.relay }, start: at, end: at + 1,
+    });
+    expect(gaps).toEqual([gap('nutrition-conflict:lunch-a', chicago(11, 12)), gap('nutrition-conflict:lunch-c', chicago(11, 13))]);
     // A conflicting entry contributes neither evidence nor a missing-nutrient report.
     expect(missing).toEqual([]);
   });
@@ -147,14 +150,37 @@ describe('prepareNutritionEvidence', () => {
     expect(gaps).toMatchObject([{ start: chicago(12, 7, 15), end: chicago(12, 7, 15) + 1 }]);
   });
 
-  it('gives a conflict involving a day-level read a gap covering that whole day', () => {
+  it('gives a conflicting day-level read a gap covering that whole day', () => {
     const source = { ...diary, sourceRecordId: 'diary-41' };
     const timed = entry({ id: 'timed', source, time: { precision: 'instant', at: chicago(7, 19), timeZone: zone } });
     const dated = entry({ id: 'dated', source, time: { precision: 'day', date: '2026-12-07', timeZone: zone } });
 
     const { gaps } = prepareNutritionEvidence(request, [timed, dated]);
 
-    expect(gaps).toMatchObject([{ start: chicago(7, 0), end: chicago(8, 0) }]);
+    expect(gaps).toMatchObject([
+      { id: 'nutrition-conflict:dated', start: chicago(7, 0), end: chicago(8, 0) },
+      { id: 'nutrition-conflict:timed', start: chicago(7, 19), end: chicago(7, 19) + 1 },
+    ]);
+  });
+
+  it('gives conflicting reads far apart in time one gap each, never one gap over the weeks between them', () => {
+    // A diary entry moved from October to December: one gap over both reads would span about 68 days,
+    // which buildModelInput rejects even for a question about another week.
+    const source = { ...diary, sourceRecordId: 'diary-42' };
+    const october = entry({ id: 'oct', source, time: { precision: 'day', date: '2026-10-01', timeZone: zone } });
+    const december = entry({ id: 'dec', source, time: { precision: 'instant', at: chicago(7, 19), timeZone: zone } });
+
+    const nutrition = prepareNutritionEvidence(request, [october, december]);
+
+    expect(nutrition.conflicts).toEqual([{ source, entryIds: ['dec', 'oct'],
+      gapIds: ['nutrition-conflict:dec', 'nutrition-conflict:oct'] }]);
+    expect(nutrition.gaps).toMatchObject([
+      { id: 'nutrition-conflict:dec', start: chicago(7, 19), end: chicago(7, 19) + 1 },
+      { id: 'nutrition-conflict:oct', start: Date.UTC(2026, 9, 1, 5), end: Date.UTC(2026, 9, 2, 5) },
+    ]);
+    const input = buildModelInput({ question: 'How was my week?', range: { start: chicago(7, 0), end: chicago(13, 0) } },
+      nutrition.records, nutrition.gaps);
+    expect(input.gaps.map(gap => gap.gapId)).toEqual(['nutrition-conflict:dec']);
   });
 
   it('never merges entries without a source record ID, since identical drinks can be separate drinks', () => {
