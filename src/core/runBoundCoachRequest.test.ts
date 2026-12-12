@@ -147,6 +147,27 @@ describe('runBoundCoachRequest', () => {
     expectReleased(session);
   });
 
+  it('keeps an old run discarded when the library returns and is confirmed again while the model is pending', async () => {
+    const session = confirmed(guest);
+    const model = pendingModel();
+    const pending = run(session, { model: model.model });
+    const { request, signal: modelSignal } = await model.started;
+
+    session.switchLibrary(alex);
+    session.switchLibrary(guest);
+    session.confirm({ source: health, library: guest });
+    // The model ignores its aborted signal and answers late with a reply that would pass every check.
+    expect(modelSignal.aborted).toBe(true);
+    model.answer.resolve(replyTo(request));
+
+    expect(await pending).toEqual({ status: 'discarded', reason: 'library-changed' });
+    expectReleased(session);
+
+    const fresh = await run(session);
+    expect(fresh).toMatchObject({ status: 'delivered', library: guest, source: health, value: { status: 'accepted', requestId } });
+    expectReleased(session);
+  });
+
   it('discards a pending model result after disconnect and aborts the model signal', async () => {
     const session = confirmed(alex);
     const model = pendingModel();
