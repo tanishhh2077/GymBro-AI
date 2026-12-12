@@ -44,9 +44,10 @@ export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<
     throw new TypeError('The caller signal must be an AbortSignal.');
   }
   // A request that can never be sent is a caller error: refuse it before any health data is
-  // read, and throw it even if the binding would have gone stale during that read.
-  checkCoachRequestOptions({ requestId, timeoutMs });
+  // read, and throw it even if the binding would have gone stale during that read. The question
+  // goes first, matching the later order in which the model input is built before the request.
   checkQuestion(question);
+  checkCoachRequestOptions({ requestId, timeoutMs });
   const read = session.startRead(source);
   const onAbort = () => session.cancel(read);
   signal?.addEventListener('abort', onAbort, { once: true });

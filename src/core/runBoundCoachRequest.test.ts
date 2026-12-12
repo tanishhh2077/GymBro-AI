@@ -377,6 +377,25 @@ describe('runBoundCoachRequest', () => {
     expectReleased(session);
   });
 
+  it('throws an invalid request before refusing an unconfirmed source', async () => {
+    const session = createCoachSourceSession(alex);
+    const readSource = vi.fn(async () => evidence);
+
+    await expect(run(session, { readSource, requestId: '' })).rejects.toBeInstanceOf(TypeError);
+    expect(readSource).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('reports an invalid question before an invalid request id, as the model input is built first', async () => {
+    const session = confirmed(alex);
+    const readSource = vi.fn(async () => evidence);
+
+    await expect(run(session, { readSource, question: { ...question, question: '' }, requestId: '' }))
+      .rejects.toMatchObject({ name: 'ModelInputError', reason: 'invalid-request' });
+    expect(readSource).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
   it('matches the question subject only against the records read', async () => {
     const session = confirmed(alex);
     const delivered = await run(session, { question: { ...question, targetRecordId: 'sleep-1' } });
