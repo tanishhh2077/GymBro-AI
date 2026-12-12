@@ -10,6 +10,47 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Backlog batch: accent radios, bound-request checks, run labels, notes, numeric guards
+
+Claude Code (Opus 5.5) coordinated five parallel Opus 5.5 agents and two
+fresh Opus 5.5 reviewers (a usage limit paused four of them; they resumed
+from saved state), then integrated one linear stack.
+
+- [index.css](../src/index.css): `body` sets `accent-color` to the
+  `--accent-rgb` token, so checked radios and checkboxes app-wide are ochre
+  in Light and straw in Dark instead of browser blue (closes the backlog
+  item). Contrast measured from 390 x 844 screenshots: at least 6:1 against
+  page, card and gap. Chromium only; account and body-note conflict radios
+  not rendered (need accounts or conflicting backups); not seen on a phone.
+- [Bound request](../src/core/runBoundCoachRequest.ts): question, request id
+  and timeout are checked before the source read, reusing
+  `checkCoachRequestOptions` (now exported from
+  [modelResponse](../src/core/modelResponse.ts)) and `buildModelInput` with
+  empty lists; an invalid request throws even when cancelled or unconfirmed.
+  Adds the model-stage return-to-same-library test. Independent review: no
+  blocking defect; three Low items fixed (test commit message corrected
+  before push, question-first order restored, unconfirmed-source test).
+- [Run comparison](../src/core/coachRunComparison.ts): each side carries a
+  copy of its label and time (Run vs Ride visible); comparability stays the
+  caller's decision.
+- [Check-in screen](../src/components/CoachCheckIn.tsx) and
+  [demo](../src/core/coachCheckInDemo.ts): a listed record's note shows
+  under its values; the fake model quotes hours and cites intervals from the
+  request it receives. Default demo output byte-identical; Light/Dark
+  screenshots checked.
+- [Meal timing](../src/core/coachMealTiming.ts) returns `time-imprecise`
+  instead of `available` with `NaN` for an unreadable time;
+  [Vega evidence](../src/core/vegaActivityEvidence.ts) stores -0 as 0.
+  Independent review: ready; one wrong comment (JSON can carry -0) fixed.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 195 files, 2723
+passed, 3 skipped; lint and build pass. Browser and device suites not run.
+Backlog (Low): `time-imprecise` also covers an unreadable time (a distinct
+reason needs an exhaustive switch in the demo); `Date.parse` still accepts
+offset-less or impossible dates in hand-built inputs; the early question
+check relies on `buildModelInput` accepting empty lists; -0 from non-Vega
+sources can still reach run comparison.
+
 ### 2026-12-12 - Coach batch: real demo preparation, bound request, replay, run comparison, coverage
 
 Claude Code (Opus 5.5) coordinated five parallel Opus 5.5 agents in separate

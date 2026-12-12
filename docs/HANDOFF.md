@@ -113,6 +113,10 @@ in the app. Videos are never uploaded.
   `node tests/coach/replayCandidates.mjs <replies.json>` replays saved model
   replies against the evaluation cases (no score, no model call). The bound
   request and run comparison have no caller yet.
+  The screen shows a listed record's note (for example why a meal-to-run
+  interval is unavailable), and the demo's fake model takes its quoted hours
+  and citations from the request it receives. A bound request is checked
+  before any source read; a run comparison names each side's label and time.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   The [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs)
