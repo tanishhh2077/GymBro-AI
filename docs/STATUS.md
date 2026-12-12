@@ -10,6 +10,22 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Check-in evidence, meal timing and HealthKit export check
+
+Codex (GPT-6) added [planned-run and self-report evidence](../src/core/coachCheckInEvidence.ts).
+Two Codex agents implemented [logged meal timing](../src/core/coachMealTiming.ts)
+and the [HealthKit export checker](../scripts/verify-healthkit-entitlements.mjs).
+Independent review prompted known event-zone retention, rejection of paired
+check-ins after a run starts, and rejection of the same resolved export path
+twice. The eventual caller supplies an upcoming run and identifies which
+nutrition record is a logged meal. The CLI checks the supplied JSON fields
+and does not verify the signature, installation or on-device permission.
+
+All 35 new focused tests passed. After rebasing onto the five Claude
+slices below, the full suite passed 2579 tests with 3 skipped in 188 files;
+lint and build passed. Browser and device suites were not run for this
+pure code and CLI work. No live data, model caller or app wiring was added.
+
 ### 2026-12-12 - Five coach evidence slices
 
 Claude Code (Opus 5.5) coordinated five parallel agents (Opus 5.5), one

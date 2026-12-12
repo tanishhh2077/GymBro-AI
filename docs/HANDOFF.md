@@ -91,9 +91,15 @@ in the app. Videos are never uploaded.
   Open for the user: whether duplicate measurements may differ by a
   tolerance (exact match now), and how a screen should treat Vega's unknown
   time zone, which makes every Apple/Vega merge report a time conflict.
+  [Check-in evidence](../src/core/coachCheckInEvidence.ts) separates a planned
+  run, a self-report and an unanswered window. [Meal timing](../src/core/coachMealTiming.ts)
+  measures elapsed time for explicitly paired, timestamped evidence. Both use
+  synthetic tests and await an app caller.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
-  Live HealthKit needs a signed-device check. Strava product access through MCP
+  The [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs)
+  compares separate profile and signed app JSON files. Live HealthKit still
+  needs a signed-device check. Strava product access through MCP
   needs separate authorization. D-071 still governs Vega.
 - **Look and navigation:** four-tab bar (Workout, History, Progress,
   Analyze) with other screens in the settings sheet, and the chalk-and-iron
