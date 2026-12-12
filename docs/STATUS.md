@@ -10,6 +10,17 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Synthetic model evidence builder
+
+Claude Code (Opus 5.5) implemented the [input contract](../src/core/modelInput.ts).
+Codex (GPT-6) addressed independent review findings on the target record,
+source read time and day boundaries. Fresh rechecks passed. The builder
+uses prepared records and a provisional size and recency policy. No app
+caller, live model, health connector or claim of inference quality yet.
+Checks on final code: 14 focused tests passed, 2357 passed and 3 skipped
+across 176 files, lint and build passed. Browser and device suites skipped
+for the pure module. Next: the response contract and model test double.
+
 ### 2026-12-12 - Cross-source training insights proposal
 
 Codex (GPT-6). Checked provider documentation and existing Vega scope.

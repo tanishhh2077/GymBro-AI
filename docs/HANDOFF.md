@@ -53,13 +53,14 @@ in the app. Videos are never uploaded.
   data and coach-text limits; the insight follows them (no self-rated
   confidence; "Demo coach" or "Written by AI" label). Next Endurance step:
   the native connection design.
-- **Cross-source training insights (proposal):** the
+- **Cross-source training insights:** the
   [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
   puts cross-domain inference in the model and evidence preparation in GymBro.
-  Start with a synthetic request containing source-linked records and gaps. Live HealthKit access needs a signed-device check.
-  Strava's published terms block the requested product use of its MCP without
-  separate authorization. This proposal adds no app behavior and does not
-  expand D-071's native Vega scope.
+  The [synthetic input builder](../src/core/modelInput.ts) preserves evidence
+  sources, gaps and the question's target. It has no app or model caller yet.
+  Next: build the response contract and exercise it with a model test double.
+  Live HealthKit needs a signed-device check. Strava product access through MCP
+  needs separate authorization. D-071 still governs Vega.
 - **Look and navigation:** four-tab bar (Workout, History, Progress,
   Analyze) with other screens in the settings sheet, and the chalk-and-iron
   identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
