@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCoachDemoInput, buildCoachDemoInputFrom, COACH_DEMO_REQUEST_ID, COACH_DEMO_SCENARIOS, createCoachDemoRecords,
-  createFakeCoachModel, runCoachDemo,
+  createFakeCoachModel, runCoachDemo, unavailableMealTimingReason,
 } from './coachCheckInDemo';
 import type { ModelInput } from './modelInput';
 import { checkModelResponse } from './modelResponse';
@@ -87,6 +87,14 @@ describe('coach check-in demo meal timing', () => {
       'Time since last logged meal is unavailable: the paired meal has no exact time.');
     expect(mealGapOf(input, 'run-dec-02')?.value).toBe(9.5);
     expect(recordOf(input, 'run-dec-02').note).toBeNull();
+  });
+
+  it.each([
+    ['meal', 'the paired meal\'s time could not be read.'],
+    ['exercise', 'the run\'s start time could not be read.'],
+  ] as const)('says an unreadable %s time could not be read rather than that it is inexact', (evidence, clause) => {
+    // The demo's own records always pass buildModelInput, so only a hand-built request reaches this reason.
+    expect(unavailableMealTimingReason({ status: 'unavailable', reason: 'time-unreadable', evidence })).toBe(clause);
   });
 });
 

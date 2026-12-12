@@ -130,12 +130,13 @@ describe('measureLoggedMealTiming', () => {
       input.evidence[1].time = { precision: 'interval', start: '', end: '2026-12-02T12:45:00.000Z', timeZone };
     }],
   ] as const)('declines an unreadable %s in an input not built by buildModelInput', (_field, evidence, corrupt) => {
-    // A deserialized or hand-made input skips buildModelInput's time validation.
+    // A deserialized or hand-made input skips buildModelInput's time validation. The reason differs
+    // from time-imprecise, which means the record was kept without an exact time.
     const input = structuredClone(buildInput(meal, exercise));
     corrupt(input);
 
     expect(measureLoggedMealTiming(input, { mealRef: 'E1', exerciseRef: 'E2' })).toEqual({
-      status: 'unavailable', reason: 'time-imprecise', evidence,
+      status: 'unavailable', reason: 'time-unreadable', evidence,
     });
   });
 

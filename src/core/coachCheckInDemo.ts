@@ -105,13 +105,21 @@ export function createCoachDemoRecords(): CoachDemoRecords {
   };
 }
 
-function unavailableReason(timing: Exclude<MealTimingResult, { status: 'available' }>) {
+/** The clause a run's note gives after "unavailable:" when its meal interval cannot be measured. */
+export function unavailableMealTimingReason(timing: Exclude<MealTimingResult, { status: 'available' }>) {
   switch (timing.reason) {
     case 'meal-not-before-exercise': return 'the paired meal is not logged before the run starts.';
     case 'time-imprecise': return timing.evidence === 'meal' ? 'the paired meal has no exact time.' : 'the run has no exact start time.';
+    case 'time-unreadable':
+      return timing.evidence === 'meal' ? 'the paired meal\'s time could not be read.' : 'the run\'s start time could not be read.';
     case 'missing-evidence': return `the paired ${timing.evidence === 'meal' ? 'meal' : 'run'} is not in this request.`;
     case 'unexpected-domain':
     case 'not-recorded': return 'the pair is not a logged meal and a recorded run.';
+    default: {
+      // Fails type checking when a new reason has no text, instead of the note reading "undefined".
+      const unhandled: never = timing;
+      throw new Error(`No note text for the meal timing result ${JSON.stringify(unhandled)}.`);
+    }
   }
 }
 
@@ -133,7 +141,7 @@ export function buildCoachDemoInputFrom(records: CoachDemoRecords): ModelInput {
       const value = Math.round(timing.elapsedMs / (6 * minute)) / 10;
       return { ...run, measurements: [...run.measurements, { name: MEAL_GAP, value, unit: 'h' }] };
     }
-    const note = `Time since last logged meal is unavailable: ${unavailableReason(timing)}`;
+    const note = `Time since last logged meal is unavailable: ${unavailableMealTimingReason(timing)}`;
     return { ...run, note: run.note === null ? note : `${run.note} ${note}` };
   });
   return prepareDemoRequest(records, timedRuns);
