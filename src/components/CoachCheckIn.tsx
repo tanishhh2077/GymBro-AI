@@ -97,7 +97,7 @@ const measurementText = ({ name, value, unit }: { name: string; value: number; u
  * because it often says why one is missing, such as a meal interval that could not be measured.
  */
 const RecordNote = ({ item }: { item: EvidenceItem }) => item.note === null ? null
-  : <p className="text-slate-400">{item.note}</p>;
+  : <p className="text-slate-300">{item.note}</p>;
 
 function EvidenceList({ items }: { items: EvidenceItem[] }) {
   return <ul className="divide-y divide-white/10">
