@@ -7,7 +7,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
 
 const args = process.argv.slice(2);
 if (args.length > 1 || (args.length === 1 && args[0] !== '--write')) {
@@ -15,6 +14,8 @@ if (args.length > 1 || (args.length === 1 && args[0] !== '--write')) {
   process.exit(2);
 }
 
+// Load Vite only for a valid command, so a usage error costs a Node start, not a Vite load.
+const { createServer } = await import('vite');
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const server = await createServer({
   root, configFile: join(root, 'vite.config.ts'), logLevel: 'error', appType: 'custom',
