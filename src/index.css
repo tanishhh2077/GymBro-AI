@@ -103,6 +103,9 @@
 
   body {
     @apply bg-ink-950 text-slate-200 antialiased;
+    /* Inherited by every native radio, checkbox and slider, so a checked
+       control uses the theme accent instead of the browser's blue. */
+    accent-color: rgb(var(--accent-rgb));
     font-feature-settings: "cv11", "ss01";
     /* Barlow Condensed ships one weight; never let the browser fake bold. */
     font-synthesis-weight: none;

@@ -32,6 +32,13 @@ describe("index.css card style", () => {
   });
 });
 
+describe("index.css native controls", () => {
+  // Without this, checked radios and checkboxes show the browser's own blue in both themes.
+  it("tints native radios, checkboxes and sliders with the theme accent token on the page body", () => {
+    expect(ruleBody("body")).toMatch(/accent-color:\s*rgb\(var\(--accent-rgb\)\)/);
+  });
+});
+
 describe("index.css form fields", () => {
   // Each component writes its own border utility on fields. One later rule with a
   // higher specificity outranks those utilities, so every outline uses the 3:1 token.
