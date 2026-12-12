@@ -278,6 +278,28 @@ describe('runBoundCoachRequest', () => {
     expectReleased(session);
   });
 
+  it('refuses source evidence without a gaps or records list instead of treating it as complete', async () => {
+    const session = confirmed(alex);
+    const model = vi.fn<CoachModel>();
+    // Untyped bridge data can omit a field; buildModelInput would read a missing gaps list as "no gaps".
+    const noGaps = { records: [sleepRecord] } as unknown as SourceEvidence;
+    const noRecords = { gaps: [heartGap] } as unknown as SourceEvidence;
+
+    await expect(run(session, { readSource: async () => noGaps, model })).rejects.toBeInstanceOf(TypeError);
+    await expect(run(session, { readSource: async () => noRecords, model })).rejects.toBeInstanceOf(TypeError);
+    expect(model).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('refuses a caller signal that is not an abort signal without leaving a read pending', async () => {
+    const session = confirmed(alex);
+    const readSource = vi.fn(async () => evidence);
+
+    await expect(run(session, { readSource, signal: {} as AbortSignal })).rejects.toBeInstanceOf(TypeError);
+    expect(readSource).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
   it('delivers the existing timed-out fallback for a current request and clears its timer', async () => {
     const session = confirmed(alex);
     const model = pendingModel();

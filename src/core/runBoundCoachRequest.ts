@@ -37,6 +37,10 @@ export type BoundCoachOutcome = DeliveryOutcome<CoachResult>;
 
 export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<BoundCoachOutcome> {
   const { session, source, readSource, question, model, requestId, signal, timeoutMs } = request;
+  // Checked before the read opens: a failing addEventListener would otherwise leave it pending.
+  if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
+    throw new TypeError('The caller signal must be an AbortSignal.');
+  }
   const read = session.startRead(source);
   const onAbort = () => session.cancel(read);
   signal?.addEventListener('abort', onAbort, { once: true });
@@ -46,8 +50,11 @@ export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<
     try {
       if (read.signal.aborted) return discarded(read);
       const evidence = await readSource(read.signal);
-      if (typeof evidence !== 'object' || evidence === null) {
-        throw new TypeError('The source reader must return an object with records and gaps.');
+      // Both lists are required: buildModelInput reads a missing gaps list as "no gaps", which
+      // would tell the model every source covered the whole range.
+      if (typeof evidence !== 'object' || evidence === null
+        || !Array.isArray(evidence.records) || !Array.isArray(evidence.gaps)) {
+        throw new TypeError('The source reader must return an object with records and gaps lists.');
       }
       const input = buildModelInput(question, evidence.records, evidence.gaps);
       result = await requestCoachResponse(input, model, { requestId, signal: read.signal, timeoutMs });
