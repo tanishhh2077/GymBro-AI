@@ -2,14 +2,17 @@ import { prepareNavigation } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeAll, beforeEach, afterEach, it, expect, vi } from 'vitest';
+import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
+// These screens load on demand. Import them with the file, which has no time limit, so tests
+// wait on rendering, not on loading; a timed hook failed when a busy machine slowed the import.
+import '@/components/BodyLog';
+import '@/components/RoutineShare';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement, store: WorkoutStore;
-beforeAll(async () => { await import('@/components/BodyLog'); await import('@/components/RoutineShare'); });
 beforeEach(async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   let sequence = 0; store = createWorkoutStore(createWorkoutRepository(new IDBFactory()), { id: () => `test-${++sequence}`, now: () => 1000 });
