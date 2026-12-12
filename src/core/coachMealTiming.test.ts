@@ -140,6 +140,45 @@ describe('measureLoggedMealTiming', () => {
     });
   });
 
+  // Date.parse reads each of these as a finite time, but buildModelInput writes every time with
+  // toISOString, so none of them came from it and the interval they give may be wrong.
+  it.each([
+    ['without an offset, which Date.parse reads in the device time zone', '2026-12-02T05:30:00'],
+    ['as a date only', '2026-12-02'],
+    ['on an impossible date, which Date.parse rolls over into March', '2026-02-30T05:30:00.000Z'],
+    ['as a bare number, which Date.parse reads as a year', '2026'],
+    ['without milliseconds', '2026-12-02T05:30:00Z'],
+    ['with a numeric offset', '2026-12-02T05:30:00.000+00:00'],
+  ])('declines a time written %s', (_spelling, at) => {
+    const corrupted = (corrupt: (input: ModelInput) => void) => {
+      const input = structuredClone(buildInput(meal, exercise));
+      corrupt(input);
+      return measureLoggedMealTiming(input, { mealRef: 'E1', exerciseRef: 'E2' });
+    };
+
+    expect(corrupted(input => { input.evidence[0].time = { precision: 'instant', at, timeZone }; }))
+      .toEqual({ status: 'unavailable', reason: 'time-unreadable', evidence: 'meal' });
+    expect(corrupted(input => { input.evidence[1].time = { precision: 'instant', at, timeZone }; }))
+      .toEqual({ status: 'unavailable', reason: 'time-unreadable', evidence: 'exercise' });
+    expect(corrupted(input => {
+      input.evidence[1].time = { precision: 'interval', start: at, end: '2026-12-02T12:45:00.000Z', timeZone };
+    })).toEqual({ status: 'unavailable', reason: 'time-unreadable', evidence: 'exercise' });
+  });
+
+  it.each([
+    ['the first', 0],
+    // 8.64e15 ms is the latest time a Date can hold; toISOString writes it with a six-digit year.
+    ['the last', 8.64e15 - 60 * minuteMs],
+  ])('measures %s hour buildModelInput can accept', (_which, start) => {
+    const input = buildModelInput({ question: 'How long before this run was the meal?', range: { start, end: start + 60 * minuteMs } }, [
+      { ...meal, time: instant(start) }, { ...exercise, time: instant(start + 60 * minuteMs) },
+    ]);
+
+    expect(measureLoggedMealTiming(input, { mealRef: 'E1', exerciseRef: 'E2' })).toEqual({
+      status: 'available', mealRef: 'E1', exerciseRef: 'E2', elapsedMs: 60 * minuteMs,
+    });
+  });
+
   it.each([
     ['at the same instant as', 0, 'E1', 'E2'],
     ['after', 1, 'E2', 'E1'],

@@ -17,7 +17,7 @@ export type MealTimingResult =
  * start) marks its recorded start. A nutrition label alone cannot classify food.
  * The result describes only the selected pair, even when the diary is incomplete.
  * `time-imprecise` means the record is known only to a day or (for a meal) an interval;
- * `time-unreadable` means the time it carries could not be read, which buildModelInput never emits.
+ * `time-unreadable` means the time it carries is not the toISOString timestamp buildModelInput writes.
  */
 export function measureLoggedMealTiming(input: ModelInput, { mealRef, exerciseRef }: MealTimingPair): MealTimingResult {
   const meal = input.evidence.find(item => item.ref === mealRef);
@@ -26,8 +26,8 @@ export function measureLoggedMealTiming(input: ModelInput, { mealRef, exerciseRe
   if (meal.status !== 'recorded') return { status: 'unavailable', reason: 'not-recorded', evidence: 'meal' };
   if (meal.time.precision !== 'instant') return { status: 'unavailable', reason: 'time-imprecise', evidence: 'meal' };
   // An input not built by buildModelInput may carry an unreadable time, which gives nothing to measure from.
-  const mealAt = Date.parse(meal.time.at);
-  if (!Number.isFinite(mealAt)) return { status: 'unavailable', reason: 'time-unreadable', evidence: 'meal' };
+  const mealAt = readTime(meal.time.at);
+  if (mealAt === null) return { status: 'unavailable', reason: 'time-unreadable', evidence: 'meal' };
 
   const exercise = input.evidence.find(item => item.ref === exerciseRef);
   if (!exercise) return { status: 'unavailable', reason: 'missing-evidence', evidence: 'exercise' };
@@ -38,10 +38,20 @@ export function measureLoggedMealTiming(input: ModelInput, { mealRef, exerciseRe
   }
 
   // ModelInput serializes validated instants in UTC, so elapsed time is independent of local clock changes.
-  const exerciseStart = Date.parse(exercise.time.precision === 'instant' ? exercise.time.at : exercise.time.start);
-  if (!Number.isFinite(exerciseStart)) return { status: 'unavailable', reason: 'time-unreadable', evidence: 'exercise' };
+  const exerciseStart = readTime(exercise.time.precision === 'instant' ? exercise.time.at : exercise.time.start);
+  if (exerciseStart === null) return { status: 'unavailable', reason: 'time-unreadable', evidence: 'exercise' };
   const elapsedMs = exerciseStart - mealAt;
   if (elapsedMs <= 0) return { status: 'unavailable', reason: 'meal-not-before-exercise' };
 
   return { status: 'available', mealRef, exerciseRef, elapsedMs };
+}
+
+/**
+ * buildModelInput writes every time with toISOString, so only that exact spelling is read.
+ * Date.parse alone also accepts a time without an offset (read in the device's time zone), a
+ * bare date or number, and 30 February (rolled into March), each giving a finite but wrong interval.
+ */
+function readTime(at: string): number | null {
+  const time = Date.parse(at);
+  return Number.isFinite(time) && new Date(time).toISOString() === at ? time : null;
 }
