@@ -129,6 +129,17 @@ describe('compareRecordedRuns', () => {
     ] }));
   });
 
+  it('treats measurement names that differ only in case as different quantities', () => {
+    // Vega writes "Distance" in metres; the demo writes "distance" in kilometres.
+    const input = buildInput(earlierRun, { ...laterRun, measurements: [{ name: 'Distance', value: 6000, unit: 'm' }] });
+
+    const result = compareRecordedRuns(input, { fromRef: 'E1', toRef: 'E2', measurements: ['distance'] });
+
+    expect(result).toEqual(expect.objectContaining({ status: 'compared', measures: [
+      { measurement: 'distance', status: 'unavailable', reason: 'missing-to', from: { ref: 'E1', value: 6, unit: 'km' }, to: null },
+    ] }));
+  });
+
   it('marks a difference that overflows a finite number as unavailable', () => {
     const input = buildInput(
       { ...earlierRun, measurements: [{ name: 'Distance', value: -1.7e308, unit: 'm' }] },
