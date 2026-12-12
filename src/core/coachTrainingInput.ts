@@ -7,6 +7,10 @@ import {
   buildModelInput, ModelInputError, type AvailabilityGap, type ModelInput,
   type ModelInputOptions, type ModelInputRequest, type PreparedRecord, type RecordTime,
 } from './modelInput';
+import {
+  prepareNutritionEvidence, type MissingNutrients, type NutritionConflict, type NutritionEntry, type NutritionRequest,
+} from './nutritionEvidence';
+import { normalizeSleep, type SleepEvidence, type SleepRequest, type SleepSample } from './sleepEvidence';
 import { prepareVegaActivityEvidence, type VegaActivityEvidenceFields } from './vegaActivityEvidence';
 import { prepareWorkoutEvidence, type WorkoutSetSource } from './workoutEvidence';
 
@@ -17,6 +21,8 @@ export interface CoachTrainingInput {
   vegaActivities?: readonly VegaActivityEvidenceFields[];
   vegaReadAt?: number | null;
   checkIn?: CoachCheckInEvidenceInput;
+  nutrition?: { request: NutritionRequest; entries: readonly NutritionEntry[] };
+  sleepWindows?: readonly { request: SleepRequest; samples: readonly SleepSample[] }[];
   prepared?: readonly PreparedRecord[];
   gaps?: readonly AvailabilityGap[];
   confirmedDuplicates?: readonly ConfirmedDuplicateLink[];
@@ -28,18 +34,45 @@ export interface CoachTrainingRequest {
   workoutSources: Map<string, WorkoutSetSource>;
   activityMerges: Map<string, MergedActivity>;
   activityConflicts: MergeConflict[];
+  nutritionMissing: MissingNutrients[];
+  nutritionConflicts: NutritionConflict[];
+  sleepEvidence: SleepEvidence[];
 }
 
 /** Assemble a snapshot. The caller verifies current source bindings before supplying data. */
 export function buildCoachTrainingInput({
   request, workoutHistory = [], vegaActivities = [], vegaReadAt = null,
-  checkIn, prepared = [], gaps = [], confirmedDuplicates = [],
+  checkIn, nutrition, sleepWindows = [], prepared = [], gaps = [], confirmedDuplicates = [],
 }: CoachTrainingInput, options?: ModelInputOptions): CoachTrainingRequest {
   const workout = prepareWorkoutEvidence(workoutHistory, request.range);
   const current = checkIn && prepareCoachCheckInEvidence(checkIn);
+  const diary = nutrition && prepareNutritionEvidence(nutrition.request, nutrition.entries);
+  const sleepEvidence = sleepWindows.map(entry => normalizeSleep(entry.request, entry.samples));
+  const orderedSleepWindows = sleepWindows.map(entry => entry.request.window).sort((a, b) => a.start - b.start);
+  if (orderedSleepWindows.some((window, index) => index > 0 && window.start < orderedSleepWindows[index - 1].end)) {
+    throw new ModelInputError('invalid-request', 'Sleep windows cannot overlap in one coach request.');
+  }
+
+  const preparedSleep = prepared.filter(record => record?.domain === 'sleep' && record.status === 'recorded');
+  for (const [index, result] of sleepEvidence.entries()) {
+    if (result.status !== 'available') continue;
+    const window = sleepWindows[index].request.window;
+    const overlapsPrepared = preparedSleep.some(({ time }) => {
+      if (time == null) return false;
+      return time.precision === 'instant'
+        ? time.at >= window.start && time.at < window.end
+        : overlapsRange(time, window);
+    });
+    if (overlapsPrepared) {
+      throw new ModelInputError('invalid-request', 'A normalized sleep window overlaps prepared sleep evidence.');
+    }
+  }
+
   const records = [
     ...workout.records,
     ...vegaActivities.map(activity => prepareVegaActivityEvidence(activity, vegaReadAt)),
+    ...(diary?.records ?? []),
+    ...sleepEvidence.flatMap(result => result.status === 'available' ? [result.record] : []),
     ...prepared,
     ...(current?.records ?? []),
   ];
@@ -52,7 +85,10 @@ export function buildCoachTrainingInput({
     }
   }
 
-  const allGaps = [...gaps, ...(current?.gaps ?? [])];
+  const allGaps = [
+    ...gaps, ...(current?.gaps ?? []), ...(diary?.gaps ?? []),
+    ...sleepEvidence.flatMap(result => result.status === 'available' ? [] : [result.gap]),
+  ];
   if (merged && allGaps.some(gap => gap != null && merged.mergedIdOf.has(gap.id))) {
     throw new ModelInputError('duplicate-id', 'An availability gap reuses the identifier of an activity copy.');
   }
@@ -69,6 +105,9 @@ export function buildCoachTrainingInput({
     workoutSources: workout.sources,
     activityMerges: selected?.merges ?? new Map(),
     activityConflicts: selected?.conflicts ?? [],
+    nutritionMissing: diary?.missing ?? [],
+    nutritionConflicts: diary?.conflicts ?? [],
+    sleepEvidence,
   };
 }
 

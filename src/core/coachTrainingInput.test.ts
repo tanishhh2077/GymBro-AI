@@ -4,6 +4,8 @@ import { buildCoachTrainingInput } from './coachTrainingInput';
 import type { CoachCheckInEvidenceInput } from './coachCheckInEvidence';
 import type { AvailabilityGap, PreparedRecord } from './modelInput';
 import { ModelInputError } from './modelInput';
+import type { NutritionEntry } from './nutritionEvidence';
+import type { SleepRequest, SleepSample } from './sleepEvidence';
 import { MODEL_RESPONSE_FORMAT, requestCoachResponse } from './modelResponse';
 
 const hour = 3_600_000;
@@ -45,6 +47,25 @@ const appleRun: PreparedRecord = {
   measurements: [{ name: 'Distance', value: 5100, unit: 'm' }], note: null,
 };
 
+const nutritionEntry: NutritionEntry = {
+  id: 'diary-day', label: 'Dinner', source: meal.source,
+  time: { precision: 'day', date: '2026-12-12', timeZone: 'America/Chicago' },
+  nutrients: [{ name: 'carbohydrate', amount: 0, unit: 'g' }],
+};
+const sleepRequest: SleepRequest = {
+  id: 'overnight',
+  window: { start: day + 22 * hour, end: day + 30 * hour, timeZone: 'America/Chicago' },
+  feed: { origin: null, relay: 'Apple Health' },
+};
+const sleepSamples: SleepSample[] = [
+  { stage: 'in-bed', start: day + 22 * hour, end: day + 30 * hour,
+    source: { origin: 'Synthetic watch', relay: 'Apple Health', sourceRecordId: 'bed-one' } },
+  { stage: 'asleep', start: day + 23 * hour, end: day + 29 * hour,
+    source: { origin: 'Synthetic watch', relay: 'Apple Health', sourceRecordId: 'sleep-one' } },
+  { stage: 'deep', start: day + 24 * hour, end: day + 25 * hour,
+    source: { origin: 'Synthetic watch', relay: 'Apple Health', sourceRecordId: 'deep-one' } },
+];
+
 describe('buildCoachTrainingInput', () => {
   it('builds a synthetic request across sources with the explicit plan as its target', async () => {
     const { modelInput, workoutSources } = buildCoachTrainingInput({
@@ -74,6 +95,83 @@ describe('buildCoachTrainingInput', () => {
       status: 'accepted', statements: [{ measurement: { name: 'weight', value: 185, unit: 'lb' } }],
       sources: { gaps: [{ gapId: 'sleep-gap' }] },
     });
+  });
+
+  it('prepares diary entries and sleep samples inside the same request as a planned run', () => {
+    const result = buildCoachTrainingInput({
+      request, checkIn,
+      nutrition: { request: { nutrients: ['carbohydrate', 'protein'] }, entries: [nutritionEntry] },
+      sleepWindows: [{ request: sleepRequest, samples: sleepSamples }],
+    });
+    expect(result.modelInput.evidence.find(item => item.domain === 'nutrition')).toMatchObject({
+      time: { precision: 'day', date: '2026-12-12' },
+      measurements: [{ name: 'carbohydrate', value: 0, unit: 'g' }],
+      note: 'Not reported by the source: protein.',
+    });
+    expect(result.modelInput.evidence.find(item => item.domain === 'sleep')).toMatchObject({
+      measurements: [{ name: 'asleep', value: 360, unit: 'min' }],
+    });
+    expect(result.modelInput.gaps).toEqual([]);
+    expect(result.nutritionMissing).toEqual([{ recordId: 'diary-day', nutrients: ['protein'] }]);
+    expect(result.sleepEvidence).toMatchObject([{ status: 'available', contributingRecordIds: expect.arrayContaining(['sleep-one', 'deep-one']) }]);
+    expect(JSON.stringify(result.modelInput)).not.toContain('sleep-one');
+  });
+
+  it('keeps conflicting diary reads and empty sleep windows as distinct gaps', () => {
+    const result = buildCoachTrainingInput({
+      request,
+      nutrition: { request: { nutrients: ['carbohydrate'] }, entries: [
+        nutritionEntry,
+        { ...nutritionEntry, id: 'other-diary-read', nutrients: [{ name: 'carbohydrate', amount: 5, unit: 'g' }] },
+      ] },
+      sleepWindows: [
+        { request: { ...sleepRequest, window: { ...sleepRequest.window, start: day + 12 * hour, end: day + 22 * hour } }, samples: [] },
+        { request: { ...sleepRequest, id: 'overnight-counted' }, samples: sleepSamples },
+      ],
+    });
+    expect(result.modelInput.evidence.map(item => item.recordId)).toEqual(['overnight-counted']);
+    expect(result.modelInput.gaps).toMatchObject([
+      { domain: 'nutrition', reason: 'unavailable' }, { domain: 'sleep', reason: 'not-recorded', gapId: 'overnight' },
+    ]);
+    expect(result.nutritionConflicts).toMatchObject([{ entryIds: ['diary-day', 'other-diary-read'] }]);
+    expect(result.sleepEvidence.map(item => item.status)).toEqual(['missing', 'available']);
+  });
+
+  it('rejects overlapping sleep windows before sending two totals for the same time', () => {
+    expect(() => buildCoachTrainingInput({
+      request, sleepWindows: [
+        { request: sleepRequest, samples: sleepSamples },
+        { request: { ...sleepRequest, id: 'overlaps-overnight',
+          window: { ...sleepRequest.window, start: day + 28 * hour, end: day + 32 * hour } }, samples: sleepSamples },
+      ],
+    })).toThrow('Sleep windows cannot overlap');
+  });
+
+  it('rejects a prepared sleep total overlapping a sleep total it prepares itself', () => {
+    const earlierRead: PreparedRecord = {
+      id: 'other-overnight', domain: 'sleep', status: 'recorded', label: 'Asleep',
+      source: { origin: 'Other watch', relay: null, sourceRecordId: 'other-sleep' },
+      time: { precision: 'interval', ...sleepRequest.window },
+      measurements: [{ name: 'asleep', value: 390, unit: 'min' }], note: null,
+    };
+    expect(() => buildCoachTrainingInput({
+      request, prepared: [earlierRead], sleepWindows: [{ request: sleepRequest, samples: sleepSamples }],
+    })).toThrow('overlaps prepared sleep evidence');
+
+    const withGap = buildCoachTrainingInput({
+      request, prepared: [earlierRead], sleepWindows: [{ request: sleepRequest, samples: [] }],
+    });
+    expect(withGap.modelInput.evidence.map(item => item.recordId)).toEqual([earlierRead.id]);
+    expect(withGap.modelInput.gaps).toMatchObject([{ gapId: sleepRequest.id, reason: 'not-recorded' }]);
+  });
+
+  it('preserves typed input errors for malformed prepared records and sleep timestamps', () => {
+    expect(() => buildCoachTrainingInput({ request, prepared: [null as unknown as PreparedRecord] }))
+      .toThrow(ModelInputError);
+    const missingTime = { ...meal, domain: 'sleep', time: null } as unknown as PreparedRecord;
+    expect(() => buildCoachTrainingInput({
+      request, prepared: [missingTime], sleepWindows: [{ request: sleepRequest, samples: sleepSamples }],
+    })).toThrow(ModelInputError);
   });
 
   it('keeps separate runs until the athlete confirms a link, then remaps a capped target', () => {
@@ -129,7 +227,10 @@ describe('buildCoachTrainingInput', () => {
     });
     expect(result.modelInput.evidence).toEqual([]);
     expect(result.modelInput.question.targetRef).toBeUndefined();
-    expect(result.modelInput.gaps.map(gap => gap.gapId)).toEqual(['sleep-gap', 'check-in:unanswered']);
+    expect(result.modelInput.gaps).toMatchObject([
+      { gapId: 'sleep-gap' },
+      { domain: 'wellbeing', reason: 'not-recorded' },
+    ]);
   });
 
   it('refuses a confirmed activity link that would replace a recorded lifting set', () => {
