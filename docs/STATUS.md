@@ -10,6 +10,28 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Full test suite no longer times out under load
+
+Claude Code (Opus 5.5) delegated to one Opus 5.5 agent. Intermittent
+`npm test` failures were all timeouts, never assertions: Vitest 4 ran 19
+workers on this 20-thread CPU, all waiting on one Vite server, so a busy
+machine pushed heavy tests past their 5 s test or 10 s hook limits.
+[vitest.config.ts](../vitest.config.ts) now sets `maxWorkers: "50%"`
+(a `--maxWorkers` flag still overrides). Four App test files import
+on-demand screens at file load instead of in a timed `beforeAll`, and
+[printReport.mjs](../tests/coach/printReport.mjs) checks arguments before
+loading Vite. No timeout raised, test skipped, retry added or assertion
+changed. Nothing ported from `test/heavy-tests-under-load`: four of its
+commits were replaced on master on 2026-11-26 and the fifth had no
+measured benefit.
+
+Before: plain full runs passed 2 of 3; runs beside ten CPU-burner processes
+passed 0 of 3, failing in different tests each time. After: 3 of 3 plain
+(69-73 s) and 3 of 3 under the same load (122-147 s). After rebasing onto
+master: `npm test` 190 files, 2613 passed, 3 skipped; lint and build pass
+(Node 22.23.2). Not measured: hosted CI, where 4 vCPUs now give 2 workers
+instead of 3. Two full suites plus a build at once can still exceed limits.
+
 ### 2026-12-12 - Nutrition and sleep evidence, reviewed coach fixes
 
 Claude Code (Opus 5.5) ran three fresh Opus 5.5 review agents, one per
