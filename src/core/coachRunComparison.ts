@@ -1,8 +1,9 @@
-import type { EvidenceItem, ModelInput, RecordSource } from './modelInput';
+import type { EvidenceItem, EvidenceTime, ModelInput, RecordSource } from './modelInput';
 
 /**
  * Measurement names this helper will subtract, matched exactly and case-sensitively. The first
  * seven are the Vega activity adapter's names; the last three are the synthetic demo's run names.
+ * Only the synthetic demo currently emits "perceived effort": no real adapter supplies run effort yet.
  * Spellings are not merged ("Distance" is not "distance") because that would assume two sources
  * mean the same quantity. Derived context such as time since a meal, and planned values, are left out.
  */
@@ -13,7 +14,7 @@ export const COMPARABLE_RUN_MEASUREMENTS: readonly string[] = [
 
 export type RunSide = 'from' | 'to';
 export interface RunComparisonRequest { fromRef: string; toRef: string; measurements: readonly string[] }
-export interface ComparedRun { ref: string; recordId: string; source: RecordSource }
+export interface ComparedRun { ref: string; recordId: string; label: string; source: RecordSource; time: EvidenceTime }
 export interface MeasuredValue { ref: string; value: number; unit: string }
 
 export type RunMeasureComparison =
@@ -36,7 +37,9 @@ const supported = new Set(COMPARABLE_RUN_MEASUREMENTS);
  * Each difference is `to.value - from.value` in the caller's order, not time order: positive
  * means the `to` run recorded more. Only values both runs recorded in the same unit string are
  * subtracted; nothing is converted, rounded or filled in. The caller decides whether the two runs
- * are comparable, and the result says nothing about why they differ.
+ * are comparable: any recorded exercise record is accepted, so a Vega "Ride" can be compared with a
+ * "Run". Each side therefore carries a copy of its evidence label and time, so a caller can show what
+ * was compared without looking the reference up again. The result says nothing about why they differ.
  */
 export function compareRecordedRuns(
   input: ModelInput, { fromRef, toRef, measurements }: RunComparisonRequest,
@@ -72,8 +75,18 @@ function findRecordedRun(input: ModelInput, ref: string) {
   return item;
 }
 
-function describeRun({ ref, recordId, source }: EvidenceItem): ComparedRun {
-  return { ref, recordId, source: { origin: source.origin, relay: source.relay, sourceRecordId: source.sourceRecordId } };
+function describeRun({ ref, recordId, label, source, time }: EvidenceItem): ComparedRun {
+  return {
+    ref, recordId, label,
+    source: { origin: source.origin, relay: source.relay, sourceRecordId: source.sourceRecordId },
+    time: copyTime(time),
+  };
+}
+
+function copyTime(time: EvidenceTime): EvidenceTime {
+  if (time.precision === 'instant') return { precision: 'instant', at: time.at, timeZone: time.timeZone };
+  if (time.precision === 'interval') return { precision: 'interval', start: time.start, end: time.end, timeZone: time.timeZone };
+  return { precision: 'day', date: time.date, start: time.start, end: time.end, timeZone: time.timeZone };
 }
 
 // ModelInput rejects repeated measurement names within a record, so at most one value matches.

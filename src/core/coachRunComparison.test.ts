@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMPARABLE_RUN_MEASUREMENTS, compareRecordedRuns } from './coachRunComparison';
 import { buildModelInput, type Measurement, type PreparedRecord } from './modelInput';
+import { prepareVegaActivityEvidence } from './vegaActivityEvidence';
 
 const minuteMs = 60_000;
 const timeZone = 'America/Chicago';
@@ -60,8 +61,14 @@ describe('compareRecordedRuns', () => {
 
     expect(result).toEqual({
       status: 'compared',
-      from: { ref: 'E1', recordId: 'run-a', source: earlierRun.source },
-      to: { ref: 'E2', recordId: 'run-b', source: { origin: null, relay: 'Vega', sourceRecordId: '12' } },
+      from: {
+        ref: 'E1', recordId: 'run-a', label: 'Easy run', source: earlierRun.source,
+        time: { precision: 'interval', start: '2026-12-02T12:30:00.000Z', end: '2026-12-02T13:15:00.000Z', timeZone },
+      },
+      to: {
+        ref: 'E2', recordId: 'run-b', label: 'Easy run', source: { origin: null, relay: 'Vega', sourceRecordId: '12' },
+        time: { precision: 'interval', start: '2026-12-04T12:30:00.000Z', end: '2026-12-04T13:15:00.000Z', timeZone },
+      },
       measures: [
         { measurement: 'duration', status: 'available', unit: 'min', difference: 3.5,
           from: { ref: 'E1', value: 42, unit: 'min' }, to: { ref: 'E2', value: 45.5, unit: 'min' } },
@@ -73,6 +80,58 @@ describe('compareRecordedRuns', () => {
     });
     expect(JSON.stringify(input)).toBe(before);
     if (result.status === 'compared') expect(result.from.source).not.toBe(input.evidence[0].source);
+  });
+
+  it('compares a Vega Run with a Vega Ride and names each activity type', () => {
+    // The caller decides comparability; the labels let it see what it asked to compare.
+    const vegaRun = prepareVegaActivityEvidence({
+      id: 21, sport: 'run', started_at: '2026-12-02T06:30:00-06:00', distance_m: 8000, elapsed_s: 2700,
+    });
+    const vegaRide = prepareVegaActivityEvidence({
+      id: 22, sport: 'ride', started_at: '2026-12-04T06:30:00-06:00', distance_m: 30000,
+    });
+    const input = buildInput(vegaRun, vegaRide);
+
+    const result = compareRecordedRuns(input, { fromRef: 'E1', toRef: 'E2', measurements: ['Distance'] });
+
+    expect(result).toEqual({
+      status: 'compared',
+      from: {
+        ref: 'E1', recordId: 'vega-activity:21', label: 'Run', source: vegaRun.source,
+        time: { precision: 'interval', start: '2026-12-02T12:30:00.000Z', end: '2026-12-02T13:15:00.000Z', timeZone: null },
+      },
+      to: {
+        ref: 'E2', recordId: 'vega-activity:22', label: 'Ride', source: vegaRide.source,
+        time: { precision: 'instant', at: '2026-12-04T12:30:00.000Z', timeZone: null },
+      },
+      measures: [{ measurement: 'Distance', status: 'available', unit: 'm', difference: 22000,
+        from: { ref: 'E1', value: 8000, unit: 'm' }, to: { ref: 'E2', value: 30000, unit: 'm' } }],
+    });
+  });
+
+  it('returns copies of each run’s label and time, so changing the result leaves the input alone', () => {
+    // Chicago's 3 December runs from 06:00 UTC to 06:00 UTC the next day.
+    const wholeDay = run('run-day', 3, [{ name: 'distance', value: 5, unit: 'km' }], {
+      label: 'Day of running',
+      time: { precision: 'day', date: '2026-12-03', start: Date.UTC(2026, 11, 3, 6), end: Date.UTC(2026, 11, 4, 6), timeZone },
+    });
+    const input = buildInput(earlierRun, wholeDay);
+    const before = JSON.stringify(input);
+
+    const result = compareRecordedRuns(input, { fromRef: 'E1', toRef: 'E2', measurements: ['distance'] });
+    if (result.status !== 'compared') throw new Error('expected a comparison');
+    expect(result.to).toMatchObject({ label: 'Day of running', time: {
+      precision: 'day', date: '2026-12-03', start: '2026-12-03T06:00:00.000Z', end: '2026-12-04T06:00:00.000Z', timeZone,
+    } });
+    expect(result.from.time).not.toBe(input.evidence[0].time);
+    expect(result.to.time).not.toBe(input.evidence[1].time);
+
+    result.from.label = 'Changed';
+    result.to.label = 'Changed';
+    Object.assign(result.from.time, { start: '2000-01-01T00:00:00.000Z', timeZone: 'UTC' });
+    Object.assign(result.to.time, { date: '2000-01-01', timeZone: 'UTC' });
+
+    expect(JSON.stringify(input)).toBe(before);
   });
 
   it('reverses the sign when the caller swaps from and to, whatever the runs’ time order', () => {
