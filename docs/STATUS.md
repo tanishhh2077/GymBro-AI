@@ -10,6 +10,28 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - GymBro workout history as coach evidence
+
+Claude Code (Opus 5.5) added [`prepareWorkoutEvidence`](../src/core/workoutEvidence.ts),
+which converts validated history into `PreparedRecord` evidence for
+`buildModelInput`: one record per actually logged set of each completed
+workout overlapping a window of at most 31 days. Records keep the workout's
+times (time zone unknown), exercise name, set position and kind (missing
+kind is regular), reps, RPE when logged, and the load in the workout's own
+unit; bodyweight sets report added load or assistance. Active workouts,
+targets, exercises without sets and notes are left out. Stored IDs can be 80
+characters each, so record IDs name the workout and positions and a
+`sources` map returns exact workout, exercise and set IDs. Self-reviewed: a
+read-only reshaping of validated records, with no data format, storage,
+import, network, media or analysis-algorithm change. Checks: 10 focused
+synthetic tests (one through `buildModelInput`); after rebasing onto the
+check-in screen and evaluation cases, 181 files, 2436 passed and 3 skipped,
+with lint and build passing on Node 22.23.2. Browser suite and devices
+not run; no screen calls the adapter yet. Backlog: per-set records use the
+evidence budget quickly over long windows (the builder reports what it
+omits); exercise names with control characters, which the workout validator
+allows, make `buildModelInput` reject the request.
+
 ### 2026-12-12 - Synthetic coach evaluation cases
 
 Claude Code (Opus 5.5) added [paired evaluation cases](../tests/coach/fixtures/index.ts)

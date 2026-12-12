@@ -66,6 +66,10 @@ in the app. Videos are never uploaded.
   of evidence, with expected facts, supporting records, claims a reviewer must
   reject and replayed fake replies; `runEvaluationCase` accepts any model.
   Code checks citations and gaps only; a person still judges the wording.
+  The [workout evidence adapter](../src/core/workoutEvidence.ts) turns
+  completed GymBro workouts in a window into one cited record per logged set
+  (warm-up or regular, own unit, added load or assistance, no targets or
+  notes); no screen uses it yet.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   Live HealthKit needs a signed-device check. Strava product access through MCP
