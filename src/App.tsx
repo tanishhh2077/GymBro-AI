@@ -23,7 +23,6 @@ import { WorkoutRoutines } from '@/components/WorkoutRoutines';
 import { WorkoutSummary } from '@/components/WorkoutSummary';
 import { CalendarIcon, BarChartIcon, VideoIcon, ListBulletIcon } from '@radix-ui/react-icons';
 import { AppSettings } from '@/components/AppSettings';
-import { HelpCenter } from '@/components/HelpCenter';
 import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
 import { useFirstRunIntro } from '@/components/useFirstRunIntro';
@@ -35,6 +34,8 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
 const WorkoutBackup = lazy(() => import('@/components/WorkoutBackup').then(module => ({ default: module.WorkoutBackup })));
+// Help carries the bundled license texts (about 30 kB), which the first screen never shows.
+const HelpCenter = lazy(() => import('@/components/HelpCenter').then(module => ({ default: module.HelpCenter })));
 const EnduranceScreen = import.meta.env.DEV
   ? lazy(() => import('@/components/EnduranceScreen').then(module => ({ default: module.EnduranceScreen })))
   : null;
@@ -194,7 +195,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) navigate('workout'); }}
         onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) navigate('workout'); }}
         />}
-      {view === 'help' && <HelpCenter onClose={() => navigate('home')} />}
+      {view === 'help' && <AnalysisBoundary screen="Help"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening help…</p>}>
+        <HelpCenter onClose={() => navigate('home')} />
+      </Suspense></AnalysisBoundary>}
       {view === 'workout' && <WorkoutEditor store={workouts} analysis={analysis} restSettings={restSettings}
         onRest={(name, seconds) => restTimer.current?.startForExercise(seconds, name)} onSetLogged={(workoutId, name, seconds) => {
         if (workouts.getState().data.active?.id === workoutId) restTimer.current?.afterSetLogged(seconds, name);

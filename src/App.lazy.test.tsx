@@ -5,6 +5,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
+import { prepareNavigation } from './testNavigation';
 
 const analysis = vi.hoisted(() => ({ loads: 0 }));
 vi.mock('@/components/AnalysisWorkspace', async importOriginal => {
@@ -23,7 +24,8 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount()); document.body.replaceChildren();
-  vi.doUnmock('@/components/AnalysisWorkspace'); vi.resetModules(); vi.restoreAllMocks(); analysis.loads = 0;
+  vi.doUnmock('@/components/AnalysisWorkspace'); vi.doUnmock('@/components/HelpCenter');
+  vi.resetModules(); vi.restoreAllMocks(); analysis.loads = 0;
 });
 
 async function renderApp() {
@@ -34,6 +36,12 @@ async function renderApp() {
 async function nav(name: string) {
   if (name === 'Home') name = 'Workout';
   const target = [...container.querySelectorAll('nav button')].find(el => el.textContent?.trim() === name) as HTMLButtonElement;
+  await act(async () => { target.click(); });
+}
+/** Help is reached from the Settings sheet, which renders outside the container. */
+async function openHelp() {
+  const name = await prepareNavigation('Help');
+  const target = [...document.querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent?.trim() === name)!;
   await act(async () => { target.click(); });
 }
 async function until(check: () => boolean) {
@@ -79,4 +87,28 @@ it('keeps navigation usable while analysis loads and stays on Home after a late 
   await act(async () => { finishImport(); await import('@/components/AnalysisWorkspace'); });
   expect(container.querySelector('h1')?.textContent).toBe('Workout');
   expect(container.textContent).not.toContain('Opening video analysis');
+});
+
+// Help carries about 30 kB of license text, so it stays out of the startup bundle.
+it('starts without the help screen and focuses its heading once Help loads', async () => {
+  let helpLoads = 0;
+  vi.doMock('@/components/HelpCenter', async importOriginal => { helpLoads++; return importOriginal(); });
+  await renderApp();
+  expect(container.textContent).toContain('Start workout');
+  expect(helpLoads).toBe(0);
+  await openHelp();
+  await until(() => container.querySelector('h1')?.textContent === 'Help');
+  expect(helpLoads).toBe(1);
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+  expect(container.textContent).not.toContain('Opening help');
+});
+
+it('shows reload recovery when help cannot load and keeps other screens usable', async () => {
+  vi.doMock('@/components/HelpCenter', () => { throw new Error('chunk unavailable'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await renderApp();
+  await openHelp();
+  await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('Help could not be opened') ?? false);
+  await nav('Home');
+  expect(container.textContent).toContain('Start workout');
 });
