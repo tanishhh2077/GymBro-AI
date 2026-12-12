@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildCoachDemoInput, COACH_DEMO_REQUEST_ID, COACH_DEMO_SCENARIOS, createFakeCoachModel, runCoachDemo,
+  buildCoachDemoInput, buildCoachDemoInputFrom, COACH_DEMO_REQUEST_ID, COACH_DEMO_SCENARIOS, createCoachDemoRecords,
+  createFakeCoachModel, runCoachDemo,
 } from './coachCheckInDemo';
+import type { ModelInput } from './modelInput';
 import { checkModelResponse } from './modelResponse';
 
 const refOf = (recordId: string) => buildCoachDemoInput().evidence.find(item => item.recordId === recordId)!.ref;
+const recordOf = (input: ModelInput, recordId: string) => input.evidence.find(item => item.recordId === recordId)!;
+const mealGapOf = (input: ModelInput, recordId: string) =>
+  recordOf(input, recordId).measurements.find(measurement => measurement.name === 'time since last logged meal');
+const hourMs = 60 * 60 * 1000;
 
 describe('coach check-in demo input', () => {
   it('asks about the comparable runs with the planned run as the question subject', () => {
@@ -27,6 +33,49 @@ describe('coach check-in demo input', () => {
 
   it('builds the same input every time', () => {
     expect(JSON.stringify(buildCoachDemoInput())).toBe(JSON.stringify(buildCoachDemoInput()));
+  });
+});
+
+describe('coach check-in demo meal timing', () => {
+  it('reports the time from each paired meal to the start of its run', () => {
+    const input = buildCoachDemoInput();
+    expect(['run-dec-02', 'run-dec-04', 'run-dec-07', 'run-dec-10'].map(id => mealGapOf(input, id)?.value))
+      .toEqual([9.5, 13.5, 8.5, 14]);
+    expect(mealGapOf(input, 'run-dec-02')?.unit).toBe('h');
+  });
+
+  it('follows a change in the logged meal time', () => {
+    const records = createCoachDemoRecords();
+    const dinner = records.meals.find(meal => meal.id === 'meal-dec-03')!;
+    if (dinner.time.precision !== 'instant') throw new Error('The demo dinner should have an exact time.');
+    dinner.time = { ...dinner.time, at: dinner.time.at - hourMs };
+
+    const input = buildCoachDemoInputFrom(records);
+    expect(mealGapOf(input, 'run-dec-04')).toEqual({ name: 'time since last logged meal', value: 14.5, unit: 'h' });
+    expect(mealGapOf(input, 'run-dec-10')?.value).toBe(14);
+  });
+
+  it('follows a change in the recorded run start', () => {
+    const records = createCoachDemoRecords();
+    const run = records.runs.find(item => item.id === 'run-dec-07')!;
+    if (run.time.precision !== 'interval') throw new Error('The demo run should have a recorded interval.');
+    run.time = { ...run.time, start: run.time.start + hourMs / 2, end: run.time.end + hourMs / 2 };
+
+    expect(mealGapOf(buildCoachDemoInputFrom(records), 'run-dec-07')?.value).toBe(9);
+  });
+
+  it('withholds the interval and says why when the paired meal has only a date', () => {
+    const records = createCoachDemoRecords();
+    const dinner = records.meals.find(meal => meal.id === 'meal-dec-03')!;
+    dinner.time = { precision: 'day', date: '2026-12-03', timeZone: 'America/Chicago' };
+
+    const input = buildCoachDemoInputFrom(records);
+    expect(recordOf(input, 'meal-dec-03').time.precision).toBe('day');
+    expect(mealGapOf(input, 'run-dec-04')).toBeUndefined();
+    expect(recordOf(input, 'run-dec-04').note).toBe(
+      'Time since last logged meal is unavailable: the paired meal has no exact time.');
+    expect(mealGapOf(input, 'run-dec-02')?.value).toBe(9.5);
+    expect(recordOf(input, 'run-dec-02').note).toBeNull();
   });
 });
 

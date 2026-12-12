@@ -6,8 +6,12 @@
  * The example follows the cross-source design's meal-timing case: four comparable easy morning
  * runs, the last diary meal before each, a planned run and two coverage gaps. The records pass
  * through the same preparation as real data: buildCoachTrainingInput, with the meals going through
- * the nutrition adapter. The time since the last logged meal is still fixed data here.
+ * the nutrition adapter. Each run is paired explicitly with the meal logged last before it, and the
+ * time between them is measured on the prepared request by measureLoggedMealTiming. When a pair
+ * cannot be measured, for example because the meal has only a date, the run gets no interval and
+ * its note says why.
  */
+import { measureLoggedMealTiming, type MealTimingResult } from './coachMealTiming';
 import { buildCoachTrainingInput } from './coachTrainingInput';
 import type { AvailabilityGap, ModelInput, PreparedRecord } from './modelInput';
 import {
@@ -30,17 +34,19 @@ const DEMO_DELAY_MS = 250;
 
 const zone = 'America/Chicago';
 const minute = 60 * 1000;
+const MEAL_GAP = 'time since last logged meal';
 // Chicago is UTC-6 in December, so local midnight is 06:00 UTC.
 const localTime = (day: number, hours: number, minutes = 0) => Date.UTC(2026, 11, day, hours + 6, minutes);
 
 const watch = { origin: 'Sample watch', relay: 'Sample health store' };
 const diary = { origin: 'Sample nutrition diary', relay: null };
 
+// `mealDay` names the meal paired with each run: the last one logged before it.
 const runs = [
-  { day: 2, minutes: 42, effort: 4, mealGap: 9.5 },
-  { day: 4, minutes: 45, effort: 7, mealGap: 13.5 },
-  { day: 7, minutes: 43, effort: 4, mealGap: 8.5 },
-  { day: 10, minutes: 46, effort: 8, mealGap: 14 },
+  { day: 2, minutes: 42, effort: 4, mealDay: 1 },
+  { day: 4, minutes: 45, effort: 7, mealDay: 3 },
+  { day: 7, minutes: 43, effort: 4, mealDay: 6 },
+  { day: 10, minutes: 46, effort: 8, mealDay: 9 },
 ];
 const meals = [
   { day: 1, hours: 21, minutes: 0, label: 'Dinner', energy: 650 },
@@ -56,12 +62,14 @@ export interface CoachDemoRecords {
   meals: NutritionEntry[];
   plannedRun: PreparedRecord;
   gaps: AvailabilityGap[];
+  /** Which meal each run is measured from. A pair is never inferred from labels or order. */
+  mealPairs: { mealId: string; runId: string }[];
 }
 
 /** A fresh copy each call, so a test can change one record without affecting the demo. */
 export function createCoachDemoRecords(): CoachDemoRecords {
   return {
-    runs: runs.map(({ day, minutes, effort, mealGap }, n): PreparedRecord => ({
+    runs: runs.map(({ day, minutes, effort }, n): PreparedRecord => ({
       id: `run-dec-${pad(day)}`, domain: 'exercise', label: 'Easy run', status: 'recorded', note: null,
       source: { ...watch, sourceRecordId: `sample-run-${n + 1}` },
       time: { precision: 'interval', start: localTime(day, 6, 30), end: localTime(day, 6, 30) + minutes * minute, timeZone: zone },
@@ -69,7 +77,6 @@ export function createCoachDemoRecords(): CoachDemoRecords {
         { name: 'distance', value: 6, unit: 'km' },
         { name: 'duration', value: minutes, unit: 'min' },
         { name: 'perceived effort', value: effort, unit: 'of 10' },
-        { name: 'time since last logged meal', value: mealGap, unit: 'h' },
       ],
     })),
     meals: meals.map(({ day, hours, minutes, label, energy }, n): NutritionEntry => ({
@@ -92,11 +99,45 @@ export function createCoachDemoRecords(): CoachDemoRecords {
         detail: 'No morning check-in was supplied, so how each run felt beforehand is unknown.',
         source: { origin: 'GymBro AI', relay: null }, start: localTime(1, 0), end: localTime(14, 0) },
     ],
+    mealPairs: runs.map(({ day, mealDay }) => ({ mealId: `meal-dec-${pad(mealDay)}`, runId: `run-dec-${pad(day)}` })),
   };
 }
 
+function unavailableReason(timing: Exclude<MealTimingResult, { status: 'available' }>) {
+  switch (timing.reason) {
+    case 'meal-not-before-exercise': return 'the paired meal is not logged before the run starts.';
+    case 'time-imprecise': return timing.evidence === 'meal' ? 'the paired meal has no exact time.' : 'the run has no exact start time.';
+    case 'missing-evidence': return `the paired ${timing.evidence === 'meal' ? 'meal' : 'run'} is not in this request.`;
+    case 'unexpected-domain':
+    case 'not-recorded': return 'the pair is not a logged meal and a recorded run.';
+  }
+}
+
 /** Prepare the request the way a live check-in would, from the given records. */
-export function buildCoachDemoInputFrom({ runs, meals, plannedRun, gaps }: CoachDemoRecords): ModelInput {
+export function buildCoachDemoInputFrom(records: CoachDemoRecords): ModelInput {
+  // Measure on a first preparation, so the interval uses the same validated times the model sees.
+  const prepared = prepareDemoRequest(records, records.runs);
+  const refOf = (recordId: string) => prepared.evidence.find(item => item.recordId === recordId)?.ref;
+  const timedRuns = records.runs.map(run => {
+    const exerciseRef = refOf(run.id);
+    const pair = records.mealPairs.find(({ runId }) => runId === run.id);
+    if (!pair || !exerciseRef) return run;
+    const mealRef = refOf(pair.mealId);
+    const timing: MealTimingResult = mealRef
+      ? measureLoggedMealTiming(prepared, { mealRef, exerciseRef })
+      : { status: 'unavailable', reason: 'missing-evidence', evidence: 'meal' };
+    if (timing.status === 'available') {
+      // A tenth of an hour is six minutes, finer than any comparison the demo makes.
+      const value = Math.round(timing.elapsedMs / (6 * minute)) / 10;
+      return { ...run, measurements: [...run.measurements, { name: MEAL_GAP, value, unit: 'h' }] };
+    }
+    const note = `Time since last logged meal is unavailable: ${unavailableReason(timing)}`;
+    return { ...run, note: run.note === null ? note : `${run.note} ${note}` };
+  });
+  return prepareDemoRequest(records, timedRuns);
+}
+
+function prepareDemoRequest({ meals, plannedRun, gaps }: CoachDemoRecords, recordedRuns: PreparedRecord[]): ModelInput {
   return buildCoachTrainingInput({
     request: {
       question: 'Why did some of my recent easy morning runs feel harder than others?',
@@ -104,7 +145,7 @@ export function buildCoachDemoInputFrom({ runs, meals, plannedRun, gaps }: Coach
       targetRecordId: plannedRun.id,
     },
     nutrition: { request: { nutrients: ['energy'] }, entries: meals },
-    prepared: [...runs, plannedRun],
+    prepared: [...recordedRuns, plannedRun],
     gaps,
   }).modelInput;
 }
