@@ -1,0 +1,143 @@
+/**
+ * Synthetic data and a scripted stand-in model for the development-only coach check-in screen.
+ * Nothing here reads a health store, calls a model or keeps data: the records are invented, and
+ * the "model" returns a fixed answer so the screen can show both outcomes of requestCoachResponse.
+ *
+ * The example follows the cross-source design's meal-timing case: four comparable easy morning
+ * runs, the last diary meal before each, a planned run and two coverage gaps. The time since the
+ * last logged meal is a summary an earlier preparation stage would compute; here it is fixed data.
+ */
+import { buildModelInput, type AvailabilityGap, type ModelInput, type PreparedRecord } from './modelInput';
+import {
+  MODEL_RESPONSE_FORMAT, requestCoachResponse, type CoachModel, type CoachModelRequest, type CoachResult,
+} from './modelResponse';
+
+export type CoachDemoScenario = 'accepted' | 'unknown-reference';
+
+export const COACH_DEMO_SCENARIOS: ReadonlyArray<{ id: CoachDemoScenario; label: string; description: string }> = [
+  { id: 'accepted', label: 'Accepted answer',
+    description: 'The fake model cites only records GymBro sent, so its answer is shown.' },
+  { id: 'unknown-reference', label: 'Bad citation',
+    description: 'The fake model cites a record GymBro never sent, so GymBro shows only the records.' },
+];
+
+export const COACH_DEMO_REQUEST_ID = 'demo-meal-timing-1';
+/** A short pause so the screen's loading state is visible; the fake model stops early when aborted. */
+const DEMO_DELAY_MS = 250;
+
+const zone = 'America/Chicago';
+const minute = 60 * 1000;
+// Chicago is UTC-6 in December, so local midnight is 06:00 UTC.
+const localTime = (day: number, hours: number, minutes = 0) => Date.UTC(2026, 11, day, hours + 6, minutes);
+
+const watch = { origin: 'Sample watch', relay: 'Sample health store' };
+const diary = { origin: 'Sample nutrition diary', relay: null };
+
+const runs = [
+  { day: 2, minutes: 42, effort: 4, mealGap: 9.5 },
+  { day: 4, minutes: 45, effort: 7, mealGap: 13.5 },
+  { day: 7, minutes: 43, effort: 4, mealGap: 8.5 },
+  { day: 10, minutes: 46, effort: 8, mealGap: 14 },
+];
+const meals = [
+  { day: 1, hours: 21, minutes: 0, label: 'Dinner', energy: 650 },
+  { day: 3, hours: 17, minutes: 0, label: 'Dinner', energy: 820 },
+  { day: 6, hours: 22, minutes: 0, label: 'Snack', energy: 250 },
+  { day: 9, hours: 16, minutes: 30, label: 'Late lunch', energy: 700 },
+];
+const pad = (day: number) => String(day).padStart(2, '0');
+
+function demoRecords(): PreparedRecord[] {
+  const runRecords = runs.map(({ day, minutes, effort, mealGap }, n): PreparedRecord => ({
+    id: `run-dec-${pad(day)}`, domain: 'exercise', label: 'Easy run', status: 'recorded', note: null,
+    source: { ...watch, sourceRecordId: `sample-run-${n + 1}` },
+    time: { precision: 'interval', start: localTime(day, 6, 30), end: localTime(day, 6, 30) + minutes * minute, timeZone: zone },
+    measurements: [
+      { name: 'distance', value: 6, unit: 'km' },
+      { name: 'duration', value: minutes, unit: 'min' },
+      { name: 'perceived effort', value: effort, unit: 'of 10' },
+      { name: 'time since last logged meal', value: mealGap, unit: 'h' },
+    ],
+  }));
+  const mealRecords = meals.map(({ day, hours, minutes, label, energy }, n): PreparedRecord => ({
+    id: `meal-dec-${pad(day)}`, domain: 'nutrition', label, status: 'recorded', note: null,
+    // One meal reached the health store without saying which app logged it.
+    source: n === 2 ? { origin: null, relay: 'Sample health store', sourceRecordId: null } : { ...diary, sourceRecordId: `sample-meal-${n + 1}` },
+    time: { precision: 'instant', at: localTime(day, hours, minutes), timeZone: zone },
+    measurements: [{ name: 'energy', value: energy, unit: 'kcal' }],
+  }));
+  const plannedRun: PreparedRecord = {
+    id: 'run-plan', domain: 'exercise', label: 'Planned easy run', status: 'planned', note: null,
+    source: { origin: 'GymBro AI', relay: null, sourceRecordId: null },
+    time: { precision: 'interval', start: localTime(13, 6, 30), end: localTime(13, 7, 15), timeZone: zone },
+    measurements: [{ name: 'planned distance', value: 6, unit: 'km' }],
+  };
+  return [...runRecords, ...mealRecords, plannedRun];
+}
+
+const demoGaps: AvailabilityGap[] = [
+  { id: 'gap-diary-dec-08', domain: 'nutrition', reason: 'not-recorded', detail: 'The sample diary has no entries on this day.',
+    source: diary, start: localTime(8, 0), end: localTime(9, 0) },
+  { id: 'gap-check-in', domain: 'wellbeing', reason: 'not-connected',
+    detail: 'No morning check-in was supplied, so how each run felt beforehand is unknown.',
+    source: { origin: 'GymBro AI', relay: null }, start: localTime(1, 0), end: localTime(14, 0) },
+];
+
+export function buildCoachDemoInput(): ModelInput {
+  return buildModelInput({
+    question: 'Why did some of my recent easy morning runs feel harder than others?',
+    range: { start: localTime(1, 0), end: localTime(14, 0) },
+    targetRecordId: 'run-plan',
+  }, demoRecords(), demoGaps);
+}
+
+function demoAnswer({ requestId, input }: CoachModelRequest, scenario: CoachDemoScenario) {
+  const ref = (recordId: string) => input.evidence.find(item => item.recordId === recordId)!.ref;
+  const runRefs = runs.map(({ day }) => ref(`run-dec-${pad(day)}`));
+  const mealRefs = meals.map(({ day }) => ref(`meal-dec-${pad(day)}`));
+  const [run02, run04, run07, run10] = runRefs;
+  const comparison = [...runRefs, ...mealRefs];
+  return {
+    format: MODEL_RESPONSE_FORMAT, version: 1, requestId, status: 'answer',
+    statements: [
+      { kind: 'observation', ref: run04, measurement: 'perceived effort' },
+      { kind: 'observation', ref: run10, measurement: 'perceived effort' },
+      { kind: 'observation', ref: run02, measurement: 'perceived effort' },
+      { kind: 'observation', ref: run07, measurement: 'perceived effort' },
+      { kind: 'observation', ref: run04, measurement: 'time since last logged meal' },
+      { kind: 'observation', ref: run10, measurement: 'time since last logged meal' },
+      { kind: 'inference',
+        // The scripted fault: a reference outside the request, which the checker must refuse.
+        refs: scenario === 'unknown-reference' ? [...comparison, 'E99'] : comparison,
+        text: 'The two runs you rated hardest (7 and 8 out of 10) came 13.5 and 14 hours after your last logged '
+          + 'meal. The two you rated 4 out of 10 came 8.5 and 9.5 hours after one. Distance was the same and '
+          + 'pace was similar on all four.' },
+      { kind: 'inference', refs: [run04, run10],
+        text: 'Four runs are too few to tell whether meal timing causes the difference. Without a morning '
+          + 'check-in, how you felt before each run is unknown, and that could explain it as well.' },
+      { kind: 'suggestion', refs: [ref('run-plan'), run04, run10],
+        text: 'If you want to test this, eat a small snack before Sunday\'s planned easy run and rate how it '
+          + 'feels afterwards.' },
+      ...input.gaps.map(gap => ({ kind: 'gap', ref: gap.ref })),
+    ],
+  };
+}
+
+export function createFakeCoachModel(scenario: CoachDemoScenario, delayMs = 0): CoachModel {
+  return (request, signal) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(demoAnswer(request, scenario));
+    }, delayMs);
+    const onAbort = () => { clearTimeout(timer); reject(signal.reason); };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export async function runCoachDemo(scenario: CoachDemoScenario, signal?: AbortSignal):
+  Promise<{ input: ModelInput; result: CoachResult }> {
+  const input = buildCoachDemoInput();
+  const result = await requestCoachResponse(input, createFakeCoachModel(scenario, DEMO_DELAY_MS),
+    { requestId: COACH_DEMO_REQUEST_ID, signal });
+  return { input, result };
+}

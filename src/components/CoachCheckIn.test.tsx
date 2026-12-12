@@ -1,0 +1,162 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Capacitor } from '@capacitor/core';
+import { createFakeCoachModel, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
+import { createWorkoutRepository } from '@/store/workoutRepository';
+import { createWorkoutStore } from '@/store/useWorkoutStore';
+import type { ModelInput } from '@/core/modelInput';
+import type { CoachResult } from '@/core/modelResponse';
+import App from '@/App';
+import { AppSettings } from './AppSettings';
+import { CoachCheckIn } from './CoachCheckIn';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
+
+// The demo model pauses briefly so the loading state is visible; wait for it to answer.
+// Each step is its own act() because React commits updates only when an act() scope ends.
+async function settle() {
+  for (let waited = 0; waited < 3000; waited += 20) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    if (!/Asking the demo model/.test(container.textContent ?? '')) return;
+  }
+}
+const button = (name: string) => [...document.querySelectorAll('button')]
+  .find(element => (element.getAttribute('aria-label') ?? element.textContent?.trim()) === name);
+const scenarioRadio = (scenario: CoachDemoScenario) => container.querySelector<HTMLInputElement>(`input[type="radio"][value="${scenario}"]`)!;
+
+/** Every text the fake model wrote for a scenario, read from its raw answer. */
+async function modelTexts(scenario: CoachDemoScenario, input: ModelInput) {
+  const raw = await createFakeCoachModel(scenario)({ requestId: 'demo-probe', input }, new AbortController().signal);
+  const answer = (typeof raw === 'string' ? JSON.parse(raw) : raw) as { statements?: Array<{ text?: unknown }> };
+  return (answer.statements ?? []).flatMap(statement => typeof statement.text === 'string' ? [statement.text] : []);
+}
+
+it('labels the screen as a demo that uses synthetic records and a fake model', async () => {
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+  expect(container.querySelector('h1')?.textContent).toBe('Coach check-in');
+  expect(container.textContent).toContain('Demo');
+  expect(container.textContent).toMatch(/synthetic records/i);
+  expect(container.textContent).toMatch(/fake model/i);
+});
+
+it('shows the question, the planned run and an accepted interpretation with its cited records and gaps', async () => {
+  const { input, result } = await runCoachDemo('accepted');
+  expect(result.status).toBe('accepted');
+  if (result.status !== 'accepted') return;
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+
+  expect(container.textContent).toContain(input.question.text);
+  const planned = input.evidence.find(item => item.ref === input.question.targetRef)!;
+  expect(container.querySelector('[aria-labelledby="coach-plan-title"]')?.textContent).toContain(planned.label);
+  expect(container.textContent).toContain("The model's interpretation");
+  expect(container.textContent).toContain('Written by AI · not checked for accuracy');
+  for (const text of await modelTexts('accepted', input)) expect(container.textContent).toContain(text);
+  expect(container.textContent).toMatch(/provisional/i);
+  expect(container.textContent).toMatch(/you decide/i);
+
+  const cited = [...container.querySelectorAll('details')].filter(details => details.querySelector('summary')?.textContent?.startsWith('Records cited'));
+  const statementsWithText = result.statements.filter(statement => statement.kind === 'inference' || statement.kind === 'suggestion');
+  expect(cited).toHaveLength(statementsWithText.length);
+  statementsWithText.forEach((statement, index) => {
+    for (const ref of statement.refs) {
+      const item = result.sources.evidence.find(entry => entry.ref === ref)!;
+      expect(cited[index].textContent).toContain(item.label);
+      expect(cited[index].textContent).toContain(item.source.origin ?? 'Unknown origin');
+      if (item.source.relay) expect(cited[index].textContent).toContain(`via ${item.source.relay}`);
+    }
+  });
+
+  const missing = container.querySelector('[aria-labelledby="coach-gaps-title"]')!;
+  expect(input.gaps.length).toBeGreaterThan(0);
+  for (const gap of input.gaps) if (gap.detail) expect(missing.textContent).toContain(gap.detail);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('refuses an answer that cites a record GymBro never sent and shows only the sent records and gaps', async () => {
+  const { input, result } = await runCoachDemo('unknown-reference');
+  expect(result).toMatchObject({ status: 'fallback', reason: 'rejected', problem: { code: 'unknown-reference' } });
+  await act(async () => root.render(<CoachCheckIn />));
+  await settle();
+  await act(async () => scenarioRadio('unknown-reference').click());
+  await settle();
+
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/cited a record GymBro never sent/);
+  expect(container.textContent).not.toContain('Written by AI');
+  for (const text of await modelTexts('unknown-reference', input)) expect(container.textContent).not.toContain(text);
+  for (const item of input.evidence) expect(container.textContent).toContain(item.label);
+  expect(container.textContent).toContain('Unknown origin');
+  const missing = container.querySelector('[aria-labelledby="coach-gaps-title"]')!;
+  for (const gap of input.gaps) if (gap.detail) expect(missing.textContent).toContain(gap.detail);
+});
+
+it('aborts the previous run when the scenario changes and on unmount, and never shows a stale result', async () => {
+  const runs: Array<{ scenario: CoachDemoScenario; signal: AbortSignal; resolve: (value: { input: ModelInput; result: CoachResult }) => void }> = [];
+  const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>
+    new Promise<{ input: ModelInput; result: CoachResult }>(resolve => { runs.push({ scenario, signal: signal!, resolve }); });
+  await act(async () => root.render(<CoachCheckIn run={run} />));
+  expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Asking the demo model/);
+  await act(async () => scenarioRadio('unknown-reference').click());
+  expect(runs.map(entry => entry.scenario)).toEqual(['accepted', 'unknown-reference']);
+  expect(runs[0].signal.aborted).toBe(true);
+  expect(runs[1].signal.aborted).toBe(false);
+
+  const rejected = await runCoachDemo('unknown-reference');
+  await act(async () => runs[1].resolve(rejected));
+  await act(async () => runs[0].resolve(await runCoachDemo('accepted')));
+  await settle();
+  expect(container.textContent).not.toContain('Written by AI');
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/never sent/);
+
+  await act(async () => root.render(<></>));
+  await act(async () => root.render(<CoachCheckIn run={run} />));
+  const last = runs.at(-1)!;
+  await act(async () => root.unmount());
+  expect(last.signal.aborted).toBe(true);
+  root = createRoot(container);
+});
+
+it('reports a demo that fails to run and can try again', async () => {
+  let calls = 0;
+  const run = (scenario: CoachDemoScenario, signal?: AbortSignal) =>
+    ++calls === 1 ? Promise.reject(new Error('broken fixture')) : runCoachDemo(scenario, signal);
+  await act(async () => root.render(<CoachCheckIn run={run} />));
+  await settle();
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/could not run/);
+  await act(async () => button('Try again')!.click());
+  await settle();
+  expect(container.textContent).toContain('Written by AI · not checked for accuracy');
+});
+
+it('offers the coach check-in in settings only when the screen exists', async () => {
+  const onNavigate = vi.fn(() => true);
+  const settings = (hasCoachCheckIn: boolean) => <AppSettings open onOpenChange={() => {}} appearance={null}
+    onNavigate={onNavigate} hasAccount={false} hasCoachCheckIn={hasCoachCheckIn} introOpen={false} />;
+  await act(async () => root.render(settings(false)));
+  expect(button('Coach check-in (demo)')).toBeUndefined();
+  await act(async () => root.render(settings(true)));
+  await act(async () => button('Coach check-in (demo)')!.click());
+  expect(onNavigate).toHaveBeenCalledWith('coach');
+});
+
+it('opens the coach check-in from the development settings sheet', async () => {
+  vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+  let sequence = 0;
+  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory()), { id: () => `test-${++sequence}`, now: () => 1000 });
+  await store.getState().load();
+  await act(async () => root.render(<App workouts={store} />));
+  await settle();
+  if (button('Skip intro')) await act(async () => button('Skip intro')!.click());
+  await act(async () => button('Settings')!.click());
+  await act(async () => button('Coach check-in (demo)')!.click());
+  await settle();
+  expect(container.querySelector('h1')?.textContent).toBe('Coach check-in');
+  expect(container.querySelector('.app-toolbar')?.textContent).toContain('Coach check-in');
+});
