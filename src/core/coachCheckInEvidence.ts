@@ -82,7 +82,8 @@ export function prepareCoachCheckInEvidence(
 
   if (checkIn === null) {
     evidence.gaps.push({
-      id: 'check-in:unanswered',
+      // One id per window, so unanswered windows from several calls can share a request.
+      id: `check-in-unanswered:${window.start}-${window.end}`,
       domain: 'wellbeing',
       reason: 'not-recorded',
       detail: 'No check-in was supplied for this period.',

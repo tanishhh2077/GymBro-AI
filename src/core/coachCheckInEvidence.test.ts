@@ -60,6 +60,21 @@ describe('prepareCoachCheckInEvidence', () => {
     expect(prepareCoachCheckInEvidence(unanswered).gaps[0].source.origin).toBe('GymBro AI');
   });
 
+  it('lets unanswered check-ins from separate windows share one request', () => {
+    const nextWindow = { start: window.start + 24 * hour, end: window.end + 24 * hour };
+    const first = prepareCoachCheckInEvidence({ window, plannedRun: null, checkIn: null });
+    const second = prepareCoachCheckInEvidence({ window: nextWindow, plannedRun: null, checkIn: null });
+    const input = buildModelInput({
+      question: 'How did I feel before my runs this week?',
+      range: { start: window.start, end: nextWindow.end },
+    }, [], [...first.gaps, ...second.gaps]);
+
+    expect(input.gaps.map(gap => [gap.domain, gap.reason])).toEqual([
+      ['wellbeing', 'not-recorded'], ['wellbeing', 'not-recorded'],
+    ]);
+    expect(new Set(input.gaps.map(gap => gap.gapId)).size).toBe(2);
+  });
+
   it('keeps the known local time zone even when the UTC date differs', () => {
     const localSundayStart = Date.UTC(2026, 11, 12, 15);
     const range = { start: localSundayStart, end: localSundayStart + hour };
