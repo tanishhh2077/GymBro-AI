@@ -33,8 +33,9 @@ in the app. Videos are never uploaded.
   ([suite guide](../tests/android/README.md)). An emulator is not phone validation.
 - iOS cannot run on this Windows PC. `.github/workflows/mobile-builds.yml`
   builds and starts the iPhone simulator app on GitHub's macOS runner after a
-  push, and its `ios-device` job builds an unsigned device `.ipa` (never run
-  yet; first run is the first push). The user would sign it with their own
+  push, and its `ios-device` job builds an unsigned device `.ipa` (master
+  pushes since 2026-11-28 trigger it; no result is recorded yet, and its
+  artifact expires after one day). The user would sign it with their own
   free Apple ID in a Windows sideloading tool ([ios/README.md](../ios/README.md)).
   The user has an iPhone 12 Pro Max, no Android phone, no Mac and no paid
   Apple Developer membership.
@@ -43,7 +44,7 @@ in the app. Videos are never uploaded.
 
 - **Endurance with Vega (prototype, dev only):** `vega/` holds the Vega
   endurance coach (FastAPI + Postgres + its own React app; see
-  [vega/README.md](../vega/README.md)). In `npm run dev`, Home > Endurance
+  [vega/README.md](../vega/README.md)). In `npm run dev`, Settings > Endurance
   signs in to a locally running Vega through the `/vega-api` proxy, imports a
   watch file, shows the training log and a demo insight. Not in production
   builds or the phone apps; the native design is the next step in the
@@ -87,23 +88,28 @@ in the app. Videos are never uploaded.
   drops differing measurements and times, and refuses repeated source reads.
   The [source session](../src/core/coachSourceSession.ts) binds a confirmed
   health store or external account to one library in memory and discards
-  reads on sign-out, library switch or disconnect. Neither has a caller yet.
+  reads on sign-out, library switch or disconnect. No screen reaches either
+  yet; the training-input builder and the bound request use them.
   Open for the user: whether duplicate measurements may differ by a
   tolerance (exact match now), and how a screen should treat Vega's unknown
   time zone, which makes every Apple/Vega merge report a time conflict.
   [Check-in evidence](../src/core/coachCheckInEvidence.ts) separates a planned
   run, a self-report and an unanswered window. [Meal timing](../src/core/coachMealTiming.ts)
   measures elapsed time for explicitly paired, timestamped evidence. Both use
-  synthetic tests and await an app caller.
+  synthetic tests; the dev demo calls meal timing (below), and check-in
+  evidence has no app caller yet.
   [Nutrition evidence](../src/core/nutritionEvidence.ts) copies reported
   amounts and units unconverted and lists unreported nutrients as missing;
   [sleep evidence](../src/core/sleepEvidence.ts) counts the union of asleep
   stages in a window minus awake time and returns gaps, never zero sleep.
-  Both are synthetic-tested with no caller yet.
+  Both are synthetic-tested; the dev demo sends its meals through the
+  nutrition adapter, and no caller supplies sleep data yet.
   The demo now builds its request with
   [buildCoachTrainingInput](../src/core/coachTrainingInput.ts) and measures
   each paired meal-to-run interval with `measureLoggedMealTiming` (a date-only
-  meal gives no interval). The screen lists records the evidence cap left out,
+  meal gives no interval; a time that is not the exact `toISOString` spelling
+  is `time-unreadable`, apart from a date-only `time-imprecise`). The screen
+  lists records the evidence cap left out,
   separate from missing data, and shows a point gap as one UTC time.
   [runBoundCoachRequest](../src/core/runBoundCoachRequest.ts) keeps one source
   read open through the source and model stages, so a library switch,
@@ -117,6 +123,8 @@ in the app. Videos are never uploaded.
   interval is unavailable), and the demo's fake model takes its quoted hours
   and citations from the request it receives. A bound request is checked
   before any source read; a run comparison names each side's label and time.
+  The screen gives model inferences their own heading, marks its lists as
+  lists for iOS VoiceOver, and names each demo radio by its short label.
   Next: a live model or real health data each need a separate decision; no
   real model has been evaluated.
   The [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs)
@@ -127,9 +135,10 @@ in the app. Videos are never uploaded.
   Analyze) with other screens in the settings sheet, and the chalk-and-iron
   identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
   and is checked as rendered screenshots in Dark and Light.
-- **Workout app:** feature-complete for the approved slices (D-030 to D-059);
-  recent work was data-loss safeguards, backup interruption checks, Android
-  sharing scope and account-startup safety. See the 2026-11-1x STATUS entries.
+- **Workout app:** feature-complete for the approved slices (D-030 to D-060,
+  D-069, D-070); recent work was data-loss safeguards, the library size
+  limit, faster saves, the rescue file and the native safety copy. See the
+  2026-11-16 to 2026-11-28 STATUS entries. Help loads on demand.
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
 - **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
@@ -167,8 +176,10 @@ in the app. Videos are never uploaded.
   the appearance choice is committed to SharedPreferences before it is shown
   (D-042 amendment). iOS background processing cancels on real backgrounding.
   The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
-  backup. Android smoke (`npm run test:android`) passes cases 1-4 and 6; case 5
-  is partial because the synthetic video has no person.
+  backup. Android smoke (`npm run test:android`) passed cases 1-4 and 6 on
+  2026-12-12; case 5 is partial because the synthetic video has no person.
+  Checked radios and checkboxes draw in the accent colour in the emulator's
+  WebView (at least 6.9:1 resting, 2026-12-12 STATUS).
 
 ## Open decisions for the user
 
@@ -179,28 +190,45 @@ in the app. Videos are never uploaded.
    person labels 10), following the guide. First check on the iPhone the
    device-only unknowns in the 2026-11-22 STATUS entries: Take Video opens
    the camera, the Recording ID matches for a video picked from Photos versus
-   Files, `crypto.subtle` exists (else the ID field stays empty), Save all
-   files delivers every file, processing time, and marks after backgrounding.
-3. Pushing: local master is far ahead of origin; pushing also triggers the
-   hosted iOS/Android builds.
-4. `npm audit fix` (dev/build-only advisories; the shipped app has none).
-5. Storage proposal ([design](superpowers/specs/2026-11-28-workout-storage-design.md)):
+   Files, the Recording ID fills in by itself (a built-in SHA-256 covers a
+   missing `crypto.subtle`), Save all files delivers every file, processing
+   time, and marks after backgrounding.
+3. Hosted results need the user's GitHub sign-in: "Non-human browser checks"
+   failed at `15266cb` and `d0259bd` (2026-12-10 STATUS; the local suite
+   passes on master, and `c75cbb1` on `ci/browser-check-reliability`
+   patches the old top navigation and is no longer needed), and no iOS or
+   Android build result is recorded.
+4. Storage proposal ([design](superpowers/specs/2026-11-28-workout-storage-design.md)):
    the native safety copy (option A) is built (D-070); per-workout records
    (option B) wait for iPhone timing.
-6. Merge Codex's `chore/autonomous-followups` (Android appearance bounds,
-   interrupted shares, dependency repair) once it finishes.
-7. Cleanup of merged worktrees and branches, and whether to keep the unmerged
-   `feat/ml-multi-person-extract` (made results worse) and
-   `feat/ml-rule-v3-defragment`. Preserve Task 4's branch.
+5. Cleanup of branches already in master (a first pass ran on 2026-12-10;
+   the six 2026-11-06 feature branches are patch-identical to master),
+   whether to keep the unmerged `feat/ml-multi-person-extract` (made results
+   worse) and `feat/ml-rule-v3-defragment`. Preserve Task 4's branch.
+6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
+   master: D-038 covers only GymBro's own JSON backup.
 
 ## Known limits and backlog (details in STATUS)
 
 - Nothing is verified on a physical phone: native sharing and cancel
   semantics, multi-file share targets, camera, speed, heat, battery.
+- Fixes on unmerged local branches (each needs a fresh review to merge):
+  `fix/workout-library-integrity` `459fb0a` (after the cloud library is
+  reset, master's sync preview still uses the old baseline, so Confirm sync
+  deletes unchanged local workouts) and `34bf938` (a goal conflict that
+  only an earlier choice reveals is not listed, so Confirm sync stays
+  disabled); Codex's
+  `chore/vega-ci-followups` `a184381` (Endurance waits for both parallel
+  requests before clearing data after "session expired") and `a70374b`
+  (LF line endings for Vega sample fixtures).
+- Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
+  Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
+  thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
 - Android: WebGL GL_INVALID_OPERATION messages come from the pinned
-  MediaPipe GPU path on the emulator (tests/android/README.md); appearance has
-  a brief startup flash if localStorage lost a write, and no timeout if the
-  native bridge never answers.
+  MediaPipe GPU path on the emulator (tests/android/README.md). Appearance
+  reads and writes time out after 2 s and the first paint uses the saved
+  native choice ([src/mobile/README.md](../src/mobile/README.md)); the
+  branded splash is not covered.
 - Storage: the app requests persistent storage at startup and Backup shows
   the device's answer; a failed load offers a raw rescue file; each library
   keeps a native safety copy (D-070) that Home offers to restore after a
@@ -211,8 +239,10 @@ in the app. Videos are never uploaded.
   measured in backup/cloud bytes (D-069), so 1000 workouts is the real cap.
   Screens fade in (opacity only). Touch sizes, contrast, hover and pressed
   states are browser-checked only (2026-11-27 STATUS).
-- Optional Task C muscle diagram stays deferred: verify the MuscleMap and
-  dataset licences and add NOTICE credit before any asset integration.
+- Optional Task C muscle diagram stays deferred and needs approval. Licences
+  are checked ([note](research/2026-11-27-muscle-assets-licensing.md):
+  MuscleMap geometry and the dataset's non-media data are MIT; its media are
+  excluded); add the full licences and NOTICE credit with any integration.
 - [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md)
   lists the open risks and unresolved gates; read it before major AI work.
 
@@ -226,16 +256,19 @@ in the app. Videos are never uploaded.
 - Phone work over the PC (ports 5195/5196 on a trusted private connection)
   needs the user present; firewall, VPN, router, account and repository
   settings changes are the user's.
-- Git: typed branches from local master, Conventional Commits, atomic green
+- Git: typed branches from current `origin/master`, Conventional Commits, atomic green
   commits, fast-forward integration, no force-push, no attribution trailers.
 
 ## Next task
 
-The next step belongs to the user: push (which also runs the first unsigned
-iPhone build), install on the iPhone and run the pilot guide's first check,
+The next step belongs to the user: download the unsigned iPhone build from a
+current "Mobile prototypes" run (start one from the Actions tab if the last
+artifact has expired), install it on the iPhone and run the pilot guide's
+first check,
 then record pilot round one. On the phone also note what Backup reports
 for storage protection, and that Home shows no safety copy offer on a
 normal launch. After pilot results, answer the rep counting
-proposal's open questions. Without those, agent work is limited to app
-defects, test reliability and reviews. D-024 teaching applies; continued
+proposal's open questions. Without those, agent work is app defects, test
+reliability, reviews and the synthetic coach slices for development builds;
+a live model or real health data needs a decision. D-024 teaching applies; continued
 development was authorized. Phones and OS settings remain user-owned.

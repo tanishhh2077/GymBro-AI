@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-27 (America/Chicago).
+Updated: 2026-12-12 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,60 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-12 - Batch 3: help on demand, coach time reasons, check-in screen reader fixes, browser and Android checks
+
+Claude Code (Opus 5.5) coordinated five parallel Opus 5.5 agents, one fresh
+Opus 5.5 reviewer and three read-only report agents (a usage limit paused
+four; they resumed from saved state), then integrated one linear stack.
+
+- [App](../src/App.tsx) loads Help on demand inside the existing error
+  boundary ("Opening help..."). Startup chunk 500.83 kB -> 463.98 kB
+  (145.68 kB gzip); the build no longer warns about a chunk over 500 kB.
+  Two App.lazy tests failed first.
+- [Meal timing](../src/core/coachMealTiming.ts) reads only the exact
+  `toISOString` spelling and returns `time-unreadable` apart from
+  `time-imprecise`; the [demo](../src/core/coachCheckInDemo.ts) switch ends
+  in a `never` check; [run comparison](../src/core/coachRunComparison.ts)
+  reports a zero difference as 0, never -0. Independent review: ready;
+  2,000,000 random builder times round-trip; every mutant tried was caught.
+- [Check-in screen](../src/components/CoachCheckIn.tsx): model inferences get
+  their own heading ("What the model infers"), the four lists carry
+  `role="list"` (WebKit drops list semantics without markers; not tested on
+  WebKit or a device), and each demo radio is named by its short label with
+  the sentence as its description. Contrast, Larger text, 44 px targets and
+  reduced motion checked in Chromium, Light and Dark.
+- [Browser suite](../tests/browser/no-person.spec.ts): on master 80 passed
+  / 2 opt-in Vega skips in one run and one cancel-click timeout in another.
+  The click waits for model start on the main thread (one 2.6-3.8 s task;
+  click 4.8-7.0 s), so that click alone gets the 70 s budget the next line
+  already uses. Two full runs after the change: 80 passed, 2 skipped.
+  `ci/browser-check-reliability` (`c75cbb1`) patches the old top navigation;
+  its wide-font scenario passes on master at 360 and 320 px.
+- Android emulator (emulator-5556, WebView 133): smoke cases 1-4 and 6
+  passed, case 5 partial as expected. Checked radios and checkboxes draw in
+  the accent colour: resting 6.92:1 Light, 7.75:1 Dark against the gap and
+  at least 6.9:1 against the panel; the desktop 13.19/9.15 figures were the
+  hover shade. No commits.
+- HANDOFF corrected from an audit against the code: Settings > Endurance,
+  callers of the coach modules, D-060/D-069/D-070, the built-in SHA-256,
+  appearance timeouts, muscle-asset licences, finished open decisions
+  removed. A branch audit found two never-merged fixes, now listed in
+  HANDOFF: `fix/workout-library-integrity` (sync after a cloud reset
+  deletes unchanged local workouts; a revealed goal conflict is not
+  listed) and Codex's `chore/vega-ci-followups` (Endurance session expiry).
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 195 files, 2740
+passed, 3 skipped; lint and build pass. Browser suite run on the branch
+before stacking (above); Android suite on master.
+Backlog (Low): an unrecognised time precision is `time-imprecise` on the
+meal side but `time-unreadable` on the exercise side (unreachable through
+`buildModelInput`); other unstyled lists app-wide share the iOS list issue
+(one `index.css` rule could cover them); AccountPanel's wrapper fieldset
+around body-note conflicts has no legend; at Larger text a "Records not
+sent" time can wrap between "12:34" and "PM"; no browser spec opens the
+coach check-in; `tests/android/README.md` line 119 still says one virtual
+CPU (the suite uses four).
 
 ### 2026-12-12 - Backlog batch: accent radios, bound-request checks, run labels, notes, numeric guards
 
