@@ -74,7 +74,8 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
             {e.name}{e.targetSets !== undefined && <span className="text-slate-400"> · {countOf(e.targetSets, 'set')}</span>}
             {e.targetReps !== undefined && <span className="text-slate-400"> · {countOf(e.targetReps, 'rep')} per set</span>}
             {e.targetWeight !== undefined && <span className="text-slate-400"> · {formatWeight(e.targetWeight, routine.unit, { bodyweight: e.bodyweight === true })}</span>}
-            {e.bodyweight && <span className="text-slate-400"> · Bodyweight</span>}
+            {/* A zero added-load target already reads "Bodyweight". */}
+            {e.bodyweight && e.targetWeight !== 0 && <span className="text-slate-400"> · Bodyweight</span>}
             {e.superset !== undefined && <span className="text-accent"> · {supersetNames(routine.exercises).get(e.superset)}</span>}
           </li>)}</ol>
           <div className="flex flex-wrap gap-2">

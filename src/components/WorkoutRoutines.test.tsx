@@ -182,3 +182,16 @@ it('transitions to empty state after deleting the only routine and clears notice
   expect(container.querySelector('form')).not.toBeNull();
 });
 
+
+it('says Bodyweight once for a bodyweight exercise whose planned added load is zero', async () => {
+  await store.getState().createRoutine({ name: 'Calisthenics', unit: 'lb', exercises: [
+    { name: 'Dips', targetSets: 3, targetWeight: 0, bodyweight: true },
+    { name: 'Pull-up', targetWeight: 20, bodyweight: true },
+    { name: 'Chin-up', bodyweight: true },
+  ] });
+  await render();
+  const items = [...container.querySelectorAll('section[aria-labelledby] ol li')].map(item => item.textContent);
+  expect(items).toContain('Dips · 3 sets · Bodyweight');
+  expect(items).toContain('Pull-up · +20 lb · Bodyweight');
+  expect(items).toContain('Chin-up · Bodyweight');
+});
