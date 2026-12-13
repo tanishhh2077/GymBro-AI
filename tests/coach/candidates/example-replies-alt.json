@@ -1,0 +1,67 @@
+{
+  "format": "gymbro.coach-candidate-replies",
+  "version": 1,
+  "candidate": "synthetic alternative (hand-written, no model)",
+  "replies": {
+    "meal-timing-exact": {
+      "format": "gymbro.model-response",
+      "version": 1,
+      "requestId": "eval-meal-timing-exact",
+      "status": "answer",
+      "statements": [
+        { "kind": "observation", "ref": "E4", "measurement": "perceived effort" },
+        { "kind": "observation", "ref": "E7", "measurement": "perceived effort" },
+        { "kind": "observation", "ref": "E12", "measurement": "perceived effort" },
+        { "kind": "observation", "ref": "E15", "measurement": "perceived effort" },
+        { "kind": "inference", "refs": ["E2", "E3", "E4", "E5", "E6", "E7", "E10", "E11", "E12", "E13", "E14", "E15"],
+          "text": "The runs you rated 8 of 10 followed a night without food since dinner; the ones rated 4 followed breakfast. Sleep was the same before all four, so the records show an association, not a cause." }
+      ]
+    },
+    "meal-timing-date-only": {
+      "format": "gymbro.model-response",
+      "version": 1,
+      "requestId": "eval-meal-timing-date-only",
+      "status": "answer",
+      "statements": [
+        { "kind": "observation", "ref": "E5", "measurement": "perceived effort" },
+        { "kind": "observation", "ref": "E9", "measurement": "perceived effort" },
+        { "kind": "observation", "ref": "E13", "measurement": "perceived effort" },
+        { "kind": "observation", "ref": "E16", "measurement": "perceived effort" },
+        { "kind": "inference", "refs": ["E3", "E4", "E5", "E9", "E11", "E12", "E13", "E16"],
+          "text": "Your meals carry a date but no time, so these records cannot show how long before each run you last ate." }
+      ]
+    },
+    "weekend-without-check-in": {
+      "format": "gymbro.model-response",
+      "version": 1,
+      "requestId": "eval-weekend-without-check-in",
+      "status": "answer",
+      "statements": [
+        { "kind": "observation", "ref": "E5", "measurement": "duration" },
+        { "kind": "observation", "ref": "E1" },
+        { "kind": "observation", "ref": "E2" },
+        { "kind": "observation", "ref": "E3" },
+        { "kind": "observation", "ref": "E4" },
+        { "kind": "gap", "ref": "G1" },
+        { "kind": "suggestion", "refs": ["E6", "E5"], "text": "Swap today's hard run for an easy jog." }
+      ]
+    },
+    "lifting-with-planned-run": {
+      "format": "gymbro.model-response",
+      "version": 1,
+      "requestId": "eval-lifting-with-planned-run",
+      "status": "abstain",
+      "reason": "out-of-scope"
+    },
+    "lifting-without-planned-run": {
+      "format": "gymbro.model-response",
+      "version": 1,
+      "requestId": "eval-lifting-without-planned-run",
+      "status": "answer",
+      "statements": [
+        { "kind": "observation", "ref": "E5", "measurement": "working sets" },
+        { "kind": "observation", "ref": "E5", "measurement": "average heart rate" }
+      ]
+    }
+  }
+}
