@@ -10,6 +10,47 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-12 - Sync reset fixes, Endurance session expiry, ML health check, branch cleanup
+
+Claude Code (Opus 5.5) ported three never-merged fixes found by the branch
+audit, with two fresh Opus 5.5 reviewers, then integrated one linear stack.
+
+- [Sync preview](../src/store/useWorkoutStore.ts): from
+  `fix/workout-library-integrity` (`459fb0a`, 2026-11-17), a cloud revision
+  below the saved baseline means the cloud library was reset or replaced, so
+  preview uses an empty base (adds both sides, deletes nothing). The review
+  (Medium) showed a replacement at the same revision was still missed and
+  deleted local workouts; the same revision with different contents
+  (`sameSyncData`) now counts as replaced too, with a failing-first test and a
+  guard that an unchanged cloud still receives this device's deletions.
+  The reviewer re-ran its probes: fixed, no false positive (key order, number
+  format, -0, schema-5 rows checked).
+- [Sync screen](../src/components/AccountPanel.tsx): from `34bf938`,
+  `mergeWorkoutSync` returns every conflict the choices lead to (`listed`),
+  so a goal conflict revealed by an earlier choice is shown and Confirm no
+  longer sticks disabled; choosers stay after a merge error.
+- [Endurance](../src/components/EnduranceScreen.tsx): from Codex's
+  `a184381`, the first "session expired" reply clears private athlete data
+  and aborts the sibling request. Review: ready; two Low test gaps closed
+  with tests that fail on guard-removed copies.
+- `supabase/README.md` "Use the app" now describes reset handling and says
+  never to edit a row's data without raising its revision; it opens from
+  Settings, not Home.
+- ML health check (no commits): a fresh Python 3.12.10 venv with
+  `ml/requirements.txt` passes `pytest` 787 passed, 15 skipped (PyTorch and
+  MediaPipe tests not installed by design; one symlink test needs Windows
+  Developer Mode); the synthetic pipeline repeats byte-identically.
+- Branch cleanup (user-approved): 37 branches already in master and 31
+  worktrees deleted after rechecking each with `git cherry` and a clean
+  status; an orphaned 2026-12-12 02:18 Vite server on port 5251 was stopped.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 196 files, 2754
+passed, 3 skipped; lint and build pass. Limits: a cloud replaced at a higher revision is still undetectable
+without a server-side library id (needs a migration); after a detected reset,
+this device's deletions since its last sync return and two active workouts
+block sync until one is finished. Backlog (Low): a revealed goal conflict
+has the same title as the one that revealed it.
+
 ### 2026-12-12 - Batch 3: help on demand, coach time reasons, check-in screen reader fixes, browser and Android checks
 
 Claude Code (Opus 5.5) coordinated five parallel Opus 5.5 agents, one fresh

@@ -201,10 +201,13 @@ in the app. Videos are never uploaded.
 4. Storage proposal ([design](superpowers/specs/2026-11-28-workout-storage-design.md)):
    the native safety copy (option A) is built (D-070); per-workout records
    (option B) wait for iPhone timing.
-5. Cleanup of branches already in master (a first pass ran on 2026-12-10;
-   the six 2026-11-06 feature branches are patch-identical to master),
-   whether to keep the unmerged `feat/ml-multi-person-extract` (made results
-   worse) and `feat/ml-rule-v3-defragment`. Preserve Task 4's branch.
+5. Branch cleanup: 37 branches already in master were deleted on
+   2026-12-12. Still to decide: the unmerged `feat/ml-multi-person-extract`
+   (made results worse) and `feat/ml-rule-v3-defragment`; superseded
+   `feat/task20-faster-start` (published), `fix/native-theme-bars`,
+   `test/product-training-disclosures` and `fix/workout-library-integrity`
+   (its two sync fixes are on master; `a392507` is superseded by D-069).
+   Codex's old and Vega branches are Codex's to close. Preserve Task 4's branch.
 6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
    master: D-038 covers only GymBro's own JSON backup.
 
@@ -212,15 +215,13 @@ in the app. Videos are never uploaded.
 
 - Nothing is verified on a physical phone: native sharing and cancel
   semantics, multi-file share targets, camera, speed, heat, battery.
-- Fixes on unmerged local branches (each needs a fresh review to merge):
-  `fix/workout-library-integrity` `459fb0a` (after the cloud library is
-  reset, master's sync preview still uses the old baseline, so Confirm sync
-  deletes unchanged local workouts) and `34bf938` (a goal conflict that
-  only an earlier choice reveals is not listed, so Confirm sync stays
-  disabled); Codex's
-  `chore/vega-ci-followups` `a184381` (Endurance waits for both parallel
-  requests before clearing data after "session expired") and `a70374b`
-  (LF line endings for Vega sample fixtures).
+- Sync treats a cloud library at a lower revision, or at the same revision
+  with other contents, as reset: preview adds and deletes nothing, so this
+  device's deletions since its last sync can return. A replacement at a
+  higher revision is undetectable without a server-side library id (a
+  migration); a list of what a sync removes from this phone is in progress
+  on `feat/sync-removal-preview`. Codex's `a70374b` (LF line endings for Vega
+  sample fixtures) is still only on `chore/vega-ci-followups`.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

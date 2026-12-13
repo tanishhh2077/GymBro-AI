@@ -43,7 +43,7 @@ Database access follows the
 
 ## Use the app
 
-- Open Home → Account and sync. Enter your email, request a code and verify it.
+- Open Settings → Account and sync. Enter your email, request a code and verify it.
 - A signed-in account has its own local workout library. Guest records are in the
   guest library. Use Preview guest copy and Copy guest records to bring a copy
   into the signed-in account. Review errors if record IDs or active workouts clash.
@@ -52,6 +52,15 @@ Database access follows the
 - Offline edits save locally. Sync requires a connection. Re-preview after another
   device changes the cloud version. Two different active workouts require finishing
   one on its device before sync can combine the libraries.
+- If the cloud library was reset or replaced (its row deleted, or another device's
+  upload at the same or a lower revision than this device last synced, with
+  different contents), preview adds records from both sides and deletes none on
+  this device. Records this device deleted since its last sync come back, and
+  same-ID differences become conflicts. A replacement at a higher revision cannot
+  be detected, so compare the merged counts before confirming.
+- Never edit a library row's `data` in the dashboard without raising its
+  `revision`: sync compares each device's last-synced copy with the cloud by
+  revision and content.
 - Sign out to return to guest mode. Account records remain in that device's local
   account library and reopen when that account signs in. Browser/app-data clearing
   removes local libraries and saved authentication. Keep JSON backups as needed.
