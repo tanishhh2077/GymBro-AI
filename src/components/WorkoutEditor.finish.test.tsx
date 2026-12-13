@@ -99,7 +99,8 @@ it('does not remove an empty exercise when finishing fails clock validation', as
   const before = store.getState().data; now = 999;
   await act(async () => { button('Remove empty exercise and finish')!.click(); }); await settle();
   expect(store.getState().data).toEqual(before);
-  expect(container.textContent).toContain('device clock');
+  // App's page alert shows the store error; App.workout-flow checks it appears exactly once.
+  expect(store.getState().error).toContain('device clock');
   expect(onFinished).not.toHaveBeenCalled();
 });
 

@@ -136,10 +136,13 @@ function FinishWorkout({ store, workout, disabled, confirmLeave, onFinished }: {
   store: WorkoutStore; workout: Workout; disabled: boolean; confirmLeave: () => boolean; onFinished: (workoutId: string) => void;
 }) {
   const revision = useStore(store, s => s.data.revision);
+  const storeError = useStore(store, s => s.error);
   const [raised, setRaised] = useState<{ text: string; revision: number } | null>(null);
   const [cleanup, setCleanup] = useState<{ workoutId: string; revision: number; empty: readonly WorkoutExercise[] } | null>(null);
-  const problem = raised?.revision === revision ? raised.text : '';
   const empty = cleanup?.revision === revision ? cleanup.empty : [];
+  // A failed save already shows in the page alert above; repeat it here only with a cleanup offer.
+  const current = raised?.revision === revision ? raised.text : '';
+  const problem = current && (current !== storeError || empty.length > 0) ? current : '';
   const setProblem = (text: string) => setRaised(text ? { text, revision: store.getState().data.revision } : null);
   const finish = async () => {
     const result = await store.getState().finishWorkout();

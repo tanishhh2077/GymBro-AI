@@ -103,3 +103,12 @@ it('explains the regular-set requirement after a warm-up-only completed workout'
   now = 181000; await click('Finish workout'); await click('Back to Home'); await click('View progress');
   expect(container.textContent).toContain('with a regular set');
 });
+it('reports a failed finish once instead of repeating the page alert beside the button', async () => {
+  await enter('Reps', '5'); await enter('Weight (kg)', '60'); await click('Log set');
+  now = 999;
+  await click('Finish workout');
+  expect(store.getState().error).toContain('device clock');
+  const alerts = [...container.querySelectorAll('[role="alert"]')].filter(alert => alert.textContent?.includes('device clock'));
+  expect(alerts).toHaveLength(1);
+  expect(store.getState().data.active).not.toBeNull();
+});
