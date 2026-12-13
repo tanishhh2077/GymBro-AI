@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
-import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, type SyncChoice, type SyncConflictLists, type SyncPreview,
-  type SyncRemovals } from '@/core/workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacements, type SyncChoice, type SyncConflictLists,
+  type SyncPreview, type SyncRemovals } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutRepository } from '@/store/workoutRepository';
@@ -44,35 +44,45 @@ const REMOVALS_NAMED = 5;
 const amount = (count: number, one: string, many: string) => count ? [`${count} ${count === 1 ? one : many}`] : [];
 const joinWithAnd = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 /**
- * Names the records Confirm sync deletes from this phone, so an unexpected loss is visible before confirming.
- * The summary stays one live paragraph in every state, so a choice that changes the deletions is announced.
+ * Names the records Confirm sync deletes from this phone and counts those it replaces with the cloud's version, so an
+ * unexpected loss is visible before confirming. `removals` is null while the choices give no result to confirm.
+ * The summary stays one live paragraph in every state, so a choice that changes the outcome is announced.
  */
-export function SyncRemovalList({ removals }: { removals: SyncRemovals }) {
+export function SyncRemovalList({ removals, replaced }: { removals: SyncRemovals | null; replaced: number }) {
   const date = (time: number) => new Date(time).toLocaleDateString();
-  const total = syncRemovalCount(removals);
-  const rows: { key: string; kind: string; name: string; detail?: string }[] = [
-    ...(removals.active ? [{ key: `active/${removals.active.id}`, kind: 'Active workout', name: removals.active.name, detail: `started ${date(removals.active.startedAt)}` }] : []),
-    ...removals.workouts.map(item => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, detail: `completed ${date(item.finishedAt!)}` })),
-    ...removals.routines.map(item => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
-    ...removals.goals.map(item => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item) })),
-    ...removals.bodyEntries.map(item => ({ key: `body/${item.id}`, kind: 'Body entry', name: date(item.date) })),
-    ...removals.exerciseNotes.map(name => ({ key: `note/${name}`, kind: 'Exercise note', name })),
-  ];
-  const kinds = [...amount(removals.active ? 1 : 0, 'active workout', 'active workouts'),
+  const total = removals ? syncRemovalCount(removals) : 0;
+  type Row = { key: string; kind: string; name: string; detail?: string };
+  // Rows are built only for the records named, since a reset can remove thousands.
+  const active = removals?.active ?? null;
+  const rows: (() => Row)[] = removals ? [
+    ...(active ? [() => ({ key: `active/${active.id}`, kind: 'Active workout', name: active.name, detail: `started ${date(active.startedAt)}` })] : []),
+    ...removals.workouts.map(item => () => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, detail: `completed ${date(item.finishedAt!)}` })),
+    ...removals.routines.map(item => () => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
+    ...removals.goals.map(item => () => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item) })),
+    ...removals.bodyEntries.map(item => () => ({ key: `body/${item.id}`, kind: 'Body entry', name: date(item.date) })),
+    ...removals.exerciseNotes.map(name => () => ({ key: `note/${name}`, kind: 'Exercise note', name })),
+  ] : [];
+  const kinds = removals ? [...amount(removals.active ? 1 : 0, 'active workout', 'active workouts'),
     ...amount(removals.workouts.length, 'completed workout', 'completed workouts'), ...amount(removals.routines.length, 'routine', 'routines'),
     ...amount(removals.goals.length, 'goal', 'goals'), ...amount(removals.bodyEntries.length, 'body entry', 'body entries'),
-    ...amount(removals.exerciseNotes.length, 'exercise note', 'exercise notes')];
+    ...amount(removals.exerciseNotes.length, 'exercise note', 'exercise notes')] : [];
+  const replacing = replaced === 1 ? " It replaces 1 record on this phone with the cloud's version."
+    : replaced ? ` It replaces ${replaced} records on this phone with the cloud's versions.` : '';
+  const summary = !removals ? 'Confirm sync is unavailable until the problem above is resolved.'
+    : total ? `Confirm sync deletes ${joinWithAnd(kinds)} from this phone.${replacing}`
+    : replaced ? `Confirm sync deletes no records from this phone.${replacing}` : 'Confirm sync deletes nothing from this phone.';
+  const changes = total + replaced;
   return <div className="space-y-2 border-t border-white/10 pt-4">
-    {total > 0 && <h3 className="text-sm font-semibold text-warn">Removed from this phone</h3>}
-    <p aria-live="polite" className="text-sm text-slate-300">{total ? `Confirm sync deletes ${joinWithAnd(kinds)} from this phone.` : 'Confirm sync deletes nothing from this phone.'}</p>
+    {total > 0 && <h3 className="text-sm font-semibold text-warn">Will be removed from this phone</h3>}
+    <p aria-live="polite" className="text-sm text-slate-300">{summary}</p>
     {total > 0 && <>
       {/* Tailwind removes list markers, and iOS VoiceOver then stops announcing a list without this role. */}
-      <ul role="list" className="divide-y divide-white/10 text-sm text-slate-300">{rows.slice(0, REMOVALS_NAMED).map(row => <li key={row.key} className="break-words py-2">
+      <ul role="list" className="divide-y divide-white/10 text-sm text-slate-300">{rows.slice(0, REMOVALS_NAMED).map(make => make()).map(row => <li key={row.key} className="break-words py-2">
         <span className="text-slate-400">{row.kind} · </span><span className="font-medium text-white">{row.name}</span>{row.detail && <> · <span className="whitespace-nowrap">{row.detail}</span></>}
       </li>)}</ul>
       {total > REMOVALS_NAMED && <p className="text-sm text-slate-300">Plus {total - REMOVALS_NAMED} more.</p>}
-      <p className="text-sm text-slate-400">If you did not delete these, cancel sync and export a backup from Backup and restore first.</p>
     </>}
+    {changes > 0 && <p className="text-sm text-slate-400">If you did not expect {changes === 1 ? 'this change' : 'these changes'}, cancel sync and export a backup from Backup and restore first.</p>}
   </div>;
 }
 export function AccountPanel({ service, account, store, guest }: Props) {
@@ -252,8 +262,9 @@ export function AccountPanel({ service, account, store, guest }: Props) {
           })}
           <fieldset disabled={disabled} className="min-w-0"><BodyNoteConflicts bodyConflicts={listed.bodyConflicts} noteConflicts={listed.noteConflicts}
             choices={choices} onChoose={(key, choice) => setChoices(value => ({ ...value, [key]: choice }))} /></fieldset>
-          {/* Recomputed from the merge on every render, so each conflict choice updates it. */}
-          {merged && <SyncRemovalList removals={syncRemovals(state.data, merged.data)} />}
+          {/* Recomputed from the merge on every render, so each conflict choice updates it. It stays mounted through a
+              merge error, so its live summary announces the outcome that a later choice restores. */}
+          <SyncRemovalList removals={merged ? syncRemovals(state.data, merged.data) : null} replaced={merged ? syncReplacements(state.data, merged.data) : 0} />
           <div className="flex flex-wrap gap-3"><button type="button" className="btn-primary" disabled={disabled || !merged || hasSyncConflicts(merged)} onClick={() => { void run(async token => {
             const result = await store.getState().confirmSync(current, choices, service.cloud(account.id));
             setPreview(null);

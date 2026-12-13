@@ -22,10 +22,10 @@ const push = finished('w1', 'Push day', Date.UTC(2026, 11, 3, 18));
 const day = (time: number) => new Date(time).toLocaleDateString();
 
 /** Saves the library on this device and syncs it once, so the baseline and the cloud both hold it. */
-async function syncedLibrary(history: Workout[]) {
+async function syncedLibrary(history: Workout[], active: Workout | null = null) {
   const repository = createWorkoutRepository(new IDBFactory());
   store = createWorkoutStore(repository);
-  await repository.save(0, { ...emptyWorkoutData(), history });
+  await repository.save(0, { ...emptyWorkoutData(), history, active });
   await store.getState().load();
   shared = { revision: 0, data: emptyWorkoutData() };
   cloud = { read: async () => shared, write: vi.fn(async (revision: number, data) => {
@@ -57,10 +57,12 @@ async function openPreview() {
 }
 /** The removal list's heading and the section under it, or null when nothing is listed. */
 function removalSection() {
-  const heading = [...container.querySelectorAll('h3')].find(item => item.textContent === 'Removed from this phone');
+  const heading = [...container.querySelectorAll('h3')].find(item => item.textContent === 'Will be removed from this phone');
   return heading?.parentElement ?? null;
 }
 const items = (section: Element) => [...section.querySelectorAll('ul[role="list"] > li')].map(item => item.textContent);
+/** The live paragraph that states what Confirm sync does to this phone's records. */
+const liveSummary = (preview: Element) => [...preview.querySelectorAll('p[aria-live="polite"]')].find(item => item.textContent?.startsWith('Confirm sync'))!;
 
 it('names a finished workout that Confirm sync would delete before it is confirmed', async () => {
   await syncedLibrary([push]);
@@ -70,7 +72,7 @@ it('names a finished workout that Confirm sync would delete before it is confirm
   expect(section).not.toBeNull();
   expect(section.textContent).toContain('Confirm sync deletes 1 completed workout from this phone.');
   expect(items(section)).toEqual([`Workout · Push day · completed ${day(push.finishedAt!)}`]);
-  expect(section.textContent).toContain('If you did not delete these, cancel sync and export a backup from Backup and restore first.');
+  expect(section.textContent).toContain('If you did not expect this change, cancel sync and export a backup from Backup and restore first.');
   expect(button('Confirm sync').disabled).toBe(false);
   await act(async () => button('Confirm sync').click());
   await settle();
@@ -85,7 +87,7 @@ it('updates the removal list when a conflict choice changes', async () => {
   expect((await store.getState().setWorkoutNote('w1', 'Felt strong')).ok).toBe(true);
   cloudChanges([]);
   const preview = await openPreview();
-  const summary = [...preview.querySelectorAll('p[aria-live="polite"]')].find(item => item.textContent?.startsWith('Confirm sync deletes'))!;
+  const summary = liveSummary(preview);
   expect(summary.textContent).toBe('Confirm sync deletes nothing from this phone.');
   expect(removalSection()).toBeNull();
   await act(async () => container.querySelector<HTMLInputElement>('input[name="workout/w1"][value="cloud"]')!.click());
@@ -108,6 +110,43 @@ it('says that nothing is removed when the cloud only adds records', async () => 
   expect(preview.querySelector('ul[role="list"]')).toBeNull();
 });
 
+it('counts records whose content Confirm sync replaces with the cloud version', async () => {
+  const logged: Workout = { ...push, exercises: [{ ...push.exercises[0], sets: [1, 2, 3, 4].map(n => ({ id: `s${n}`, reps: 5, weight: 100 })) }] };
+  await syncedLibrary([logged]);
+  // An older library replaced the cloud at a higher revision, which this phone cannot detect: nothing is
+  // removed by ID, but the cloud's older copy of the workout wins the merge.
+  cloudChanges([push]);
+  const preview = await openPreview();
+  expect(removalSection()).toBeNull();
+  expect(liveSummary(preview).textContent).toBe("Confirm sync deletes no records from this phone. It replaces 1 record on this phone with the cloud's version.");
+  expect(preview.textContent).toContain('If you did not expect this change, cancel sync and export a backup from Backup and restore first.');
+  await act(async () => button('Confirm sync').click());
+  await settle();
+  expect(container.textContent).toContain('Sync complete.');
+  expect(store.getState().data.history[0].exercises[0].sets).toHaveLength(1);
+});
+
+it('keeps one live summary through a choice that cannot be merged', async () => {
+  const started: Workout = { ...push, id: 'w9', name: 'Pull day', finishedAt: null };
+  await syncedLibrary([], started);
+  // This phone discarded the workout and started another while a second device kept the first one going.
+  expect((await store.getState().discardWorkout()).ok).toBe(true);
+  expect((await store.getState().startWorkout('Leg day', 'kg')).ok).toBe(true);
+  shared = { revision: shared.revision + 1, data: { ...shared.data, active: { ...started, name: 'Pull day, edited' } } };
+  const preview = await openPreview();
+  const summary = liveSummary(preview);
+  expect(summary.textContent).toBe('Confirm sync deletes nothing from this phone.');
+  await act(async () => container.querySelector<HTMLInputElement>('input[name="workout/w9"][value="cloud"]')!.click());
+  expect(preview.querySelector('[role="alert"]')?.textContent).toContain('two different active workouts');
+  // The same paragraph stays in place, so the restored outcome below is announced when it changes back.
+  expect(summary.isConnected).toBe(true);
+  expect(summary.textContent).toBe('Confirm sync is unavailable until the problem above is resolved.');
+  expect(removalSection()).toBeNull();
+  await act(async () => container.querySelector<HTMLInputElement>('input[name="workout/w9"][value="device"]')!.click());
+  expect(summary.isConnected).toBe(true);
+  expect(summary.textContent).toBe('Confirm sync deletes nothing from this phone.');
+});
+
 it('caps a long removal list and counts the records it does not name', async () => {
   const many = Array.from({ length: 7 }, (_, index) => finished(`w${index}`, `Session ${index + 1}`, Date.UTC(2026, 10, 20 - index)));
   await syncedLibrary(many);
@@ -125,14 +164,15 @@ it('labels every kind of removed record and leaves no line when nothing is cut',
   await act(async () => root.render(<SyncRemovalList removals={{ active: { ...push, id: 'a', name: 'Pull', startedAt: started, finishedAt: null },
     workouts: [push], routines: [{ id: 'r', name: 'Upper A', unit: 'kg', exercises: [] }],
     goals: [{ id: 'g', name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 25, reps: 5, createdAt: 1 }],
-    bodyEntries: [{ id: 'b', date: bodyDate, weight: 80, unit: 'kg' }], exerciseNotes: ['Bench press'] }} />));
+    bodyEntries: [{ id: 'b', date: bodyDate, weight: 80, unit: 'kg' }], exerciseNotes: ['Bench press'] }} replaced={2} />));
   expect(container.textContent).toContain('Confirm sync deletes 1 active workout, 1 completed workout, 1 routine, 1 goal, 1 body entry'
-    + ' and 1 exercise note from this phone.');
+    + " and 1 exercise note from this phone. It replaces 2 records on this phone with the cloud's versions.");
+  expect(container.textContent).toContain('If you did not expect these changes, cancel sync');
   expect(items(container)).toEqual([`Active workout · Pull · started ${day(started)}`, `Workout · Push day · completed ${day(push.finishedAt!)}`,
     'Routine · Upper A', 'Goal · Pull-up (lb, bodyweight)', `Body entry · ${day(bodyDate)}`]);
   expect(container.textContent).toContain('Plus 1 more.');
   await act(async () => root.render(<SyncRemovalList removals={{ active: null, workouts: [], routines: [], goals: [], bodyEntries: [],
-    exerciseNotes: ['Bench press', 'Row'] }} />));
+    exerciseNotes: ['Bench press', 'Row'] }} replaced={0} />));
   expect(container.textContent).toContain('Confirm sync deletes 2 exercise notes from this phone.');
   expect(items(container)).toEqual(['Exercise note · Bench press', 'Exercise note · Row']);
   expect(container.textContent).not.toContain('more.');

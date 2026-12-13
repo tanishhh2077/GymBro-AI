@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWorkoutData } from './workouts';
-import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncSnapshot } from './workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacements, syncSnapshot } from './workoutSync';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
@@ -161,5 +161,27 @@ describe('records a sync merge removes from this device', () => {
     const device = { ...library(), exerciseNotes: notes };
     const removals = syncRemovals(device, mergeWorkoutSync(device, device, { ...library(), exerciseNotes: { toString: 'Pause' } }).data);
     expect(removals).toEqual({ ...none, exerciseNotes: ['__proto__', 'constructor'] });
+  });
+  it('counts records kept by ID whose content the merge takes from the cloud', () => {
+    const notes = (value: string): Record<string, string> => JSON.parse(`{"__proto__":"${value}","Row":"Pause"}`);
+    const device: WorkoutData = { ...library(workout('a'), workout('b')), routines: [routine], goals: [goal], bodyLog: [body],
+      exerciseNotes: notes('Brace') };
+    expect(syncReplacements(device, mergeWorkoutSync(device, device, device).data)).toBe(0);
+    const cloud: WorkoutData = { ...library(workout('a', 60), workout('b')), routines: [{ ...routine, name: 'Upper A' }],
+      goals: [{ ...goal, weight: 105 }], bodyLog: [{ ...body, weight: 79 }], exerciseNotes: notes('Slow') };
+    expect(syncReplacements(device, mergeWorkoutSync(device, device, cloud).data)).toBe(5);
+  });
+  it('does not count a removal, an addition or this device\'s own kept edit as a replacement', () => {
+    const base = library(workout('a'), workout('b'));
+    const device = library(workout('a', 55), workout('b'));
+    const merged = mergeWorkoutSync(base, device, library(workout('a'), workout('c'))).data;
+    expect(syncRemovals(device, merged)).toEqual({ ...none, workouts: [workout('b')] });
+    expect(syncReplacements(device, merged)).toBe(0);
+  });
+  it('counts an active workout that another device finished as replaced, not removed', () => {
+    const base = { ...library(), active: workout('w', 50, null) };
+    const merged = mergeWorkoutSync(base, base, library(workout())).data;
+    expect(syncRemovals(base, merged)).toEqual(none);
+    expect(syncReplacements(base, merged)).toBe(1);
   });
 });

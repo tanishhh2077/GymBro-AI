@@ -193,6 +193,23 @@ export function syncRemovals(device: WorkoutData, merged: WorkoutData): SyncRemo
     exerciseNotes: Object.keys(device.exerciseNotes ?? {}).filter(name => !notes.has(name)),
   };
 }
+/**
+ * Counts this device's records that a merged library keeps by ID (a note by its exercise name) with other content:
+ * confirming that merge replaces them with the cloud's version. It catches the loss `syncRemovals` cannot, such as
+ * sets logged here giving way to an older cloud copy. Display only: it never changes what a merge keeps.
+ */
+export function syncReplacements(device: WorkoutData, merged: WorkoutData): number {
+  const changed = <T extends { readonly id: string }>(mine: readonly T[] | undefined, kept: readonly T[] | undefined) => {
+    const byId = new Map((kept ?? []).map(item => [item.id, item]));
+    return (mine ?? []).filter(item => byId.has(item.id) && canonical(byId.get(item.id)) !== canonical(item)).length;
+  };
+  // As in `syncRemovals`, an active workout another device finished is the same record in one ID space.
+  const keptWorkouts = [...merged.history, ...(merged.active ? [merged.active] : [])];
+  const notes = new Map(Object.entries(merged.exerciseNotes ?? {}));
+  return changed([...device.history, ...(device.active ? [device.active] : [])], keptWorkouts)
+    + changed(device.routines, merged.routines) + changed(device.goals, merged.goals) + changed(device.bodyLog, merged.bodyLog)
+    + Object.entries(device.exerciseNotes ?? {}).filter(([name, note]) => notes.has(name) && notes.get(name) !== note).length;
+}
 export function syncRemovalCount(removals: SyncRemovals): number {
   return (removals.active ? 1 : 0) + removals.workouts.length + removals.routines.length + removals.goals.length
     + removals.bodyEntries.length + removals.exerciseNotes.length;
