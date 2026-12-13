@@ -15,12 +15,9 @@ const srcFolder = fileURLToPath(new URL(".", import.meta.url));
 // Lists that still lack the role, counted per file. A count must match exactly, so a new
 // list in one of these files, or a fixed one, fails until this table is updated.
 const pending: Record<string, number> = {
-  // Open branches fix/workout-library-integrity and fix/sync-cloud-reset change this file.
-  // After both merge, add role="list" to its list and delete this entry.
+  // Open branch feat/sync-removal-preview changes this file. After it merges, add
+  // role="list" to its list and delete this entry.
   "components/AccountPanel.tsx": 1,
-  // Open branches fix/endurance-session-expiry and chore/vega-ci-followups change this file.
-  // After both merge, add role="list" to its two lists and delete this entry.
-  "components/EnduranceScreen.tsx": 2,
 };
 
 interface ListElement { file: string; line: number; tag: string; role: boolean }

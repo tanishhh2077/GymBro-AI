@@ -188,7 +188,7 @@ export function EnduranceScreen() {
           {result.status === 'imported' && <p>Imported: {result.file}</p>}
           {result.status === 'duplicate' && <p>Already imported: {result.file}</p>}
           {result.status === 'failed' && <p>Could not import {result.file}. {result.message ?? 'Vega rejected this file.'}</p>}
-          {result.warnings.length > 0 && <ul className="list-disc pl-5">
+          {result.warnings.length > 0 && <ul role="list" className="list-disc pl-5">
             {result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
           </ul>}
         </div>}
@@ -198,7 +198,7 @@ export function EnduranceScreen() {
         <h2 id="vega-activities-title" className="text-lg font-semibold text-white">Saved endurance activities</h2>
         <p className="text-sm text-slate-400">Shows up to 50 of your latest activities.</p>
         {visibleActivities?.length === 0 && <p className="text-sm text-slate-400">No saved activities yet.</p>}
-        {visibleActivities && visibleActivities.length > 0 && <ul className="divide-y divide-white/10">
+        {visibleActivities && visibleActivities.length > 0 && <ul role="list" className="divide-y divide-white/10">
           {visibleActivities.map(activity => <li key={activity.id} className="break-words py-2">
             <p className="font-semibold">{activity.name}</p>
             <p className="text-sm text-slate-400">{activity.source_filename}</p>
