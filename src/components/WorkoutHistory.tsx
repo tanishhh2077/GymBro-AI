@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { filterWorkoutHistory, type HistoryFilters } from '@/core/historyFilters';
@@ -25,6 +25,17 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
   const [editing, setEditing] = useState<{ workout: Workout; revision: number } | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const [repeatError, setRepeatError] = useState('');
+  // A tap that swaps History's view unmounts the pressed button and drops focus to the page. Move focus to the new
+  // view's heading, or back to the workout's row in the list; mounting History leaves App's own focus alone.
+  const view = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<{ row?: string } | null>(null);
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    focusNext.current = null;
+    const row = next.row ? [...view.current?.querySelectorAll<HTMLElement>('[data-workout-id]') ?? []].find(el => el.dataset.workoutId === next.row) : undefined;
+    (row ?? view.current?.querySelector<HTMLElement>('h1'))?.focus();
+  }, [selectedId, editing]);
   if (initialId !== requestedId) {
     setRequestedId(initialId);
     setSelectedId(initialId);
@@ -39,13 +50,16 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     setFilters(current => ({ ...current, [field]: value }));
     setVisible(20);
   }
-  if (editing) return <CompletedWorkoutEditor store={store} workout={editing.workout} expectedRevision={editing.revision} onClose={() => setEditing(null)} />;
-  if (selected) return <div className="space-y-5">
-    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={() => { setSelectedId(undefined); setRepeatError(''); }}>Back to history</button>
-    <div><h1 className="break-words text-3xl font-bold text-white">{selected.name}</h1><p className="mt-2 text-sm text-slate-400">{new Date(selected.finishedAt!).toLocaleString()} · weights in {selected.unit}</p></div>
+  if (editing) return <div ref={view}><CompletedWorkoutEditor store={store} workout={editing.workout} expectedRevision={editing.revision}
+    onClose={() => { focusNext.current = {}; setEditing(null); }} /></div>;
+  if (selected) return <div ref={view} className="space-y-5">
+    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={() => {
+      focusNext.current = { row: selected.id }; setSelectedId(undefined); setRepeatError('');
+    }}>Back to history</button>
+    <div><h1 tabIndex={-1} className="break-words text-3xl font-bold text-white outline-none">{selected.name}</h1><p className="mt-2 text-sm text-slate-400">{new Date(selected.finishedAt!).toLocaleString()} · weights in {selected.unit}</p></div>
     {onSummary && <button type="button" className="btn-ghost" onClick={() => onSummary(selected.id)}>View summary</button>}
     <button type="button" className="btn-ghost" disabled={state.busy || state.needsReload || !state.loaded}
-      onClick={() => setEditing({ workout: selected, revision: state.data.revision })}>Edit completed workout</button>
+      onClick={() => { focusNext.current = {}; setEditing({ workout: selected, revision: state.data.revision }); }}>Edit completed workout</button>
     {onWorkout && <button type="button" className="btn-ghost" disabled={state.busy || state.needsReload || !state.loaded} onClick={async () => {
       setRepeatError('');
       const result = await state.repeatWorkout(selected.id);
@@ -71,10 +85,12 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
             exerciseName={e.name} setNumber={i + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} /></td>}</tr>)}</tbody>
       </table></section>)}
     <button type="button" disabled={state.busy || state.needsReload} className="btn-ghost text-danger" onClick={async () => {
-      if (window.confirm(`Delete the saved workout ${selected.name}?`) && (await state.deleteWorkout(selected.id)).ok) setSelectedId(undefined);
+      if (window.confirm(`Delete the saved workout ${selected.name}?`) && (await state.deleteWorkout(selected.id)).ok) {
+        focusNext.current = {}; setSelectedId(undefined);
+      }
     }}>Delete workout</button>
   </div>;
-  return <div className="space-y-5"><h1 className="text-3xl font-bold text-white">Workout history</h1>
+  return <div ref={view} className="space-y-5"><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Workout history</h1>
     <button type="button" className="btn-ghost" aria-expanded={showCalendar} onClick={() => setShowCalendar(value => !value)}>{showCalendar ? 'Hide calendar' : 'Show calendar'}</button>
     {showCalendar && <WorkoutCalendar history={state.data.history} from={filters.from} to={filters.to} onSelect={day => {
       setFilters(current => ({ ...current, from: day, to: day })); setVisible(20);
@@ -101,7 +117,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     </section>
     {error ? <p id={`${filterId}-error`} role="alert" className="text-sm text-warn">{error}</p> : <p role="status" className="text-sm text-slate-400">{history.length} of {total} workouts match</p>}
     {!total ? <p className="text-slate-400">Finish a workout to see it here.</p> : !error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
-      <button type="button" className="w-full py-4 text-left" onClick={() => setSelectedId(w.id)}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{new Date(w.finishedAt!).toLocaleDateString()} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
+      <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{new Date(w.finishedAt!).toLocaleDateString()} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
     </li>)}</ul>)}
     {history.length > visible && <button type="button" className="btn-ghost" onClick={() => setVisible(n => n + 20)}>Show more workouts</button>}
   </div>;

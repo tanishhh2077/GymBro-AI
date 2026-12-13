@@ -45,7 +45,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
     onClose();
   }
   return <div className="space-y-5">
-    <h1 className="text-3xl font-bold text-white">Edit completed workout</h1>
+    <h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Edit completed workout</h1>
     <p className="text-sm text-slate-400">Correct the name, note and logged set values. Weights in {workout.unit}. Progress and summaries use the saved corrections.</p>
     {duration && <p className="text-sm text-slate-400">{duration} <span className="text-xs text-slate-500">(includes rests and time away)</span></p>}
     {stale && <p role="alert" className="text-sm text-warn">Saved workouts changed. Cancel and reopen this workout before saving your edits.</p>}

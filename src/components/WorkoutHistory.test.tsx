@@ -62,6 +62,33 @@ it('names a one-exercise workout in the singular in the list', async () => {
   expect(row.textContent).toContain('1 exercise · kg');
   expect(row.textContent).not.toContain('1 exercises');
 });
+it('moves keyboard focus with each History view instead of dropping it to the page', async () => {
+  await seed(3);
+  const press = async (target: HTMLElement) => { await act(async () => { target.focus(); target.click(); }); };
+  const row = (name: string) => [...container.querySelectorAll<HTMLButtonElement>('ul button')].find(el => el.textContent?.startsWith(name))!;
+  const named = (name: string) => [...container.querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent?.trim() === name)!;
+  await press(row('Upper 1'));
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+  expect(document.activeElement?.textContent).toBe('Upper 1');
+  await press(named('Edit completed workout'));
+  expect(document.activeElement?.tagName).toBe('H1');
+  expect(document.activeElement?.textContent).toBe('Edit completed workout');
+  await press(named('Cancel workout edit'));
+  expect(document.activeElement?.textContent).toBe('Upper 1');
+  await press(named('Back to history'));
+  expect(document.activeElement).toBe(row('Upper 1'));
+});
+
+it('leaves focus alone when History opens directly on a workout', async () => {
+  await repository.save(0, { ...emptyWorkoutData(), history: [workout(0)] });
+  await act(async () => { await store.getState().load(); });
+  const outside = document.createElement('button'); document.body.append(outside); outside.focus();
+  await render('w0');
+  expect(container.querySelector('h1')?.textContent).toBe('Lower day');
+  expect(document.activeElement).toBe(outside);
+  outside.remove();
+});
+
 it('combines name and date filters, shows counts and clears without saving', async () => {
   await seed(); const before = store.getState().data;
   await fill('Search workouts or exercises', 'bEnCh');
