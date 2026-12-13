@@ -64,7 +64,10 @@ test('cancels a real processing job and admits another after cleanup', async ({ 
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   expect((await sessionSnapshot(page)).clips[0].id).toBe(first.id);
-  await page.getByRole('button', { name: 'Cancel processing and remove clip' }).click();
+  // Model start runs synchronously on the page's main thread (one 2.6-3.8 s task
+  // on Windows Chromium), so this click took 4.8-7.0 s and exceeded the default
+  // 10 s under load. Allow it the same metadata-plus-model-start budget as below.
+  await page.getByRole('button', { name: 'Cancel processing and remove clip' }).click({ timeout: 70_000 });
   await expect(page.getByRole('button', { name: 'Choose video' })).toBeEnabled({ timeout: 70_000 });
   await expect.poll(async () => (await sessionSnapshot(page)).processingState).toBe('idle');
   await page.locator('input[type=file]').setInputFiles(noPerson);
