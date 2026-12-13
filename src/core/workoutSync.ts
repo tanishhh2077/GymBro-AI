@@ -159,3 +159,41 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
   return { data, conflicts: open(conflicts), goalConflicts: open(goalConflicts), bodyConflicts: open(bodyConflicts),
     noteConflicts: open(noteConflicts), listed: { conflicts, goalConflicts, bodyConflicts, noteConflicts } };
 }
+
+/** Records this device holds that a merged library lacks: confirming that merge deletes them from this device. */
+export interface SyncRemovals {
+  /** This device's active workout, unless the merge keeps it (as active, or finished by another device). */
+  readonly active: Workout | null;
+  /** Finished workouts, in this device's history order. */
+  readonly workouts: readonly Workout[];
+  readonly routines: readonly WorkoutRoutine[];
+  readonly goals: readonly WorkoutGoal[];
+  readonly bodyEntries: readonly BodyEntry[];
+  /** A note has no ID; it is keyed by its exact exercise name. */
+  readonly exerciseNotes: readonly string[];
+}
+/**
+ * Compares this device's library with `mergeWorkoutSync(...).data` by record ID within each kind. A record
+ * whose content changed is not removed. Display only: it never changes what a merge keeps.
+ */
+export function syncRemovals(device: WorkoutData, merged: WorkoutData): SyncRemovals {
+  const missing = <T extends { readonly id: string }>(mine: readonly T[] | undefined, kept: readonly T[] | undefined) => {
+    const ids = new Set((kept ?? []).map(item => item.id));
+    return (mine ?? []).filter(item => !ids.has(item.id));
+  };
+  // Active and finished workouts share one ID space, so a workout another device finished is kept, not removed.
+  const keptWorkouts = [...merged.history, ...(merged.active ? [merged.active] : [])];
+  const notes = new Set(Object.keys(merged.exerciseNotes ?? {}));
+  return {
+    active: device.active && missing([device.active], keptWorkouts).length ? device.active : null,
+    workouts: missing(device.history, keptWorkouts),
+    routines: missing(device.routines, merged.routines),
+    goals: missing(device.goals, merged.goals),
+    bodyEntries: missing(device.bodyLog, merged.bodyLog),
+    exerciseNotes: Object.keys(device.exerciseNotes ?? {}).filter(name => !notes.has(name)),
+  };
+}
+export function syncRemovalCount(removals: SyncRemovals): number {
+  return (removals.active ? 1 : 0) + removals.workouts.length + removals.routines.length + removals.goals.length
+    + removals.bodyEntries.length + removals.exerciseNotes.length;
+}

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWorkoutData } from './workouts';
-import { hasSyncConflicts, mergeWorkoutSync, syncSnapshot } from './workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncSnapshot } from './workoutSync';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
-import type { Workout, WorkoutData } from '@/types/workout';
+import type { BodyEntry } from '@/types/body';
+import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 
 function workout(id = 'w', weight = 50, finishedAt: number | null = 20): Workout {
   return { id, name: `Workout ${id}`, unit: 'kg', startedAt: 10, finishedAt,
@@ -105,5 +106,60 @@ describe('three-way workout synchronization', () => {
     const large = fillToLibraryLimit(worstCaseLibrary(0), worstCaseWorkout) as WorkoutData;
     expect(() => mergeWorkoutSync(emptyWorkoutData(), large, library(workout('cloud'))))
       .toThrow(/Merging these would exceed the workout log's storage limit\. Nothing was changed\./);
+  });
+});
+
+describe('records a sync merge removes from this device', () => {
+  const routine: WorkoutRoutine = { id: 'r', name: 'Upper', unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] };
+  const goal: WorkoutGoal = { id: 'g', name: 'Bench press', unit: 'kg', weight: 100, reps: 5, createdAt: 1 };
+  const body: BodyEntry = { id: 'b', date: 1000, weight: 80, unit: 'kg' };
+  const none = { active: null, workouts: [], routines: [], goals: [], bodyEntries: [], exerciseNotes: [] };
+
+  it('reports nothing when the merge only adds and edits records', () => {
+    const base = { ...library(workout('a')), routines: [routine] };
+    const device = { ...base, goals: [goal] };
+    const cloud = { ...library(workout('a', 60), workout('b', 50, 30)), routines: [{ ...routine, name: 'Upper A' }] };
+    const removals = syncRemovals(device, mergeWorkoutSync(base, device, cloud).data);
+    expect(removals).toEqual(none);
+    expect(syncRemovalCount(removals)).toBe(0);
+  });
+  it('names every kind of record deleted elsewhere by ID, with the record itself', () => {
+    const active = workout('now', 50, null);
+    const device: WorkoutData = { ...library(workout('old', 50, 30), workout('kept')), active, routines: [routine], goals: [goal],
+      bodyLog: [body], exerciseNotes: { 'Bench press': 'Elbows in', Row: 'Pause' } };
+    const cloud = { ...library(workout('kept')), exerciseNotes: { Row: 'Pause' } };
+    const removals = syncRemovals(device, mergeWorkoutSync(device, device, cloud).data);
+    expect(removals).toEqual({ active, workouts: [workout('old', 50, 30)], routines: [routine], goals: [goal], bodyEntries: [body],
+      exerciseNotes: ['Bench press'] });
+    expect(syncRemovalCount(removals)).toBe(6);
+  });
+  it('does not report an active workout that another device finished', () => {
+    const base = { ...library(), active: workout('w', 50, null) };
+    expect(syncRemovals(base, mergeWorkoutSync(base, base, library(workout())).data)).toEqual(none);
+  });
+  it('keeps workout and routine IDs apart', () => {
+    const base = { ...library(workout('x')), routines: [{ ...routine, id: 'x' }] };
+    const removals = syncRemovals(base, mergeWorkoutSync(base, base, library(workout('x'))).data);
+    expect(removals).toEqual({ ...none, routines: [{ ...routine, id: 'x' }] });
+  });
+  it('follows conflict choices: keeping a deletion reports the record, keeping an edit does not', () => {
+    const device = library(workout('w', 55));
+    const args = [library(workout()), device, library()] as const;
+    expect(syncRemovals(device, mergeWorkoutSync(...args).data)).toEqual(none);
+    expect(syncRemovals(device, mergeWorkoutSync(...args, { 'workout/w': 'device' }).data)).toEqual(none);
+    expect(syncRemovals(device, mergeWorkoutSync(...args, { 'workout/w': 'cloud' }).data)).toEqual({ ...none, workouts: [workout('w', 55)] });
+  });
+  it('reports the device goal dropped by keeping the cloud goal for the same exercise', () => {
+    const device = { ...library(), goals: [goal] };
+    const cloud = { ...library(), goals: [{ ...goal, id: 'g2', weight: 110, createdAt: 2 }] };
+    const choice = 'goal-key/["Bench press","kg",false]';
+    expect(syncRemovals(device, mergeWorkoutSync(library(), device, cloud, { [choice]: 'device' }).data)).toEqual(none);
+    expect(syncRemovals(device, mergeWorkoutSync(library(), device, cloud, { [choice]: 'cloud' }).data)).toEqual({ ...none, goals: [goal] });
+  });
+  it('finds removed notes whose exercise names match object properties', () => {
+    const notes: Record<string, string> = JSON.parse('{"__proto__":"Brace","constructor":"Slow","toString":"Pause"}');
+    const device = { ...library(), exerciseNotes: notes };
+    const removals = syncRemovals(device, mergeWorkoutSync(device, device, { ...library(), exerciseNotes: { toString: 'Pause' } }).data);
+    expect(removals).toEqual({ ...none, exerciseNotes: ['__proto__', 'constructor'] });
   });
 });
