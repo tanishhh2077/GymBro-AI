@@ -61,10 +61,10 @@ it('defaults to all time and filters cards, chart, both tables, counts and recor
     await select('progress-period', period);
     expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain(`${weight} kg`);
     expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain(`${reps} reps`);
-    expect(container.textContent).toContain(`${count} completed workouts with ${count} regular sets in kg.`);
+    expect(container.textContent).toContain(count === 1 ? '1 completed workout with 1 regular set in kg.' : `${count} completed workouts with ${count} regular sets in kg.`);
     expect(rows('Workout progress history')).toHaveLength(count);
     expect(rows('Rep records by weight')).toHaveLength(count);
-    expect(container.querySelector('svg desc')?.textContent).toContain(`${count} completed workouts`);
+    expect(container.querySelector('svg desc')?.textContent).toContain(count === 1 ? '1 completed workout in' : `${count} completed workouts`);
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="View workout for heaviest set"]')!.click());
     expect(onHistory).toHaveBeenLastCalledWith(source);
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="View workout for most reps"]')!.click());

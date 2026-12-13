@@ -12,6 +12,7 @@ import { WorkoutProgressChart } from './WorkoutProgressChart';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { useConfirmLeave } from './unsavedChanges';
+import { countOf } from './trainingDetailText';
 
 interface Props {
   data: WorkoutData;
@@ -284,7 +285,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
   return <div className="space-y-6">
     <div>
       {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{bodyweight ? `${group.name} (bodyweight)` : group.name}</h2>}
-      <p className="mt-1 text-sm text-slate-400">{group.workouts.length} completed workouts with {group.loggedSetCount} regular sets in {group.unit}.
+      <p className="mt-1 text-sm text-slate-400">{countOf(group.workouts.length, 'completed workout')} with {countOf(group.loggedSetCount, 'regular set')} in {group.unit}.
         {bodyweight && ' Weights are added load; negative values are assistance.'}</p>
       <p className="mt-1 text-xs text-slate-500">Small converted values are rounded for display only; records stay in the saved unit.</p>
     </div>
@@ -292,7 +293,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
       <section aria-label="Heaviest logged set" className="card min-w-0 p-4">
         <h3 className="text-sm text-slate-400">{bodyweight ? 'Most added load in a set' : 'Heaviest logged set'}</h3>
         <p className="mt-2 break-words text-2xl font-semibold tabular-nums text-white">
-          {`${weight(group.heaviestSet.weight)} × ${group.heaviestSet.reps} reps`}
+          {`${weight(group.heaviestSet.weight)} × ${countOf(group.heaviestSet.reps, 'rep')}`}
           <AlternateWeight weight={group.heaviestSet.weight} unit={group.unit} bodyweight={bodyweight} />
         </p>
         <p className="mt-1 text-xs text-slate-500">{finishedDate(group.heaviestSet)}</p>
@@ -302,7 +303,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
       <section aria-label="Most reps in a set" className="card min-w-0 p-4">
         <h3 className="text-sm text-slate-400">Most reps in a set</h3>
         <p className="mt-2 break-words text-2xl font-semibold tabular-nums text-white">
-          {`${group.mostRepsSet.reps} reps at ${weight(group.mostRepsSet.weight)}`}
+          {`${countOf(group.mostRepsSet.reps, 'rep')} at ${weight(group.mostRepsSet.weight)}`}
           <AlternateWeight weight={group.mostRepsSet.weight} unit={group.unit} bodyweight={bodyweight} />
         </p>
         <p className="mt-1 text-xs text-slate-500">{finishedDate(group.mostRepsSet)}</p>
@@ -319,7 +320,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
           <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Finished</th><th className="pr-2 sm:pr-4">Heaviest set</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{recentWorkouts.slice(0, visibleWorkouts).map(record => <tr key={record.workoutId}>
             <td className="whitespace-nowrap py-3 pr-2 sm:pr-4">{finishedDate(record)}</td>
-            <td className="pr-2 tabular-nums sm:pr-4">{weight(record.weight)} × {record.reps} reps
+            <td className="pr-2 tabular-nums sm:pr-4">{weight(record.weight)} × {countOf(record.reps, 'rep')}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
             <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
               aria-label={`View workout ${record.workoutName} from ${new Date(record.finishedAt).toLocaleString()}`}

@@ -2,6 +2,7 @@ import { useId } from 'react';
 import type { RecordedSet } from '@/types/progress';
 import type { WeightUnit } from '@/types/workout';
 import { weightParts } from './weightText';
+import { countOf } from './trainingDetailText';
 
 const axisNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 });
 
@@ -55,7 +56,7 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
         <svg role="img" tabIndex={0} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
           viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-44 w-full focus:outline-none focus:ring-1 focus:ring-accent rounded">
           <title id={`${id}-title`}>Heaviest logged {measure} per completed workout ({unit})</title>
-          <desc id={`${id}-description`}>{workouts.length} completed workouts in finish order. Exact values and source links appear in the workout table.</desc>
+          <desc id={`${id}-description`}>{countOf(workouts.length, 'completed workout')} in finish order. Exact values and source links appear in the workout table.</desc>
           {ticks.map(tick => <line key={tick.position} x1={4} x2={96} y1={tick.position} y2={tick.position}
             stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-white/10" />)}
           {singleWorkout ? <path d={`M ${firstPoint.x} ${firstPoint.y} l 0.001 0`} fill="none" stroke="currentColor"

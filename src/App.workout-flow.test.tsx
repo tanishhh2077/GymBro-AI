@@ -112,3 +112,16 @@ it('reports a failed finish once instead of repeating the page alert beside the 
   expect(alerts).toHaveLength(1);
   expect(store.getState().data.active).not.toBeNull();
 });
+it('counts a single rep, set, exercise and workout in the singular from logging to Progress', async () => {
+  await enter('Reps', '1'); await enter('Weight (kg)', '100'); await click('Log set');
+  expect(container.textContent).toContain('Set 1 saved: 1 rep at 100 kg.');
+  now = 181000; await click('Finish workout');
+  expect(container.textContent).toContain('1. 1 rep × 100 kg');
+  await click('Back to Home');
+  expect(container.textContent).toMatch(/· 1 exercise(?!s)/);
+  await click('View progress');
+  expect(container.textContent).toContain('1 completed workout with 1 regular set in kg.');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100 kg × 1 rep');
+  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('1 rep at 100 kg');
+  expect(container.textContent).not.toMatch(/\b1 (reps|sets|exercises|completed workouts|regular sets)\b/);
+});

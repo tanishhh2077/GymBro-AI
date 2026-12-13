@@ -16,7 +16,7 @@ import { REST_DURATIONS, type ExerciseRestSettings } from '@/store/useExerciseRe
 import { confirmDiscard, useConfirmLeave, useUnsavedChanges } from './unsavedChanges';
 import { plannedTarget } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
-import { BODYWEIGHT_HELP, exerciseBlocks, RPE_HELP, supersetNames } from './trainingDetailText';
+import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames } from './trainingDetailText';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 function numeric(value: string) { return value.trim() ? Number(value) : NaN; }
@@ -271,7 +271,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     const current = store.getState().data.active?.exercises.find(item => item.id === exercise.id);
     const index = setId ? current?.sets.findIndex(set => set.id === setId) : (current?.sets.length ?? 0) - 1;
     const saved = index !== undefined && index >= 0 ? current?.sets[index] : undefined;
-    setFeedback({ kind: 'saved', text: saved ? `Set ${index! + 1} saved: ${saved.reps} reps at ${formatWeight(saved.weight, unit, { bodyweight: current?.bodyweight === true })}.` : 'Set saved.' });
+    setFeedback({ kind: 'saved', text: saved ? `Set ${index! + 1} saved: ${countOf(saved.reps, 'rep')} at ${formatWeight(saved.weight, unit, { bodyweight: current?.bodyweight === true })}.` : 'Set saved.' });
   }
   return <section className="exercise-workspace" aria-label={exercise.name}>
     <div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0">
@@ -333,10 +333,10 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       </div>
     </form>
     {previous && <details className="previous-values">
-      <summary>Previous workout <span>{previous.sets.length} sets</span></summary>
+      <summary>Previous workout <span>{countOf(previous.sets.length, 'set')}</span></summary>
       <p className="mt-1 break-words text-xs text-slate-400">{previous.workoutName} · {new Date(previous.finishedAt).toLocaleDateString()}</p>
       <ul role="list" className="mt-2 space-y-1">{previous.sets.map((set, index) => <li key={set.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-slate-300">{index + 1}. {set.reps} reps × {formatWeight(set.weight, unit, { bodyweight })}</span>
+        <span className="text-slate-300">{index + 1}. {countOf(set.reps, 'rep')} × {formatWeight(set.weight, unit, { bodyweight })}</span>
         <button type="button" className="px-2 py-2 text-accent" aria-label={`Use previous set ${index + 1} for ${exercise.name}`}
           onClick={() => { setFeedback(null); setReps(String(set.reps)); setWeight(String(set.weight)); focusReps(); }}>Use values</button>
       </li>)}</ul>

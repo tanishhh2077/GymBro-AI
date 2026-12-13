@@ -1,6 +1,11 @@
 import type { WeightUnit } from '@/types/workout';
 import { formatWeight } from '@/core/weightDisplay';
 
+/** A count with its noun in the matching number: "1 rep", "8 reps", "1 exercise". */
+export function countOf(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 export const BODYWEIGHT_HELP = 'Use 0 for bodyweight only, a negative number for assistance.';
 export const RPE_HELP = 'Rate of perceived exertion, 1 to 10 in steps of 0.5. Leave blank for none. It never changes records or volume.';
 

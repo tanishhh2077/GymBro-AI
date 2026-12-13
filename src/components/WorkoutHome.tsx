@@ -3,6 +3,7 @@ import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReloadIcon } from '@radix-u
 import { Button } from './ui-button';
 import { BackupReminder } from './BackupReminder';
 import { LibraryCapacityNote } from './LibraryCapacityNote';
+import { countOf } from './trainingDetailText';
 
 interface Props {
   data: WorkoutData; available: boolean; busy: boolean;
@@ -36,7 +37,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
     </section>
     {available && history.length > 0 && <section aria-label="Last workout" className="last-session">
       <div className="section-title"><h2>Last workout</h2><Button variant="ghost" size="sm" onClick={() => onHistory()}>View workout history<ChevronRightIcon /></Button></div>
-      <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {history[0].exercises.length} exercises</span></span><ChevronRightIcon /></button>
+      <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon /></button>
       {onRepeatLast && !data.active && <Button variant="outline" className="w-full" disabled={busy} onClick={() => onRepeatLast(history[0].id)}><ReloadIcon />Repeat last workout</Button>}
     </section>}
     <BackupReminder showSettings={false} blocked={!available || busy} onBackup={async () => { onBackup(); return false; }} />

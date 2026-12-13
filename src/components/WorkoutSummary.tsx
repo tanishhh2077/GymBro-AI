@@ -1,6 +1,6 @@
 import type { WorkoutData } from '@/types/workout';
 import { summarizeWorkout, workoutDuration } from '@/core/workoutSummary';
-import { supersetNames, weightParts } from './trainingDetailText';
+import { countOf, supersetNames, weightParts } from './trainingDetailText';
 
 export function WorkoutSummary({ data, id, available, onHome, onHistory }:
   { data: WorkoutData; id?: string; available: boolean; onHome: () => void; onHistory: (id: string) => void }) {
@@ -44,7 +44,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
           {[exercise.superset !== undefined ? groups.get(exercise.superset) : '', exercise.bodyweight ? 'Bodyweight exercise' : ''].filter(Boolean).join(' · ')}</p>}
         <ol role="list" className="mt-2 space-y-1 text-sm text-slate-300">{exercise.sets.map((set, index) => {
           const [weight, alternate] = weightParts(set.weight, workout.unit, exercise.bodyweight);
-          return <li key={set.id}>{index + 1}. {set.reps} reps × {weight}{alternate && <span className="text-xs text-slate-500"> (≈ {alternate})</span>}
+          return <li key={set.id}>{index + 1}. {countOf(set.reps, 'rep')} × {weight}{alternate && <span className="text-xs text-slate-500"> (≈ {alternate})</span>}
             {set.rpe !== undefined && ` · RPE ${set.rpe}`}{set.kind === 'warmup' && ' · Warm-up'}</li>;
         })}</ol>
       </div>)}

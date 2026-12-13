@@ -56,6 +56,12 @@ async function click(name: string) {
 function rows() { return [...container.querySelectorAll('li button span:first-child')].map(el => el.textContent); }
 async function openFirst() { await act(async () => container.querySelector<HTMLButtonElement>('li button')!.click()); }
 
+it('names a one-exercise workout in the singular in the list', async () => {
+  await seed(1);
+  const row = container.querySelector('ul button')!;
+  expect(row.textContent).toContain('1 exercise · kg');
+  expect(row.textContent).not.toContain('1 exercises');
+});
 it('combines name and date filters, shows counts and clears without saving', async () => {
   await seed(); const before = store.getState().data;
   await fill('Search workouts or exercises', 'bEnCh');
