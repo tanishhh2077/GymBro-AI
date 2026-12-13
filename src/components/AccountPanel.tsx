@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
-import { hasSyncConflicts, mergeWorkoutSync, type SyncChoice, type SyncConflictLists, type SyncPreview } from '@/core/workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, type SyncChoice, type SyncConflictLists, type SyncPreview,
+  type SyncRemovals } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutRepository } from '@/store/workoutRepository';
@@ -37,6 +38,42 @@ export function GoalVersion({ value }: { value: WorkoutGoal | null }) {
 function counts(data: WorkoutData): string {
   const goals = data.goals?.length ?? 0;
   return `${data.history.length} completed workouts, ${data.routines?.length ?? 0} routines and ${goals} ${goals === 1 ? 'goal' : 'goals'}`;
+}
+/** Names at most this many removed records so the preview stays short; the summary still counts every one. */
+const REMOVALS_NAMED = 5;
+const amount = (count: number, one: string, many: string) => count ? [`${count} ${count === 1 ? one : many}`] : [];
+const joinWithAnd = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+/**
+ * Names the records Confirm sync deletes from this phone, so an unexpected loss is visible before confirming.
+ * The summary stays one live paragraph in every state, so a choice that changes the deletions is announced.
+ */
+export function SyncRemovalList({ removals }: { removals: SyncRemovals }) {
+  const date = (time: number) => new Date(time).toLocaleDateString();
+  const total = syncRemovalCount(removals);
+  const rows: { key: string; kind: string; name: string; detail?: string }[] = [
+    ...(removals.active ? [{ key: `active/${removals.active.id}`, kind: 'Active workout', name: removals.active.name, detail: `started ${date(removals.active.startedAt)}` }] : []),
+    ...removals.workouts.map(item => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, detail: `completed ${date(item.finishedAt!)}` })),
+    ...removals.routines.map(item => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
+    ...removals.goals.map(item => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item) })),
+    ...removals.bodyEntries.map(item => ({ key: `body/${item.id}`, kind: 'Body entry', name: date(item.date) })),
+    ...removals.exerciseNotes.map(name => ({ key: `note/${name}`, kind: 'Exercise note', name })),
+  ];
+  const kinds = [...amount(removals.active ? 1 : 0, 'active workout', 'active workouts'),
+    ...amount(removals.workouts.length, 'completed workout', 'completed workouts'), ...amount(removals.routines.length, 'routine', 'routines'),
+    ...amount(removals.goals.length, 'goal', 'goals'), ...amount(removals.bodyEntries.length, 'body entry', 'body entries'),
+    ...amount(removals.exerciseNotes.length, 'exercise note', 'exercise notes')];
+  return <div className="space-y-2 border-t border-white/10 pt-4">
+    {total > 0 && <h3 className="text-sm font-semibold text-warn">Removed from this phone</h3>}
+    <p aria-live="polite" className="text-sm text-slate-300">{total ? `Confirm sync deletes ${joinWithAnd(kinds)} from this phone.` : 'Confirm sync deletes nothing from this phone.'}</p>
+    {total > 0 && <>
+      {/* Tailwind removes list markers, and iOS VoiceOver then stops announcing a list without this role. */}
+      <ul role="list" className="divide-y divide-white/10 text-sm text-slate-300">{rows.slice(0, REMOVALS_NAMED).map(row => <li key={row.key} className="break-words py-2">
+        <span className="text-slate-400">{row.kind} · </span><span className="font-medium text-white">{row.name}</span>{row.detail && <> · <span className="whitespace-nowrap">{row.detail}</span></>}
+      </li>)}</ul>
+      {total > REMOVALS_NAMED && <p className="text-sm text-slate-300">Plus {total - REMOVALS_NAMED} more.</p>}
+      <p className="text-sm text-slate-400">If you did not delete these, cancel sync and export a backup from Backup and restore first.</p>
+    </>}
+  </div>;
 }
 export function AccountPanel({ service, account, store, guest }: Props) {
   const baseId = useId();
@@ -215,6 +252,8 @@ export function AccountPanel({ service, account, store, guest }: Props) {
           })}
           <fieldset disabled={disabled} className="min-w-0"><BodyNoteConflicts bodyConflicts={listed.bodyConflicts} noteConflicts={listed.noteConflicts}
             choices={choices} onChoose={(key, choice) => setChoices(value => ({ ...value, [key]: choice }))} /></fieldset>
+          {/* Recomputed from the merge on every render, so each conflict choice updates it. */}
+          {merged && <SyncRemovalList removals={syncRemovals(state.data, merged.data)} />}
           <div className="flex flex-wrap gap-3"><button type="button" className="btn-primary" disabled={disabled || !merged || hasSyncConflicts(merged)} onClick={() => { void run(async token => {
             const result = await store.getState().confirmSync(current, choices, service.cloud(account.id));
             setPreview(null);
