@@ -89,6 +89,20 @@ async function openActivity() {
   expect(insightSignal).toBeDefined();
 }
 
+async function startSignIn(email: string) {
+  const login = deferred<Response>();
+  vi.mocked(fetch).mockImplementationOnce(() => login.promise);
+  const form = container.querySelector('form')!;
+  (form.elements.namedItem('email') as HTMLInputElement).value = email;
+  (form.elements.namedItem('password') as HTMLInputElement).value = 'synthetic password';
+  await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+  return login;
+}
+
+function weeklyLoad(load: number) {
+  return json({ ...log, weeks: [{ ...log.weeks[0], load }] });
+}
+
 it.each(['training log', 'insight'] as const)('clears a rejected session without waiting for the %s sibling', async stalled => {
   await openActivity();
   const rejected = stalled === 'training log' ? insightReply : logReply;
@@ -149,4 +163,39 @@ it('aborts pending activity requests on unmount and ignores their late replies',
     insightReply.resolve(json(insight));
   });
   expect(container.textContent).toBe('');
+});
+
+it('keeps a new sign-in when the other request also reports an expired session', async () => {
+  await openActivity();
+  await act(async () => logReply.resolve(new Response(null, { status: 401 })));
+  const login = await startSignIn(secondAthlete.email);
+
+  // The first rejection already ended the old task; a second 401 from it must not cancel the new sign-in.
+  await act(async () => insightReply.resolve(new Response(null, { status: 401 })));
+  expect(button('Sign in to Vega').disabled).toBe(true);
+
+  await act(async () => login.resolve(json(secondAthlete)));
+  expect(container.textContent).toContain(secondAthlete.email);
+  expect(container.textContent).toContain(secondActivity.name);
+});
+
+it('keeps the newer training log when a request from the expired session replies late', async () => {
+  await openActivity();
+  const staleLog = logReply;
+  await act(async () => insightReply.resolve(new Response(null, { status: 401 })));
+
+  logReply = deferred<Response>();
+  insightReply = deferred<Response>();
+  const login = await startSignIn(firstAthlete.email);
+  await act(async () => login.resolve(json(firstAthlete)));
+  await act(async () => button('View training and insight').click());
+  await act(async () => {
+    logReply.resolve(weeklyLoad(222));
+    insightReply.resolve(json(insight));
+  });
+  expect(container.querySelector('tbody')?.textContent).toContain('222');
+
+  await act(async () => staleLog.resolve(weeklyLoad(111)));
+  expect(container.querySelector('tbody')?.textContent).toContain('222');
+  expect(container.querySelector('tbody')?.textContent).not.toContain('111');
 });
