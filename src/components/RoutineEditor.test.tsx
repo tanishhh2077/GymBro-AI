@@ -316,6 +316,29 @@ describe('RoutineEditor', () => {
       expect(field('Exercise 3 name').value).toBe('Third');
     });
 
+    it('keeps keyboard focus on the moved exercise, switching buttons when it reaches either end', async () => {
+      const routine: WorkoutRoutine = { id: 'r-focus', name: 'Focus test', unit: 'lb', exercises: [
+        { id: 'e-1', name: 'First' }, { id: 'e-2', name: 'Second' }, { id: 'e-3', name: 'Third' },
+      ] };
+      await act(async () => {
+        root.render(<RoutineEditor store={store} routine={routine} expectedRevision={0} onClose={() => {}} />);
+      });
+      async function press(name: string) {
+        await act(async () => { button(name).focus(); button(name).click(); });
+      }
+      await press('Move exercise 1 down');
+      expect(field('Exercise 2 name').value).toBe('First');
+      expect(document.activeElement).toBe(button('Move exercise 2 down'));
+      // Now last, so its Move down is disabled; focus moves to the same exercise's Move up.
+      await press('Move exercise 2 down');
+      expect(field('Exercise 3 name').value).toBe('First');
+      expect(button('Move exercise 3 down').disabled).toBe(true);
+      expect(document.activeElement).toBe(button('Move exercise 3 up'));
+      await press('Move exercise 2 up');
+      expect(field('Exercise 1 name').value).toBe('Third');
+      expect(document.activeElement).toBe(button('Move exercise 1 down'));
+    });
+
     it('reorders entire superset blocks together when moved past neighbouring exercises', async () => {
       const routine: WorkoutRoutine = {
         id: 'r-block-order',

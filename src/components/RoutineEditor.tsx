@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -49,17 +49,26 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   function change(key: string, field: 'name' | 'sets' | 'reps' | 'weight', value: string) {
     setRows(current => current.map(row => row.key === key ? { ...row, [field]: value } : row));
   }
+  // A move can disable the pressed button (first or last place), which drops keyboard focus to the page.
+  const movedFocus = useRef<{ key: string; direction: number } | null>(null);
+  useLayoutEffect(() => {
+    const moved = movedFocus.current;
+    if (!moved) return;
+    movedFocus.current = null;
+    const button = (side: 'up' | 'down') => document.getElementById(`${id}-${moved.key}-${side}`) as HTMLButtonElement | null;
+    const [same, other] = moved.direction < 0 ? [button('up'), button('down')] : [button('down'), button('up')];
+    (same && !same.disabled ? same : other)?.focus();
+  }, [rows, id]);
   function move(key: string, direction: number) {
-    setRows(current => {
-      const at = current.findIndex(row => row.key === key);
-      if (at < 0) return current;
-      const [start, end] = blockAt(current, at);
-      if (direction < 0 ? start === 0 : end === current.length - 1) return current;
-      // Swap this block with the whole neighbouring block, so supersets stay together.
-      const [before, after] = direction < 0 ? [blockAt(current, start - 1), [start, end]] : [[start, end], blockAt(current, end + 1)];
-      return [...current.slice(0, before[0]), ...current.slice(after[0], after[1] + 1), ...current.slice(before[0], before[1] + 1),
-        ...current.slice(after[1] + 1)];
-    });
+    const at = rows.findIndex(row => row.key === key);
+    if (at < 0) return;
+    const [start, end] = blockAt(rows, at);
+    if (direction < 0 ? start === 0 : end === rows.length - 1) return;
+    // Swap this block with the whole neighbouring block, so supersets stay together.
+    const [before, after] = direction < 0 ? [blockAt(rows, start - 1), [start, end]] : [[start, end], blockAt(rows, end + 1)];
+    movedFocus.current = { key, direction };
+    setRows([...rows.slice(0, before[0]), ...rows.slice(after[0], after[1] + 1), ...rows.slice(before[0], before[1] + 1),
+      ...rows.slice(after[1] + 1)]);
   }
   function group() {
     setError('');
@@ -109,8 +118,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
             className={inputClass} value={row.weight} onChange={e => change(row.key, 'weight', e.target.value)} /></div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" disabled={start === 0} aria-label={`Move exercise ${index + 1} up`} onClick={() => move(row.key, -1)}>Move up</button>
-        <button type="button" className="btn-ghost" disabled={end === rows.length - 1} aria-label={`Move exercise ${index + 1} down`} onClick={() => move(row.key, 1)}>Move down</button>
+        <button type="button" id={`${id}-${row.key}-up`} className="btn-ghost" disabled={start === 0} aria-label={`Move exercise ${index + 1} up`} onClick={() => move(row.key, -1)}>Move up</button>
+        <button type="button" id={`${id}-${row.key}-down`} className="btn-ghost" disabled={end === rows.length - 1} aria-label={`Move exercise ${index + 1} down`} onClick={() => move(row.key, 1)}>Move down</button>
         <button type="button" className="btn-ghost text-danger" aria-label={`Remove routine exercise ${index + 1}`}
           onClick={() => setRows(current => pruneGroups(current.filter(e => e.key !== row.key)))}>Remove</button>
       </div>
