@@ -128,14 +128,19 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
 /**
  * The store refuses to finish with an empty exercise, and its error banner sits at the top of a
  * long page. Name the empty exercises beside the button and offer to remove them, so the tap
- * never appears to do nothing.
+ * never appears to do nothing. A warning describes the library revision it was raised at; any
+ * later save (such as a set logged for a named exercise) withdraws it rather than leaving a
+ * claim and a cleanup offer that no longer match the workout.
  */
 function FinishWorkout({ store, workout, disabled, confirmLeave, onFinished }: {
   store: WorkoutStore; workout: Workout; disabled: boolean; confirmLeave: () => boolean; onFinished: (workoutId: string) => void;
 }) {
-  const [problem, setProblem] = useState('');
+  const revision = useStore(store, s => s.data.revision);
+  const [raised, setRaised] = useState<{ text: string; revision: number } | null>(null);
   const [cleanup, setCleanup] = useState<{ workoutId: string; revision: number; empty: readonly WorkoutExercise[] } | null>(null);
-  const empty = cleanup?.empty ?? [];
+  const problem = raised?.revision === revision ? raised.text : '';
+  const empty = cleanup?.revision === revision ? cleanup.empty : [];
+  const setProblem = (text: string) => setRaised(text ? { text, revision: store.getState().data.revision } : null);
   const finish = async () => {
     const result = await store.getState().finishWorkout();
     if (result.ok) onFinished(workout.id); else setProblem(result.message);

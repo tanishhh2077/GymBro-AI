@@ -63,15 +63,17 @@ it('removes the empty exercises and finishes in one tap when the user asks', asy
   expect(onFinished).toHaveBeenCalledWith('w1');
 });
 
-it('rejects an old cleanup warning after a set is logged, keeping the new set saved', async () => {
+it('withdraws the empty-exercise warning once a set is logged, keeping the new set saved', async () => {
   await act(async () => { button('Finish workout')!.click(); });
-  await act(async () => { await store.getState().addSet('e2', 8, 12); });
-  await act(async () => { button('Remove empty exercise and finish')!.click(); });
   await settle();
+  expect(container.textContent).toContain('Curl has no logged sets');
+  await act(async () => { await store.getState().addSet('e2', 8, 12); });
+  // The warning described the workout before this save; it must not keep claiming Curl is empty.
+  expect(container.textContent).not.toContain('Curl has no logged sets');
+  expect(button('Remove empty exercise and finish')).toBeUndefined();
+  expect(button('Finish workout')!.parentElement!.querySelector('[role="alert"]')).toBeNull();
   expect(store.getState().data.active?.exercises.find(e => e.id === 'e2')?.sets).toEqual([{ id: 'new-set', reps: 8, weight: 12 }]);
-  expect(store.getState().data.history).toHaveLength(0);
   expect(onFinished).not.toHaveBeenCalled();
-  expect(container.textContent).toContain('changed');
   await act(async () => { button('Finish workout')!.click(); }); await settle();
   expect(store.getState().data.history[0].exercises).toHaveLength(2);
 });

@@ -24,8 +24,10 @@ test('an old finish warning never deletes a newly saved set', async ({ page }) =
   await curl.getByLabel('Reps', { exact: true }).fill('8');
   await curl.getByLabel('Weight (lb)', { exact: true }).fill('20');
   await curl.getByRole('button', { name: 'Log set', exact: true }).click();
-  await page.getByRole('button', { name: 'Remove empty exercise and finish' }).click();
-  await expect(page.getByRole('button', { name: 'Finish workout', exact: true }).locator('..').getByRole('alert')).toContainText('changed after the finish warning');
+  // The warning described the workout before this set, so it is withdrawn rather than offering a cleanup
+  // that the store would refuse.
+  await expect(page.getByRole('button', { name: 'Remove empty exercise and finish' })).toHaveCount(0);
+  await expect(page.getByText('Curl has no logged sets')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Synthetic finish safety', exact: true })).toBeVisible();
   await expect(curl.getByRole('cell', { name: '8', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
