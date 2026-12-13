@@ -95,3 +95,42 @@ it('still propagates a deletion made on another device at a newer cloud revision
   expect((await sync()).ok).toBe(true);
   expect(store.getState().data.active).toBeNull();
 });
+function replaceableCloud() {
+  const cloudRow = { shared: { revision: 0, data: emptyWorkoutData() } as SharedWorkoutSnapshot };
+  const cloud: WorkoutCloud = { read: async () => cloudRow.shared, write: async (revision, data) => {
+    if (revision !== cloudRow.shared.revision) throw new Error('stale');
+    cloudRow.shared = { revision: revision + 1, data: syncSnapshot(data) }; return cloudRow.shared;
+  } };
+  return { cloudRow, cloud };
+}
+async function finishWorkoutNamed(store: Awaited<ReturnType<typeof setup>>['store'], name: string) {
+  await store.getState().startWorkout(name, 'kg');
+  await store.getState().addExercise('Squat');
+  await store.getState().addSet(store.getState().data.active!.exercises[0].id, 5, 100);
+  expect((await store.getState().finishWorkout()).ok).toBe(true);
+}
+it('adds instead of deleting when the cloud was replaced at the saved baseline revision', async () => {
+  const { store } = await setup();
+  const { cloudRow, cloud } = replaceableCloud();
+  const sync = async () => store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud);
+  await finishWorkoutNamed(store, 'Kept workout');
+  expect((await sync()).ok).toBe(true);
+  // The cloud row was removed, then a phone that never synced uploaded its own library. The server stored
+  // it at revision 1, the same revision as this phone's baseline, with other contents.
+  cloudRow.shared = { revision: 1, data: { ...emptyWorkoutData(), routines: [{ id: 'r', name: 'Cloud routine', unit: 'kg', exercises: [{ id: 'e', name: 'Row' }] }] } };
+  expect((await sync()).ok).toBe(true);
+  expect(store.getState().data.history.map(workout => workout.name)).toEqual(['Kept workout']);
+  expect(cloudRow.shared.data.history.map(workout => workout.name)).toEqual(['Kept workout']);
+  expect(store.getState().data.routines?.map(routine => routine.name)).toEqual(['Cloud routine']);
+});
+it("still sends this phone's deletion when the cloud is unchanged at the saved baseline revision", async () => {
+  const { store } = await setup();
+  const { cloudRow, cloud } = replaceableCloud();
+  const sync = async () => store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud);
+  await finishWorkoutNamed(store, 'Deleted workout');
+  expect((await sync()).ok).toBe(true);
+  expect((await store.getState().deleteWorkout(store.getState().data.history[0].id)).ok).toBe(true);
+  expect((await sync()).ok).toBe(true);
+  expect(cloudRow.shared.data.history).toEqual([]);
+  expect(store.getState().data.history).toEqual([]);
+});
