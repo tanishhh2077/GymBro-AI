@@ -43,7 +43,7 @@ function HistoryRecords({ history, name, unit, bodyweight = false, startedAt }: 
       <p className="mt-1 text-xs text-slate-400">{new Date(entry.finishedAt).toLocaleDateString()}</p>
       {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">
         {entry.exercises.length > 1 && <p className="text-xs text-slate-400">Entry {exerciseIndex + 1}</p>}
-        <ol className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id}>
+        <ol role="list" className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id}>
           {setIndex + 1}. {set.kind === 'warmup' ? 'Warm-up' : 'Regular'} · {set.reps} reps × {formatWeight(set.weight, unit, { bodyweight })}
         </li>)}</ol>
       </div>)}

@@ -81,7 +81,7 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
       {' '}Each goal matches one exact exercise name, unit and bodyweight setting.</p>
     <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>
     {!goals.length && <p className="text-slate-400">{scope ? 'No goal for this exercise yet.' : 'No goals yet.'}</p>}
-    {goals.length > 0 && <ul className="space-y-3">{goals.map(goal => <li key={goal.id}>
+    {goals.length > 0 && <ul role="list" className="space-y-3">{goals.map(goal => <li key={goal.id}>
       <GoalCard goal={goal} progress={goalProgress(data.history, goal)} onHistory={onHistory}
         onEdit={store && !editing ? trigger => open(goal, trigger) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
     </li>)}</ul>}

@@ -284,7 +284,7 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       <p className="mt-1 text-xs text-slate-500">Pause on the exact moment, then press the button or its key. Use H (“Can’t label from here”, then “Can label again”) for stretches where the movement cannot be seen.</p>
 
       {sorted.length > 0 && (
-        <ol aria-label="Marks in time order" className="mt-2 space-y-1">
+        <ol role="list" aria-label="Marks in time order" className="mt-2 space-y-1">
           {sorted.map((m) => {
             const issue = markIssues.find((i) => i.markId === m.id);
             return (

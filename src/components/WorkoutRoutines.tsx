@@ -70,7 +70,7 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
         <div className="space-y-4">{visibleRoutines.map(routine => <section key={routine.id} aria-labelledby={`routine-${routine.id}`} className="card min-w-0 p-4 sm:p-5">
           <h2 id={`routine-${routine.id}`} className="break-words text-xl font-semibold text-white">{routine.name}</h2>
           <p className="mt-1 text-sm text-slate-400">{routine.exercises.length} exercises · weights in {routine.unit}</p>
-          <ol className="my-4 list-inside list-decimal space-y-2 text-sm text-slate-300">{routine.exercises.map(e => <li key={e.id} className="break-words">
+          <ol role="list" className="my-4 list-inside list-decimal space-y-2 text-sm text-slate-300">{routine.exercises.map(e => <li key={e.id} className="break-words">
             {e.name}{e.targetSets !== undefined && <span className="text-slate-400"> · {e.targetSets} sets</span>}
             {e.targetReps !== undefined && <span className="text-slate-400"> · {e.targetReps} reps per set</span>}
             {e.targetWeight !== undefined && <span className="text-slate-400"> · {formatWeight(e.targetWeight, routine.unit, { bodyweight: e.bodyweight === true })}</span>}

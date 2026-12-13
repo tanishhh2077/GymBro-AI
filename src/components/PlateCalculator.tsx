@@ -93,7 +93,7 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
     {result?.status === 'exact' && <output className="mt-4 block space-y-2 text-sm text-slate-300" aria-live="polite">
       <p className="font-semibold text-white">Resulting total: {result.total} {unit}</p>
       {result.plates.length ? <><p>Plates per side (fewest plates for an exact total):</p>
-        <ul className="list-inside list-disc">{result.plates.map(plate => <li key={plate.weight}>{plate.count} × {plate.weight} {unit}</li>)}</ul>
+        <ul role="list" className="list-inside list-disc">{result.plates.map(plate => <li key={plate.weight}>{plate.count} × {plate.weight} {unit}</li>)}</ul>
         <p>Load the same plates on both sides.</p></> : <p>Bar only — no plates needed.</p>}
     </output>}
     {result && result.status !== 'exact' && <p role={result.status === 'invalid' ? 'alert' : 'status'} className="mt-4 text-sm text-slate-300">{result.message}</p>}

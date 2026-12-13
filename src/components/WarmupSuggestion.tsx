@@ -72,7 +72,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
             value={working} onChange={event => setWorking(event.target.value)} /></div>
         <button type="submit" className="btn-ghost">{rows.length ? 'Rebuild suggestion' : 'Build suggestion'}</button>
       </div>
-      {rows.length > 0 && <ol className="space-y-2">{rows.map((row, index) => <li key={row.key} className="flex flex-wrap items-end gap-2">
+      {rows.length > 0 && <ol role="list" className="space-y-2">{rows.map((row, index) => <li key={row.key} className="flex flex-wrap items-end gap-2">
         <span className="w-6 pb-2 text-sm text-slate-300">{index + 1}.</span>
         <div className="min-w-0 flex-1"><label htmlFor={`${id}-reps-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} reps</label>
           <input id={`${id}-reps-${row.key}`} type="number" inputMode="numeric" min={1} max={1000} step={1} className={inputClass}

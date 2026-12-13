@@ -295,7 +295,7 @@ function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
       <div className="mb-1.5 font-semibold text-white">For the clearest overlay</div>
       <p className="mb-2">{exercise ? `Recommended camera: ${exercise.view} view. This is unvalidated filming advice; the app does not verify the view.` : 'Choose an exercise to see its recommended camera view.'}</p>
       {exercise?.note && <p className="mb-2">{exercise.note}</p>}
-      <ul className="list-disc space-y-1 pl-5 text-slate-400">
+      <ul role="list" className="list-disc space-y-1 pl-5 text-slate-400">
         <li>Keep the camera steady.</li>
         <li>Keep your whole body, including hands and feet, in frame for the whole set.</li>
         <li>

@@ -123,7 +123,7 @@ export function WorkoutProgress({
     {!loading && available && groups.length > 0 && <section aria-labelledby="progress-exercises-title" className="space-y-3">
       <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Exercise details</h2>
       <p className="text-sm text-slate-400">Open one exact exercise name and unit for its records, chart and completed workouts.</p>
-      <ul ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10 rounded-lg border border-white/10">
+      <ul role="list" ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10 rounded-lg border border-white/10">
         {groups.map(group => <li key={group.key}>
           <button type="button" data-group-key={group.key} aria-label={`Open details for ${groupLabel(group)}`}
             className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left focus-visible:outline focus-visible:outline-accent"

@@ -28,7 +28,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
     </section>
     <section aria-label="Saved routines" className="routine-section">
       <div className="section-title"><h2>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon /></Button></div>
-      {routines.length ? <ul className="routine-list">{routines.map(routine => <li key={routine.id}>
+      {routines.length ? <ul role="list" className="routine-list">{routines.map(routine => <li key={routine.id}>
         <div className="routine-list__body"><h3>{routine.name}</h3><p>{routine.exercises.map(exercise => exercise.name).join(', ') || 'No exercises yet'}</p></div>
         <Button type="button" variant="secondary" size="sm" disabled={!available || busy || !!data.active} onClick={() => onStartRoutine(routine.id)}>Start routine<span className="sr-only"> {routine.name}</span></Button>
       </li>)}</ul> : <div className="routine-empty"><h3>Your exercises, in order.</h3><p>Save a routine once. Start a fresh workout from it next time.</p><Button variant="outline" disabled={!available || busy} onClick={onRoutines}><PlusIcon />Create a routine</Button></div>}

@@ -47,7 +47,7 @@ export function ExerciseWorkoutHistory({ entries, name, unit, bodyweight = false
           </div>
           {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">
             {entry.exercises.length > 1 && <p className="text-xs text-slate-400">Entry {exerciseIndex + 1}</p>}
-            <ol className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id} className="tabular-nums">
+            <ol role="list" className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id} className="tabular-nums">
               {setIndex + 1}. {set.kind === 'warmup' ? 'Warm-up' : 'Regular'} · {set.reps} reps × {weightParts(set.weight, unit, bodyweight).text}
               <AlternateWeight weight={set.weight} unit={unit} bodyweight={bodyweight} />
             </li>)}</ol>

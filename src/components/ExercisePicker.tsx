@@ -58,7 +58,7 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
         <p className="text-xs text-slate-400">Custom exercises stay searchable with any filter. Favorites appear first among matches and stay on this device, outside backups and sync.</p>
         {favoriteState.notice && <p role="status" className="text-xs text-warn">{favoriteState.notice}</p>}
         <p role="status" className="text-xs text-slate-400">Showing {Math.min(limit, matches.length)} of {matches.length} matching exercises.</p>
-        <ul className="divide-y divide-white/10">{matches.slice(0, limit).map(exercise => <li key={exercise.name} className="flex items-center gap-2">
+        <ul role="list" className="divide-y divide-white/10">{matches.slice(0, limit).map(exercise => <li key={exercise.name} className="flex items-center gap-2">
           <button type="button" aria-label={`Use ${exercise.name}`} onClick={() => choose(exercise.name)}
             className="block min-w-0 flex-1 rounded-md px-1 py-3 text-left hover:bg-white/5 focus-visible:outline focus-visible:outline-accent">
             <span className="block break-words text-sm font-semibold text-white">{exercise.name}</span>

@@ -46,7 +46,7 @@ export function VegaInsight({ insight }: { insight: VegaInsightResult }) {
     </div>
     <h3 className="break-words font-semibold">{report.headline}</h3>
     {report.thin_data && <p className="text-sm text-slate-300">Not enough earlier activities to compare this session with your usual training.</p>}
-    <ul className="list-disc space-y-1 break-words pl-5 text-sm">
+    <ul role="list" className="list-disc space-y-1 break-words pl-5 text-sm">
       {report.observations.map((observation, index) => <li key={index}>{observation.text}</li>)}
     </ul>
     {report.likely_cause && <p className="break-words text-sm"><strong>Possible cause: </strong>{report.likely_cause}</p>}

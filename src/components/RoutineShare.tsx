@@ -236,6 +236,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
           </div>
 
           <ul
+            role="list"
             className="divide-y divide-white/5 rounded-lg border border-white/10 bg-white/5 p-3 space-y-2 text-sm max-w-full overflow-hidden"
             aria-label="Exercises in preview"
           >

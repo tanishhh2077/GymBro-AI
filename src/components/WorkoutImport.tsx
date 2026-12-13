@@ -79,7 +79,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       <h3 className="font-semibold">Import preview</h3>
       <p className="break-all">{preview.filename} — {preview.result.format}</p>
       <p>{preview.merge.addedWorkouts} completed workouts to add; {preview.merge.duplicates} identical workouts skipped; {preview.result.sets} sets in file.</p>
-      <ul className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+      <ul role="list" className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
       <details><summary>Review all imported workouts and sets</summary>
         {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — {new Date(workout.startedAt).toISOString()} ({workout.unit})</p>
           {workout.exercises.map(exercise => <p key={exercise.id}>{exercise.name}: {exercise.sets.map(set => `${set.weight} ${workout.unit} × ${set.reps}${set.kind === 'warmup' ? ' (warm-up)' : ''}${set.rpe ? ` RPE ${set.rpe}` : ''}`).join('; ')}</p>)}

@@ -138,7 +138,7 @@ export function BodyLog({
         {entries.length === 0 ? (
           <p className="text-sm text-slate-400">No body log entries yet.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul role="list" className="space-y-3">
             {entries.map(entry => (
               <li key={entry.id}>
                 <BodyEntryCard
