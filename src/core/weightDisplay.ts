@@ -17,12 +17,13 @@ function signed(weight: number, unit: WeightUnit): string {
 /**
  * Formats a logged load in its saved unit, e.g. "100 kg · 220.5 lb" with `alternate`. For a bodyweight
  * exercise the weight is added load: "Bodyweight", "+20 lb", or "−30 lb assist" for assisted (negative) weight.
+ * `inSentence` gives "bodyweight" for text that continues a sentence, e.g. "8 reps at bodyweight.".
  */
-export function formatWeight(weight: number, unit: WeightUnit, options: { bodyweight?: boolean; alternate?: boolean } = {}): string {
+export function formatWeight(weight: number, unit: WeightUnit, options: { bodyweight?: boolean; alternate?: boolean; inSentence?: boolean } = {}): string {
   if (!Number.isFinite(weight) || (unit !== 'kg' && unit !== 'lb')) throw new WorkoutError('validation', 'This weight cannot be displayed.');
   const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
   if (!options.bodyweight) return `${weight} ${unit}${options.alternate ? ` · ${convert(weight, unit)} ${other}` : ''}`;
-  if (weight === 0) return 'Bodyweight';
+  if (weight === 0) return options.inSentence ? 'bodyweight' : 'Bodyweight';
   const text = `${signed(weight, unit)}${options.alternate ? ` · ${signed(convert(weight, unit), other)}` : ''}`;
   return weight < 0 ? `${text} assist` : text;
 }

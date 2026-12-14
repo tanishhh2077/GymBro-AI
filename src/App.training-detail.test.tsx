@@ -99,7 +99,11 @@ it('logs added and assisted bodyweight loads and keeps bodyweight on while an as
   expect(store.getState().data.active!.exercises[0].bodyweight).toBe(true);
   expect(field('Added weight (kg)')).toMatchObject({ min: '-1000' });
   expect(container.textContent).toContain('Use 0 for bodyweight only, a negative number for assistance');
-  await log('Pull-up', '8', '0'); await log('Pull-up', '6', '-20', '9'); await log('Pull-up', '5', '10');
+  // The saved message is a sentence, so plain bodyweight is lower case after "at".
+  const saved = () => section('Pull-up').querySelector('[role="status"]')?.textContent;
+  await log('Pull-up', '8', '0'); expect(saved()).toBe('Set 1 saved: 8 reps at bodyweight.');
+  await log('Pull-up', '6', '-20', '9'); expect(saved()).toBe('Set 2 saved: 6 reps at −20 kg assist.');
+  await log('Pull-up', '1', '10'); expect(saved()).toBe('Set 3 saved: 1 rep at +10 kg.');
   const text = section('Pull-up').querySelector('tbody')!.textContent;
   expect(text).toContain('Bodyweight'); expect(text).toContain('−20 kg assist'); expect(text).toContain('+10 kg');
   await check('Bodyweight exercise');

@@ -284,7 +284,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     const current = store.getState().data.active?.exercises.find(item => item.id === exercise.id);
     const index = setId ? current?.sets.findIndex(set => set.id === setId) : (current?.sets.length ?? 0) - 1;
     const saved = index !== undefined && index >= 0 ? current?.sets[index] : undefined;
-    setFeedback({ kind: 'saved', text: saved ? `Set ${index! + 1} saved: ${countOf(saved.reps, 'rep')} at ${formatWeight(saved.weight, unit, { bodyweight: current?.bodyweight === true })}.` : 'Set saved.' });
+    setFeedback({ kind: 'saved', text: saved ? `Set ${index! + 1} saved: ${countOf(saved.reps, 'rep')} at ${formatWeight(saved.weight, unit, { bodyweight: current?.bodyweight === true, inSentence: true })}.` : 'Set saved.' });
   }
   return <section className="exercise-workspace" aria-label={exercise.name}>
     <div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0">

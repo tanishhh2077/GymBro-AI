@@ -59,6 +59,16 @@ describe('formatWeight - zero and negative zero handling', () => {
   });
 });
 
+describe('formatWeight - wording inside a sentence', () => {
+  it('lower-cases plain bodyweight and leaves every other load unchanged', () => {
+    expect(formatWeight(0, 'kg', { bodyweight: true, inSentence: true })).toBe('bodyweight');
+    expect(formatWeight(-0, 'lb', { bodyweight: true, inSentence: true })).toBe('bodyweight');
+    expect(formatWeight(25, 'lb', { bodyweight: true, inSentence: true })).toBe('+25 lb');
+    expect(formatWeight(-20, 'lb', { bodyweight: true, inSentence: true })).toBe(`${MINUS}20 lb assist`);
+    expect(formatWeight(0, 'kg', { inSentence: true })).toBe('0 kg');
+  });
+});
+
 describe('formatWeight - standard loaded sets and unit conversions', () => {
   it('formats positive loads with and without alternate display', () => {
     expect(formatWeight(100, 'kg')).toBe('100 kg');
