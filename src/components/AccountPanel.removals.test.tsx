@@ -157,6 +157,19 @@ it('names counts of one in the singular in the preview totals', async () => {
   expect(preview.textContent).toContain('Merged result has 1 completed workout, 1 routine and 0 goals,');
 });
 
+it('names counts of one in the singular in the guest copy summary', async () => {
+  await syncedLibrary([push]);
+  const guest = createWorkoutRepository(new IDBFactory(), 'guest');
+  // One new record of each kind, plus one workout this account already has.
+  await guest.save(0, { ...emptyWorkoutData(), history: [finished('w2', 'Leg day', Date.UTC(2026, 11, 5, 18)), push],
+    routines: [{ id: 'r', name: 'Upper A', unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] }],
+    goals: [{ id: 'g', name: 'Row', unit: 'kg', weight: 80, reps: 8, createdAt: 1 }] });
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
+  await act(async () => button('Preview guest copy').click());
+  await settle();
+  expect(container.textContent).toContain('Add 1 completed workout, 1 routine, 1 goal and no active workout. Skip 1 identical record.');
+});
+
 it('caps a long removal list and counts the records it does not name', async () => {
   const many = Array.from({ length: 7 }, (_, index) => finished(`w${index}`, `Session ${index + 1}`, Date.UTC(2026, 10, 20 - index)));
   await syncedLibrary(many);
