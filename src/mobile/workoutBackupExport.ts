@@ -29,8 +29,7 @@ export async function saveRoutineFile(text: string): Promise<'download' | 'share
 /** Saves a rescue file of a library the app could not open (core/libraryRescue). Same local
  * download/share path as backups; nothing is uploaded. */
 export async function saveRescueFile(text: string, exportedAt: number): Promise<'download' | 'share'> {
-  const date = new Date(exportedAt).toISOString().slice(0, 10);
-  return saveWorkoutFile(text, exportedAt, 'json', { filename: `gymbro-ai-unreadable-library-${date}.json`,
+  return saveWorkoutFile(text, exportedAt, 'json', { filename: `gymbro-ai-unreadable-library-${localDate(exportedAt)}.json`,
     title: 'GymBro AI unreadable workout data', dialogTitle: 'Save your unreadable workout data' });
 }
 
@@ -66,9 +65,15 @@ export function isShareCancel(error: unknown): boolean {
   return error instanceof UnconfirmedShareError || (error instanceof Error && error.message === 'Share canceled');
 }
 
+/** YYYY-MM-DD on the device's calendar, so a file saved at 7 PM in Chicago is named for that
+ * day rather than the next UTC day. Only the name uses local time; file contents are unchanged. */
+function localDate(time: number): string {
+  const date = new Date(time);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 async function saveWorkoutFile(text: string, exportedAt: number, format: 'json' | 'csv', options?: { filename: string; title: string; dialogTitle: string }): Promise<'download' | 'share'> {
-  const date = new Date(exportedAt).toISOString().slice(0, 10);
-  return saveFiles([{ text, format, filename: options?.filename ?? `gymbro-ai-workouts-${date}.${format}` }], {
+  return saveFiles([{ text, format, filename: options?.filename ?? `gymbro-ai-workouts-${localDate(exportedAt)}.${format}` }], {
     title: options?.title ?? (format === 'json' ? 'GymBro AI workout backup' : 'GymBro AI workout CSV'),
     dialogTitle: options?.dialogTitle ?? (format === 'json' ? 'Save your workout backup' : 'Save your workout CSV'),
   });

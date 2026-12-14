@@ -10,6 +10,13 @@ vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encodin
   Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 const text = () => createWorkoutBackup(emptyWorkoutData(), 1000);
+// Deleting TZ on Windows keeps the last zone set instead of the host zone, so restore it by name.
+const hostZone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+function useZone(zone: string, at: number, offsetMinutes: number) {
+  process.env.TZ = zone;
+  // Fail, rather than pass by accident in the host zone, if the runtime ignores the change.
+  expect(new Date(at).getTimezoneOffset()).toBe(offsetMinutes);
+}
 beforeEach(() => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   vi.mocked(Filesystem.writeFile).mockReset().mockResolvedValue({ uri: 'file:///app/cache/gymbro-exports/backup.json' });
@@ -18,7 +25,7 @@ beforeEach(() => {
   vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:backup'), revokeObjectURL: vi.fn() });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+afterEach(() => { process.env.TZ = hostZone; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
 it('requests a JSON download and releases its URL after admission', async () => {
   vi.useFakeTimers();
@@ -91,8 +98,23 @@ it('serializes native export while the share sheet is pending', async () => {
   resume();
   expect(await first).toEqual({ value: 'share' });
 });
+// 01:11 UTC on 13 December is 7:11 PM on 12 December in Chicago (UTC-6), and 18:00 UTC
+// on 12 December is 7:00 AM on 13 December in Auckland (UTC+13), so a UTC date fails both.
+it.each([
+  { zone: 'America/Chicago', at: Date.UTC(2026, 11, 13, 1, 11), offset: 360, day: '2026-12-12' },
+  { zone: 'Pacific/Auckland', at: Date.UTC(2026, 11, 12, 18), offset: -780, day: '2026-12-13' },
+])('names backup and CSV files by the local calendar date in $zone', async ({ zone, at, offset, day }) => {
+  vi.useFakeTimers();
+  useZone(zone, at, offset);
+  const names: string[] = [];
+  vi.mocked(HTMLAnchorElement.prototype.click).mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+  expect(await saveWorkoutBackup(createWorkoutBackup(emptyWorkoutData(), at))).toBe('download');
+  expect(await saveWorkoutCsv(emptyWorkoutData(), at)).toBe('download');
+  expect(names).toEqual([`gymbro-ai-workouts-${day}.json`, `gymbro-ai-workouts-${day}.csv`]);
+});
 it('downloads CSV using its own filename and MIME type and releases the URL', async () => {
   vi.useFakeTimers();
+  useZone('UTC', 1000, 0);
   const click = vi.mocked(HTMLAnchorElement.prototype.click);
   click.mockImplementationOnce(function (this: HTMLAnchorElement) { expect(this.download).toBe('gymbro-ai-workouts-1970-01-01.csv'); });
   expect(await saveWorkoutCsv(emptyWorkoutData(), 1000)).toBe('download');
