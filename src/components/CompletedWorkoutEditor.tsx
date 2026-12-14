@@ -41,7 +41,8 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
         reps: Number(set.reps), weight: Number(set.weight), kind: set.kind as SetKind,
         // Blank clears a saved rating; the store rejects anything outside 1-10 in 0.5 steps.
         rpe: set.rpe.trim() ? Number(set.rpe) : null })) })) });
-    if (!result.ok) { setError(result.message); return; }
+    // App's page alert already shows a store failure; keep only refusals it does not show (busy or not loaded).
+    if (!result.ok) { setError(result.message === store.getState().error ? '' : result.message); return; }
     onClose();
   }
   return <div className="space-y-5">
@@ -49,7 +50,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
     <p className="text-sm text-slate-400">Correct the name, note and logged set values. Weights in {workout.unit}. Progress and summaries use the saved corrections.</p>
     {duration && <p className="text-sm text-slate-400">{duration} <span className="text-xs text-slate-500">(includes rests and time away)</span></p>}
     {stale && <p role="alert" className="text-sm text-warn">Saved workouts changed. Cancel and reopen this workout before saving your edits.</p>}
-    {(error || state.error) && <p role="alert" className="text-sm text-warn">{error || state.error}</p>}
+    {error && <p role="alert" className="text-sm text-warn">{error}</p>}
     <form aria-label="Correct completed workout" onSubmit={save}>
       <fieldset disabled={disabled} className="min-w-0 space-y-5">
         <div><label htmlFor={`${id}-name`} className="text-sm text-slate-300">Workout name</label>

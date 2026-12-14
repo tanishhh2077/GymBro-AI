@@ -40,7 +40,9 @@ it('opens a correction draft, cancels without writes and retains failed edits th
     });
     await click('Save corrections');
     expect(container.querySelector<HTMLInputElement>('input')!.value).toBe('Corrected');
-    expect(container.textContent).toContain('could not be confirmed');
+    // App's page alert shows the store error; App.store-errors checks it appears exactly once.
+    expect(store.getState().error).toContain('could not be confirmed');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
     await act(async () => { await store.getState().load(); });
     await click('Save corrections');
     expect((await repository.load()).history[0].name).toBe('Corrected');
@@ -74,7 +76,29 @@ it.each([true, false])('saves all correction fields together or keeps the whole 
       expect(save).not.toHaveBeenCalled(); expect(close).not.toHaveBeenCalled();
       expect(await repository.load()).toEqual(before);
       expect(name.value).toBe('Corrected'); expect(note.value).toBe('bad\u0001note');
-      expect(container.querySelector('[role="alert"]')?.textContent).toContain('control characters');
+      // App's page alert shows the store error; the editor does not repeat it.
+      expect(store.getState().error).toContain('control characters');
+      expect(container.querySelector('[role="alert"]')).toBeNull();
     }
   } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
+it('keeps a refusal beside the form when the store sets no page alert for it', async () => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
+  await repository.save(0, { ...emptyWorkoutData(), history: [workout] });
+  const store = createWorkoutStore(repository); await store.getState().load();
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={1} onClose={vi.fn()} />));
+    // A save still running elsewhere makes the store refuse without setting its page error.
+    await act(async () => { store.setState({ busy: true }); });
+    await act(async () => {
+      container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(store.getState().error).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
+  } finally { await act(async () => root.unmount()); container.remove(); }
 });

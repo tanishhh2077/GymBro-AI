@@ -1,0 +1,98 @@
+import { prepareNavigation } from './testNavigation';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { Capacitor } from '@capacitor/core';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { emptyWorkoutData } from '@/core/workouts';
+import { createWorkoutRepository } from '@/store/workoutRepository';
+import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import App from './App';
+
+// App's page alert shows every failed store save; screens below it must not repeat that text.
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root; let container: HTMLDivElement; let store: WorkoutStore;
+let repository: ReturnType<typeof createWorkoutRepository>;
+beforeEach(async () => {
+  localStorage.clear(); vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
+  repository = createWorkoutRepository(new IDBFactory());
+  await repository.save(0, { ...emptyWorkoutData(), history: [{ id: 'w', name: 'Upper', unit: 'kg', startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] }] });
+  store = createWorkoutStore(repository);
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(<App workouts={store} />)); await act(idle);
+});
+afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); localStorage.clear(); vi.restoreAllMocks(); });
+function idle() {
+  if (!store.getState().busy) return Promise.resolve();
+  return new Promise<void>(resolve => { const off = store.subscribe(s => { if (!s.busy) { off(); resolve(); } }); });
+}
+async function click(name: string) {
+  const target = await prepareNavigation(name);
+  if (target === null) return;
+  const found = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === target);
+  if (!found) throw new Error(`Missing button: ${target}`);
+  await act(async () => { found.click(); await idle(); });
+}
+function field(name: string) {
+  const label = [...container.querySelectorAll('label')].find(el => el.textContent?.trim() === name);
+  const input = label && document.getElementById(label.htmlFor) as HTMLInputElement | HTMLTextAreaElement;
+  if (!input) throw new Error(`Missing input: ${name}`);
+  return input;
+}
+async function fill(name: string, value: string) {
+  const input = field(name);
+  await act(async () => {
+    const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+async function submit(name: string) {
+  await act(async () => {
+    container.querySelector(`form[aria-label="${name}"]`)!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(resolve => setTimeout(resolve, 0)); await idle();
+  });
+}
+/** App's page alert is the only alert placed directly in <main>. */
+const banner = () => container.querySelector('main > [role="alert"]');
+const alertsWith = (text: string) => [...container.querySelectorAll('[role="alert"]')].filter(alert => alert.textContent?.includes(text));
+async function editCompleted() {
+  await click('View workout history');
+  const row = [...container.querySelectorAll('ul button')].find(el => el.querySelector('span')?.textContent === 'Upper') as HTMLButtonElement;
+  await act(async () => { row.click(); await idle(); });
+  await click('Edit completed workout');
+  expect(container.querySelector('h1')?.textContent).toBe('Edit completed workout');
+}
+
+it('shows a correction the store refuses once, in the page alert above the editor', async () => {
+  await editCompleted();
+  await fill('Workout note', 'bad\u0001note'); await submit('Correct completed workout');
+  expect(store.getState().error).toContain('control characters');
+  expect(banner()).not.toBeNull();
+  expect(alertsWith('control characters')).toEqual([banner()]);
+  expect(field('Workout note').value).toBe('bad\u0001note');
+});
+
+it('shows an unconfirmed correction once and does not bring it back after Reload', async () => {
+  await editCompleted();
+  await fill('Workout name', 'Corrected');
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+  await submit('Correct completed workout');
+  expect(banner()).not.toBeNull();
+  expect(alertsWith('could not be confirmed')).toEqual([banner()]);
+  await click('Reload saved workouts');
+  expect(store.getState().error).toBeNull();
+  expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+  expect(field('Workout name').value).toBe('Corrected');
+  await submit('Correct completed workout');
+  expect(store.getState().data.history[0].name).toBe('Corrected');
+});
+
+it("keeps the correction editor's own missing-value message, which the page alert never shows", async () => {
+  await editCompleted();
+  await fill('Exercise 1 set 1 reps', ''); await submit('Correct completed workout');
+  expect(store.getState().error).toBeNull();
+  const alerts = alertsWith('Enter reps and weight for every set');
+  expect(alerts).toHaveLength(1); expect(alerts[0]).not.toBe(banner());
+});
