@@ -9,10 +9,12 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutRoutine } from '@/types/workout';
 import App from './App';
-// Load the lazily imported analysis screen with this file, so its one-time
+// Load the lazily imported screens with this file, so their one-time
 // transform and import finish before any test's timeout starts. The lazy
 // loading itself is covered by App.lazy.test.tsx.
 import '@/components/AnalysisWorkspace';
+import '@/components/WorkoutBackup';
+import '@/components/WorkoutProgress';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -294,6 +296,15 @@ async function settleLazy() {
   }, { timeout: 4_000, interval: 20 });
 }
 
+// Progress and Backup show an "Opening…" placeholder until their module
+// resolves. Without this wait their audits checked only the navigation bar.
+async function settleScreen(heading: string) {
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect([...container.querySelectorAll('h1')].map(el => el.textContent)).toContain(heading);
+  }, { timeout: 4_000, interval: 20 });
+}
+
 describe('Accessible labels smoke test', () => {
   it('Screen 1: Home', async () => {
     await repository.save(0, {
@@ -347,12 +358,14 @@ describe('Accessible labels smoke test', () => {
     });
     await renderApp();
     await clickButton('View progress');
+    await settleScreen('Progress');
     assertScreenAccessibility('Progress');
   });
 
   it('Screen 6: Backup', async () => {
     await renderApp();
     await clickButton('Backup and restore');
+    await settleScreen('Backup and restore');
     assertScreenAccessibility('Backup');
   });
 
