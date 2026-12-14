@@ -280,3 +280,36 @@ it('cancels an importer read when returning to backup without showing a stale pr
   expect(container.querySelector('[role="alert"]')).toBeNull();
   expect((await repository.load()).history).toHaveLength(0);
 });
+it('shows a failed CSV import save once, in the page alert', async () => {
+  await render(); await click('Backup and restore'); await click('Import workout CSV');
+  const importer = container.querySelector('section[aria-labelledby="workout-import-title"]')!;
+  await act(async () => {
+    const unit = importer.querySelector('select')!; unit.value = 'kg'; unit.dispatchEvent(new Event('change', { bubbles: true }));
+    const offset = importer.querySelector<HTMLInputElement>('input[type="number"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(offset, '0');
+    offset.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const read = FileReader.prototype.readAsArrayBuffer;
+  const loaded = new Promise<void>(resolve => {
+    vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(function (this: FileReader, file) {
+      this.addEventListener('loadend', () => resolve(), { once: true }); read.call(this, file);
+    });
+  });
+  await act(async () => {
+    const input = importer.querySelector('input[type="file"]')!;
+    const csv = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2025-01-02 18:00:00,Synthetic upper,45m,Bench Press,1,60,8';
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([csv], 'synthetic.csv')] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await loaded;
+  });
+  await act(async () => importer.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk unavailable'));
+  await click('Import additions');
+  const message = store.getState().error!;
+  expect(message).toContain('could not be confirmed');
+  const alerts = [...container.querySelectorAll('[role="alert"]')].filter(alert => alert.textContent?.includes(message));
+  // The page alert outside the importer already reports the store failure.
+  expect(alerts.filter(alert => !importer.contains(alert))).toHaveLength(1);
+  expect(alerts).toHaveLength(1);
+  expect((await repository.load()).history).toHaveLength(0);
+});

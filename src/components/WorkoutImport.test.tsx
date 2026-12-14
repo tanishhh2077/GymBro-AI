@@ -75,8 +75,18 @@ it('failed parsing clears an older preview and never saves partial data', async 
   expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/reps/i);
   expect(container.textContent).not.toContain('Import preview'); expect((await repository.load()).history).toHaveLength(0);
 });
-it('keeps records intact on persistence failure and shows the failure', async () => {
+it('keeps records intact on persistence failure and leaves the failure to the page alert', async () => {
   await choose(); vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk unavailable'));
-  await acknowledgeAndSave(); expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  await acknowledgeAndSave();
+  // App's page alert shows the store error; App.backup checks it appears exactly once.
+  expect(store.getState().error).toContain('could not be confirmed');
+  expect(container.querySelector('[role="alert"]')).toBeNull();
   expect((await repository.load()).history).toHaveLength(0);
+});
+it('shows a refused save the store did not report', async () => {
+  await choose();
+  vi.spyOn(store.getState(), 'restoreBackup').mockResolvedValueOnce({ ok: false, message: 'Wait for the current save or load to finish.' });
+  await acknowledgeAndSave();
+  expect(store.getState().error).toBeNull();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
 });

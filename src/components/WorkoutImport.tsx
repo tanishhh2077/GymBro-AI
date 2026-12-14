@@ -50,7 +50,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     const result = await current.restoreBackup(preview.result.backup, preview.source.revision);
     if (!mounted.current) return;
     if (result.ok) { clear(); setNotice('Imported workout additions saved on this device.'); }
-    else setError(result.message);
+    // A store failure already shows in the page alert; repeat only a refusal the store did not report.
+    else if (!store.getState().error) setError(result.message);
   }
   return <section className="space-y-4" aria-labelledby="workout-import-title">
     <button type="button" className="btn-ghost" onClick={onClose}>Back to backup and restore</button>
