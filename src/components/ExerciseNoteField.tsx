@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { exerciseNoteFor } from '@/core/bodyLog';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
-import { useConfirmLeave, useUnsavedChanges } from './unsavedChanges';
+import { useUnsavedChanges } from './unsavedChanges';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 
@@ -48,7 +48,6 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
 
   const dirty = draft.trim() !== saved;
   useUnsavedChanges(dirty);
-  useConfirmLeave();
 
   const disabled = !state.loaded || state.busy || state.needsReload;
 

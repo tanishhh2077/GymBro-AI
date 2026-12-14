@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
-import { UnsavedChangesContext, createUnsavedChanges, type UnsavedChanges } from './unsavedChanges';
+import { UnsavedChangesContext, createUnsavedChanges, useConfirmLeave, type UnsavedChanges } from './unsavedChanges';
 import { ExerciseNoteField } from './ExerciseNoteField';
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -330,6 +330,22 @@ it('still rejects a note change after following an unrelated workout save', asyn
   expect(textarea().value).toBe('My typed cue');
   expect(store.getState().error).toContain('Exercise notes changed');
   expect(container.textContent).toContain('Your typed note is kept above.');
+});
+
+it('makes leave actions elsewhere ask only while a typed note is unsaved', async () => {
+  // Finish and screen changes ask through useConfirmLeave, which reads what useUnsavedChanges registered.
+  let confirmLeave = () => true;
+  function LeaveProbe() { confirmLeave = useConfirmLeave(); return null; }
+  await store.getState().load();
+  await act(async () => root.render(<UnsavedChangesContext.Provider value={unsaved}>
+    <ExerciseNoteField store={store} name="Bench press" /><LeaveProbe /></UnsavedChangesContext.Provider>));
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  expect(confirmLeave()).toBe(true);
+  await typeNote('My typed cue');
+  expect(confirm).not.toHaveBeenCalled();
+  expect(confirmLeave()).toBe(false); expect(confirm).toHaveBeenCalledWith('Discard unsaved changes?');
+  await submitForm(); confirm.mockClear();
+  expect(confirmLeave()).toBe(true); expect(confirm).not.toHaveBeenCalled();
 });
 
 it('keeps a refusal beside the note when the store sets no page alert for it', async () => {
