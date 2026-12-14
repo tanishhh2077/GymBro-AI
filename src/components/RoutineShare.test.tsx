@@ -320,3 +320,45 @@ it('clears a routine preview when saved records reload at the same revision', as
   expect(store.getState().data.revision).toBe(revision);
   expect(container.textContent).not.toContain('Routine preview');
 });
+
+/** Previews a shared copy of `routine` and returns each exercise's target line. */
+async function previewTargets(routine: WorkoutRoutine): Promise<string[]> {
+  await act(async () => root.render(<RoutineShare store={store} />));
+  const input = container.querySelector<HTMLInputElement>('#routine-share-file-input')!;
+  const read = FileReader.prototype.readAsArrayBuffer;
+  const loaded = new Promise<void>(resolve => vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(function (this: FileReader, file) {
+    this.addEventListener('loadend', () => resolve(), { once: true }); read.call(this, file);
+  }));
+  await act(async () => {
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([createRoutineShare(routine)], 'routine.json')] });
+    input.dispatchEvent(new Event('change', { bubbles: true })); await loaded;
+  });
+  return [...container.querySelectorAll('[aria-label="Exercises in preview"] li')].map(item => item.querySelectorAll('p')[1]?.textContent ?? '');
+}
+
+it('names counts of one in the singular in the routine preview', async () => {
+  expect(await previewTargets(sampleRoutine({ exercises: [
+    { id: 'ex-1', name: 'Deadlift', targetSets: 1, targetReps: 1, targetWeight: 405 },
+    { id: 'ex-2', name: 'Farmer carry', targetSets: 1 },
+    { id: 'ex-3', name: 'Back extension', targetReps: 1 },
+    { id: 'ex-4', name: 'Barbell row', targetSets: 3, targetReps: 8 },
+    { id: 'ex-5', name: 'Plank' },
+  ] }))).toEqual(['1 set · 1 rep per set · 405 lb', '1 set', '1 rep per set', '3 sets · 8 reps per set', 'No targets specified']);
+});
+
+it('words bodyweight targets in the routine preview as the Routines list does', async () => {
+  expect(await previewTargets(sampleRoutine({ exercises: [
+    { id: 'ex-1', name: 'Pull-up', targetSets: 3, targetReps: 8, targetWeight: 0, bodyweight: true },
+    { id: 'ex-2', name: 'Assisted dip', targetSets: 3, targetReps: 10, targetWeight: -20, bodyweight: true },
+    { id: 'ex-3', name: 'Weighted chin-up', targetSets: 3, targetReps: 5, targetWeight: 25, bodyweight: true },
+    { id: 'ex-4', name: 'Push-up', targetSets: 3, targetReps: 15, bodyweight: true, superset: 'pair' },
+    { id: 'ex-5', name: 'Hanging leg raise', bodyweight: true, superset: 'pair' },
+  ] }))).toEqual([
+    // A zero added-load target already reads "Bodyweight", so the note is not repeated.
+    '3 sets · 8 reps per set · Bodyweight',
+    '3 sets · 10 reps per set · −20 lb assist · Bodyweight',
+    '3 sets · 5 reps per set · +25 lb · Bodyweight',
+    '3 sets · 15 reps per set · Bodyweight · Superset',
+    'No targets specified · Bodyweight · Superset',
+  ]);
+});
