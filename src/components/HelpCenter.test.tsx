@@ -9,10 +9,11 @@ let root: Root;
 beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
-it('explains logging, privacy and honest bench limits and returns Home', () => {
+it('explains logging, privacy and honest video limits and returns Home', () => {
   const close = vi.fn();
   act(() => root.render(<HelpCenter onClose={close} />));
-  expect(container.textContent).toContain('shoulders, elbows, and wrists');
+  // Matches the Analyze screen's filming guide, which covers all 31 exercises, not only the bench press.
+  expect(container.textContent).toContain('including hands and feet');
   expect(container.textContent).toContain('not validated technique');
   expect(container.textContent).toContain('Regular');
   expect(container.textContent).toContain('device');

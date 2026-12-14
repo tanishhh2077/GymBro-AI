@@ -8,8 +8,8 @@ const TOPICS = [
   {
     title: 'Logging workouts and sets',
     paragraphs: [
-      'Start a workout from Home, choose lb or kg, then add exercises and save each set with its reps and weight. Use 0 for no added load. Regular and Warm-up labels describe your manual entries; they are not analysis results.',
-      'Only a successful save adds a set. Finish the workout to include it in History and Progress. Summary volume includes all logged sets; personal records use Regular sets from completed workouts. Exercise names and lb/kg groups remain separate.',
+      'On the Workout tab, select Start workout, choose lb or kg as the weight unit, and select Start workout again. Then add exercises and log each set with its reps and weight. Use 0 for no added load. Regular and Warm-up labels describe your manual entries; they are not analysis results.',
+      'Only a successful save adds a set. Select Finish workout to include it in History and Progress. Summary volume includes warm-up sets but leaves out bodyweight exercises; personal records use Regular sets from completed workouts. Exercise names and lb/kg groups remain separate.',
       'An unfinished workout can be resumed after reload when local storage is working. Check visible save errors before leaving. The rest timer is session-only: it resets on reload and completion appears in-app, without a background notification.',
     ],
   },
@@ -18,31 +18,31 @@ const TOPICS = [
     paragraphs: [
       'Routines are saved templates with ordered exercises and optional set, rep and weight targets. Starting a routine creates a fresh workout with no logged sets. Targets are plans, not completed work. Editing a routine does not rewrite workouts already started from it.',
       'Browse the exercise library or type your own name. Equipment filters apply to built-in catalog entries; custom names remain searchable because their equipment is unknown. Star an exercise to put it first among matching results. Favorites stay on this device and are not part of backup or account sync.',
-      'Logging an exercise name does not mean video analysis supports that exercise. Analysis offers 31 catalog exercises, all unvalidated. Choose an exercise for its main joint angle and recommended camera view.',
+      'Logging an exercise name does not mean video analysis supports that exercise. The Analyze tab offers 31 catalog exercises, all unvalidated. Choose an exercise for its main joint angle and recommended camera view.',
     ],
   },
   {
     title: 'Backup and restore',
     paragraphs: [
-      'Open Backup and restore from Home to export saved workouts, routines and the active workout as a JSON file. Keep a copy somewhere you control before clearing browser or app data. Browser export requests a download; the installed app opens the share sheet.',
-      'Choose a backup file, review the preview, then confirm restore. Restore adds new records and skips identical records. Conflicting versions of the same record block restore; it does not silently overwrite them. If the library changes, make a fresh preview before confirming.',
+      'Open Settings (the gear icon), then Backup and restore, and select Export backup to save your workouts, routines, goals, body log, exercise notes and active workout as a JSON file. Keep a copy somewhere you control before clearing browser or app data. Browser export requests a download; the installed app opens the share sheet.',
+      'Choose a backup file, review the Restore preview, then select Restore additions. Restore adds new records and skips identical records. Conflicting versions of the same record block restore; it does not silently overwrite them. Where you already have a goal or note for an exercise, yours is kept and the backup’s is skipped. If the library changes, make a fresh preview before confirming.',
       'Backups contain manual workout records, not videos, pose data, favorites or rest timer state. Physical-phone file flows still need verification.',
-      'In the phone app, GymBro AI also keeps a safety copy of your workouts in its private storage. If the phone ever clears the app’s storage, Home offers to restore from that copy. Deleting the app deletes the copy too, so keep a backup file elsewhere. Backup and restore shows whether this device agreed to keep the app’s data when storage runs low. If saved workouts cannot be opened, the error offers to save the unreadable data as a file for repair.',
+      'In the phone app, GymBro AI also keeps a safety copy of your workouts in its private storage. If the phone ever clears the app’s storage, the app offers to restore from that copy when it opens. Deleting the app deletes the copy too, so keep a backup file elsewhere. Backup and restore shows whether this device agreed to keep the app’s data when storage runs low. If saved workouts cannot be opened, the error offers to save the unreadable data as a file for repair.',
     ],
   },
   {
     title: 'Privacy, storage and optional accounts',
     paragraphs: [
       'Guest workout records are stored locally on this device. Clearing browser or app data can remove them. Each account has a separate local library; signing out does not erase its cached records. Copying guest records into an account is an explicit action.',
-      'Optional email-code accounts and manual workout/routine sync require service setup. Sync sends manual records to the configured account service, never your videos. Review conflicts before confirming sync. Live email delivery and real cross-device sync remain unverified while setup is pending.',
+      'Account and sync in Settings offers optional email-code accounts and manual sync of workouts, routines, goals, body log and exercise notes; both require service setup. Sync sends these records to the configured account service, never your videos. Review conflicts before confirming sync. Live email delivery and real cross-device sync remain unverified while setup is pending.',
       'Selecting a video gives the app local access; it does not upload the video to a server. Pose processing uses the on-device model and runtime. Analysis and links to logged sets last only for the session and are not saved in workout records.',
     ],
   },
   {
     title: 'Filming an exercise video',
     paragraphs: [
-      'Choose one MP4 of one exercise set. Follow the selected exercise\'s recommended camera view; it is filming advice, not an automatically verified view. Keep the camera steady with even, adequate light. Keep your whole body, including shoulders, elbows, and wrists, in frame throughout the set.',
-      'Keep the bar path visible so you can review it yourself; the app does not track the bar. Other people, including a spotter, can confuse the pose estimate. Body parts hidden from view may produce missing or incorrect landmarks.',
+      'Choose one MP4 of one exercise set. Follow the selected exercise\'s recommended camera view; it is filming advice, not an automatically verified view. Keep the camera steady with even, adequate light. Keep your whole body, including hands and feet, in frame throughout the set.',
+      'If you use a bar, keep its path visible so you can review it yourself; the app does not track the bar. Other people, including a spotter, can confuse the pose estimate. Body parts hidden from view may produce missing or incorrect landmarks.',
       'The current input limits are 100 MiB, 60 seconds, a maximum long edge of 1920 pixels and at most 2,073,600 pixels per frame. A file extension alone does not guarantee the device can decode the video.',
     ],
   },
