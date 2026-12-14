@@ -136,8 +136,9 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
       <h2 id="backup-import-title" className="text-lg font-semibold text-white">Restore from a file</h2>
       <p className="text-sm text-slate-400">Review additions before saving. Identical records are skipped. Conflicting versions or different active workouts stop the import.</p>
       <label htmlFor="workout-backup-file" className="block text-sm text-slate-300">Choose backup JSON file</label>
+      {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
       <input id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}
-        className="block w-full min-w-0 max-w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+        className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5"
         onChange={event => {
           const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = '';

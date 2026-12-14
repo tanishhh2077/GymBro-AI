@@ -313,3 +313,15 @@ it('shows a failed CSV import save once, in the page alert', async () => {
   expect(alerts).toHaveLength(1);
   expect((await repository.load()).history).toHaveLength(0);
 });
+it('gives the backup and CSV file pickers the same 44 px touch target with native semantics', async () => {
+  await render(); await click('Backup and restore');
+  const backup = container.querySelector<HTMLInputElement>('#workout-backup-file')!;
+  // jsdom has no layout, so the 44 px boxes are measured in a browser; min-h-11 is 2.75rem.
+  expect(backup.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-11', 'file:min-h-11']));
+  expect([backup.type, backup.accept, backup.labels?.[0]?.textContent]).toEqual(['file', '.json,application/json', 'Choose backup JSON file']);
+  const backupClasses = backup.className;
+  await click('Import workout CSV');
+  const csv = container.querySelector<HTMLInputElement>('#workout-import-file')!;
+  expect(csv.className).toBe(backupClasses);
+  expect([csv.type, csv.accept, csv.labels?.[0]?.textContent]).toEqual(['file', '.csv,text/csv', 'Choose workout CSV file']);
+});

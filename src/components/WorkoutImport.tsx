@@ -70,7 +70,9 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     </label>
     <p className="text-xs text-slate-400">For example, UTC is 0 and Chicago standard time is -360. A fixed offset cannot recover daylight-saving changes across a long export. FitNotes date-only rows use midnight at this offset and have unknown duration.</p>
     <label htmlFor="workout-import-file" className="block text-sm">Choose workout CSV file</label>
-    <input id="workout-import-file" type="file" accept=".csv,text/csv" disabled={!available || state.busy} className="block w-full min-w-0 text-sm"
+    {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the backup file picker. */}
+    <input id="workout-import-file" type="file" accept=".csv,text/csv" disabled={!available || state.busy}
+      className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5"
       onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = '';
         if (!files.length) return;
         if (files.length !== 1) { clear(); setError('Choose one CSV file at a time.'); return; } void choose(files[0]); }} />
