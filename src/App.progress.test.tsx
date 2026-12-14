@@ -80,7 +80,10 @@ function historyRows() { return container.querySelectorAll('table[aria-label="Wo
 it('opens empty progress from Home and starts the existing workout flow', async () => {
   await render(); await click('View progress');
   expect(container.querySelector('h1')?.textContent).toBe('Progress');
-  expect(container.textContent).toContain('Complete a workout with a regular set to see your progress.');
+  expect(container.textContent).toContain('Records and charts appear here after you complete a workout with a regular set.');
+  // With no workouts, weekly counts and seven-day totals would only repeat the empty state as zeros.
+  expect(container.textContent).not.toContain('Weekly consistency');
+  expect(container.textContent).not.toContain('Last seven days');
   expect(container.querySelector('svg[role="img"]')).toBeNull();
   await click('Start workout');
   expect(container.querySelector('h1')?.textContent).toBe('Start a workout');
@@ -95,6 +98,8 @@ it('shows separate units, opens the actual record workout and recomputes after d
   await render(); await click('View progress');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('50 kg × 5 reps');
   expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('12 reps at 30 kg');
+  expect(container.textContent).toContain('Weekly consistency');
+  expect(container.textContent).toContain('Last seven days');
   await selectGroup('Bench press (lb)');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100 lb × 5 reps');
   await selectGroup('Bench press (kg)');

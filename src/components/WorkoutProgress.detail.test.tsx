@@ -53,6 +53,9 @@ async function selectPeriod(value: string) {
   await act(async () => { control.value = value; control.dispatchEvent(new Event('change', { bubbles: true })); });
 }
 const entries = () => [...container.querySelectorAll('[aria-label="Completed workouts for this exercise"] article')];
+const emptyState = () => [...container.querySelector('[data-progress-status]')?.querySelectorAll('h2, p') ?? []].map(item => item.textContent);
+/** How many times a phrase appears on the rendered screen; each empty state should say its message once. */
+const occurrences = (text: string) => container.textContent!.split(text).length - 1;
 
 it('lists each exact name and unit group and opens its detail view and back', async () => {
   await render(data());
@@ -97,7 +100,8 @@ it('includes warm-up-only workouts in history but explains missing regular sets 
   await render(data(items));
   await click('Open details for Bench press (kg)');
   await selectPeriod('month');
-  expect(container.textContent).toContain('No regular sets for Bench press (kg) in Last month');
+  expect(emptyState()).toEqual(['No regular sets in this period', 'Earlier records for this exercise are still saved.']);
+  expect(occurrences('No regular sets')).toBe(1);
   expect(entries()).toHaveLength(1);
   expect(entries()[0].textContent).toContain('Warm-up');
 });
@@ -119,7 +123,8 @@ it('explains deleted workouts when the open exercise no longer has history', asy
   await click('Open details for Bench press (lb)');
   await render(data(history.filter(item => item.id !== 'pounds'), 2));
   expect(container.querySelector('h1')?.textContent).toBe('Bench press (lb)');
-  expect(container.textContent).toContain('No completed workouts remain for Bench press (lb). They may have been deleted.');
+  expect(emptyState()).toEqual(['No completed workouts left for this exercise',
+    'Workouts with this exact name and unit may have been deleted or renamed.']);
   expect(container.querySelector('[aria-label="Heaviest logged set"]')).toBeNull();
   await click('Back to Progress');
   expect(container.querySelector('h1')?.textContent).toBe('Progress');
@@ -128,7 +133,29 @@ it('explains deleted workouts when the open exercise no longer has history', asy
 it('shows weekly consistency on the Progress screen even without regular sets', async () => {
   await render(data([workout('warm', 10, 0, { warmupOnly: true })]));
   expect(container.querySelector('table[aria-label="Completed workouts per week"]')).not.toBeNull();
-  expect(container.textContent).toContain('Complete a workout with a regular set to see your progress.');
+  expect(container.textContent).toContain('Log a regular set, not a warm-up, in your next workout to start your records.');
+});
+
+it('says a period has no sets once, without an empty completed-workouts list repeating it', async () => {
+  await render(data([workout('old', 2, 150)]));
+  await click('Open details for Bench press (kg)');
+  await selectPeriod('month');
+  expect(emptyState()).toEqual(['No regular sets in this period', 'Earlier records for this exercise are still saved.']);
+  expect(container.textContent).not.toContain('No completed workouts');
+  expect([...container.querySelectorAll('h2')].map(item => item.textContent)).not.toContain('Completed workouts');
+  await click('Show all time');
+  expect(entries()).toHaveLength(1);
+});
+
+it('asks for a regular set, not a longer period, when the open exercise has only warm-ups left', async () => {
+  await render(data([workout('old', 2, 150), workout('warm', 10, 0, { warmupOnly: true })]));
+  await click('Open details for Bench press (kg)');
+  await render(data([workout('warm', 10, 0, { warmupOnly: true })], 2));
+  expect(emptyState()).toEqual(['No regular sets logged yet', 'Log a regular set of this exercise, not a warm-up, to start its records.']);
+  expect(entries()).toHaveLength(1);
+  await selectPeriod('month');
+  expect(emptyState()).toEqual(['No regular sets logged yet', 'Log a regular set of this exercise, not a warm-up, to start its records.']);
+  expect(container.querySelector('[data-progress-status]')?.textContent).not.toContain('Show all time');
 });
 
 function EditableProgress({ store, registry }: { store: WorkoutStore; registry: UnsavedChanges }) {

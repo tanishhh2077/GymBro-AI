@@ -81,8 +81,8 @@ it('keeps the exact exercise/unit selected when a period has no sets and restore
   await select('progress-exercise', key);
   await select('progress-period', 'month');
   expect(container.querySelector<HTMLSelectElement>('#progress-exercise')?.value).toBe(key);
-  expect(container.textContent).toContain('No regular sets for Row (lb) in Last month');
-  expect(container.textContent).toContain('Choose a longer period');
+  expect(container.querySelector('[data-progress-status]')?.textContent)
+    .toBe('No regular sets in this periodEarlier records for Row (lb) are still saved.Show all time');
   expect(container.querySelector('svg')).toBeNull();
   expect(container.querySelector('table[aria-label="Workout progress history"]')).toBeNull();
   expect(container.querySelector('table[aria-label="Rep records by weight"]')).toBeNull();

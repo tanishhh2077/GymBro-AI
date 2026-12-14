@@ -8,12 +8,10 @@ import { countOf } from './trainingDetailText';
 const PAGE_SIZE = 10;
 
 /** Actual logged sets, including warm-ups, from each completed workout with one exact name and unit. */
-export function ExerciseWorkoutHistory({ entries, name, unit, bodyweight = false, periodLabel, onHistory }: {
+export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHistory }: {
   entries: readonly ExerciseHistoryWorkout[];
-  name: string;
   unit: WeightUnit;
   bodyweight?: boolean;
-  periodLabel: string;
   onHistory: (id: string) => void;
 }) {
   const titleId = useId();
@@ -32,7 +30,6 @@ export function ExerciseWorkoutHistory({ entries, name, unit, bodyweight = false
   return <section aria-labelledby={titleId} className="space-y-3">
     <h2 id={titleId} className="text-xl font-semibold text-white">Completed workouts</h2>
     <p className="text-sm text-slate-400">Actual sets, including warm-ups, from completed workouts with this exact name and {unit} unit. Newest first.</p>
-    {!entries.length && <p className="text-slate-400">No completed workouts for {name} ({unit}) in {periodLabel}.</p>}
     <div aria-label="Completed workouts for this exercise" role="list" className="space-y-3">
       {shown.map(entry => {
         const entryHeadingId = `${titleId}-entry-${entry.workoutId}`;

@@ -42,9 +42,7 @@ describe('ExerciseWorkoutHistory a11y', () => {
       root.render(
         <ExerciseWorkoutHistory
           entries={entries}
-          name="Bench press"
           unit="lb"
-          periodLabel="all time"
           onHistory={() => {}}
         />,
       );
@@ -74,9 +72,7 @@ describe('ExerciseWorkoutHistory a11y', () => {
       root.render(
         <ExerciseWorkoutHistory
           entries={entries}
-          name="Bench press"
           unit="lb"
-          periodLabel="all time"
           onHistory={onHistory}
         />,
       );

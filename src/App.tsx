@@ -213,7 +213,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'routines' && <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening progress…</p>}>
         <WorkoutProgress data={state.data} available={available} store={workouts} onHome={() => navigate('home')}
-          onWorkout={() => navigate('workout')} onHistory={openHistory} /><WeeklyTrainingSummary data={state.data} />
+          onWorkout={() => navigate('workout')} onHistory={openHistory} />
+        {/* With no workouts, seven-day totals would only repeat the Progress empty state as zeros. */}
+        {state.data.history.length > 0 && <WeeklyTrainingSummary data={state.data} />}
       </Suspense></AnalysisBoundary>}
       {view === 'backup' && <AnalysisBoundary screen="Backup and restore"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening backup…</p>}>
         <WorkoutBackup store={workouts} onHome={() => navigate('home')} />

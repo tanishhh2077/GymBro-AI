@@ -101,7 +101,7 @@ it('keeps workout data independent of a failed rest-preference save', async () =
 it('explains the regular-set requirement after a warm-up-only completed workout', async () => {
   await enter('Set type', 'warmup'); await enter('Reps', '10'); await enter('Weight (kg)', '20'); await click('Log set');
   now = 181000; await click('Finish workout'); await click('Back to Home'); await click('View progress');
-  expect(container.textContent).toContain('with a regular set');
+  expect(container.textContent).toContain('Log a regular set, not a warm-up, in your next workout to start your records.');
 });
 it('reports a failed finish once instead of repeating the page alert beside the button', async () => {
   await enter('Reps', '5'); await enter('Weight (kg)', '60'); await click('Log set');

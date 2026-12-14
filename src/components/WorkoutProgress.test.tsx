@@ -46,6 +46,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+/** How many times a phrase appears on the rendered screen; each empty state should say its message once. */
+function occurrences(text: string): number {
+  return container.textContent!.split(text).length - 1;
+}
+
 describe('WorkoutProgress empty and loading states', () => {
   it('renders global empty state with clear next action when no workout data exists', async () => {
     const onWorkout = vi.fn();
@@ -64,9 +69,12 @@ describe('WorkoutProgress empty and loading states', () => {
 
     const status = container.querySelector('[role="status"]');
     expect(status).not.toBeNull();
-    expect(status?.textContent).toContain('No workouts logged yet');
-    expect(status?.textContent).toContain('Complete your first workout to see progress charts and records.');
-    expect(status?.textContent).toContain('Complete a workout with a regular set to see your progress.');
+    expect(status?.querySelector('h2')?.textContent).toBe('No workouts logged yet');
+    expect(status?.querySelector('p')?.textContent).toBe('Records and charts appear here after you complete a workout with a regular set.');
+    expect(occurrences('No workouts logged yet')).toBe(1);
+    // Weekly counts would only restate the empty state as twelve rows of zero workouts.
+    expect(container.textContent).not.toContain('Weekly consistency');
+    expect(container.textContent).not.toContain('No completed workouts');
 
     const ctaButton = status?.querySelector<HTMLButtonElement>('button');
     expect(ctaButton?.textContent).toBe('Start workout');
@@ -128,8 +136,12 @@ describe('WorkoutProgress empty and loading states', () => {
     const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
     expect(status?.getAttribute('role')).toBe('status');
-    expect(status?.textContent).toContain('No workouts in the selected time range. Try selecting a different period or all time.');
-    expect(status?.textContent).toContain('No regular sets for Bench press (kg) in Last month.');
+    expect([...status!.querySelectorAll('p')].map(item => item.textContent)).toEqual([
+      'No regular sets in this period',
+      'Earlier records for Bench press (kg) are still saved.',
+    ]);
+    expect(occurrences('No regular sets')).toBe(1);
+    expect(container.textContent).not.toContain('selected time range');
 
     const resetBtn = status?.querySelector<HTMLButtonElement>('button');
     expect(resetBtn?.textContent).toBe('Show all time');
@@ -180,8 +192,9 @@ describe('WorkoutProgress empty and loading states', () => {
     const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
     expect(status?.getAttribute('role')).toBe('status');
-    expect(status?.textContent).toContain('No data for the selected exercise');
-    expect(status?.textContent).toContain('No completed workouts remain for Bench press (kg). They may have been deleted.');
+    expect(status?.querySelector('h2')?.textContent).toBe('No completed workouts left for this exercise');
+    expect(status?.querySelector('p')?.textContent).toBe('Workouts with this exact name and unit may have been deleted or renamed.');
+    expect(container.textContent).not.toContain('No data for the selected exercise');
 
     // Buttons to go back or start workout
     const backBtn = [...status?.querySelectorAll('button') ?? []].find(b => b.textContent === 'Back to Progress');
@@ -287,9 +300,9 @@ describe('WorkoutProgress empty and loading states', () => {
     });
 
     const status = container.querySelector('[data-progress-status]');
-    expect(status?.textContent).toContain('No regular sets logged');
-    expect(status?.textContent).toContain('Complete a workout with a regular set to see your progress.');
-    expect(status?.textContent).toContain('Warm-ups are excluded from personal records.');
+    expect(status?.querySelector('h2')?.textContent).toBe('No regular sets logged yet');
+    expect(status?.querySelector('p')?.textContent).toBe('Log a regular set, not a warm-up, in your next workout to start your records.');
+    expect(occurrences('No regular sets')).toBe(1);
 
     const resumeBtn = status?.querySelector<HTMLButtonElement>('button');
     expect(resumeBtn?.textContent).toBe('Resume workout');

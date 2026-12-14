@@ -108,12 +108,12 @@ export function WorkoutProgress({
       <div role="status" data-progress-status className="card space-y-4 p-6 text-center">
         <div className="space-y-1">
           <h2 className="text-xl font-semibold text-white">
-            {data.history.length === 0 ? 'No workouts logged yet' : 'No regular sets logged'}
+            {data.history.length === 0 ? 'No workouts logged yet' : 'No regular sets logged yet'}
           </h2>
           <p className="text-sm text-slate-400">
             {data.history.length === 0
-              ? 'No workouts logged yet. Complete your first workout to see progress charts and records. Complete a workout with a regular set to see your progress.'
-              : 'Complete a workout with a regular set to see your progress. Warm-ups are excluded from personal records.'}
+              ? 'Records and charts appear here after you complete a workout with a regular set.'
+              : 'Log a regular set, not a warm-up, in your next workout to start your records.'}
           </p>
         </div>
         <button type="button" className="btn-primary mx-auto" onClick={handleWorkout}>
@@ -138,7 +138,7 @@ export function WorkoutProgress({
       </ul>
     </section>}
     {!loading && available && <WorkoutGoals data={data} store={store} onHistory={onHistory} />}
-    {!loading && available && <WeeklyConsistency history={data.history} now={openedAt} />}
+    {!loading && available && data.history.length > 0 && <WeeklyConsistency history={data.history} now={openedAt} />}
     {!loading && available && selected && <>
       <div>
         <label htmlFor="progress-exercise" className="text-sm text-slate-300">Exercise and unit</label>
@@ -152,25 +152,8 @@ export function WorkoutProgress({
       <div aria-live="polite">
         <p className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
         {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} onHistory={onHistory} /> : (
-          <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
-            <p className="text-base font-semibold text-white">
-              {period === 'all' ? 'No regular sets logged' : 'No workouts in the selected time range'}
-            </p>
-            <p className="text-sm text-slate-400">
-              {period === 'all'
-                ? `No data for the selected exercise. No regular sets for ${groupLabel(selected)}. Complete a workout with a regular set to see earlier progress.`
-                : `No workouts in the selected time range. Try selecting a different period or all time. No regular sets for ${groupLabel(selected)} in ${periodLabel}. Choose a longer period or All time to see earlier progress.`}
-            </p>
-            {period !== 'all' ? (
-              <button type="button" className="btn-ghost mx-auto" onClick={() => choosePeriod('all')}>
-                Show all time
-              </button>
-            ) : (
-              <button type="button" className="btn-primary mx-auto" onClick={handleWorkout}>
-                {data.active ? 'Resume workout' : 'Start workout'}
-              </button>
-            )}
-          </div>
+          // Every listed exercise has all-time records, so only a shorter period can leave this empty.
+          <EmptyPeriod detail={`Earlier records for ${groupLabel(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
         )}
       </div>
     </>}
@@ -211,9 +194,10 @@ function ExerciseDetail({ target, data, groups, period, now, periodLabel, onPeri
   // Infinity keeps every completed workout; the period filter above sets the range.
   const entries = useMemo(() => buildExerciseHistory(periodHistory, Number.POSITIVE_INFINITY, target.name, target.unit, target.bodyweight),
     [periodHistory, target.name, target.unit, target.bodyweight]);
-  const remaining = useMemo(() => groups.some(group => group.key === target.key) ||
+  const hasRecords = groups.some(group => group.key === target.key);
+  const remaining = useMemo(() => hasRecords ||
     buildExerciseHistory(data.history, Number.POSITIVE_INFINITY, target.name, target.unit, target.bodyweight).length > 0,
-  [groups, data.history, target]);
+  [hasRecords, data.history, target]);
   const label = groupLabel(target);
 
   return <div className="space-y-6">
@@ -225,10 +209,8 @@ function ExerciseDetail({ target, data, groups, period, now, periodLabel, onPeri
     <WorkoutGoals data={data} store={store} scope={target} onHistory={onHistory} />
     {!remaining ? (
       <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
-        <h2 className="text-lg font-semibold text-white">No data for the selected exercise</h2>
-        <p className="text-sm text-slate-400">
-          No data for the selected exercise. No completed workouts remain for {label}. They may have been deleted.
-        </p>
+        <h2 className="text-lg font-semibold text-white">No completed workouts left for this exercise</h2>
+        <p className="text-sm text-slate-400">Workouts with this exact name and unit may have been deleted or renamed.</p>
         <div className="flex flex-wrap justify-center gap-3">
           <button type="button" className="btn-ghost" onClick={onBack}>Back to Progress</button>
           {onWorkout && (
@@ -242,31 +224,32 @@ function ExerciseDetail({ target, data, groups, period, now, periodLabel, onPeri
       <PeriodControl period={period} now={now} onChange={onPeriod} />
       <div aria-live="polite" className="space-y-3">
         <p className="text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`} from regular sets. Warm-ups are excluded.</p>
-        {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} onHistory={onHistory} showTitle={false} /> : (
-          <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
-            <p className="text-base font-semibold text-white">
-              {period === 'all' ? 'No regular sets logged' : 'No workouts in the selected time range'}
-            </p>
-            <p className="text-sm text-slate-400">
-              {period === 'all'
-                ? `No data for the selected exercise. No regular sets for ${label}. Complete a workout with a regular set to see personal records.`
-                : `No workouts in the selected time range. Try selecting a different period or all time. No regular sets for ${label} in ${periodLabel}. Choose a longer period or All time to see earlier progress.`}
-            </p>
-            {period !== 'all' ? (
-              <button type="button" className="btn-ghost mx-auto" onClick={() => onPeriod('all')}>
-                Show all time
-              </button>
-            ) : onWorkout ? (
-              <button type="button" className="btn-primary mx-auto" onClick={onWorkout}>
-                {data.active ? 'Resume workout' : 'Start workout'}
-              </button>
-            ) : null}
-          </div>
-        )}
+        {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} onHistory={onHistory} showTitle={false} /> :
+          hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={() => onPeriod('all')} /> : (
+            // Only warm-ups remain, so a longer period would show nothing more.
+            <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
+              <p className="text-base font-semibold text-white">No regular sets logged yet</p>
+              <p className="text-sm text-slate-400">Log a regular set of this exercise, not a warm-up, to start its records.</p>
+              {onWorkout && (
+                <button type="button" className="btn-primary mx-auto" onClick={onWorkout}>
+                  {data.active ? 'Resume workout' : 'Start workout'}
+                </button>
+              )}
+            </div>
+          )}
       </div>
-      <ExerciseWorkoutHistory key={`${data.revision}:${period}`} entries={entries} name={target.name} unit={target.unit}
-        bodyweight={target.bodyweight} periodLabel={periodLabel} onHistory={onHistory} />
+      {/* An empty list would repeat the empty state above. */}
+      {entries.length > 0 && <ExerciseWorkoutHistory key={`${data.revision}:${period}`} entries={entries} unit={target.unit}
+        bodyweight={target.bodyweight} onHistory={onHistory} />}
     </>}
+  </div>;
+}
+
+function EmptyPeriod({ detail, onAllTime }: { detail: string; onAllTime: () => void }) {
+  return <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
+    <p className="text-base font-semibold text-white">No regular sets in this period</p>
+    <p className="text-sm text-slate-400">{detail}</p>
+    <button type="button" className="btn-ghost mx-auto" onClick={onAllTime}>Show all time</button>
   </div>;
 }
 
