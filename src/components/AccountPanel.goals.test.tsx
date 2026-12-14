@@ -105,6 +105,10 @@ it('lists the second goal conflict that appears only after keeping the cloud goa
   const second = container.querySelector<HTMLInputElement>(`${sameExercise}[value="cloud"]`);
   expect(second).not.toBeNull();
   expect(second!.closest('fieldset')?.textContent).toContain('5 reps × +35 lb');
+  // The revealed conflict asks a different question, so its title must not repeat the one that revealed it.
+  const titles = [...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(legend => legend.textContent);
+  expect(titles).toEqual(['Goal conflict · Pull-up', 'Two goals for one exercise · Pull-up (lb, bodyweight)']);
+  expect(second!.closest('fieldset')?.querySelector('legend')?.textContent).toBe(titles[1]);
   await act(async () => second!.click());
   // Both chosen conflicts stay listed with their selected versions.
   expect(container.querySelector<HTMLInputElement>('input[name="goal/g1"][value="cloud"]')!.checked).toBe(true);

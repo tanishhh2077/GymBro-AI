@@ -259,9 +259,13 @@ export function AccountPanel({ service, account, store, guest }: Props) {
           })}
           {listed.goalConflicts.map((conflict, index) => {
             const legendId = `${baseId}-goal-conflict-${index}`;
+            // A `goal-key/` conflict (often revealed by an earlier choice) is two separate goals for one exercise group,
+            // not one goal edited twice, so its title names the whole group to tell it from the conflict that revealed it.
+            const pair = conflict.key.startsWith('goal-key/') && (conflict.device ?? conflict.cloud);
             return (
               <fieldset key={conflict.key} role="radiogroup" aria-labelledby={legendId} className="min-w-0 space-y-3 rounded-lg border border-warn/30 p-3">
-                <legend id={legendId} className="max-w-full break-words px-1 text-sm font-semibold text-white">Goal conflict · {conflict.name}</legend>
+                <legend id={legendId} className="max-w-full break-words px-1 text-sm font-semibold text-white">
+                  {pair ? `Two goals for one exercise · ${groupLabel(pair)}` : `Goal conflict · ${conflict.name}`}</legend>
                 {(['device', 'cloud'] as const).map(source => {
                   const inputId = `${legendId}-${source}`;
                   const detailsId = `${legendId}-${source}-details`;
