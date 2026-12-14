@@ -4,11 +4,22 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
-import { createWorkoutStore } from '@/store/useWorkoutStore';
+import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { createUnsavedChanges, UnsavedChangesContext } from './unsavedChanges';
 import { WorkoutEditor } from './WorkoutEditor';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Remove calls the store synchronously from the click, and the store is busy
+// until its save settles. Waiting on that flag, not a fixed delay, keeps these
+// checks correct however slowly a loaded machine runs the save. If no removal
+// starts, the wait ends at once and the assertions below still fail.
+function idle(store: WorkoutStore) {
+  if (!store.getState().busy) return Promise.resolve();
+  return new Promise<void>(resolve => {
+    const off = store.subscribe(state => { if (!state.busy) { off(); resolve(); } });
+  });
+}
 
 describe('WorkoutEditor superset removal prompt', () => {
   let root: Root;
@@ -90,10 +101,7 @@ describe('WorkoutEditor superset removal prompt', () => {
 
     await act(async () => {
       removeBench!.click();
-    });
-    // Allow the async removeExercise to settle
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await idle(store);
     });
 
     expect(confirmSpy).toHaveBeenNthCalledWith(1, 'Discard unsaved changes?');
@@ -135,9 +143,7 @@ describe('WorkoutEditor superset removal prompt', () => {
 
     await act(async () => {
       removeBench!.click();
-    });
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await idle(store);
     });
 
     // Only "Remove Bench press and its logged sets?" should be called
