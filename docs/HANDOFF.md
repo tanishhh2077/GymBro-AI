@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-12-12, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-14, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -208,6 +208,11 @@ in the app. Videos are never uploaded.
    `test/product-training-disclosures` and `fix/workout-library-integrity`
    (its two sync fixes are on master; `a392507` is superseded by D-069).
    Codex's old and Vega branches are Codex's to close. Preserve Task 4's branch.
+   Five synthetic coach branches await review, unmerged and unpushed
+   (2026-12-14 STATUS): `feat/coach-multi-source-request` (needs an
+   independent review; one or two sources minimum is open),
+   `test/coach-feed-states`, `feat/coach-walking-evidence`,
+   `feat/coach-wearable-vitals` and `feat/coach-candidate-comparison`.
 6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
    master: D-038 covers only GymBro's own JSON backup.
 
@@ -219,9 +224,13 @@ in the app. Videos are never uploaded.
   with other contents, as reset: preview adds and deletes nothing, so this
   device's deletions since its last sync can return. A replacement at a
   higher revision is undetectable without a server-side library id (a
-  migration); a list of what a sync removes from this phone is in progress
-  on `feat/sync-removal-preview`. Codex's `a70374b` (LF line endings for Vega
-  sample fixtures) is still only on `chore/vega-ci-followups`.
+  migration); the preview names what Confirm deletes from this phone and
+  counts records it replaces with the cloud's version. Codex's `a70374b`
+  (LF line endings for Vega sample fixtures) is still only on
+  `chore/vega-ci-followups`.
+- Bug-hunt findings left open (focus after routine editing and Discard, two
+  small file pickers, the UTC backup filename, wording, body chart ticks,
+  one-tap Remove set) are listed in the 2026-12-14 STATUS entry.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-12 (America/Chicago).
+Updated: 2026-12-14 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,103 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-14 - Workout log fixes, iOS list roles, sync removal preview, coach branches for review
+
+Claude Code (Opus 5.5) coordinated parallel Opus 5.5 agents in their own
+worktrees and one fresh Opus 5.5 reviewer (a usage limit paused it once; it
+resumed from saved state), then integrated one linear stack.
+
+- iOS list roles: 21 rendered `<ul>`/`<ol>` lists gained `role="list"`,
+  because WebKit stops announcing a list once the style reset hides its
+  markers. [listSemantics.test.ts](../src/listSemantics.test.ts) parses every
+  app `.tsx` file with the TypeScript parser and fails on a list without the
+  role; its pending table is empty. Not checked in WebKit or on a device.
+- Workout log bug hunt: an agent used the log in its own headless Chromium
+  with synthetic data, found 19 problems and fixed six, each with a test that
+  failed first. The Finish warning about an empty exercise now disappears
+  once the workout changes (it described an old revision, and its button
+  could only fail). A failed finish is announced once, by the page banner.
+  Counts of one read in the singular (`countOf`: "1 set", "1 exercise") on
+  the workout, summary, History, Home, Routines, exercise history, Progress
+  and the sync preview. Routines no longer show "Bodyweight · Bodyweight"
+  for a zero added-load target. The routine editor keeps focus on an
+  exercise moved to either end, and History moves focus to the new view's
+  heading or back to the opened workout's row.
+- [Sync preview](../src/components/AccountPanel.tsx): it names the records
+  Confirm sync deletes from this phone (by ID within each kind; five named,
+  then "Plus N more"), and [syncReplacements](../src/core/workoutSync.ts)
+  counts records Confirm replaces with the cloud's version. Backup advice
+  shows when either happens. Display only: merge rules, stored formats and
+  the cloud protocol are unchanged. This makes a cloud replaced at a higher
+  revision, which sync still cannot detect, visible before Confirm.
+  Review: ready. Its Medium finding was that "deletes nothing" was false
+  when Confirm replaced content (a 4-set workout became the cloud's 1-set
+  copy); the replacement count fixes it. Low findings fixed: the live summary
+  was re-created after a merge error and not announced (it now stays
+  mounted), a past-tense heading and "these" for one record, and formatting
+  of rows never shown. Re-review: 2395 random three-way scenarios with the
+  real store, IndexedDB and a fake cloud (every kind, `__proto__` note names,
+  five cloud modes): the list equalled the records deleted and the count
+  equalled the records changed in every one. Its Low performance point
+  (serializing every kept record per render) is fixed with a reference check.
+- The conflict panel's exercise list got its role, and the preview totals
+  use `countOf`, after the branches were stacked.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 199 files, 2782
+passed, 3 skipped; lint and build pass (startup chunk 469.19 kB).
+`npm run test:browser`: 79 passed, 2 skipped (opt-in Vega), 1 failed: the
+finish spec still clicked the stale cleanup button that the first fix
+withdraws. It now expects the warning and button to disappear after the set
+is saved (folded into that fix's commit); its 2 tests pass, and lint and the
+browser type check pass. The other browser tests ran on identical source.
+
+Left from the bug hunt (Low unless marked): the Routines editor's open,
+save and cancel, and Discard workout, leave focus on the page body
+(Low-Medium); "Choose backup JSON file" (36 px) and the CSV picker (26 px)
+are under 44 px; the backup filename uses the UTC date
+(`workoutBackupExport.ts`); the CSV preview says "1 completed workouts" and
+"1 sets" (asserted in `tests/browser/workout-import.spec.ts`); the routine
+share preview prints "@ 0 lb" or "@ -20 lb" for bodyweight; "at
+Bodyweight." mid-sentence, "No Body weight entries" and repeated Progress
+empty states; the body chart with one entry or equal values labels every
+tick alike and draws on the bottom line; `CompletedWorkoutEditor`,
+`ExerciseNoteField` and the CSV import repeat the store error below the
+banner (`ExerciseNoteField` also has an unused `useConfirmLeave()`); the
+body log's "Body Log" title case, h1-to-h3 jump and boxed entries depart from
+DESIGN.md. Product questions: Remove set deletes in one tap without
+confirmation or undo, and RPE stays in the form after Log set. Sync preview
+backlog (review L3): two body entries from one day look alike, a dropped
+goal shows only its exercise and unit, and replaced records are counted,
+not named.
+
+Coach branches, local, unmerged and unpushed, synthetic only, for the
+user's review. Each agent ran its focused tests, lint and build; I reran
+the focused tests and checked each branch is clean, based on `11ecdd8`,
+with only new files:
+
+- `feat/coach-multi-source-request` (`c79e459`): one coach request over
+  several confirmed sources keeps every read open through the model call;
+  the first stop cancels all reads and late results are dropped; delivery
+  is all or nothing. 42 tests; nine deliberate breaks were each caught.
+  It controls account-bound reads, so it needs an independent review before
+  merging; whether one source is allowed (or two are required) is open.
+- `test/coach-feed-states` (`c8dac4c`): partial, denied and stale sleep
+  feeds through `buildModelInput` and `requestCoachResponse`. 16 tests. It
+  notes contract limits: the sleep adapter marks only a whole window as
+  partial, a record may overlap its domain's gap, and a gap has no read time.
+- `feat/coach-walking-evidence` (`612b2e9`): daily steps and distance
+  (m or km, unconverted) per local day; a reported zero stays, an absent
+  metric is noted, and overlapping sources stay separate and flagged. 15 tests.
+- `feat/coach-wearable-vitals` (`c56247c`): heart rate, resting heart rate,
+  estimated VO2 max and oxygen saturation as separate observations with one
+  unit each; a null value becomes a `not-recorded` gap and zero is refused.
+  89 tests. Resting heart rate also accepts an instant, as Health Connect
+  stores it.
+- `feat/coach-candidate-comparison` (`d4c5b2b`, `59b471a`):
+  `node tests/coach/compareCandidates.mjs <a.json> <b.json>` compares two
+  saved reply files case by case (missing replies, rejected citations,
+  wording a person must judge) without a score. 21 tests.
 
 ### 2026-12-12 - Sync reset fixes, Endurance session expiry, ML health check, branch cleanup
 
