@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { WorkoutRoutine } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -13,8 +13,22 @@ const RoutineShare = lazy(() => import('./RoutineShare').then(module => ({ defau
 export function WorkoutRoutines({ store, onStarted, onResume }: { store: WorkoutStore; onStarted: () => void; onResume: () => void }) {
   const state = useStore(store);
   // Capture record and revision together; a later reload must not legitimize an old draft.
-  const [editor, setEditor] = useState<{ routine?: WorkoutRoutine; revision: number } | null>(null);
+  const [editor, setEditor] = useState<{ routine?: WorkoutRoutine; revision: number; opener?: 'new' | 'create' } | null>(null);
   const [notice, setNotice] = useState('');
+  // A tap that swaps the list and the editor unmounts the pressed button and drops focus to the page. Move focus to the
+  // editor's heading, or back to the routine's Edit button or the button that opened a new routine, falling back to the
+  // list heading when that control is hidden or disabled; mounting Routines leaves App's own focus alone.
+  const view = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<{ control?: string } | null>(null);
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    focusNext.current = null;
+    const control = next.control ? [...view.current?.querySelectorAll<HTMLButtonElement>('[data-routine-control]') ?? []]
+      .find(el => el.dataset.routineControl === next.control) : undefined;
+    (control && !control.disabled ? control : view.current?.querySelector<HTMLElement>('h1'))?.focus();
+  }, [editor]);
+  function openEditor(opened: NonNullable<typeof editor>) { focusNext.current = {}; setNotice(''); setEditor(opened); }
   const [sharing, setSharing] = useState<{ id?: string } | null>(null);
   const filterId = useId();
   const [query, setQuery] = useState('');
@@ -25,14 +39,19 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
   const visibleRoutines = routines.filter(routine => [routine.name, ...routine.exercises.map(exercise => exercise.name)]
     .some(name => name.toLocaleLowerCase().includes(normalizedQuery)));
   if (sort === 'name') visibleRoutines.sort((a, b) => a.name.localeCompare(b.name));
-  if (editor) return <RoutineEditor store={store} routine={editor.routine} expectedRevision={editor.revision}
-    onClose={saved => { setEditor(null); setNotice(saved ? 'Routine saved.' : ''); }} />;
-  return <div className="space-y-5">
+  if (editor) return <div ref={view}><RoutineEditor store={store} routine={editor.routine} expectedRevision={editor.revision}
+    onClose={saved => {
+      // A saved new routine is the last one: createRoutine appends it. Its Edit button names it and sits beside Start.
+      const added = saved && !editor.routine ? store.getState().data.routines ?? [] : [];
+      const id = editor.routine?.id ?? added[added.length - 1]?.id;
+      focusNext.current = { control: id ? `edit:${id}` : editor.opener };
+      setEditor(null); setNotice(saved ? 'Routine saved.' : '');
+    }} /></div>;
+  return <div ref={view} className="space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-3xl font-bold text-white">Routines</h1><p className="mt-2 text-sm text-slate-400">Your exercise plans, ready for a fresh workout.</p></div>
-      <button type="button" className="btn-primary" disabled={disabled || routines.length >= 100} onClick={() => {
-        setNotice(''); setEditor({ revision: state.data.revision });
-      }}>New routine</button>
+      <div><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Routines</h1><p className="mt-2 text-sm text-slate-400">Your exercise plans, ready for a fresh workout.</p></div>
+      <button type="button" className="btn-primary" data-routine-control="new" disabled={disabled || routines.length >= 100}
+        onClick={() => openEditor({ revision: state.data.revision, opener: 'new' })}>New routine</button>
     </div>
     <button type="button" className="btn-ghost" disabled={disabled} onClick={() => setSharing({})}>Import routine file</button>
     {sharing && <section aria-label="Routine sharing" className="space-y-3">
@@ -61,9 +80,8 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
         <h2 id="empty-routines-heading" className="text-xl font-semibold text-white">No routines yet</h2>
         <p className="mx-auto max-w-md text-sm text-slate-300">Save a routine to reuse your exercise plan without retyping it. Add target sets, reps, and weights to jump straight into your workouts.</p>
         <div>
-          <button type="button" className="btn-primary" disabled={disabled} onClick={() => {
-            setNotice(''); setEditor({ revision: state.data.revision });
-          }}>Create routine</button>
+          <button type="button" className="btn-primary" data-routine-control="create" disabled={disabled}
+            onClick={() => openEditor({ revision: state.data.revision, opener: 'create' })}>Create routine</button>
         </div>
       </section> :
         !visibleRoutines.length ? <p className="text-slate-400">No routines match these filters.</p> :
@@ -81,16 +99,17 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" aria-label={`Start routine ${routine.name}`} disabled={disabled || !!state.data.active}
               onClick={async () => { if ((await state.startRoutine(routine.id)).ok) onStarted(); }}>Start routine</button>
-            <button type="button" className="btn-ghost" aria-label={`Edit routine ${routine.name}`} disabled={disabled} onClick={() => {
-              setNotice(''); setEditor({ routine, revision: state.data.revision });
-            }}>Edit</button>
+            <button type="button" className="btn-ghost" aria-label={`Edit routine ${routine.name}`} data-routine-control={`edit:${routine.id}`}
+              disabled={disabled} onClick={() => openEditor({ routine, revision: state.data.revision })}>Edit</button>
             <button type="button" className="btn-ghost" aria-label={`Share routine ${routine.name}`} disabled={disabled} onClick={() => setSharing({ id: routine.id })}>Share</button>
             <button type="button" className="btn-ghost" aria-label={`Duplicate routine ${routine.name}`} disabled={disabled || routines.length >= 100} onClick={async () => {
               setNotice('');
               if ((await state.duplicateRoutine(routine.id)).ok) setNotice('Routine duplicated.');
             }}>Duplicate</button>
             <button type="button" className="btn-ghost text-danger" aria-label={`Delete routine ${routine.name}`} disabled={disabled} onClick={async () => {
-              if (window.confirm(`Delete routine ${routine.name}? Existing workouts will stay saved.`) && (await state.deleteRoutine(routine.id)).ok) setNotice('Routine deleted.');
+              if (!window.confirm(`Delete routine ${routine.name}? Existing workouts will stay saved.`) || !(await state.deleteRoutine(routine.id)).ok) return;
+              // The heading stays in this view, so focus it directly: the card holding this button is already gone or going.
+              setNotice('Routine deleted.'); view.current?.querySelector<HTMLElement>('h1')?.focus();
             }}>Delete</button>
           </div>
         </section>)}</div>}

@@ -126,7 +126,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
     </fieldset>;
   }
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-bold text-white">{routine ? 'Edit routine' : 'New routine'}</h1>
+    <div><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">{routine ? 'Edit routine' : 'New routine'}</h1>
       <p className="mt-2 text-sm text-slate-400">Plan exercises in order. Optional targets are separate from the sets you actually log.</p></div>
     {error && error !== state.error && <p role="alert" className="text-sm text-warn">{error}</p>}
     <form aria-label="Save routine" onSubmit={save}>

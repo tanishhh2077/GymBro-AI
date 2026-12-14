@@ -183,6 +183,82 @@ it('transitions to empty state after deleting the only routine and clears notice
 });
 
 
+// Focus the button first, as a keyboard user's Enter would, so a dropped focus shows up as the page body.
+async function press(name: string) { await act(async () => { const target = button(name); target.focus(); target.click(); await idle(); }); }
+async function type(labelText: string, value: string) {
+  const label = [...container.querySelectorAll('label')].find(el => el.textContent?.trim() === labelText);
+  expect(label, `Missing field ${labelText}`).toBeDefined();
+  const input = document.getElementById(label!.htmlFor) as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+async function save() {
+  await act(async () => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await idle(); });
+}
+function focusedHeading() {
+  expect(document.activeElement?.tagName).toBe('H1');
+  return document.activeElement?.textContent;
+}
+
+it('moves keyboard focus into the routine editor and back to the routine instead of dropping it to the page', async () => {
+  await render();
+  await press('Edit routine Upper day');
+  expect(focusedHeading()).toBe('Edit routine');
+  await press('Cancel routine edit');
+  expect(document.activeElement).toBe(button('Edit routine Upper day'));
+  await press('Edit routine Upper day');
+  await type('Routine name', 'Push day'); await save();
+  expect(document.activeElement).toBe(button('Edit routine Push day'));
+});
+
+it('returns focus to New routine after a cancelled create and to the new routine after saving it', async () => {
+  await render();
+  await press('New routine');
+  expect(focusedHeading()).toBe('New routine');
+  await press('Cancel routine edit');
+  expect(document.activeElement).toBe(button('New routine'));
+  await press('New routine');
+  await type('Routine name', 'Leg day'); await type('Exercise 1 name', 'Squat'); await save();
+  expect(store.getState().data.routines).toHaveLength(2);
+  expect(document.activeElement).toBe(button('Edit routine Leg day'));
+});
+
+it('returns focus to Create routine, or to the first routine once saved, from the empty state', async () => {
+  await act(async () => { await store.getState().deleteRoutine(store.getState().data.routines![0].id); });
+  await render();
+  await press('Create routine');
+  expect(focusedHeading()).toBe('New routine');
+  await press('Cancel routine edit');
+  expect(document.activeElement).toBe(button('Create routine'));
+  await press('Create routine');
+  await type('Routine name', 'Leg day'); await type('Exercise 1 name', 'Squat'); await save();
+  expect(document.activeElement).toBe(button('Edit routine Leg day'));
+});
+
+it('focuses the Routines heading when a search hides the routine just created', async () => {
+  await render(); await search('bench');
+  await press('New routine');
+  await type('Routine name', 'Leg day'); await type('Exercise 1 name', 'Squat'); await save();
+  expect(store.getState().data.routines).toHaveLength(2);
+  expect(focusedHeading()).toBe('Routines');
+});
+
+it('moves focus to the Routines heading after deleting a routine', async () => {
+  await store.getState().createRoutine({ name: 'Leg day', unit: 'lb', exercises: [{ name: 'Squat' }] });
+  await render(); vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await press('Delete routine Upper day');
+  expect(store.getState().data.routines!.map(routine => routine.name)).toEqual(['Leg day']);
+  expect(focusedHeading()).toBe('Routines');
+});
+
+it('leaves focus alone when Routines first renders', async () => {
+  const outside = document.createElement('button'); document.body.append(outside); outside.focus();
+  await render();
+  expect(document.activeElement).toBe(outside);
+});
+
 it('says Bodyweight once for a bodyweight exercise whose planned added load is zero', async () => {
   await store.getState().createRoutine({ name: 'Calisthenics', unit: 'lb', exercises: [
     { name: 'Dips', targetSets: 3, targetWeight: 0, bodyweight: true },
