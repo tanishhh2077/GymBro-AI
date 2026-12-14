@@ -96,3 +96,40 @@ it("keeps the correction editor's own missing-value message, which the page aler
   const alerts = alertsWith('Enter reps and weight for every set');
   expect(alerts).toHaveLength(1); expect(alerts[0]).not.toBe(banner());
 });
+
+async function openActiveWorkout() {
+  await act(async () => { await store.getState().startWorkout('Today', 'kg'); await store.getState().addExercise('Bench press'); });
+  await click('Workout');
+  expect(container.querySelector('h1')?.textContent).toBe('Today');
+}
+const noteForm = () => container.querySelector('form[aria-label="Exercise note for Bench press"]')!;
+
+it('shows a refused exercise note once and keeps the load offer beside the note', async () => {
+  await openActiveWorkout();
+  await fill('Exercise note', 'My typed cue');
+  // Simulates a sync or another screen changing the saved notes while this draft is open.
+  await act(async () => { await store.getState().setExerciseNote('Row', 'Keep back flat.'); });
+  await submit('Exercise note for Bench press');
+  expect(store.getState().error).toContain('Exercise notes changed');
+  expect(banner()).not.toBeNull();
+  expect(alertsWith('Exercise notes changed')).toEqual([banner()]);
+  expect(noteForm().textContent).toContain('Your typed note is kept above.');
+  const load = [...noteForm().querySelectorAll('button')].find(el => el.textContent?.trim() === 'Load current note')!;
+  expect(field('Exercise note').value).toBe('My typed cue');
+  await act(async () => { load.click(); });
+  expect(field('Exercise note').value).toBe('');
+});
+
+it('shows an unconfirmed exercise note once and does not bring it back after Reload', async () => {
+  await openActiveWorkout();
+  await fill('Exercise note', 'Drive through midfoot.');
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+  await submit('Exercise note for Bench press');
+  expect(banner()).not.toBeNull();
+  expect(alertsWith('could not be confirmed')).toEqual([banner()]);
+  await click('Reload saved workouts');
+  expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+  expect(field('Exercise note').value).toBe('Drive through midfoot.');
+  await submit('Exercise note for Bench press');
+  expect(store.getState().data.exerciseNotes?.['Bench press']).toBe('Drive through midfoot.');
+});

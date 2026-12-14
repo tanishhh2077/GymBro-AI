@@ -75,7 +75,8 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
       setOpened({ revision: store.getState().data.revision, notes: store.getState().data.exerciseNotes });
       setStatus(stored ? 'Note saved.' : 'Note removed.');
     } else {
-      setError(result.message);
+      // App's page alert already shows a store failure; keep only refusals it does not show (busy or not loaded).
+      setError(result.message === store.getState().error ? '' : result.message);
       if (result.message.includes('Exercise notes changed')) {
         setConflict(true);
       }
@@ -92,19 +93,19 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
       </summary>
       <form aria-label={`Exercise note for ${name}`} onSubmit={save} className="mt-3 min-w-0 space-y-3">
         {error && (
-          <div role="alert" className="space-y-1 text-sm text-warn">
-            <p className="break-words">{error}</p>
-            {conflict && (
-              <p className="text-slate-300">
-                Your typed note is kept above. Load the saved note to see newer changes.
-              </p>
-            )}
-          </div>
+          <p role="alert" className="break-words text-sm text-warn">
+            {error}
+          </p>
         )}
         {conflict && (
-          <button type="button" className="btn-ghost" onClick={loadCurrentNote}>
-            Load current note
-          </button>
+          <div className="space-y-2">
+            <p className="text-sm text-slate-300">
+              Your typed note is kept above. Load the saved note to see newer changes.
+            </p>
+            <button type="button" className="btn-ghost" onClick={loadCurrentNote}>
+              Load current note
+            </button>
+          </div>
         )}
         <fieldset disabled={disabled} className="min-w-0 space-y-3">
           <div>

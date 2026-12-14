@@ -195,10 +195,10 @@ describe('ExerciseNoteField', () => {
     // Draft is kept intact
     expect(textarea().value).toBe('My custom draft.');
 
-    // Error is displayed
-    const alert = container.querySelector('[role="alert"]');
-    expect(alert).not.toBeNull();
-    expect(alert?.textContent).toContain('Exercise notes changed');
+    // App's page alert shows the store error (App.store-errors checks it appears once); the field explains the draft
+    expect(store.getState().error).toContain('Exercise notes changed');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).toContain('Your typed note is kept above.');
 
     // "Load current note" button is available
     const loadBtn = button('Load current note');
@@ -328,5 +328,19 @@ it('still rejects a note change after following an unrelated workout save', asyn
   await submitForm();
   expect((await repository.load()).exerciseNotes?.['Bench press']).toBe('New saved cue');
   expect(textarea().value).toBe('My typed cue');
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Exercise notes changed');
+  expect(store.getState().error).toContain('Exercise notes changed');
+  expect(container.textContent).toContain('Your typed note is kept above.');
+});
+
+it('keeps a refusal beside the note when the store sets no page alert for it', async () => {
+  await render('Bench press'); await typeNote('My typed cue');
+  // A save still running elsewhere makes the store refuse without setting its page error.
+  await act(async () => { store.setState({ busy: true }); });
+  await act(async () => {
+    container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(store.getState().error).toBeNull();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
+  expect(textarea().value).toBe('My typed cue');
 });
