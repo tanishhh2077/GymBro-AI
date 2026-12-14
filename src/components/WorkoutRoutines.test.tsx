@@ -253,6 +253,16 @@ it('moves focus to the Routines heading after deleting a routine', async () => {
   expect(focusedHeading()).toBe('Routines');
 });
 
+it('returns focus to the button that opened routine sharing when sharing closes', async () => {
+  await render();
+  await press('Share routine Upper day');
+  await press('Close routine sharing');
+  expect(document.activeElement).toBe(button('Share routine Upper day'));
+  await press('Import routine file');
+  await press('Close routine sharing');
+  expect(document.activeElement).toBe(button('Import routine file'));
+});
+
 it('leaves focus alone when Routines first renders', async () => {
   const outside = document.createElement('button'); document.body.append(outside); outside.focus();
   await render();

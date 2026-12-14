@@ -15,8 +15,9 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
   // Capture record and revision together; a later reload must not legitimize an old draft.
   const [editor, setEditor] = useState<{ routine?: WorkoutRoutine; revision: number; opener?: 'new' | 'create' } | null>(null);
   const [notice, setNotice] = useState('');
-  // A tap that swaps the list and the editor unmounts the pressed button and drops focus to the page. Move focus to the
-  // editor's heading, or back to the routine's Edit button or the button that opened a new routine, falling back to the
+  const [sharing, setSharing] = useState<{ id?: string } | null>(null);
+  // A tap that swaps the list and the editor, or closes sharing, unmounts the pressed button and drops focus to the page.
+  // Move focus to the editor's heading, or back to the button that opened the editor or sharing, falling back to the
   // list heading when that control is hidden or disabled; mounting Routines leaves App's own focus alone.
   const view = useRef<HTMLDivElement>(null);
   const focusNext = useRef<{ control?: string } | null>(null);
@@ -27,9 +28,8 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
     const control = next.control ? [...view.current?.querySelectorAll<HTMLButtonElement>('[data-routine-control]') ?? []]
       .find(el => el.dataset.routineControl === next.control) : undefined;
     (control && !control.disabled ? control : view.current?.querySelector<HTMLElement>('h1'))?.focus();
-  }, [editor]);
+  }, [editor, sharing]);
   function openEditor(opened: NonNullable<typeof editor>) { focusNext.current = {}; setNotice(''); setEditor(opened); }
-  const [sharing, setSharing] = useState<{ id?: string } | null>(null);
   const filterId = useId();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('creation');
@@ -53,9 +53,11 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
       <button type="button" className="btn-primary" data-routine-control="new" disabled={disabled || routines.length >= 100}
         onClick={() => openEditor({ revision: state.data.revision, opener: 'new' })}>New routine</button>
     </div>
-    <button type="button" className="btn-ghost" disabled={disabled} onClick={() => setSharing({})}>Import routine file</button>
+    <button type="button" className="btn-ghost" data-routine-control="import" disabled={disabled} onClick={() => setSharing({})}>Import routine file</button>
     {sharing && <section aria-label="Routine sharing" className="space-y-3">
-      <button type="button" className="btn-ghost" onClick={() => setSharing(null)}>Close routine sharing</button>
+      <button type="button" className="btn-ghost" onClick={() => {
+        focusNext.current = { control: sharing.id ? `share:${sharing.id}` : 'import' }; setSharing(null);
+      }}>Close routine sharing</button>
       <Suspense fallback={<p role="status">Opening routine sharing…</p>}><RoutineShare key={sharing.id ?? 'import'} store={store} routine={routines.find(routine => routine.id === sharing.id)} /></Suspense>
     </section>}
     {notice && <p role="status" className="text-sm text-accent">{notice}</p>}
@@ -101,7 +103,8 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
               onClick={async () => { if ((await state.startRoutine(routine.id)).ok) onStarted(); }}>Start routine</button>
             <button type="button" className="btn-ghost" aria-label={`Edit routine ${routine.name}`} data-routine-control={`edit:${routine.id}`}
               disabled={disabled} onClick={() => openEditor({ routine, revision: state.data.revision })}>Edit</button>
-            <button type="button" className="btn-ghost" aria-label={`Share routine ${routine.name}`} disabled={disabled} onClick={() => setSharing({ id: routine.id })}>Share</button>
+            <button type="button" className="btn-ghost" aria-label={`Share routine ${routine.name}`} data-routine-control={`share:${routine.id}`}
+              disabled={disabled} onClick={() => setSharing({ id: routine.id })}>Share</button>
             <button type="button" className="btn-ghost" aria-label={`Duplicate routine ${routine.name}`} disabled={disabled || routines.length >= 100} onClick={async () => {
               setNotice('');
               if ((await state.duplicateRoutine(routine.id)).ok) setNotice('Routine duplicated.');
