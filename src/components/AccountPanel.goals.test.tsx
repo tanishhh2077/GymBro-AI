@@ -56,6 +56,8 @@ it('lists goal conflicts with both versions and confirms sync after a choice', a
   expect(preview.textContent).toContain('Cloud has 0 completed workouts, 0 routines and 1 goal.');
   const conflict = [...preview.querySelectorAll('fieldset')].find(item => item.querySelector('legend')?.textContent === 'Goal conflict · Pull-up')!;
   expect(conflict).toBeDefined();
+  // With no body log or exercise note conflicts, no empty, unnamed group is left behind.
+  expect([...preview.querySelectorAll('fieldset')].map(item => item.querySelector(':scope > legend')?.textContent)).toEqual(['Goal conflict · Pull-up']);
   expect(conflict.textContent).toContain('Pull-up (lb, bodyweight) · 5 reps × +30 lb');
   expect(conflict.textContent).toContain('Pull-up (lb, bodyweight) · 8 reps × −10 lb assist');
   expect(button('Confirm sync').disabled).toBe(true);

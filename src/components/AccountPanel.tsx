@@ -286,8 +286,13 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               </fieldset>
             );
           })}
-          <fieldset disabled={disabled} className="min-w-0"><BodyNoteConflicts bodyConflicts={listed.bodyConflicts} noteConflicts={listed.noteConflicts}
-            choices={choices} onChoose={(key, choice) => setChoices(value => ({ ...value, [key]: choice }))} /></fieldset>
+          {/* This fieldset only disables the body and note choices together; each conflict inside has a visible title,
+              so the group's own name is for screen readers, which otherwise announce an unnamed group. */}
+          {(listed.bodyConflicts.length > 0 || listed.noteConflicts.length > 0) && <fieldset disabled={disabled} className="min-w-0">
+            <legend className="sr-only">{listed.bodyConflicts.length === 0 ? 'Exercise note conflicts'
+              : listed.noteConflicts.length === 0 ? 'Body log conflicts' : 'Body log and exercise note conflicts'}</legend>
+            <BodyNoteConflicts bodyConflicts={listed.bodyConflicts} noteConflicts={listed.noteConflicts}
+              choices={choices} onChoose={(key, choice) => setChoices(value => ({ ...value, [key]: choice }))} /></fieldset>}
           {/* Recomputed from the merge on every render, so each conflict choice updates it. It stays mounted through a
               merge error, so its live summary announces the outcome that a later choice restores. */}
           <SyncRemovalList removals={merged ? syncRemovals(state.data, merged.data) : null} replaced={merged ? syncReplacements(state.data, merged.data) : 0} />

@@ -35,6 +35,11 @@ it('requires body and exercise-note choices before confirming sync through Accou
     const fields = [...container.querySelectorAll('fieldset')];
     const bodyConflict = fields.find(field => field.querySelector('legend')?.textContent?.startsWith('Body conflict'))!;
     const noteConflict = fields.find(field => field.querySelector('legend')?.textContent?.startsWith('Exercise note conflict'))!;
+    // The group holding these conflicts needs its own name, or a screen reader announces an unnamed group.
+    const conflictOf = (prefix: string) => container.querySelector(`input[name^="${prefix}/"]`)!.closest('fieldset')!;
+    const group = conflictOf('body').parentElement!.closest('fieldset')!;
+    expect(group.querySelector(':scope > legend')?.textContent).toBe('Body log and exercise note conflicts');
+    expect(conflictOf('note').parentElement!.closest('fieldset')).toBe(group);
     expect(bodyConflict.textContent).toContain('80 kg'); expect(bodyConflict.textContent).toContain('82 kg');
     expect(noteConflict.textContent).toContain('Device cue'); expect(noteConflict.textContent).toContain('Cloud cue');
     expect(button('Confirm sync').disabled).toBe(true);
