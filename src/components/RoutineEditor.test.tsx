@@ -211,6 +211,9 @@ describe('RoutineEditor', () => {
   });
 
   describe('exercise add, remove, and reorder', () => {
+    // A maximum routine is about 2,700 jsdom elements; rendering 99 rows and then
+    // the 100th is almost all of this test: 0.19-0.22 s alone, 1.3 s beside a
+    // 20-thread CPU burner and 3.5 s with 30 workers beside it, hence 10 s.
     it('adds exercises up to limit and disables Add button at 100 rows', async () => {
       const routine: WorkoutRoutine = {
         id: 'r-100',
@@ -231,7 +234,7 @@ describe('RoutineEditor', () => {
       await act(async () => { addBtn.click(); await idle(); });
       expect(container.querySelectorAll('fieldset fieldset')).toHaveLength(100);
       expect(addBtn.disabled).toBe(true);
-    });
+    }, 10_000);
 
     it('removes exercises and prunes a superset down to plain exercise when only one member remains', async () => {
       const routine: WorkoutRoutine = {
