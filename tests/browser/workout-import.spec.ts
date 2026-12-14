@@ -11,7 +11,7 @@ test('previews a local CSV then imports only additions and skips a repeat', asyn
   const file = { name: 'synthetic-strong.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
   await page.getByLabel('Choose workout CSV file', { exact: true }).setInputFiles(file);
   await expect(page.getByRole('heading', { name: 'Import preview', exact: true })).toBeVisible();
-  await expect(page.getByText('1 completed workouts to add; 0 identical workouts skipped; 1 sets in file.', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 completed workout to add; 0 identical workouts skipped; 1 set in file.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import additions', exact: true })).toBeDisabled();
   await page.getByLabel('I reviewed the units, times and warnings. All included exercises use external loads.', { exact: true }).check();
   await page.getByRole('button', { name: 'Import additions', exact: true }).click();

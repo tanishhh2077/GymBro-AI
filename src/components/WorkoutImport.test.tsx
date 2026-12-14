@@ -52,6 +52,13 @@ it('previews all imported records without writing, then saves once after acknowl
   expect(container.textContent).toContain('Imported workout additions saved');
   await choose(); expect(container.textContent).toContain('already on this device'); expect(save).toHaveBeenCalledTimes(1);
 });
+it('names counts of one in the singular in the preview summary', async () => {
+  const summary = () => [...container.querySelectorAll('p')].map(item => item.textContent).find(line => line?.includes(' to add; '));
+  await choose();
+  expect(summary()).toBe('1 completed workout to add; 0 identical workouts skipped; 1 set in file.');
+  await acknowledgeAndSave(); await choose();
+  expect(summary()).toBe('0 completed workouts to add; 1 identical workout skipped; 1 set in file.');
+});
 it('invalidates a preview when library data changes or reload starts', async () => {
   await choose(); expect(container.textContent).toContain('Import preview');
   await act(async () => { await store.getState().startWorkout('New', 'kg'); });

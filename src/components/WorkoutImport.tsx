@@ -5,6 +5,7 @@ import { readWorkoutImport } from '@/core/workoutImportFile';
 import type { WorkoutImport as ImportResult } from '@/core/workoutImport';
 import type { WeightUnit, WorkoutData } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { countOf } from './trainingDetailText';
 
 interface Preview { result: ImportResult; source: WorkoutData; merge: BackupMerge; filename: string }
 export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose: () => void }) {
@@ -78,7 +79,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     {preview && <div className="card space-y-3 p-4">
       <h3 className="font-semibold">Import preview</h3>
       <p className="break-all">{preview.filename} — {preview.result.format}</p>
-      <p>{preview.merge.addedWorkouts} completed workouts to add; {preview.merge.duplicates} identical workouts skipped; {preview.result.sets} sets in file.</p>
+      <p>{countOf(preview.merge.addedWorkouts, 'completed workout')} to add; {countOf(preview.merge.duplicates, 'identical workout')} skipped; {countOf(preview.result.sets, 'set')} in file.</p>
       <ul role="list" className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
       <details><summary>Review all imported workouts and sets</summary>
         {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — {new Date(workout.startedAt).toISOString()} ({workout.unit})</p>
