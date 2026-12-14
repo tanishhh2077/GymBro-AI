@@ -22,12 +22,121 @@ describe('BodyTrendChart', () => {
     container.remove();
   });
 
-  it('renders an empty state when no entries exist', async () => {
+  // The y-axis labels are the absolutely positioned spans beside the drawing.
+  function axisLabels() {
+    return [...container.querySelectorAll<HTMLElement>('span[style*="top"]')].map(span => span.textContent);
+  }
+
+  function plotted() {
+    const path = container.querySelector('svg path')?.getAttribute('d');
+    const polyline = container.querySelector('polyline')?.getAttribute('points');
+    if (path) {
+      const [, x, y] = /^M (\S+) (\S+)/.exec(path)!;
+      return [{ x: Number(x), y: Number(y) }];
+    }
+    return (polyline ?? '').split(' ').map(pair => {
+      const [x, y] = pair.split(',').map(Number);
+      return { x, y };
+    });
+  }
+
+  function gridlines() {
+    return [...container.querySelectorAll('svg line')].map(line => Number(line.getAttribute('y1')));
+  }
+
+  function svgAttributes() {
+    return [...container.querySelectorAll('svg, svg *')].flatMap(element => [...element.attributes].map(a => a.value)).join(' ');
+  }
+
+  it('renders an empty state in sentence case when no entries exist', async () => {
     await act(async () => {
       root.render(<BodyTrendChart entries={[]} />);
     });
 
-    expect(container.textContent).toContain('No Body weight entries recorded');
+    expect(container.textContent).toContain('No body weight entries yet.');
+  });
+
+  it('names an empty measurement period in lower case mid-sentence', async () => {
+    await act(async () => {
+      root.render(<BodyTrendChart entries={[]} initialKey="leftArm" initialPeriod="month" />);
+    });
+
+    expect(container.textContent).toContain('No left arm entries in this period.');
+  });
+
+  it('titles the chart as a section under the screen title', async () => {
+    await act(async () => {
+      root.render(<BodyTrendChart entries={[]} />);
+    });
+
+    expect(container.querySelector('h2')?.textContent).toBe('Body weight trend');
+    expect(container.querySelector('h3')).toBeNull();
+  });
+
+  it('places one entry on the middle line with its exact value as the only axis label', async () => {
+    await act(async () => {
+      root.render(<BodyTrendChart entries={[{ id: 'b1', date: 1_700_000_000_000, weight: 180.4, unit: 'lb' }]} />);
+    });
+
+    expect(axisLabels()).toEqual(['180.4']);
+    expect(plotted()).toEqual([{ x: 50, y: 50 }]);
+    expect(gridlines()).toEqual([50]);
+    expect(svgAttributes()).not.toMatch(/NaN|Infinity/);
+    const description = container.querySelector('desc')?.textContent;
+    expect(description).toContain('1 entry of 180.4 lb.');
+    expect(description).not.toContain('1 entries');
+    expect(container.textContent).not.toContain('1 entries');
+  });
+
+  it('draws equal values as a flat line on the middle line with one axis label', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 80, unit: 'kg' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 80, unit: 'kg' },
+      { id: 'b3', date: 1_700_200_000_000, weight: 80, unit: 'kg' },
+    ];
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+
+    expect(axisLabels()).toEqual(['80']);
+    expect(plotted()).toEqual([{ x: 4, y: 50 }, { x: 50, y: 50 }, { x: 96, y: 50 }]);
+    expect(gridlines()).toEqual([50]);
+    expect(svgAttributes()).not.toMatch(/NaN|Infinity/);
+    expect(container.querySelector('desc')?.textContent).toContain('3 entries in date order, all 80 kg.');
+  });
+
+  it('labels close values with enough decimals to tell the ticks apart without rounding them', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 180.41, unit: 'lb' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 180.44, unit: 'lb' },
+    ];
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+
+    expect(axisLabels()).toEqual(['180.44', '180.425', '180.41']);
+    expect(plotted()).toEqual([{ x: 4, y: 96 }, { x: 96, y: 4 }]);
+  });
+
+  it('spans a varied series from its lowest to its highest logged value', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 180, unit: 'lb' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 182, unit: 'lb' },
+      { id: 'b3', date: 1_700_200_000_000, weight: 179, unit: 'lb' },
+    ];
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+
+    expect(axisLabels()).toEqual(['182', '180.5', '179']);
+    const points = plotted();
+    expect(points.map(point => point.y)).toEqual([96 - 92 / 3, 4, 96].map(y => Number(y.toFixed(3))));
+    expect(gridlines()).toEqual([4, 50, 96]);
+    expect(svgAttributes()).not.toMatch(/NaN|Infinity/);
+    expect(container.querySelector('desc')?.textContent).toContain('3 entries in date order, from 179 to 182 lb.');
   });
 
   it('renders single-entry chart correctly with point path', async () => {

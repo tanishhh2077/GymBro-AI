@@ -4,6 +4,7 @@ import { PROGRESS_PERIODS, progressRangeStart, type ProgressPeriod } from '@/cor
 import type { BodyEntry, BodyTrendKey, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
+import { countOf } from './trainingDetailText';
 
 const BODY_TREND_LABELS: Record<BodyTrendKey, string> = {
   weight: 'Body weight',
@@ -22,7 +23,37 @@ const ALL_BODY_TREND_KEYS: readonly BodyTrendKey[] = [
   ...BODY_MEASUREMENT_NAMES,
 ];
 
-const axisNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
+/** Fewest decimals that write `value` back exactly, so a label never rounds a logged number. */
+function decimalsOf(value: number): number {
+  for (let digits = 0; digits < 19; digits++) if (Number(value.toFixed(digits)) === value) return digits;
+  return 19;
+}
+
+/**
+ * The value axis runs from the lowest to the highest logged value. A flat series (one entry, or all
+ * entries equal) has no span to scale, so it sits on the middle line under its one value; padding
+ * a range around it would label values nobody logged.
+ */
+function valueScale(values: readonly number[]) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const decimals = Math.max(decimalsOf(min), decimalsOf(max));
+  const exact = new Intl.NumberFormat(undefined, { maximumFractionDigits: decimals });
+  if (min === max) return { min, max, format: exact.format, y: () => 50, ticks: [{ position: 50, label: exact.format(min) }] };
+  // The midpoint of two values with d decimals has at most d + 1, so all three labels differ.
+  const middle = new Intl.NumberFormat(undefined, { maximumFractionDigits: decimals + 1 });
+  return {
+    min,
+    max,
+    format: exact.format,
+    y: (value: number) => 96 - 92 * ((value - min) / (max - min)),
+    ticks: [
+      { position: 4, label: exact.format(max) },
+      { position: 50, label: middle.format((max + min) / 2) },
+      { position: 96, label: exact.format(min) },
+    ],
+  };
+}
 
 export interface BodyTrendChartProps {
   readonly entries: readonly BodyEntry[];
@@ -58,33 +89,30 @@ export function BodyTrendChart({
     setRange({ period: nextPeriod, now: Date.now() });
   }
 
-  const values = trend.points.map(p => p.value);
   const hasPoints = trend.points.length > 0;
-  const min = hasPoints ? Math.min(...values) : 0;
-  const max = hasPoints ? Math.max(...values) : 1;
-  const span = max === min ? 1 : max - min;
   const single = trend.points.length === 1;
+  const scale = hasPoints ? valueScale(trend.points.map(p => p.value)) : null;
 
-  const coordinates = trend.points.map((p, index) => ({
+  const coordinates = scale ? trend.points.map((p, index) => ({
     x: single ? 50 : 4 + 92 * (index / (trend.points.length - 1)),
-    y: 96 - 92 * ((p.value - min) / span),
-  }));
+    y: scale.y(p.value),
+  })) : [];
 
   const pointsString = coordinates.map(c => `${c.x.toFixed(3)},${c.y.toFixed(3)}`).join(' ');
   const firstPoint = coordinates[0];
 
-  const ticks = [
-    { position: 4, value: max },
-    { position: 50, value: (max + min) / 2 },
-    { position: 96, value: min },
-  ];
+  const summary = !scale ? '' : single
+    ? `1 entry of ${scale.format(scale.min)} ${unit}.`
+    : `${trend.points.length} entries in date order, ${scale.min === scale.max
+      ? `all ${scale.format(scale.min)} ${unit}`
+      : `from ${scale.format(scale.min)} to ${scale.format(scale.max)} ${unit}`}.`;
 
   return (
     <section aria-labelledby={`${id}-heading`} className="card min-w-0 space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id={`${id}-heading`} className="text-base font-semibold text-white">
+        <h2 id={`${id}-heading`} className="text-base font-semibold text-white">
           {label} trend
-        </h3>
+        </h2>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor={`${id}-key`} className="sr-only">
             Select body measurement to chart
@@ -141,14 +169,14 @@ export function BodyTrendChart({
         </div>
       )}
 
-      {!hasPoints ? (
+      {!scale ? (
         <p className="text-sm text-slate-400">
-          No {label} entries recorded in this range.
+          No {label.toLowerCase()} entries {period === 'all' ? 'yet' : 'in this period'}.
         </p>
       ) : (
         <div className="space-y-3">
           <p className="text-xs text-slate-400">
-            {label} ({unit}) across {trend.points.length} {trend.points.length === 1 ? 'entry' : 'entries'}, oldest to newest.
+            {single ? `${label} (${unit}), 1 entry.` : `${label} (${unit}) across ${countOf(trend.points.length, 'entry', 'entries')}, oldest to newest.`}
           </p>
 
           <div className="flex items-start gap-3">
@@ -156,13 +184,13 @@ export function BodyTrendChart({
               aria-hidden="true"
               className="relative h-44 w-14 shrink-0 text-right text-xs tabular-nums text-slate-400"
             >
-              {ticks.map(tick => (
+              {scale.ticks.map(tick => (
                 <span
                   key={tick.position}
                   className="absolute right-0 -translate-y-1/2 leading-tight"
                   style={{ top: `${tick.position}%` }}
                 >
-                  {axisNumber.format(tick.value)}
+                  {tick.label}
                 </span>
               ))}
             </div>
@@ -180,9 +208,9 @@ export function BodyTrendChart({
                   {label} trend ({unit})
                 </title>
                 <desc id={`${id}-desc`}>
-                  {trend.points.length} entries in date order. Exact values appear in the table below.
+                  {summary} Exact values appear in the table below.
                 </desc>
-                {ticks.map(tick => (
+                {scale.ticks.map(tick => (
                   <line
                     key={tick.position}
                     x1={4}
