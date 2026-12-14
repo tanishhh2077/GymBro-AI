@@ -209,8 +209,9 @@ in the app. Videos are never uploaded.
    (its two sync fixes are on master; `a392507` is superseded by D-069).
    Codex's old and Vega branches are Codex's to close. Preserve Task 4's branch.
    Five synthetic coach branches await review, unmerged and unpushed
-   (2026-12-14 STATUS): `feat/coach-multi-source-request` (needs an
-   independent review; one or two sources minimum is open),
+   (2026-12-14 STATUS): `feat/coach-multi-source-request` (reviewed: ready
+   after it accepts confirmed duplicate links and two Low fixes; the
+   reviewer recommends one or more sources),
    `test/coach-feed-states`, `feat/coach-walking-evidence`,
    `feat/coach-wearable-vitals` and `feat/coach-candidate-comparison`.
 6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
@@ -228,9 +229,10 @@ in the app. Videos are never uploaded.
   counts records it replaces with the cloud's version. Codex's `a70374b`
   (LF line endings for Vega sample fixtures) is still only on
   `chore/vega-ci-followups`.
-- Bug-hunt findings left open (focus after routine editing and Discard, two
-  small file pickers, the UTC backup filename, wording, body chart ticks,
-  one-tap Remove set) are listed in the 2026-12-14 STATUS entry.
+- Still open from the bug hunt and the fixes that followed (2026-12-14
+  STATUS entries): one-tap Remove set and RPE carry-over (product
+  questions), focus after Duplicate and Start workout, the 36 px routine
+  import picker, routine share and Progress wording, and "in in" for inches.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

@@ -10,6 +10,65 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-14 - Focus, store errors, backup/import and body log fixes; coach request review
+
+Claude Code (Opus 5.5) coordinated four Opus 5.5 implementation agents and
+two fresh Opus 5.5 reviewers in separate worktrees, then integrated one
+linear stack. Each fix has a test that failed first.
+
+- Focus: opening the [routine editor](../src/components/WorkoutRoutines.tsx)
+  focuses its heading; Cancel and Save return focus to the control that
+  opened it (a new routine's Edit button); Delete focuses "Routines";
+  closing routine sharing returns to its opener; Discard workout focuses
+  "Start a workout". Checked by keyboard in Chromium, Dark and Light.
+- Store errors once: the completed-workout correction editor and the
+  exercise note no longer repeat a store failure the page banner shows.
+  Each decides when the save fails, so a reload that clears the banner does
+  not bring the copy back. An unused `useConfirmLeave()` call that
+  registered nothing was removed.
+- Backup and import: backup, CSV and rescue filenames use the local
+  calendar date (tests in Chicago and Auckland that first assert the zone
+  took effect); the CSV preview counts in the singular; a failed CSV save
+  shows once; both file pickers are 44 px (55 px at Larger text), dim when
+  disabled and tint on hover. Exported, imported and restored content is
+  unchanged. Review: ready; its Low comment correction is applied; 10 of 11
+  mutations were caught, and removing the disabled and hover classes passed
+  every unit test because jsdom cannot see styles.
+- [Body log](../src/components/BodyLog.tsx): a single or flat series sits
+  on the middle line with one exact label; a varied series labels the
+  lowest, middle and highest value without rounding a logged value away;
+  the chart description and caption count in the singular; the title is
+  "Body log", entries are hairline rows, the outline no longer jumps from
+  h1 to h3, and the empty chart is hidden until an entry exists. An App test
+  that still expected "Body Log" was updated in the same commit.
+- Coach branch review (`feat/coach-multi-source-request`): ready after small
+  fixes. No lifecycle defect in 11 probes; 19 of 22 mutations caught and the
+  other 3 change no behaviour. Medium: the runner cannot apply
+  athlete-confirmed duplicate links, so one run read from both Apple Health
+  and Vega reaches the model twice (a probe sent two 8.2 km runs). Low: a
+  caller signal without `removeEventListener` leaves reads pending
+  (inherited from `runBoundCoachRequest`), and no test covers one source.
+  The reviewer recommends allowing one or more sources. Not fixed; it waits
+  for the user.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 200 files, 2813
+passed, 3 skipped; lint and build pass (startup chunk 470.53 kB);
+`npm run test:browser` 80 passed, 2 skipped (opt-in Vega). Not checked in
+WebKit, with a screen reader or on a phone.
+
+Backlog: Duplicate on Routines loses focus in Chromium because its button is
+disabled during the save (jsdom cannot show this; other buttons disabled
+while saving may do the same); Start workout and the routine editor's
+Remove and Ungroup superset probably drop focus (from reading the code);
+the Finish panel compares its message at render time, so it might return
+after a reload (unverified); a failed exercise note save shows only in the
+banner far above the field (a tradeoff for the user); the routine import
+picker (`RoutineShare.tsx`) is still 36 px and the Endurance picker is
+unstyled; the touch-target browser spec skips file inputs and never opens
+Backup; `BodyEntryForm.tsx` shows the placeholder "in in" for inches; three
+older tests restore `TZ` by deleting it, which on Windows keeps the last
+zone set.
+
 ### 2026-12-14 - Workout log fixes, iOS list roles, sync removal preview, coach branches for review
 
 Claude Code (Opus 5.5) coordinated parallel Opus 5.5 agents in their own
