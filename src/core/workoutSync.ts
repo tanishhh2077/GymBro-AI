@@ -201,7 +201,11 @@ export function syncRemovals(device: WorkoutData, merged: WorkoutData): SyncRemo
 export function syncReplacements(device: WorkoutData, merged: WorkoutData): number {
   const changed = <T extends { readonly id: string }>(mine: readonly T[] | undefined, kept: readonly T[] | undefined) => {
     const byId = new Map((kept ?? []).map(item => [item.id, item]));
-    return (mine ?? []).filter(item => byId.has(item.id) && canonical(byId.get(item.id)) !== canonical(item)).length;
+    // A merge that keeps this device's copy passes the same object through, so most records skip serializing.
+    return (mine ?? []).filter(item => {
+      const other = byId.get(item.id);
+      return other !== undefined && other !== item && canonical(other) !== canonical(item);
+    }).length;
   };
   // As in `syncRemovals`, an active workout another device finished is the same record in one ID space.
   const keptWorkouts = [...merged.history, ...(merged.active ? [merged.active] : [])];
