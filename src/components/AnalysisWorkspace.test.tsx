@@ -2,6 +2,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createSessionStore } from '@/store/useSessionStore';
+import { emptyWorkoutData } from '@/core/workouts';
+import type { WorkoutData } from '@/types/workout';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root; let container: HTMLDivElement;
@@ -27,6 +29,13 @@ it('does not relabel an open clip when a different set is pending for the next c
   session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing' }] });
   act(() => root.render(<AnalysisWorkspace session={session} pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
   expect(container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!.value).toBe('calf-raise');
+});
+
+it('describes a pending one-rep set in the singular', () => {
+  const data: WorkoutData = { ...emptyWorkoutData(), active: { id: 'w', name: 'Upper body', unit: 'kg', startedAt: 0, finishedAt: null,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 1, weight: 100 }] }] } };
+  act(() => root.render(<AnalysisWorkspace session={createSessionStore()} data={data} available pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
+  expect(container.querySelector('[role="status"] p')?.textContent).toBe('For your logged set 1 of Bench press: 1 rep × 100 kg (entered by you, not counted from the video), in Upper body.');
 });
 
 function search(value: string) {
