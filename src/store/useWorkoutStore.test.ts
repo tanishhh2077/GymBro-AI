@@ -194,6 +194,9 @@ it('keeps empty exercises intact when history is full', async () => {
   expect(save).not.toHaveBeenCalled();
   expect(await repository.load()).toEqual(before);
 });
+// Six full repository loads or saves of a maximum-size library are about 90%
+// of this test: 0.31-0.40 s alone, 2.4 s beside a 20-thread CPU burner and
+// 4.4 s with 30 workers beside it, hence 10 s.
 it('refuses a set that would pass the storage limit, keeps every record and logs again after a deletion', async () => {
   const full = fillToLibraryLimit(worstCaseLibrary(1), worstCaseWorkout);
   await repository.save(0, { ...full, revision: 0 });
@@ -206,7 +209,7 @@ it('refuses a set that would pass the storage limit, keeps every record and logs
   expect((await store.getState().deleteWorkout(before.history[0].id)).ok).toBe(true);
   expect((await store.getState().addSet(exercise, 1, 0)).ok).toBe(true);
   expect(store.getState().data.history).toHaveLength(before.history.length - 1);
-});
+}, 10_000);
 
 it('publishes cleanup and completion only after the single save is confirmed', async () => {
   const store = await cleanupFixture(); const before = store.getState().data;

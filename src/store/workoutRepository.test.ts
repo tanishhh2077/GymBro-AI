@@ -74,6 +74,9 @@ describe('transactional workout repository', () => {
     expect((await raw() as { version: number }).version).toBe(1);
     expect(JSON.stringify(await raw()).length).toBe(1_000_000);
   });
+  // Three full validations of a maximum-size library (two loads, one refused
+  // save) are about 70% of this test: 0.17-0.25 s alone, 1.4 s beside a
+  // 20-thread CPU burner and 3.6 s with 30 workers beside it, hence 10 s.
   it('preserves a full valid library when revision rollover would exceed the size limit', async () => {
     const data = fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout);
     await raw(data);
@@ -82,7 +85,7 @@ describe('transactional workout repository', () => {
     await expect(repository.save(9, data)).rejects.toMatchObject({ kind: 'validation', message: STORAGE_LIMIT_MESSAGE });
     expect((await repository.load()).revision).toBe(9);
     expect(await raw()).toEqual(data);
-  });
+  }, 10_000);
   it('never replaces an unknown stored schema on read or write', async () => {
     const future = { version: 99, private: 'sentinel' }; await raw(future);
     const repository = createWorkoutRepository(factory);
