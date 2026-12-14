@@ -28,7 +28,7 @@ async function click(name: string) {
 it('opens body log from Home and protects an unsaved entry on global navigation', async () => {
   await act(async () => { root.render(<App workouts={store} />); });
   await act(async () => { while (store.getState().busy) await new Promise(resolve => setTimeout(resolve, 0)); });
-  await click('Body log'); expect(container.querySelector('h1')?.textContent).toBe('Body Log');
+  await click('Body log'); expect(container.querySelector('h1')?.textContent).toBe('Body log');
   await click('Add entry');
   const input = container.querySelector<HTMLInputElement>('input[type="number"]')!;
   await act(async () => {
@@ -36,7 +36,7 @@ it('opens body log from Home and protects an unsaved entry on global navigation'
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  await click('Home'); expect(confirm).toHaveBeenCalledOnce(); expect(container.querySelector('h1')?.textContent).toBe('Body Log');
+  await click('Home'); expect(confirm).toHaveBeenCalledOnce(); expect(container.querySelector('h1')?.textContent).toBe('Body log');
   confirm.mockReturnValue(true); await click('Home'); expect(container.textContent).toContain('Workout');
 });
 it('renders exact-name notes in the active workout and routine sharing in Routines', async () => {

@@ -44,6 +44,18 @@ describe('BodyLog', () => {
     vi.restoreAllMocks();
   });
 
+  // Heading levels in reading order, e.g. "1 Body log".
+  function outline() {
+    return [...container.querySelectorAll('h1, h2, h3, h4, h5, h6')].map(h => `${h.tagName.slice(1)} ${h.textContent}`);
+  }
+
+  function expectNoSkippedLevel() {
+    const levels = outline().map(entry => Number(entry.split(' ')[0]));
+    levels.forEach((level, index) => {
+      if (index > 0) expect(level - levels[index - 1], outline().join(' > ')).toBeLessThanOrEqual(1);
+    });
+  }
+
   it('renders header, empty state and navigates onHome', async () => {
     await store.getState().load();
     const onHome = vi.fn();
@@ -52,8 +64,11 @@ describe('BodyLog', () => {
       root.render(<BodyLog store={store} onHome={onHome} />);
     });
 
-    expect(container.textContent).toContain('Body Log');
+    expect(container.querySelector('h1')?.textContent).toBe('Body log');
     expect(container.textContent).toContain('No body log entries yet.');
+    // With nothing logged, the empty trend and its two selects would only repeat the list's empty state.
+    expect(container.textContent).not.toContain('trend');
+    expect(container.querySelector('select')).toBeNull();
 
     const homeBtn = [...container.querySelectorAll('button')].find(b => /home/i.test(b.textContent ?? '') || /home/i.test(b.getAttribute('aria-label') ?? ''));
     expect(homeBtn).toBeTruthy();
@@ -140,6 +155,18 @@ describe('BodyLog', () => {
 
     const articles = container.querySelectorAll('article');
     expect(articles.length).toBe(2);
+    // Rows in one hairline-separated list, not a card around each entry.
+    const list = container.querySelector('ul[role="list"]');
+    expect(list?.querySelectorAll(':scope > li > article')).toHaveLength(2);
+    expect(list?.closest('.card')).toBeNull();
+    expect(list?.querySelector('.card')).toBeNull();
+    expect(outline()).toEqual([
+      '1 Body log',
+      '2 Body weight trend',
+      '2 Entries',
+      `3 ${new Date(2026, 10, 5).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`,
+      `3 ${new Date(2026, 10, 1).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`,
+    ]);
 
     // Newest first: articles[0] corresponds to newer entry
     expect(articles[0].textContent).toContain('178.5 lb');
@@ -222,6 +249,8 @@ describe('BodyLog', () => {
     });
 
     expect(container.querySelector('form')).toBeTruthy();
+    // The form's own heading sits inside Entries, so the outline never jumps from h1 to h3.
+    expectNoSkippedLevel();
 
     const weightInput = container.querySelector('input[type="number"]') as HTMLInputElement;
     await act(async () => {
@@ -239,7 +268,7 @@ describe('BodyLog', () => {
     expect(store.getState().data.bodyLog?.length).toBe(1);
   });
 
-  it('opens edit form, updates entry, and refreshes the card and chart', async () => {
+  it('opens edit form, updates entry, and refreshes the row and chart', async () => {
     const entry: BodyEntry = {
       id: 'b1',
       date: new Date(2026, 10, 1).getTime(),
@@ -261,6 +290,8 @@ describe('BodyLog', () => {
     });
 
     expect(container.querySelector('form')).toBeTruthy();
+    expectNoSkippedLevel();
+    expect(outline().indexOf('2 Entries')).toBeLessThan(outline().indexOf('3 Edit body log entry'));
 
     const weightInput = container.querySelector('input[type="number"]') as HTMLInputElement;
     await act(async () => {

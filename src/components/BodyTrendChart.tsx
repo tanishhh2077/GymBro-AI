@@ -108,9 +108,9 @@ export function BodyTrendChart({
       : `from ${scale.format(scale.min)} to ${scale.format(scale.max)} ${unit}`}.`;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="card min-w-0 space-y-4 p-4">
+    <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-4 border-y border-white/10 py-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={`${id}-heading`} className="text-base font-semibold text-white">
+        <h2 id={`${id}-heading`} className="text-xl font-semibold text-white">
           {label} trend
         </h2>
         <div className="flex flex-wrap items-center gap-2">

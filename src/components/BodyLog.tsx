@@ -39,6 +39,7 @@ export function BodyLog({
 }) {
   const state = useStore(store);
   const titleId = useId();
+  const entriesId = useId();
   const confirmLeave = useConfirmLeave();
 
   const [editing, setEditing] = useState<BodyEntryEditing | null>(null);
@@ -82,11 +83,11 @@ export function BodyLog({
         </button>
       </div>
 
-      <header className="space-y-1">
-        <h1 id={titleId} className="text-2xl font-bold tracking-tight text-white">
-          Body Log
+      <header>
+        <h1 id={titleId} className="text-3xl font-bold text-white">
+          Body log
         </h1>
-        <p className="text-sm text-slate-400">
+        <p className="mt-2 text-sm text-slate-400">
           Track body weight and tape measurements over time. Values are stored in their entered units without conversion.
         </p>
       </header>
@@ -97,51 +98,50 @@ export function BodyLog({
         </p>
       )}
 
-      {/* Trend chart */}
-      <BodyTrendChart entries={state.data.bodyLog ?? []} />
+      {/* With nothing logged, an empty trend would only repeat the list's empty state. */}
+      {entries.length > 0 && <BodyTrendChart entries={state.data.bodyLog ?? []} />}
 
-      {/* Form or Add button */}
-      {editing ? (
-        <BodyEntryForm
-          key={`${editing.id ?? 'new'}:${editing.revision}`}
-          store={store}
-          editing={editing}
-          onReopen={() => {
-            const saved = store.getState().data.bodyLog?.find(e => e.id === editing.id);
-            if (saved) {
-              open(saved);
-            } else {
-              setEditing(null);
-              setNotice('This body log entry was deleted on another screen.');
-            }
-          }}
-          onClose={saved => {
-            setEditing(null);
-            if (saved) setNotice('Body log entry saved.');
-          }}
-        />
-      ) : (
-        <div>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => open()}
-          >
-            Add entry
-          </button>
+      {/* The form lives inside Entries so its own heading sits one level below this section's. */}
+      <section aria-labelledby={entriesId} className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id={entriesId} className="text-xl font-semibold text-white">Entries</h2>
+          {!editing && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => open()}
+            >
+              Add entry
+            </button>
+          )}
         </div>
-      )}
-
-      {/* Entry list */}
-      <section aria-label="Body log entries" className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">Entries</h2>
+        {editing && (
+          <BodyEntryForm
+            key={`${editing.id ?? 'new'}:${editing.revision}`}
+            store={store}
+            editing={editing}
+            onReopen={() => {
+              const saved = store.getState().data.bodyLog?.find(e => e.id === editing.id);
+              if (saved) {
+                open(saved);
+              } else {
+                setEditing(null);
+                setNotice('This body log entry was deleted on another screen.');
+              }
+            }}
+            onClose={saved => {
+              setEditing(null);
+              if (saved) setNotice('Body log entry saved.');
+            }}
+          />
+        )}
         {entries.length === 0 ? (
           <p className="text-sm text-slate-400">No body log entries yet.</p>
         ) : (
-          <ul role="list" className="space-y-3">
+          <ul role="list" className="divide-y divide-white/10 border-t border-white/10">
             {entries.map(entry => (
               <li key={entry.id}>
-                <BodyEntryCard
+                <BodyEntryRow
                   entry={entry}
                   onEdit={!editing ? () => open(entry) : undefined}
                   onDelete={!editing ? () => void remove(entry) : undefined}
@@ -157,7 +157,7 @@ export function BodyLog({
 
 export default BodyLog;
 
-function BodyEntryCard({
+function BodyEntryRow({
   entry,
   onEdit,
   onDelete,
@@ -187,54 +187,44 @@ function BodyEntryCard({
     : [];
 
   return (
-    <article
-      aria-label={`Body log entry for ${dateStr}`}
-      className="card min-w-0 space-y-3 p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
-        <span className="font-semibold text-white">{formattedDate}</span>
-        <span className="text-xs text-slate-400">{dateStr}</span>
+    <article aria-label={`Body log entry for ${dateStr}`} className="min-w-0 space-y-2 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="pt-1 font-semibold text-white">{formattedDate}</h3>
+        {weightInfo && (
+          <p className="shrink-0 text-right">
+            <span className="sr-only">Weight: </span>
+            <span className="figure block text-2xl leading-tight text-white">{weightInfo.text}</span>
+            {weightInfo.alternate && (
+              <span className="block text-xs text-slate-400">≈ {weightInfo.alternate}</span>
+            )}
+          </p>
+        )}
       </div>
 
-      {weightInfo && (
-        <div className="text-sm text-slate-200">
-          <span className="font-medium text-slate-300">Weight: </span>
-          <span className="tabular-nums">{weightInfo.text}</span>
-          {weightInfo.alternate && (
-            <span className="text-xs text-slate-400"> (≈ {weightInfo.alternate})</span>
-          )}
-        </div>
-      )}
-
       {measurementsList.length > 0 && (
-        <div className="space-y-1">
-          <span className="text-xs font-medium text-slate-400">Measurements:</span>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-slate-200 sm:grid-cols-4">
-            {measurementsList.map(m => (
-              <div key={m.key} className="tabular-nums">
-                <span className="text-slate-400">{m.label}: </span>
-                <span>
-                  {m.value} {m.unit}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums text-slate-200">
+          {measurementsList.map(m => (
+            <span key={m.key}>
+              <span className="text-slate-400">{m.label}: </span>
+              {m.value} {m.unit}
+            </span>
+          ))}
+        </p>
       )}
 
       {entry.note && (
-        <div className="rounded-lg bg-white/5 p-2 text-sm text-slate-300">
+        <p className="break-words whitespace-pre-wrap text-sm text-slate-300">
           <span className="sr-only">Note: </span>
-          <p className="break-words whitespace-pre-wrap">{entry.note}</p>
-        </div>
+          {entry.note}
+        </p>
       )}
 
       {(onEdit || onDelete) && (
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="-ml-2 flex gap-1">
           {onEdit && (
             <button
               type="button"
-              className="btn-ghost text-xs"
+              className="rounded-lg px-2 text-sm font-medium text-accent transition-colors hover:bg-white/5 active:bg-white/10"
               aria-label={`Edit entry for ${dateStr}`}
               onClick={onEdit}
             >
@@ -244,7 +234,7 @@ function BodyEntryCard({
           {onDelete && (
             <button
               type="button"
-              className="btn-ghost text-xs"
+              className="rounded-lg px-2 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 active:bg-white/10"
               aria-label={`Delete entry for ${dateStr}`}
               onClick={onDelete}
             >
