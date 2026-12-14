@@ -9,6 +9,7 @@ import type { WorkoutRepository } from '@/store/workoutRepository';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { BackupBodyNoteCounts, BodyNoteConflicts } from './BodyNoteConflicts';
 import { plannedTarget } from './plannedTarget';
+import { countOf } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
 
 interface Props { service: AccountService | null; account: Account | null; store: WorkoutStore; guest: WorkoutRepository }
@@ -36,8 +37,7 @@ export function GoalVersion({ value }: { value: WorkoutGoal | null }) {
     {' '}· Created {new Date(value.createdAt).toLocaleDateString()}</p>;
 }
 function counts(data: WorkoutData): string {
-  const goals = data.goals?.length ?? 0;
-  return `${data.history.length} completed workouts, ${data.routines?.length ?? 0} routines and ${goals} ${goals === 1 ? 'goal' : 'goals'}`;
+  return `${countOf(data.history.length, 'completed workout')}, ${countOf(data.routines?.length ?? 0, 'routine')} and ${countOf(data.goals?.length ?? 0, 'goal')}`;
 }
 /** Names at most this many removed records so the preview stays short; the summary still counts every one. */
 const REMOVALS_NAMED = 5;

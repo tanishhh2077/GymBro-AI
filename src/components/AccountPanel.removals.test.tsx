@@ -147,6 +147,16 @@ it('keeps one live summary through a choice that cannot be merged', async () => 
   expect(summary.textContent).toBe('Confirm sync deletes nothing from this phone.');
 });
 
+it('names counts of one in the singular in the preview totals', async () => {
+  await syncedLibrary([push]);
+  shared = { revision: shared.revision + 1, data: { ...shared.data,
+    routines: [{ id: 'r', name: 'Upper A', unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] }] } };
+  const preview = await openPreview();
+  expect(preview.textContent).toContain('This device has 1 completed workout, 0 routines and 0 goals.');
+  expect(preview.textContent).toContain('Cloud has 1 completed workout, 1 routine and 0 goals.');
+  expect(preview.textContent).toContain('Merged result has 1 completed workout, 1 routine and 0 goals,');
+});
+
 it('caps a long removal list and counts the records it does not name', async () => {
   const many = Array.from({ length: 7 }, (_, index) => finished(`w${index}`, `Session ${index + 1}`, Date.UTC(2026, 10, 20 - index)));
   await syncedLibrary(many);
