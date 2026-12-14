@@ -28,6 +28,8 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
     if (week.count >= target) return `Target met (${week.count} of ${target})`;
     return week.current ? `Target not met yet (${week.count} of ${target})` : `Target not met (${week.count} of ${target})`;
   };
+  // Before the first completed workout only the target control shows; zero rows would repeat the Progress empty state.
+  const hasCompleted = history.some(workout => workout.finishedAt !== null);
   const total = weeks.reduce((sum, week) => sum + week.count, 0);
   const active = weeks.filter(week => week.count > 0).length;
   const scale = Math.max(1, ...weeks.map(week => week.count));
@@ -36,10 +38,10 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
 
   return <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-3">
     <h2 id={`${id}-title`} className="text-xl font-semibold text-white">Weekly consistency</h2>
-    <p className="text-sm text-slate-400">
+    {hasCompleted && <p className="text-sm text-slate-400">
       Completed workouts per week, oldest first. Weeks run Sunday through Saturday in local time,
       from {longDate(weeks[0].start)} through {longDate(lastDay(weeks[WEEKS - 1].end))}. Unfinished workouts are not counted.
-    </p>
+    </p>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><label htmlFor={`${id}-target`} className="text-sm font-semibold text-white">Weekly workout target</label>
         <p id={`${id}-target-help`} className="mt-1 text-xs text-slate-400">Optional. Stored on this device only.</p></div>
@@ -51,29 +53,31 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
       </select>
     </div>
     {setting.notice && <p role="status" className="text-xs text-warn">{setting.notice}</p>}
-    {target !== null && <p role="status" className="text-sm font-medium text-white">
-      {weeks[WEEKS - 1].count} of {target} {target === 1 ? 'workout' : 'workouts'} this week
-    </p>}
-    <p className="text-sm text-slate-300">{total === 0 ? `No completed workouts in the last ${WEEKS} weeks.` :
-      `${total} completed ${total === 1 ? 'workout' : 'workouts'} in the last ${WEEKS} weeks. ${active} of ${WEEKS} weeks have at least one.`}</p>
-    <table aria-label="Completed workouts per week" className="w-full table-fixed text-left text-sm">
-      <caption className="sr-only">Completed workouts in each of the last {WEEKS} weeks, oldest first</caption>
-      <thead className="text-slate-400"><tr><th scope="col" className="w-[45%] py-2 pr-3">Week</th><th scope="col" className="py-2">Completed</th></tr></thead>
-      <tbody className="divide-y divide-white/10">{weeks.map(week => <tr key={week.start}>
-        <th scope="row" className="break-words py-2 pr-3 font-normal text-slate-300">
-          {shortDate(week.start)} – {shortDate(lastDay(week.end))}
-          {week.current && <span className="block text-xs text-slate-400">This week, in progress</span>}
-        </th>
-        <td className="py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="w-24 shrink-0 tabular-nums text-slate-300">{workouts(week.count)}</span>
-            <div aria-hidden="true" className="h-2 min-w-0 flex-1 rounded-full bg-white/10">
-              <div data-week-bar className="h-full rounded-full bg-accent" style={{ width: `${100 * week.count / scale}%` }} />
+    {hasCompleted && <>
+      {target !== null && <p role="status" className="text-sm font-medium text-white">
+        {weeks[WEEKS - 1].count} of {target} {target === 1 ? 'workout' : 'workouts'} this week
+      </p>}
+      <p className="text-sm text-slate-300">{total === 0 ? `No completed workouts in the last ${WEEKS} weeks.` :
+        `${total} completed ${total === 1 ? 'workout' : 'workouts'} in the last ${WEEKS} weeks. ${active} of ${WEEKS} weeks have at least one.`}</p>
+      <table aria-label="Completed workouts per week" className="w-full table-fixed text-left text-sm">
+        <caption className="sr-only">Completed workouts in each of the last {WEEKS} weeks, oldest first</caption>
+        <thead className="text-slate-400"><tr><th scope="col" className="w-[45%] py-2 pr-3">Week</th><th scope="col" className="py-2">Completed</th></tr></thead>
+        <tbody className="divide-y divide-white/10">{weeks.map(week => <tr key={week.start}>
+          <th scope="row" className="break-words py-2 pr-3 font-normal text-slate-300">
+            {shortDate(week.start)} – {shortDate(lastDay(week.end))}
+            {week.current && <span className="block text-xs text-slate-400">This week, in progress</span>}
+          </th>
+          <td className="py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="w-24 shrink-0 tabular-nums text-slate-300">{workouts(week.count)}</span>
+              <div aria-hidden="true" className="h-2 min-w-0 flex-1 rounded-full bg-white/10">
+                <div data-week-bar className="h-full rounded-full bg-accent" style={{ width: `${100 * week.count / scale}%` }} />
+              </div>
             </div>
-          </div>
-          {target !== null && <span className="mt-1 block break-words text-xs text-slate-300">{targetText(week)}</span>}
-        </td>
-      </tr>)}</tbody>
-    </table>
+            {target !== null && <span className="mt-1 block break-words text-xs text-slate-300">{targetText(week)}</span>}
+          </td>
+        </tr>)}</tbody>
+      </table>
+    </>}
   </section>;
 }

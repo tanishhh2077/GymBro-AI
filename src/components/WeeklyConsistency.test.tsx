@@ -52,8 +52,8 @@ it('lists twelve labelled weeks oldest first with text counts and a partial curr
   }
 });
 
-it('shows zero weeks and an empty explanation without history', async () => {
-  await render([]);
+it('shows zero weeks and an empty explanation when every completed workout is older than twelve weeks', async () => {
+  await render([finished('old', new Date(2025, 0, 6, 9).getTime())]);
   expect(rows()).toHaveLength(12);
   expect(rows().every(row => row.textContent?.includes('0 workouts'))).toBe(true);
   expect(container.textContent).toContain('No completed workouts in the last 12 weeks.');
@@ -75,6 +75,21 @@ async function chooseTarget(value: string) {
     element.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
+
+it('keeps the target control but no weeks or counts before the first completed workout', async () => {
+  localStorage.setItem(WEEKLY_TARGET_KEY, '3');
+  await render([finished('active', null)]);
+  expect(container.querySelector('h2')?.textContent).toBe('Weekly consistency');
+  expect(targetSelect().value).toBe('3');
+  expect(container.textContent).toContain('Optional. Stored on this device only.');
+  // The Progress empty state already says there are no workouts; twelve zero rows would repeat it.
+  expect(container.querySelector('table')).toBeNull();
+  expect(container.textContent).not.toContain('workouts this week');
+  expect(container.textContent).not.toContain('No completed workouts');
+  expect(container.textContent).not.toContain('Weeks run Sunday through Saturday');
+  await chooseTarget('');
+  expect(localStorage.getItem(WEEKLY_TARGET_KEY)).toBeNull();
+});
 
 it('shows only the control, with no target, when none is set', async () => {
   await render(history());

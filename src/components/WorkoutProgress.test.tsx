@@ -72,8 +72,10 @@ describe('WorkoutProgress empty and loading states', () => {
     expect(status?.querySelector('h2')?.textContent).toBe('No workouts logged yet');
     expect(status?.querySelector('p')?.textContent).toBe('Records and charts appear here after you complete a workout with a regular set.');
     expect(occurrences('No workouts logged yet')).toBe(1);
-    // Weekly counts would only restate the empty state as twelve rows of zero workouts.
-    expect(container.textContent).not.toContain('Weekly consistency');
+    // A target can be set before the first workout, but weekly counts would only restate the empty state.
+    expect(container.querySelector('select[aria-describedby]')).not.toBeNull();
+    expect(container.textContent).toContain('Weekly workout target');
+    expect(container.querySelector('table[aria-label="Completed workouts per week"]')).toBeNull();
     expect(container.textContent).not.toContain('No completed workouts');
 
     const ctaButton = status?.querySelector<HTMLButtonElement>('button');

@@ -138,7 +138,7 @@ export function WorkoutProgress({
       </ul>
     </section>}
     {!loading && available && <WorkoutGoals data={data} store={store} onHistory={onHistory} />}
-    {!loading && available && data.history.length > 0 && <WeeklyConsistency history={data.history} now={openedAt} />}
+    {!loading && available && <WeeklyConsistency history={data.history} now={openedAt} />}
     {!loading && available && selected && <>
       <div>
         <label htmlFor="progress-exercise" className="text-sm text-slate-300">Exercise and unit</label>

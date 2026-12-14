@@ -81,8 +81,10 @@ it('opens empty progress from Home and starts the existing workout flow', async 
   await render(); await click('View progress');
   expect(container.querySelector('h1')?.textContent).toBe('Progress');
   expect(container.textContent).toContain('Records and charts appear here after you complete a workout with a regular set.');
-  // With no workouts, weekly counts and seven-day totals would only repeat the empty state as zeros.
-  expect(container.textContent).not.toContain('Weekly consistency');
+  // With no workouts, weekly counts and seven-day totals would only repeat the empty state as zeros;
+  // the weekly target stays settable before the first workout.
+  expect(container.textContent).toContain('Weekly workout target');
+  expect(container.querySelector('table[aria-label="Completed workouts per week"]')).toBeNull();
   expect(container.textContent).not.toContain('Last seven days');
   expect(container.querySelector('svg[role="img"]')).toBeNull();
   await click('Start workout');
