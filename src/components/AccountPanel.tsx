@@ -19,7 +19,7 @@ export function RecordVersion({ value }: { value: Workout | WorkoutRoutine | nul
   return <div className="space-y-2 break-words text-sm text-slate-300">
     <p>{value.name} · {value.unit}{'finishedAt' in value ? value.finishedAt === null ? ' · Active' : ' · Completed' : ' · Routine'}</p>
     {'note' in value && value.note && <p className="whitespace-pre-wrap">Note: {value.note}</p>}
-    <ul className="space-y-2">{value.exercises.map(exercise => <li key={exercise.id}>
+    <ul role="list" className="space-y-2">{value.exercises.map(exercise => <li key={exercise.id}>
       <span className="font-medium">{exercise.name}</span>
       {exercise.bodyweight && <span> · Bodyweight</span>}
       {exercise.superset && <span> · Superset {exercise.superset}</span>}

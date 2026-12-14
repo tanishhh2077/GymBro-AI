@@ -14,11 +14,7 @@ const srcFolder = fileURLToPath(new URL(".", import.meta.url));
 
 // Lists that still lack the role, counted per file. A count must match exactly, so a new
 // list in one of these files, or a fixed one, fails until this table is updated.
-const pending: Record<string, number> = {
-  // Open branch feat/sync-removal-preview changes this file. After it merges, add
-  // role="list" to its list and delete this entry.
-  "components/AccountPanel.tsx": 1,
-};
+const pending: Record<string, number> = {};
 
 interface ListElement { file: string; line: number; tag: string; role: boolean }
 
