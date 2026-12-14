@@ -7,6 +7,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutRoutine } from '@/types/workout';
 import { RoutineShare } from './RoutineShare';
+import { WorkoutImport } from './WorkoutImport';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -361,4 +362,16 @@ it('words bodyweight targets in the routine preview as the Routines list does', 
     '3 sets · 15 reps per set · Bodyweight · Superset',
     'No targets specified · Bodyweight · Superset',
   ]);
+});
+
+it('gives the routine file picker the 44 px touch target of the backup and CSV pickers', async () => {
+  await act(async () => root.render(<><RoutineShare store={store} /><WorkoutImport store={store} onClose={() => {}} /></>));
+  const picker = container.querySelector<HTMLInputElement>('#routine-share-file-input')!;
+  // jsdom has no layout, so the 44 px box is measured in a browser; min-h-11 is 2.75rem.
+  expect(picker.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-11', 'file:min-h-11']));
+  expect(picker.className).toBe(container.querySelector<HTMLInputElement>('#workout-import-file')!.className);
+  expect([picker.type, picker.accept, picker.labels?.[0]?.textContent, picker.disabled]).toEqual(['file', '.json,application/json', 'Choose routine JSON file', false]);
+  // Saved workouts that have not loaded still disable the picker.
+  await act(async () => root.render(<RoutineShare store={createWorkoutStore(createWorkoutRepository(new IDBFactory()))} />));
+  expect(container.querySelector<HTMLInputElement>('#routine-share-file-input')!.disabled).toBe(true);
 });

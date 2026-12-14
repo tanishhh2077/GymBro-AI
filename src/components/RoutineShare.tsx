@@ -179,13 +179,14 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         <label htmlFor="routine-share-file-input" className="block text-sm text-slate-300">
           Choose routine JSON file
         </label>
+        {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the backup and CSV import pickers. */}
         <input
           ref={fileInputRef}
           id="routine-share-file-input"
           type="file"
           accept=".json,application/json"
           disabled={blocked}
-          className="block w-full min-w-0 max-w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+          className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5"
           onChange={event => {
             const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = '';
