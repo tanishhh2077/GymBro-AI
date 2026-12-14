@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { emptyWorkoutData } from '@/core/workouts';
+import { emptyWorkoutData, WorkoutError } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { createUnsavedChanges, UnsavedChangesContext } from './unsavedChanges';
@@ -12,13 +12,14 @@ import { WorkoutEditor } from './WorkoutEditor';
 let root: Root;
 let container: HTMLDivElement;
 let store: WorkoutStore;
+let repository: ReturnType<typeof createWorkoutRepository>;
 let now: number;
 const onFinished = vi.fn();
 
 beforeEach(async () => {
   onFinished.mockReset();
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
-  const repository = createWorkoutRepository(new IDBFactory());
+  repository = createWorkoutRepository(new IDBFactory());
   await repository.save(0, { ...emptyWorkoutData(), active: {
     id: 'w1', name: 'Upper', unit: 'kg', startedAt: 1000, finishedAt: null,
     exercises: [
@@ -110,4 +111,27 @@ it('keeps distinct child identities when workout state changes', async () => {
   expect(error.mock.calls.some(args => args.join(' ').includes('same key'))).toBe(false);
   expect(container.querySelector('section[aria-label="Bench press"]')).not.toBeNull();
   expect(container.querySelector('form[aria-label="Active workout note"]')).not.toBeNull();
+});
+
+// Discard keeps this editor on screen and swaps in the start form, so App's view-change focus never runs.
+it('focuses the Start a workout heading after Discard workout instead of dropping focus to the page', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await act(async () => { const discard = button('Discard workout')!; discard.focus(); discard.click(); });
+  await settle();
+  expect(store.getState().data.active).toBeNull();
+  expect(document.activeElement?.tagName).toBe('H1');
+  expect(document.activeElement?.textContent).toBe('Start a workout');
+});
+
+it('leaves focus alone when a failed Discard is followed by the workout ending some other way', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new WorkoutError('validation', 'Not saved'));
+  await act(async () => { const discard = button('Discard workout')!; discard.focus(); discard.click(); });
+  await settle();
+  expect(store.getState().data.active).not.toBeNull();
+  const outside = document.createElement('button'); document.body.append(outside); outside.focus();
+  await act(async () => { await store.getState().discardWorkout(); });
+  expect(container.querySelector('h1')?.textContent).toBe('Start a workout');
+  expect(document.activeElement).toBe(outside);
+  outside.remove();
 });

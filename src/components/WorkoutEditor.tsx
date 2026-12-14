@@ -54,9 +54,19 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
   const confirmLeave = useConfirmLeave();
   useUnsavedChanges(state.loaded && !workout && (name !== 'Workout' || unit !== 'lb'));
   useUnsavedChanges(state.loaded && !!workout && exerciseName.trim() !== '');
+  // Discard swaps the active workout for the start form inside this screen, which unmounts the pressed button and drops
+  // focus to the page; App only moves focus when the screen changes, as to the summary's heading after Finish. Focus the
+  // start form's heading the same way. Only a Discard tap asks, so opening this screen leaves App's focus alone.
+  const view = useRef<HTMLDivElement>(null);
+  const focusStart = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusStart.current || workout) return;
+    focusStart.current = false;
+    view.current?.querySelector<HTMLElement>('h1')?.focus();
+  }, [workout]);
   if (!state.loaded) return <div><h1 className="text-3xl font-bold text-white">Workout</h1><p className="mt-3 text-slate-400">Open saved workouts to begin.</p></div>;
-  if (!workout) return <div className="max-w-lg space-y-5">
-    <div><h1 className="text-3xl font-bold text-white">Start a workout</h1><p className="mt-2 text-sm text-slate-400">Choose your weight unit before logging. Each workout keeps its original unit.</p></div>
+  if (!workout) return <div ref={view} className="max-w-lg space-y-5">
+    <div><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Start a workout</h1><p className="mt-2 text-sm text-slate-400">Choose your weight unit before logging. Each workout keeps its original unit.</p></div>
     <form aria-label="Start a workout" onSubmit={async (event: FormEvent) => { event.preventDefault(); await state.startWorkout(name, unit); }}>
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <div><label htmlFor="workout-name" className="text-sm text-slate-300">Workout name</label>
@@ -119,7 +129,10 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
       </form>
       <PlateCalculator key={`calculator:${workout.id}`} unit={workout.unit} />
       <button type="button" className="btn-ghost text-danger" onClick={async () => {
-        if (window.confirm('Discard this workout and its logged sets?')) await state.discardWorkout();
+        if (!window.confirm('Discard this workout and its logged sets?')) return;
+        // Ask before the save: the start form can render before this await resumes. A failed discard withdraws the request.
+        focusStart.current = true;
+        if (!(await state.discardWorkout()).ok) focusStart.current = false;
       }}>Discard workout</button>
     </fieldset>
   </div>;
