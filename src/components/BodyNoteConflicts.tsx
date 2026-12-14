@@ -2,18 +2,8 @@ import { useId } from 'react';
 import type { BackupMerge } from '@/core/workoutBackup';
 import type { BodySyncConflict, ExerciseNoteSyncConflict } from '@/core/workoutSync';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
-import type { BodyEntry, BodyMeasurementName } from '@/types/body';
-
-const MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
-  neck: 'Neck',
-  chest: 'Chest',
-  waist: 'Waist',
-  hips: 'Hips',
-  leftArm: 'Left arm',
-  rightArm: 'Right arm',
-  leftThigh: 'Left thigh',
-  rightThigh: 'Right thigh',
-};
+import type { BodyEntry } from '@/types/body';
+import { BODY_MEASUREMENT_LABELS } from './bodyText';
 
 function parseTimestamp(raw: unknown): number | undefined {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
@@ -42,7 +32,7 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
   const measurementEntries = value.measurements
     ? BODY_MEASUREMENT_NAMES
         .filter(name => value.measurements?.[name] !== undefined)
-        .map(name => `${MEASUREMENT_LABELS[name] ?? name}: ${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)
+        .map(name => `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)
     : [];
 
   return (

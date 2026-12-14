@@ -179,11 +179,27 @@ it('labels every kind of removed record and leaves no line when nothing is cut',
     + " and 1 exercise note from this phone. It replaces 2 records on this phone with the cloud's versions.");
   expect(container.textContent).toContain('If you did not expect these changes, cancel sync');
   expect(items(container)).toEqual([`Active workout · Pull · started ${day(started)}`, `Workout · Push day · completed ${day(push.finishedAt!)}`,
-    'Routine · Upper A', 'Goal · Pull-up (lb, bodyweight)', `Body entry · ${day(bodyDate)}`]);
+    'Routine · Upper A', 'Goal · Pull-up (lb, bodyweight) · 5 reps × +25 lb', `Body entry · ${day(bodyDate)} · 80 kg`]);
   expect(container.textContent).toContain('Plus 1 more.');
   await act(async () => root.render(<SyncRemovalList removals={{ active: null, workouts: [], routines: [], goals: [], bodyEntries: [],
     exerciseNotes: ['Bench press', 'Row'] }} replaced={0} />));
   expect(container.textContent).toContain('Confirm sync deletes 2 exercise notes from this phone.');
   expect(items(container)).toEqual(['Exercise note · Bench press', 'Exercise note · Row']);
   expect(container.textContent).not.toContain('more.');
+});
+
+it('tells apart removed body entries from one day and removed goals for one exercise', async () => {
+  const bodyDate = Date.UTC(2026, 11, 1, 12);
+  const longNote = 'Weighed after the long Sunday run, before breakfast and coffee';
+  await act(async () => root.render(<SyncRemovalList removals={{ active: null, workouts: [], routines: [],
+    goals: [{ id: 'g1', name: 'Bench press', unit: 'kg', weight: 100, reps: 5, createdAt: 1 },
+      { id: 'g2', name: 'Bench press', unit: 'kg', weight: 90, reps: 1, createdAt: 2 }],
+    bodyEntries: [{ id: 'b1', date: bodyDate, weight: 80, unit: 'kg', measurements: { waist: 82, leftArm: 36.5 }, lengthUnit: 'cm' },
+      { id: 'b2', date: bodyDate, weight: 80, unit: 'kg', note: longNote },
+      { id: 'b3', date: bodyDate, measurements: { chest: 40 }, lengthUnit: 'in' }], exerciseNotes: [] }} replaced={0} />));
+  // Each row carries the values that differ, so two same-day entries or two goals no longer read as one.
+  expect(items(container)).toEqual(['Goal · Bench press (kg) · 5 reps × 100 kg', 'Goal · Bench press (kg) · 1 rep × 90 kg',
+    `Body entry · ${day(bodyDate)} · 80 kg · Waist: 82 cm · Left arm: 36.5 cm`,
+    `Body entry · ${day(bodyDate)} · 80 kg · Note: Weighed after the long Sunday run…`,
+    `Body entry · ${day(bodyDate)} · Chest: 40 in`]);
 });

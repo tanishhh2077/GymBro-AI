@@ -1,13 +1,16 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
 import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacements, type SyncChoice, type SyncConflictLists,
   type SyncPreview, type SyncRemovals } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
+import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
+import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutRepository } from '@/store/workoutRepository';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { BackupBodyNoteCounts, BodyNoteConflicts } from './BodyNoteConflicts';
+import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { plannedTarget } from './plannedTarget';
 import { countOf } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
@@ -41,6 +44,20 @@ function counts(data: WorkoutData): string {
 }
 /** Names at most this many removed records so the preview stays short; the summary still counts every one. */
 const REMOVALS_NAMED = 5;
+/** Enough of a body note to tell two same-day entries apart without one note filling the list. */
+const NOTE_PREVIEW = 40;
+function notePreview(note: string): string {
+  const text = note.replace(/\s+/g, ' ').trim();
+  if (text.length <= NOTE_PREVIEW) return text;
+  const end = text.slice(0, NOTE_PREVIEW + 1).lastIndexOf(' ');
+  return `${text.slice(0, end > 0 ? end : NOTE_PREVIEW).replace(/[\s,;:.]+$/, '')}…`;
+}
+/** A body entry's date is only a day, so its recorded values are what tell two entries from that day apart. */
+function bodyDetails(entry: BodyEntry): string[] {
+  return [...(entry.weight !== undefined && entry.unit ? [weightParts(entry.weight, entry.unit).text] : []),
+    ...BODY_MEASUREMENT_NAMES.filter(name => entry.measurements?.[name] !== undefined)
+      .map(name => `${BODY_MEASUREMENT_LABELS[name]}: ${entry.measurements![name]} ${entry.lengthUnit}`)];
+}
 const amount = (count: number, one: string, many: string) => count ? [`${count} ${count === 1 ? one : many}`] : [];
 const joinWithAnd = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 /**
@@ -51,15 +68,18 @@ const joinWithAnd = (parts: string[]) => parts.length < 2 ? parts.join('') : `${
 export function SyncRemovalList({ removals, replaced }: { removals: SyncRemovals | null; replaced: number }) {
   const date = (time: number) => new Date(time).toLocaleDateString();
   const total = removals ? syncRemovalCount(removals) : 0;
-  type Row = { key: string; kind: string; name: string; detail?: string };
+  // Each detail stays on one line; a note is free text, so it alone may wrap.
+  type Row = { key: string; kind: string; name: string; details?: string[]; note?: string };
   // Rows are built only for the records named, since a reset can remove thousands.
   const active = removals?.active ?? null;
   const rows: (() => Row)[] = removals ? [
-    ...(active ? [() => ({ key: `active/${active.id}`, kind: 'Active workout', name: active.name, detail: `started ${date(active.startedAt)}` })] : []),
-    ...removals.workouts.map(item => () => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, detail: `completed ${date(item.finishedAt!)}` })),
+    ...(active ? [() => ({ key: `active/${active.id}`, kind: 'Active workout', name: active.name, details: [`started ${date(active.startedAt)}`] })] : []),
+    ...removals.workouts.map(item => () => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, details: [`completed ${date(item.finishedAt!)}`] })),
     ...removals.routines.map(item => () => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
-    ...removals.goals.map(item => () => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item) })),
-    ...removals.bodyEntries.map(item => () => ({ key: `body/${item.id}`, kind: 'Body entry', name: date(item.date) })),
+    ...removals.goals.map(item => () => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item),
+      details: [`${countOf(item.reps, 'rep')} × ${weightParts(item.weight, item.unit, item.bodyweight === true).text}`] })),
+    ...removals.bodyEntries.map(item => () => ({ key: `body/${item.id}`, kind: 'Body entry', name: date(item.date), details: bodyDetails(item),
+      note: item.note && notePreview(item.note) })),
     ...removals.exerciseNotes.map(name => () => ({ key: `note/${name}`, kind: 'Exercise note', name })),
   ] : [];
   const kinds = removals ? [...amount(removals.active ? 1 : 0, 'active workout', 'active workouts'),
@@ -78,7 +98,9 @@ export function SyncRemovalList({ removals, replaced }: { removals: SyncRemovals
     {total > 0 && <>
       {/* Tailwind removes list markers, and iOS VoiceOver then stops announcing a list without this role. */}
       <ul role="list" className="divide-y divide-white/10 text-sm text-slate-300">{rows.slice(0, REMOVALS_NAMED).map(make => make()).map(row => <li key={row.key} className="break-words py-2">
-        <span className="text-slate-400">{row.kind} · </span><span className="font-medium text-white">{row.name}</span>{row.detail && <> · <span className="whitespace-nowrap">{row.detail}</span></>}
+        <span className="text-slate-400">{row.kind} · </span><span className="font-medium text-white">{row.name}</span>
+        {row.details?.map(detail => <Fragment key={detail}> · <span className="whitespace-nowrap">{detail}</span></Fragment>)}
+        {row.note && <> · <span>Note: {row.note}</span></>}
       </li>)}</ul>
       {total > REMOVALS_NAMED && <p className="text-sm text-slate-300">Plus {total - REMOVALS_NAMED} more.</p>}
     </>}
