@@ -38,6 +38,17 @@ it('describes a pending one-rep set in the singular', () => {
   expect(container.querySelector('[role="status"] p')?.textContent).toBe('For your logged set 1 of Bench press: 1 rep × 100 kg (entered by you, not counted from the video), in Upper body.');
 });
 
+it.each([
+  [0, 'bodyweight'],
+  [-20, '−20 lb assist'],
+  [10, '+10 lb'],
+])('words a bodyweight set with %s lb as "%s"', (weight, load) => {
+  const data: WorkoutData = { ...emptyWorkoutData(), active: { id: 'w', name: 'Pull day', unit: 'lb', startedAt: 0, finishedAt: null,
+    exercises: [{ id: 'e', name: 'Pull-up', bodyweight: true, sets: [{ id: 's', reps: 8, weight }] }] } };
+  act(() => root.render(<AnalysisWorkspace session={createSessionStore()} data={data} available pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Pull-up' }} />));
+  expect(container.querySelector('[role="status"] p')?.textContent).toBe(`For your logged set 1 of Pull-up: 8 reps × ${load} (entered by you, not counted from the video), in Pull day.`);
+});
+
 function search(value: string) {
   const field = container.querySelector<HTMLInputElement>('input[aria-label="Search analysis exercises"]');
   expect(field, 'exercise search').not.toBeNull();

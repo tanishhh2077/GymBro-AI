@@ -11,6 +11,7 @@ import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
 import { useConfirmLeave } from "@/components/unsavedChanges";
 import { countOf } from "@/components/trainingDetailText";
+import { formatWeight } from "@/core/weightDisplay";
 
 const SESSION_NOTE =
   "This video and its link last until you reload, close the app, or leave the app while it is still processing. They are not saved.";
@@ -18,7 +19,7 @@ const SESSION_NOTE =
 /** Logged values are the user's entries, kept visibly apart from pose observations (D-002). */
 function describeSet(prefix: string, found: ResolvedSet) {
   const { setNumber, exercise, set, workout } = found;
-  return `${prefix} set ${setNumber} of ${exercise.name}: ${countOf(set.reps, "rep")} × ${set.weight} ${workout.unit} (entered by you, not counted from the video), in ${workout.name}.`;
+  return `${prefix} set ${setNumber} of ${exercise.name}: ${countOf(set.reps, "rep")} × ${formatWeight(set.weight, workout.unit, { bodyweight: exercise.bodyweight === true, inSentence: true })} (entered by you, not counted from the video), in ${workout.name}.`;
 }
 
 interface AnalysisWorkspaceProps {
