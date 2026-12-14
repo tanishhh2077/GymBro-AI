@@ -231,9 +231,10 @@ in the app. Videos are never uploaded.
   `chore/vega-ci-followups`.
 - Still open from the bug hunt and the fixes that followed (2026-12-14
   STATUS entries): one-tap Remove set and RPE carry-over (product
-  questions), focus after Duplicate and Start workout, Progress wording,
-  "in in" for inches, "Back to Home" buttons and the "Training" top bar for
-  the Workout tab, and Backup's restore text. Under heavy load the
+  questions), focus after Duplicate and Start workout, "Bodyweight"
+  mid-sentence on Progress record cards, "in in" for inches, "Back to Home"
+  buttons and the "Training" top bar for the Workout tab, and Backup's
+  restore text. Under heavy load the
   `modelInput` size test nears its limit and `vegaDevProxy` requests
   sometimes stall.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows

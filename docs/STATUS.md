@@ -10,6 +10,49 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-14 - Progress empty states, sync screen clarity, bodyweight and rep wording
+
+Claude Code (Opus 5.5) coordinated three Opus 5.5 implementation agents in
+separate worktrees and integrated one linear stack. Each fix has a test that
+failed first. All changes are display or accessibility only: no stored data,
+sync, merge or analysis behaviour changed, so no independent review was
+required.
+
+- [Progress](../src/components/WorkoutProgress.tsx) says each empty state
+  once. With no workouts the screen had said so four times (card title, two
+  body sentences, twelve zero weeks and seven-day zeros); now one card, and
+  Last seven days and the week table stay hidden until a workout exists.
+  The weekly target dropdown stays, so a target can be set or cleared before
+  the first workout. A period with no regular sets offers "Show all time";
+  only warm-ups offers Start workout; a deleted exercise says so once. An
+  unreachable all-time empty branch and two unused props were removed.
+- [Sync preview](../src/components/AccountPanel.tsx): removed body entries
+  show their weight, measurements and a short note, and removed goals their
+  target, so same-day entries differ; a goal conflict revealed by an earlier
+  choice is titled "Two goals for one exercise"; the body log and exercise
+  note conflict group has a screen-reader legend and is omitted when empty;
+  the guest-copy summary counts in the singular. Conflict lists, keys,
+  choices and `src/core/` are unchanged.
+- Wording: the set-saved message says "8 reps at bodyweight." (a new
+  `inSentence` option of `formatWeight`; other callers unchanged); the
+  linked-set text in Analyze says "1 rep" and words bodyweight loads
+  ("× bodyweight", "× −20 lb assist", "× +10 lb") instead of "× 0 lb" or
+  "× -20 lb". Ordinary sets read byte for byte as before.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 201 files, 2828
+passed, 3 skipped; lint and build pass (startup chunk 471.57 kB);
+`npm run test:browser` 80 passed, 2 skipped (opt-in Vega). Not checked in
+WebKit, with a screen reader or on a phone.
+
+Backlog: Progress record cards and their screen-reader labels put
+"Bodyweight" mid-sentence (`weightParts` would need to pass `inSentence`);
+the exercise detail shows Last seven days for all workouts, not that
+exercise; at Larger text a line can break between "1" and "rep"; two goal
+conflicts for one name in different units share a title; the guest-copy
+text names only workouts and routines though goals, body log and notes are
+copied; the body measurement labels are still copied in `BodyLog.tsx`,
+`BodyEntryForm.tsx` and `BodyTrendChart.tsx`.
+
 ### 2026-12-14 - Help routes, routine share preview and picker, timing-sensitive tests
 
 Claude Code (Opus 5.5) coordinated three Opus 5.5 implementation agents in
