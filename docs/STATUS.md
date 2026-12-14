@@ -10,6 +10,55 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-14 - Help routes, routine share preview and picker, timing-sensitive tests
+
+Claude Code (Opus 5.5) coordinated three Opus 5.5 implementation agents in
+separate worktrees and integrated one linear stack. Each behaviour fix has a
+test that failed first. Nothing touches stored data, file formats or
+analysis, so no independent review was required.
+
+- [Help](../src/components/HelpCenter.tsx) names the real routes (the Workout
+  and Analyze tabs; Settings, the gear, then Backup and restore) and the
+  actual button names. It now says volume leaves out bodyweight exercises, a
+  backup also holds goals, the body log and notes, and a different goal or
+  note in a backup is skipped rather than blocking; bench-only filming
+  advice was removed. A new test follows each named route in the app and
+  fails if Help mentions "Home" or a development-only screen.
+- [Routine share](../src/components/RoutineShare.tsx): the import preview
+  words each exercise with `plannedTarget`, as the Routines list will show
+  it ("1 set · 1 rep per set · 405 lb"; "3 sets · 8 reps per set ·
+  Bodyweight" instead of "@ 0 lb · Bodyweight"). The file format and what
+  is imported are unchanged. The routine file picker uses the Backup and CSV
+  pickers' classes: 44 px (55 px at Larger text), dimmed when disabled.
+- Timing-sensitive tests, measured alone, beside a 20-thread CPU burner and
+  with 30 workers beside it: under realistic load none came near 5 s, before
+  or after. The superset removal test waited a fixed 50 ms for a save and
+  failed under extreme load; it now waits for the store's `busy` flag. The
+  Progress and Backup accessibility audits ran on the "Opening…" placeholder
+  and checked only the navigation bar; they now wait for the screen (15 and
+  11 controls, no new violation). Four inherently heavy tests (maximum-size
+  library rollover and storage limit, the 100-row routine editor, the source
+  encoding scan) have measured 10 s or 15 s limits with their timings in a
+  comment; the global 5 s default is unchanged.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 201 files, 2818
+passed, 3 skipped; lint and build pass;
+`npm run test:browser` 80 passed, 2 skipped (opt-in Vega). Not checked in
+WebKit, with a screen reader or on a phone.
+
+Backlog: five screens say "Back to Home" though no screen is called Home
+(the Workout tab's internal view id is still `home`), and some test titles
+still say "from Home"; the top bar says "Training" on the Workout screen;
+Backup's restore text omits that a different goal or note is skipped and
+calls restore "the import"; the routine preview says "Superset" where the
+list says "Superset A". Under heavy load the serialized-size test in
+`modelInput.test.ts` (Codex-owned; open coach branches change it) reaches
+87% of its limit and timed out in both extreme runs (a measured per-test
+limit is recommended), and a `vegaDevProxy.test.ts` request sometimes
+stalls (cause unknown), which then fails the next test as well. Short fixed
+waits remain in the App analysis-link, repeat-last and workouts tests and
+in the CoachCheckIn and SafetyCopyOffer tests.
+
 ### 2026-12-14 - Focus, store errors, backup/import and body log fixes; coach request review
 
 Claude Code (Opus 5.5) coordinated four Opus 5.5 implementation agents and

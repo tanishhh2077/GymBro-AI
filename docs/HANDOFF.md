@@ -231,8 +231,11 @@ in the app. Videos are never uploaded.
   `chore/vega-ci-followups`.
 - Still open from the bug hunt and the fixes that followed (2026-12-14
   STATUS entries): one-tap Remove set and RPE carry-over (product
-  questions), focus after Duplicate and Start workout, the 36 px routine
-  import picker, routine share and Progress wording, and "in in" for inches.
+  questions), focus after Duplicate and Start workout, Progress wording,
+  "in in" for inches, "Back to Home" buttons and the "Training" top bar for
+  the Workout tab, and Backup's restore text. Under heavy load the
+  `modelInput` size test nears its limit and `vegaDevProxy` requests
+  sometimes stall.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
@@ -243,8 +246,9 @@ in the app. Videos are never uploaded.
   branded splash is not covered.
 - Storage: the app requests persistent storage at startup and Backup shows
   the device's answer; a failed load offers a raw rescue file; each library
-  keeps a native safety copy (D-070) that Home offers to restore after a
-  wipe. None of these is checked on a phone yet.
+  keeps a native safety copy (D-070) that the app offers to restore, above
+  whichever screen opens, after a wipe. None of these is checked on a phone
+  yet.
 - Saves reuse frozen validated history (Log set about 92 ms at 1000
   workouts in Chromium, was 165); the remaining cost still grows with history
   because the library is one IndexedDB record. The library limit is now
@@ -278,8 +282,8 @@ current "Mobile prototypes" run (start one from the Actions tab if the last
 artifact has expired), install it on the iPhone and run the pilot guide's
 first check,
 then record pilot round one. On the phone also note what Backup reports
-for storage protection, and that Home shows no safety copy offer on a
-normal launch. After pilot results, answer the rep counting
+for storage protection, and that no safety copy offer appears on a normal
+launch. After pilot results, answer the rep counting
 proposal's open questions. Without those, agent work is app defects, test
 reliability, reviews and the synthetic coach slices for development builds;
 a live model or real health data needs a decision. D-024 teaching applies; continued
