@@ -131,4 +131,9 @@ it('puts a failed delete\'s message in the same status region', async () => {
   await press('Delete entry for 2026-12-12');
   expect(status()).toBe(region);
   expect(region.textContent).toContain('Synthetic failure.');
+  // A failure reads in the warning colour other screens use for store errors, not the accent of a success.
+  expect(region.classList).toContain('text-warn'); expect(region.classList).not.toContain('text-accent');
+  await press('Delete entry for 2026-12-12');
+  expect(region.textContent).toBe('Body log entry deleted.');
+  expect(region.classList).toContain('text-accent'); expect(region.classList).not.toContain('text-warn');
 });

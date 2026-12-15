@@ -43,7 +43,8 @@ export function BodyLog({
   const confirmLeave = useConfirmLeave();
 
   const [editing, setEditing] = useState<BodyEntryEditing | null>(null);
-  const [notice, setNotice] = useState('');
+  // `warn` marks a store failure or a dropped edit, which reads in the warning colour rather than the accent.
+  const [notice, setNotice] = useState<{ text: string; warn?: boolean }>({ text: '' });
 
   const entries = useMemo(
     () => bodyLogNewestFirst(state.data.bodyLog ?? []),
@@ -70,7 +71,7 @@ export function BodyLog({
   }
 
   function open(entry?: BodyEntry) {
-    setNotice('');
+    setNotice({ text: '' });
     setEditing({
       id: entry?.id ?? null,
       revision: state.data.revision,
@@ -85,10 +86,10 @@ export function BodyLog({
     const at = entries.findIndex(e => e.id === entry.id);
     focusNext.current = { to: 'row', id: (entries[at + 1] ?? entries[at - 1])?.id };
     // Emptied first so a second "Body log entry deleted." is a change the status region announces.
-    setNotice('');
+    setNotice({ text: '' });
     const result = await store.getState().deleteBodyEntry(entry.id);
     if (!result.ok) focusNext.current = null;
-    setNotice(result.ok ? 'Body log entry deleted.' : result.message);
+    setNotice(result.ok ? { text: 'Body log entry deleted.' } : { text: result.message, warn: true });
   }
 
   return (
@@ -115,8 +116,8 @@ export function BodyLog({
 
       {/* Screen readers announce a status region's text changes, not a region inserted with its text, so it stays
           mounted. Empty, it is taken out of the layout so the spacing between header and entries does not change. */}
-      <p role="status" aria-live="polite" className={notice ? 'text-sm text-accent' : 'sr-only'}>
-        {notice}
+      <p role="status" aria-live="polite" className={!notice.text ? 'sr-only' : notice.warn ? 'text-sm text-warn' : 'text-sm text-accent'}>
+        {notice.text}
       </p>
 
       {/* With nothing logged, an empty trend would only repeat the list's empty state. */}
@@ -149,13 +150,13 @@ export function BodyLog({
               } else {
                 focusNext.current = { to: 'edit' };
                 setEditing(null);
-                setNotice('This body log entry was deleted on another screen.');
+                setNotice({ text: 'This body log entry was deleted on another screen.', warn: true });
               }
             }}
             onClose={saved => {
               focusNext.current = { to: 'edit', id: editing.id ?? undefined };
               setEditing(null);
-              if (saved) setNotice('Body log entry saved.');
+              if (saved) setNotice({ text: 'Body log entry saved.' });
             }}
           />
         )}
