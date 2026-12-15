@@ -120,16 +120,16 @@ it('edits a finished workout note through the correction view and removes it whe
 it('moves active exercises with their logged sets and keeps focus on the moved control', async () => {
   await draft('Bench press', 'Row', 'Curl');
   await fill('Reps', '8'); await fill('Weight (kg)', '60'); await submit('Log a set for Bench press');
-  expect(button('Move Bench press up').disabled).toBe(true);
-  expect(button('Move Curl down').disabled).toBe(true);
-  await click('Move Bench press down');
+  expect(button('Move up Bench press').disabled).toBe(true);
+  expect(button('Move down Curl').disabled).toBe(true);
+  await click('Move down Bench press');
   expect(exerciseOrder()).toEqual(['Row', 'Bench press', 'Curl']);
   expect(store.getState().data.active!.exercises[1].sets).toHaveLength(1);
-  expect(document.activeElement).toBe(button('Move Bench press down'));
-  await click('Move Bench press down');
+  expect(document.activeElement).toBe(button('Move down Bench press'));
+  await click('Move down Bench press');
   expect(exerciseOrder()).toEqual(['Row', 'Curl', 'Bench press']);
   // Down is now disabled, so focus stays on the same exercise's other move control.
-  expect(document.activeElement).toBe(button('Move Bench press up'));
+  expect(document.activeElement).toBe(button('Move up Bench press'));
 });
 
 it('repeats a finished workout into a fresh active workout with previous-value hints', async () => {

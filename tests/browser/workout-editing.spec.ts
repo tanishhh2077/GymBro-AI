@@ -26,9 +26,9 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
   await page.getByRole('form', { name: 'Log a set for Bench press' }).getByLabel('Weight (lb)', { exact: true }).fill('95');
   await page.getByRole('button', { name: 'Log set', exact: true }).first().click();
   await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Move Bench press up', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Move Bench press down', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Move Bench press up', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Move up Bench press', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Move down Bench press', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Move up Bench press', exact: true })).toBeFocused();
   await expect(page.getByRole('table', { name: 'Logged sets for Bench press' })).toContainText('95 lb');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 

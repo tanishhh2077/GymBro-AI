@@ -40,8 +40,8 @@ test('RPE, supersets, bodyweight loads and dual units work at phone width', asyn
   await expect(group.getByRole('region', { name: 'Bench press' })).toBeVisible();
   await expect(group.getByRole('region', { name: 'Pull-up' })).toBeVisible();
   await page.getByRole('region', { name: 'Curl', exact: true }).getByText('Exercise settings', { exact: true }).click();
-  await page.getByRole('button', { name: 'Move Curl up', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Move Curl down', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Move up Curl', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Move down Curl', exact: true })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   const curl = page.getByRole('form', { name: 'Log a set for Curl' });

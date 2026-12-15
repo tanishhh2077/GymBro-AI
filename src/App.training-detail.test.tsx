@@ -122,10 +122,10 @@ it('groups neighbouring exercises as a labelled superset that moves as one block
   expect([...group.querySelectorAll('section[aria-label]')].map(s => s.getAttribute('aria-label'))).toEqual(['Bench press', 'Row']);
   const [bench, row] = store.getState().data.active!.exercises;
   expect(bench.superset).toBeDefined(); expect(row.superset).toBe(bench.superset);
-  expect(button('Move Row down').disabled).toBe(false);
-  await click('Move Curl up');
+  expect(button('Move down Row').disabled).toBe(false);
+  await click('Move up Curl');
   expect(store.getState().data.active!.exercises.map(e => e.name)).toEqual(['Curl', 'Bench press', 'Row']);
-  expect(document.activeElement).toBe(button('Move Curl down'));
+  expect(document.activeElement).toBe(button('Move down Curl'));
   await click('Ungroup Superset A');
   expect(container.querySelector('[role="group"][aria-label^="Superset"]')).toBeNull();
   expect(store.getState().data.active!.exercises.some(e => e.superset !== undefined)).toBe(false);

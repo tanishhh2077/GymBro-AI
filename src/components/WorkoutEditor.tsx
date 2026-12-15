@@ -394,7 +394,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     {bodyweightError && <p className="mb-4 text-sm text-warn">{bodyweightError}</p>}
     {count > 1 && <div className="mb-4 flex flex-wrap gap-2">
       {(['up', 'down'] as const).map(direction => <button key={direction} type="button" className="btn-ghost"
-        ref={direction === 'up' ? moveUp : moveDown} aria-label={`Move ${exercise.name} ${direction}`}
+        ref={direction === 'up' ? moveUp : moveDown} aria-label={`Move ${direction} ${exercise.name}`}
         disabled={state.busy || (direction === 'up' ? first : last)} onClick={async () => {
           movedFocus.current = direction;
           if (!(await state.moveExercise(exercise.id, direction)).ok) movedFocus.current = null;
