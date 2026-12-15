@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { waitUntil } from '@/testWait';
 import { WorkoutImport } from './WorkoutImport';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const text = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2025-01-02 18:00:00,Synthetic upper,45m,Bench Press,1,60,8';
@@ -89,4 +90,22 @@ it('shows a refused save the store did not report', async () => {
   await acknowledgeAndSave();
   expect(store.getState().error).toBeNull();
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
+});
+it('asks for the CSV again when a new store interrupts a pending read, and the next choice previews', async () => {
+  const second = createWorkoutStore(createWorkoutRepository(new IDBFactory())); await second.getState().load();
+  // Hold the first read open so the store change lands while it is pending; later reads use jsdom's FileReader.
+  vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(() => {});
+  await act(async () => {
+    const input = container.querySelector('input[type="file"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([text], 'synthetic.csv')] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('Reading CSV…');
+  await act(async () => root.render(<WorkoutImport store={second} onClose={() => {}} />));
+  await waitUntil(() => container.querySelector('[role="status"]')?.textContent !== 'Reading CSV…', 'the read ends');
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Saved workouts changed while the CSV was being read. Choose the CSV again.');
+  expect(container.textContent).not.toContain('Import preview');
+  expect(container.querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(false);
+  await choose(); expect(container.textContent).toContain('Import preview');
+  expect(container.querySelector('[role="alert"]')).toBeNull();
 });

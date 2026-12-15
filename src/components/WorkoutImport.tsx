@@ -16,7 +16,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   const [acknowledged, setAcknowledged] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
-  const reader = useRef<AbortController | null>(null), mounted = useRef(false);
+  const reader = useRef<AbortController | null>(null), mounted = useRef(false), watched = useRef(store);
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading;
   function clear() { reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false); }
@@ -27,13 +27,16 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   const heading = useRef<HTMLHeadingElement>(null), noticeText = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => { (focusTo.target === 'notice' ? noticeText : heading).current?.focus(); }, [focusTo]);
   useEffect(() => {
-    mounted.current = true;
+    mounted.current = true; watched.current = store;
     const unsubscribe = store.subscribe((next, previous) => {
       if (next.busy || next.needsReload || next.data !== previous.data) {
         reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false);
       }
     });
-    return () => { mounted.current = false; unsubscribe(); reader.current?.abort(); reader.current = null; };
+    // Abort without clearing reader, so choose() can tell this cleanup from a newer choice or a reset. The cleanup
+    // also runs while the screen stays (StrictMode's development replay, or a new store), and then choose() must end
+    // the read itself.
+    return () => { mounted.current = false; unsubscribe(); reader.current?.abort(); };
   }, [store]);
   async function choose(file: File) {
     clear(); setError(''); setNotice('');
@@ -42,11 +45,18 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     try {
       const result = await readWorkoutImport(file, { ...(unit ? { unit } : {}), utcOffsetMinutes: Number(offset) }, controller.signal);
       if (!mounted.current || reader.current !== controller) return;
+      // The cleanup may abort after the file was already read.
+      if (controller.signal.aborted) throw new DOMException('Import selection cancelled', 'AbortError');
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) throw new Error('Reload saved workouts, then choose the CSV again.');
       setPreview({ result, source: current.data, merge: mergeWorkoutBackup(current.data, result.backup), filename: file.name });
     } catch (failure) {
-      if (mounted.current && reader.current === controller && !controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The CSV could not be opened.');
+      if (!mounted.current || reader.current !== controller) return;
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The CSV could not be opened.');
+      // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same store
+      // nothing the preview depends on changed, so read the person's choice again; a new store means other records.
+      else if (watched.current === store) void choose(file);
+      else setError('Saved workouts changed while the CSV was being read. Choose the CSV again.');
     } finally { if (mounted.current && reader.current === controller) { reader.current = null; setReading(false); } }
   }
   async function save() {
