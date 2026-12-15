@@ -10,6 +10,65 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-14 - Startup bundle, accessibility audit, Vega proxy limit, Coach check-in spec, stale docs
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 implementation agents in
+separate worktrees and one fresh Opus 5.5 reviewer, then integrated one
+linear stack. Each behaviour fix has a test that failed first, apart from
+one layout fix verified by browser measurement.
+
+- Startup bundle: [App](../src/App.tsx) loads History, Routines and the
+  Account panel on demand, inside the existing error boundary with an
+  "Opening…" message; a `ScreenReady` marker focuses the screen's heading
+  once it appears, only if focus is still on the page. Startup chunk 471.57
+  to 420.16 kB (gzip 148.05 to 135.06). Cold load in Chromium: Workout
+  heading in about 73 ms instead of 85 (397 ms instead of 619 with the CPU
+  slowed 4x; one machine, not a phone result). The service worker precaches
+  every new chunk.
+- Accessibility audit (axe-core 4.14.1 run from a scratch folder, not a
+  dependency; 32 states x Dark/Light x Normal/Larger at 390 x 844): no
+  missing names, list or contrast errors except disabled buttons (exempt).
+  Fixed: the Start/Resume slab and Progress exercise rows announce their
+  detail line; Progress workout links and the workout and routine Move
+  buttons start their names with the visible words (WCAG 2.5.3); completed
+  workouts use real list items; the Body log length unit row wraps instead
+  of widening the page at Larger text.
+- [Vega dev proxy](../vite.vegaProxyTarget.ts): `VEGA_API_TARGET` must be
+  an http(s) URL on `localhost`, `127.0.0.1` or `[::1]` with no credentials,
+  path, query or fragment, else `npm run dev` and `npm test` stop with an
+  error that never echoes the value; `VEGA_API_ALLOW_REMOTE=1` relaxes only
+  the host rule and warns (using it is outside D-071, so it is the user's
+  call). The athlete check no longer follows redirects, and a late request
+  no longer fails the next proxy test. Production builds are unaffected.
+  Independent review: ready; 11 of 13 mutations caught, and its two missed
+  wiring mutations plus two README gaps are fixed. Low, backlog: the app's
+  Vega client follows 3xx (`redirect: 'error'` suggested) and the opt-in
+  browser spec reads the raw target.
+- Coach check-in (dev demo): a [browser spec](../tests/browser/coach-check-in.spec.ts)
+  covers both scenarios, separate record and inference headings, missing
+  data, discarding the earlier result, and layout in Dark/Light at Normal
+  and Larger text; clock times use no-break spaces so "6:00 AM" no longer
+  splits at Larger text. Codex's `feat/coach-check-in-citations` and
+  `feat/coach-lifting-sleep-demo` rewrite the same lines and will conflict.
+- Docs: AGENTS "Existing commands" replaces months-old per-task test
+  counts with what each suite covers and a dated count; the Android suite
+  guide now says the emulator runs with 4 virtual CPUs.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 203 files, 2892
+passed, 3 skipped; lint and build pass (startup chunk 420.16 kB);
+`npm run test:browser` 85 passed, 2 skipped (opt-in Vega). Not checked in
+WebKit, with a screen reader or on a phone.
+
+Backlog: History calendar days are 37-43 px at Larger text or 360 px wide
+(needs a layout decision); Progress, Backup and Body log probably leave
+focus on the page when they first load (the new `ScreenReady` marker would
+fix it); "14 h" and "AM UTC" can still wrap on the Coach screen; the Body
+log placeholder "in in"; one unconfirmed Escape that did not close
+Settings; `PoseEngine` code stays in the startup chunk through the session
+store. AGENTS still has stale lines: no static SVGs exist in `public/`,
+D-030 mentions the bench workflow, D-022/D-025 predate phone-only, and the
+first milestone says no saved workouts.
+
 ### 2026-12-14 - Progress empty states, sync screen clarity, bodyweight and rep wording
 
 Claude Code (Opus 5.5) coordinated three Opus 5.5 implementation agents in

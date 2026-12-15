@@ -52,8 +52,10 @@ in the app. Videos are never uploaded.
   The independent review (2026-12-11 STATUS) found no Critical/High issues;
   its two Low findings are fixed. D-071 now sets Endurance's scope, accounts,
   data and coach-text limits; the insight follows them (no self-rated
-  confidence; "Demo coach" or "Written by AI" label). Next Endurance step:
-  the native connection design.
+  confidence; "Demo coach" or "Written by AI" label). The dev proxy (and
+  `npm test`) refuse a `VEGA_API_TARGET` that is not this computer unless
+  `VEGA_API_ALLOW_REMOTE=1` is set; using that override is outside D-071.
+  Next Endurance step: the native connection design.
 - **Cross-source training insights:** the
   [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
   puts cross-domain inference in the model and evidence preparation in GymBro.
@@ -138,7 +140,8 @@ in the app. Videos are never uploaded.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-060,
   D-069, D-070); recent work was data-loss safeguards, the library size
   limit, faster saves, the rescue file and the native safety copy. See the
-  2026-11-16 to 2026-11-28 STATUS entries. Help loads on demand.
+  2026-11-16 to 2026-11-28 STATUS entries. History, Routines, Account,
+  Progress, Backup, Body log and Help load on demand.
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
 - **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
@@ -234,9 +237,11 @@ in the app. Videos are never uploaded.
   questions), focus after Duplicate and Start workout, "Bodyweight"
   mid-sentence on Progress record cards, "in in" for inches, "Back to Home"
   buttons and the "Training" top bar for the Workout tab, and Backup's
-  restore text. Under heavy load the
-  `modelInput` size test nears its limit and `vegaDevProxy` requests
-  sometimes stall.
+  restore text. Under heavy load the `modelInput` size test nears its limit;
+  a stalled `vegaDevProxy` request no longer fails the next test (cause
+  unknown). Accessibility audit leftovers: History calendar days are
+  37-43 px at Larger text or 360 px (a layout call), and Progress, Backup and
+  Body log may leave focus on the page when they first load.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
