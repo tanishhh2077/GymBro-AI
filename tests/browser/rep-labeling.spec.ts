@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Download, Locator, Page } from '@playwright/test';
-import { test, expect, expectNoPose, openAnalysis, sessionSnapshot } from './app';
+import { test, expect, expectNoPose, openAnalysis, sessionSnapshot, needsH264 } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 
@@ -24,7 +24,7 @@ async function expectBlindNoPose(page: Page) {
   await expect(page.getByText('No pose detected')).toHaveCount(0);
 }
 
-test('labels reps blind on a real processed clip and saves study files locally', async ({ page, baseURL }) => {
+test('labels reps blind on a real processed clip and saves study files locally', needsH264, async ({ page, baseURL }) => {
   const requests: string[] = [];
   const origin = new URL(baseURL!).origin;
   page.on('request', (r) => { if (!r.url().startsWith(`${origin}/`) && !r.url().startsWith('blob:')) requests.push(r.url()); });
@@ -123,7 +123,7 @@ test('labels reps blind on a real processed clip and saves study files locally',
 test.describe('on a phone-width screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('keeps the video and the mark buttons on screen together with finger-sized controls', async ({ page }) => {
+  test('keeps the video and the mark buttons on screen together with finger-sized controls', needsH264, async ({ page }) => {
     await openAnalysis(page);
     await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);
@@ -157,7 +157,7 @@ test.describe('on a phone-width screen', () => {
 test.describe('on the narrowest common phone screen', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
-  test('makes every labeling control finger-sized without wrapping or sideways scrolling', async ({ page }) => {
+  test('makes every labeling control finger-sized without wrapping or sideways scrolling', needsH264, async ({ page }) => {
     await openAnalysis(page);
     await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);

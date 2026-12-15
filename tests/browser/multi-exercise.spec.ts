@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
-import { test, expect, expectNoPose, openAnalysis, sessionSnapshot } from './app';
+import { test, expect, expectNoPose, openAnalysis, sessionSnapshot, needsH264 } from './app';
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 
-test('switches exercises with an open synthetic clip without rerunning inference or losing labels', async ({ page }) => {
+test('switches exercises with an open synthetic clip without rerunning inference or losing labels', needsH264, async ({ page }) => {
   await openAnalysis(page);
   const picker = page.getByRole('combobox', { name: 'Analysis exercise' });
   await expect(picker).toHaveValue('');

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, expectNoPose, openSettings } from './app';
+import { test, expect, expectNoPose, openSettings, needsH264 } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 const MIN = 44;
@@ -50,7 +50,7 @@ async function undersized(page: Page): Promise<string[]> {
 test.describe('touch targets on the narrowest common phone screen', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
-  test('every control on the main screens is at least 44 px in both directions', async ({ page }) => {
+  test('every control on the main screens is at least 44 px in both directions', needsH264, async ({ page }) => {
     await seed(page);
     const nav = (name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name, exact: true }).click();
     const found: Record<string, string[]> = {};

@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
-import { test, expect, sessionSnapshot, expectNoPose, openAnalysis } from './app';
+import { test, expect, sessionSnapshot, expectNoPose, openAnalysis, needsH264 } from './app';
 import { expectReadable } from './readability';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 
-test('real no-person inference stays replayable, releases URLs, and permits a fresh job', async ({ page, browser }, testInfo) => {
+test('real no-person inference stays replayable, releases URLs, and permits a fresh job', needsH264, async ({ page, browser }, testInfo) => {
   const assets = new Set<string>();
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -54,7 +54,7 @@ test('real no-person inference stays replayable, releases URLs, and permits a fr
   console.info('No-person runtime:', { browser: browser.version(), delegate: first.pose?.delegate, samples: first.pose?.frames.length });
 });
 
-test('cancels a real processing job and admits another after cleanup', async ({ page }) => {
+test('cancels a real processing job and admits another after cleanup', needsH264, async ({ page }) => {
   await openAnalysis(page);
   await page.locator('input[type=file]').setInputFiles(noPerson);
   await expect(page.getByRole('button', { name: 'Choose video' })).toBeDisabled();
@@ -78,7 +78,7 @@ test('cancels a real processing job and admits another after cleanup', async ({ 
   expect(state.clips[0].status).toBe('no-pose');
 });
 
-test('decodes and processes a native portrait source without calling it rotated-source coverage', async ({ page }) => {
+test('decodes and processes a native portrait source without calling it rotated-source coverage', needsH264, async ({ page }) => {
   await openAnalysis(page);
   await page.locator('input[type=file]').setInputFiles(fileURLToPath(new URL('../fixtures/no-person-portrait.mp4', import.meta.url)));
   await expectNoPose(page);

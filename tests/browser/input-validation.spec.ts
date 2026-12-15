@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
-import { test, expect, sessionSnapshot, openAnalysis } from './app';
+import { test, expect, sessionSnapshot, openAnalysis, needsH264 } from './app';
 
 const invalidVideo = { name: 'invalid.mp4', mimeType: 'video/mp4', buffer: Buffer.from('not a movie') };
 
@@ -38,7 +38,7 @@ for (const [filename, message] of [
   ['over-long-edge', 'longest side exceeds 1920 pixels'],
   ['over-pixels', 'more than 2073600 pixels per frame'],
 ]) {
-  test(`rejects decoded metadata outside limits: ${filename}`, async ({ page }) => {
+  test(`rejects decoded metadata outside limits: ${filename}`, needsH264, async ({ page }) => {
     const modelRequests: string[] = [];
     page.on('request', (request) => {
       if (/\/(models|wasm)\//.test(request.url())) modelRequests.push(request.url());

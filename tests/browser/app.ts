@@ -48,6 +48,9 @@ export const test = base.extend<{ firstRunIntro: boolean; localVegaAuth: boolean
 });
 export { expect };
 
+/** Tags a test that needs a decoded H.264 frame, which Playwright's Windows WebKit build cannot produce. */
+export const needsH264 = { tag: '@h264' };
+
 export async function setRestControlsOpen(page: Page, open: boolean) {
   const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
   // Only the docked Workout timer folds its controls; undocked they are always
