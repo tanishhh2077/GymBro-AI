@@ -21,11 +21,18 @@ async function seed(page: Page, value: WorkoutData) {
   }, value);
   await page.reload();
 }
-async function openBackup(page: Page) {
-  await page.goto('/');
+async function showBackup(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Export backup', exact: true })).toBeEnabled();
+  // The panel renders before its mount effects run, and in development React
+  // then replays those effects, cancelling a read already started. WebKit ran
+  // the replay after a file chosen at once, so let a frame and a task pass.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve))));
+}
+async function openBackup(page: Page) {
+  await page.goto('/');
+  await showBackup(page);
 }
 async function choose(page: Page, buffer = backup(), name = 'synthetic-backup.json') {
   await page.getByLabel('Choose backup JSON file', { exact: true }).setInputFiles({ name, mimeType: 'application/json', buffer });
@@ -33,8 +40,7 @@ async function choose(page: Page, buffer = backup(), name = 'synthetic-backup.js
 
 test('downloads saved records and restores the actual file into an empty library', async ({ page }) => {
   await openBackup(page); await seed(page, data());
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
+  await showBackup(page);
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup', exact: true }).click();
   const download = await pending;
@@ -50,8 +56,7 @@ test('downloads saved records and restores the actual file into an empty library
     request.onblocked = () => reject(new Error('Synthetic database deletion was blocked'));
   }));
   await page.reload();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
+  await showBackup(page);
   await choose(page, bytes, download.suggestedFilename());
   await expect(page.getByRole('heading', { name: 'Restore preview', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
@@ -66,8 +71,7 @@ test('downloads saved records and restores the actual file into an empty library
 
 test('malformed and conflicting backups preserve the existing library', async ({ page }) => {
   await openBackup(page); await seed(page, data());
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
+  await showBackup(page);
   await choose(page, Buffer.from('{'));
   await expect(page.getByRole('alert')).toContainText('not valid JSON');
   const changed = data();
