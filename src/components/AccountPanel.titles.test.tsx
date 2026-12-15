@@ -88,6 +88,18 @@ it('tells apart workout conflicts with one name by completion date, then start t
   ].sort());
 });
 
+it('names the start day too when a workout started the day before it was completed', async () => {
+  // Both completed on Dec 4; the late one ran from 11:30 PM on Dec 3 to 12:30 AM.
+  const overnight = finished('w1', 'Push day', new Date(2026, 11, 3, 23, 30));
+  const evening = finished('w2', 'Push day', new Date(2026, 11, 4, 18));
+  await conflicting([overnight, evening], []);
+  expect((await titles()).sort()).toEqual([
+    `Conflict · Push day · completed ${day(overnight.finishedAt!)} · started ${day(overnight.startedAt)} at ${time(overnight.startedAt)}`,
+    // Started on the day it was completed, so the start time alone stays as before.
+    `Conflict · Push day · completed ${day(evening.finishedAt!)} · started ${time(evening.startedAt)}`,
+  ].sort());
+});
+
 it('tells apart routine conflicts with one name by exercise count, then first exercise, and a routine from a workout', async () => {
   const routines = [routine('r1', 'Upper', ['Bench press', 'Row']), routine('r2', 'Upper', ['Bench press', 'Row', 'Curl']),
     routine('r3', 'Lower', ['Squat', 'Calf raise']), routine('r4', 'Lower', ['Deadlift', 'Calf raise']),

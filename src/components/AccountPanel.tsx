@@ -67,8 +67,8 @@ function goalConflictTitles(conflicts: readonly GoalSyncConflict[]): string[] {
 /**
  * Titles for every listed workout and routine conflict. Two records can share a name, and a workout started from a
  * routine often takes its name, so titles that still match add details of this phone's version (the cloud's when this
- * phone deleted it): a workout's completion date in the removal list's style, then its start time; a routine's exercise
- * count, then its first exercise, both shown in its version box.
+ * phone deleted it): a workout's completion date in the removal list's style, then its start time (with its date when
+ * that differs); a routine's exercise count, then its first exercise, both shown in its version box.
  */
 const isWorkout = (record: Workout | WorkoutRoutine): record is Workout => 'startedAt' in record;
 function recordConflictTitles(conflicts: readonly SyncConflict[]): string[] {
@@ -78,11 +78,14 @@ function recordConflictTitles(conflicts: readonly SyncConflict[]): string[] {
   const clockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
   const date = (time: number) => dateFormat.format(time);
   const clock = (time: number) => unbroken(clockFormat.format(time));
+  // A workout that ran past midnight would otherwise read as starting after it was completed.
+  const started = (start: number, end: number) => date(start) === date(end) ? `started ${clock(start)}`
+    : `started ${date(start)} at ${clock(start)}`;
   return distinctTitles(conflicts.map(conflict => {
     const record = (conflict.device ?? conflict.cloud)!;
     const details = isWorkout(record)
       ? record.finishedAt === null ? [`active, started ${date(record.startedAt)}`, `at ${clock(record.startedAt)}`]
-        : [`completed ${date(record.finishedAt)}`, `started ${clock(record.startedAt)}`]
+        : [`completed ${date(record.finishedAt)}`, started(record.startedAt, record.finishedAt)]
       : [`routine with ${countOf(record.exercises.length, 'exercise')}`, ...record.exercises.slice(0, 1).map(exercise => `starts with ${exercise.name}`)];
     return { title: `Conflict · ${conflict.name}`, details };
   }));
