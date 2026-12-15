@@ -163,11 +163,31 @@ it('names counts of one in the singular in the guest copy summary', async () => 
   // One new record of each kind, plus one workout this account already has.
   await guest.save(0, { ...emptyWorkoutData(), history: [finished('w2', 'Leg day', Date.UTC(2026, 11, 5, 18)), push],
     routines: [{ id: 'r', name: 'Upper A', unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] }],
-    goals: [{ id: 'g', name: 'Row', unit: 'kg', weight: 80, reps: 8, createdAt: 1 }] });
+    goals: [{ id: 'g', name: 'Row', unit: 'kg', weight: 80, reps: 8, createdAt: 1 }],
+    bodyLog: [{ id: 'b', date: Date.UTC(2026, 11, 5), weight: 80, unit: 'kg' }], exerciseNotes: { Row: 'Brace first.' } });
   await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
   await act(async () => button('Preview guest copy').click());
   await settle();
-  expect(container.textContent).toContain('Add 1 completed workout, 1 routine, 1 goal and no active workout. Skip 1 identical record.');
+  expect(container.textContent).toContain('Add 1 completed workout, 1 routine, 1 goal, 1 body entry, 1 exercise note and no active workout. Skip 1 identical record.');
+});
+
+it('names every kind of record the guest copy carries, in the plural, and why a note is skipped', async () => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  store = createWorkoutStore(repository);
+  await repository.save(0, { ...emptyWorkoutData(), exerciseNotes: { Row: 'Account note.' } });
+  await store.getState().load();
+  const guest = createWorkoutRepository(new IDBFactory(), 'guest');
+  await guest.save(0, { ...emptyWorkoutData(),
+    bodyLog: [{ id: 'b1', date: Date.UTC(2026, 11, 5), weight: 80, unit: 'kg' }, { id: 'b2', date: Date.UTC(2026, 11, 6), weight: 79.5, unit: 'kg' }],
+    exerciseNotes: { Row: 'Guest note.', Squat: 'Knees out.', Dip: 'Lean forward.' } });
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
+  expect(container.textContent).toContain('Preview a copy of this device’s guest workouts, routines, goals, body log and exercise notes.');
+  await act(async () => button('Preview guest copy').click());
+  await settle();
+  expect(container.textContent).toContain('Add 0 completed workouts, 0 routines, 0 goals, 2 body entries, 2 exercise notes and no active workout.'
+    + ' Skip 0 identical records. Skip 1 guest exercise note because this account already has a different note for that exercise.');
+  // The counts are said once, in the summary.
+  expect(container.textContent).not.toMatch(/added\.|skipped:/);
 });
 
 it('caps a long removal list and counts the records it does not name', async () => {

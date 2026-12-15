@@ -9,7 +9,7 @@ import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutRepository } from '@/store/workoutRepository';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
-import { BackupBodyNoteCounts, BodyNoteConflicts } from './BodyNoteConflicts';
+import { BodyNoteConflicts } from './BodyNoteConflicts';
 import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { plannedTarget } from './plannedTarget';
 import { countOf } from './trainingDetailText';
@@ -318,7 +318,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
         </section>}
         <section className="space-y-3 border-t border-white/10 pt-5">
           <h2 className="font-semibold text-white">Bring guest records into this account</h2>
-          <p className="text-sm text-slate-400">Preview a copy of this device’s guest workouts and routines. After copying, use sync to transfer them to your account.</p>
+          <p className="text-sm text-slate-400">Preview a copy of this device’s guest workouts, routines, goals, body log and exercise notes. After copying, use sync to transfer them to your account.</p>
           <button ref={guestCopyBtnRef} type="button" className="btn-ghost" disabled={disabled} onClick={() => { void run(async () => {
             setCopy(null); setPreview(null);
             const revision = state.data.revision;
@@ -327,10 +327,14 @@ export function AccountPanel({ service, account, store, guest }: Props) {
             return 'Guest copy preview ready.';
           }); }}>Preview guest copy</button>
           {copy && <div className="space-y-3 rounded-xl border border-white/10 p-4">
+            {/* One summary names every kind of record the copy carries, so body entries and notes are not a separate list. */}
             <p className="text-sm text-slate-300">Add {countOf(copy.merge.addedWorkouts, 'completed workout')}, {countOf(copy.merge.addedRoutines, 'routine')},
-              {' '}{countOf(copy.merge.addedGoals, 'goal')} and {copy.merge.addedActive ? 'one active workout' : 'no active workout'}. Skip {countOf(copy.merge.duplicates, 'identical record')}.
-              {copy.merge.skippedGoals > 0 && ` Skip ${countOf(copy.merge.skippedGoals, 'guest goal')} because this account already has a goal for that exercise.`}</p>
-            <BackupBodyNoteCounts merge={copy.merge} />
+              {' '}{countOf(copy.merge.addedGoals, 'goal')}, {countOf(copy.merge.addedBodyEntries, 'body entry', 'body entries')},
+              {' '}{countOf(copy.merge.addedExerciseNotes, 'exercise note')} and {copy.merge.addedActive ? 'one active workout' : 'no active workout'}.
+              {' '}Skip {countOf(copy.merge.duplicates, 'identical record')}.
+              {copy.merge.skippedGoals > 0 && ` Skip ${countOf(copy.merge.skippedGoals, 'guest goal')} because this account already has a goal for that exercise.`}
+              {copy.merge.skippedExerciseNotes > 0 && ` Skip ${countOf(copy.merge.skippedExerciseNotes, 'guest exercise note')}`
+                + ' because this account already has a different note for that exercise.'}</p>
             <button type="button" className="btn-primary" disabled={disabled || copy.revision !== state.data.revision} onClick={() => { void run(async token => {
               const result = await store.getState().restoreBackup(copy.backup, copy.revision);
               setCopy(null);
