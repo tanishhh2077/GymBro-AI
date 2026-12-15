@@ -249,40 +249,35 @@ it only when the identity itself changes.
 ## Existing commands
 
 - Development: `npm run dev`.
-- Use Node 22+ for mobile tooling (`.nvmrc`: 22.23.2). Preserve the user's global
-  Node selection; on this Windows host select the installed version per process.
+- Use Node 22.23.2 (`.nvmrc`) for every check and for mobile tooling. Preserve
+  the user's global Node selection; on this Windows host select the installed
+  version per process and print `node -v`.
 - Build/type check: `npm run build` (source, mobile, Node-tool and browser-test
   configuration checks, then Vite).
 - Native copy/update: `npm run mobile:sync` builds and syncs both platforms;
   it is not native compilation. Branding: `npm run mobile:assets`.
 - `ios/` and `android/` have scoped guidance covering their generated native
   subdirectories; do not add Markdown to asset catalogs or copied public assets.
-- Lint: `npm run lint` passes after the declared-tooling repair and unused-initializer cleanup; see [STATUS.md](docs/STATUS.md) for verification and remaining prototype limitations.
-- Tests: `npm test` runs source tests in jsdom and packaging/fixture tests in Node
-  with the app's Vite settings. Task13 adds 6 fixed-pattern integrity cases to
-  Task12's 385 tests in 17 files. Consult STATUS
-  for current evidence; fake bridge/media/pose data do not
-  prove native behavior or bench accuracy. `npm run test:browser` owns the
-  maintained non-human smoke suite; install its pinned browser with
-  `npx playwright install chromium`. Read `tests/AGENTS.md` and scoped guidance.
-  No human inputs/captures/uploads. Task 4's separate branch still owns its
-  incomplete human-fixture/bench-acceptance tooling; do not merge it for tests.
-- Task14's baseline was 448 tests / 22 files; manual workout boundaries,
-  transactional storage, state ordering and App UI are separate from pose tests.
-  Browser smoke also uses synthetic manual logs, never real user workout data.
-- Task15 added the manual session-only rest timer at 458 tests in 23 files and
-  14 browser cases. Use STATUS for actual local/hosted/device evidence.
-- Task16's current baseline is494tests/26files and17 browser cases. Schema2
-  routines/targets preserve strict legacy data and actual logged-set semantics.
-- Task17 adds derived Progress and source-linked records. Its current local
-  checks pass 511 tests in 28 files and 19 browser cases. Read STATUS for hosted and
-  physical-device evidence.
-- Task18's completed baseline was 562 tests in 34 files and 22 browser cases,
-  with three native plugins. Task19 (D-039, session-only set-linked bench
-  analysis) brings it to 597 tests in 36 files and 23 browser cases. Read STATUS
-  for actual hosted/device evidence.
-- Task21 workout convenience (D-040) passes 613 tests in 37 files and 24 local
-  browser cases. Auto-rest is opt-in and session-only. See HANDOFF for next work.
+- Lint: `npm run lint` runs ESLint (a checker that flags suspicious code) over
+  the repository; it must pass before integration.
+- Unit tests: `npm test` runs Vitest with the app's Vite settings on `src/`,
+  `scripts/` and the helper tests in `tests/browser/` and `tests/coach/`. Most
+  files run in jsdom (a simulated browser page); some opt into plain Node. Fake
+  bridge, media and pose data there do not prove native behavior or movement
+  accuracy.
+- Browser tests: `npm run test:browser` runs the maintained Playwright smoke
+  suite in real Chromium; install its pinned browser with
+  `npx playwright install chromium` and read `tests/AGENTS.md` first. It uses
+  only the fixed first-party videos in `tests/fixtures/` and synthetic workout
+  logs: no human footage, captures, uploads or real workout data. Task 4's
+  separate branch still owns its incomplete human-fixture/bench-acceptance
+  tooling; do not merge it for tests.
+- Android tests: `npm run test:android` drives the debug app on its own
+  emulator; read the [suite guide](tests/android/README.md) first.
+- Current counts and hosted/device evidence live in
+  [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-14):
+  `npm test` 201 files, 2828 passed, 3 skipped; `npm run test:browser` 80
+  passed, 2 skipped (opt-in Vega cases).
 - Offline ML tooling: from `ml/`, `.venv/Scripts/python -m pytest` and
   `.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo`
   (setup in `ml/README.md`; Python 3.12, PyTorch optional and CPU-only).
