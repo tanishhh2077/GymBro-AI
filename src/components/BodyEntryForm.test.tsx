@@ -103,6 +103,20 @@ describe('BodyEntryForm', () => {
     expect(bodyLog[0].note).toBe('Felt energetic');
   });
 
+  it('names the length unit in each measurement placeholder without repeating "in"', async () => {
+    await store.getState().load();
+    await act(async () => {
+      root.render(
+        <BodyEntryForm store={store} editing={{ id: null, revision: store.getState().data.revision }} onReopen={() => {}} onClose={() => {}} />
+      );
+    });
+
+    // Inches is the default; "in in" read as a stutter.
+    expect(inputByLabel('Waist').getAttribute('placeholder')).toBe('inches');
+    await typeValue('Length unit', 'cm');
+    expect(inputByLabel('Waist').getAttribute('placeholder')).toBe('centimeters');
+  });
+
   it('adds an entry with only measurements without weight', async () => {
     await store.getState().load();
     const onClose = vi.fn();

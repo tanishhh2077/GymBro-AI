@@ -6,6 +6,9 @@ import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from 
 import type { WeightUnit } from '@/types/workout';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 
+/** Measurement placeholders name the unit in words; "in" before the abbreviation read "in in" for inches. */
+const LENGTH_UNIT_NAMES: Record<LengthUnit, string> = { in: 'inches', cm: 'centimeters' };
+
 const BODY_MEASUREMENT_KEYS = BODY_MEASUREMENT_NAMES;
 
 const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
@@ -293,7 +296,7 @@ export function BodyEntryForm({
                   step="any"
                   min="0.1"
                   max="500"
-                  placeholder={`in ${draft.lengthUnit}`}
+                  placeholder={LENGTH_UNIT_NAMES[draft.lengthUnit]}
                   className={inputClass}
                   value={draft.measurements[key]}
                   onChange={e => updateMeasurement(key, e.target.value)}
