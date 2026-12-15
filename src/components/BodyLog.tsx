@@ -84,6 +84,8 @@ export function BodyLog({
     // Asked before the save, because the list can render without the entry before the await resumes.
     const at = entries.findIndex(e => e.id === entry.id);
     focusNext.current = { to: 'row', id: (entries[at + 1] ?? entries[at - 1])?.id };
+    // Emptied first so a second "Body log entry deleted." is a change the status region announces.
+    setNotice('');
     const result = await store.getState().deleteBodyEntry(entry.id);
     if (!result.ok) focusNext.current = null;
     setNotice(result.ok ? 'Body log entry deleted.' : result.message);
@@ -111,11 +113,11 @@ export function BodyLog({
         </p>
       </header>
 
-      {notice && (
-        <p role="status" aria-live="polite" className="text-sm text-accent">
-          {notice}
-        </p>
-      )}
+      {/* Screen readers announce a status region's text changes, not a region inserted with its text, so it stays
+          mounted. Empty, it is taken out of the layout so the spacing between header and entries does not change. */}
+      <p role="status" aria-live="polite" className={notice ? 'text-sm text-accent' : 'sr-only'}>
+        {notice}
+      </p>
 
       {/* With nothing logged, an empty trend would only repeat the list's empty state. */}
       {entries.length > 0 && <BodyTrendChart entries={state.data.bodyLog ?? []} />}

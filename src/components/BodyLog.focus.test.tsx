@@ -97,3 +97,38 @@ it('keeps focus on Delete when the delete fails', async () => {
   expect(store.getState().data.bodyLog).toHaveLength(3);
   expect(focused()).toBe('BUTTON Delete entry for 2026-12-12');
 });
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+const status = () => container.querySelector('[role="status"]');
+
+it('keeps the status region on the page before a save, empty until the save puts its message there', async () => {
+  const region = status()!;
+  expect(region.textContent).toBe('');
+  await press('Edit entry for 2026-12-12');
+  await fill('Body weight (kg)', '79.4');
+  await press('Save entry');
+  expect(status()).toBe(region);
+  expect(region.textContent).toBe('Body log entry saved.');
+});
+
+it('empties the status region while a delete saves, so the same message twice is announced twice', async () => {
+  const region = status()!;
+  await press('Delete entry for 2026-12-12');
+  expect(region.textContent).toBe('Body log entry deleted.');
+  let release!: () => void;
+  const save = repository.save.bind(repository);
+  vi.spyOn(repository, 'save').mockImplementationOnce(async (...args) => { await new Promise<void>(resolve => { release = resolve; }); return save(...args); });
+  await act(async () => { const target = button('Delete entry for 2026-12-10'); target.focus(); target.click(); });
+  expect(region.textContent).toBe('');
+  await act(async () => { release(); await idle(); });
+  expect(status()).toBe(region);
+  expect(region.textContent).toBe('Body log entry deleted.');
+});
+
+it('puts a failed delete\'s message in the same status region', async () => {
+  const region = status()!;
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new WorkoutError('validation', 'Synthetic failure.'));
+  await press('Delete entry for 2026-12-12');
+  expect(status()).toBe(region);
+  expect(region.textContent).toContain('Synthetic failure.');
+});
