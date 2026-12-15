@@ -259,7 +259,7 @@ export function BodyEntryForm({
         </div>
 
         <div className="space-y-3 pt-2">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h4 className="text-sm font-semibold text-white">Tape measurements</h4>
             <div className="flex items-center gap-2">
               <label htmlFor={`${id}-length-unit`} className="text-xs text-slate-300">
