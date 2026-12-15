@@ -102,6 +102,7 @@ it('starts without the help screen and focuses its heading once Help loads', asy
   expect(helpLoads).toBe(1);
   expect(document.activeElement).toBe(container.querySelector('h1'));
   expect(container.textContent).not.toContain('Opening help');
+  await expectFocusOnSecondVisit('Help', 'Help');
 });
 
 it('shows reload recovery when help cannot load and keeps other screens usable', async () => {
@@ -113,6 +114,17 @@ it('shows reload recovery when help cannot load and keeps other screens usable',
   await nav('Home');
   expect(container.textContent).toContain('Start workout');
 });
+
+/**
+ * A loaded screen renders at once on a later visit. One opened from the Settings sheet
+ * still has to take focus after the closing sheet releases it, not land on <body>.
+ */
+async function expectFocusOnSecondVisit(screen: string, heading: string) {
+  await nav('Home');
+  await openScreen(screen);
+  expect(container.querySelector('h1')?.textContent).toBe(heading);
+  await until(() => document.activeElement === container.querySelector('h1'));
+}
 
 /** Opens a screen through the visible controls, as a person would. */
 async function openScreen(name: string) {
@@ -143,6 +155,7 @@ it.each([
   expect(loads).toBe(1);
   expect(document.activeElement).toBe(container.querySelector('h1'));
   expect(container.textContent).not.toContain('Opening');
+  await expectFocusOnSecondVisit(screen, heading);
 });
 
 it('shows reload recovery when history cannot load and keeps other screens usable', async () => {

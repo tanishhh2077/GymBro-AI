@@ -5,10 +5,15 @@ import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescri
 
 type Destination = 'backup' | 'account' | 'body' | 'help' | 'endurance' | 'coach';
 
-export function AppSettings({ open, onOpenChange, appearance, onNavigate, accountLabel, hasAccount, hasEndurance = false, hasCoachCheckIn = false, introOpen }: {
+export function AppSettings({ open, onOpenChange, appearance, onNavigate, onNavigated, accountLabel, hasAccount, hasEndurance = false, hasCoachCheckIn = false, introOpen }: {
   open: boolean; onOpenChange: (open: boolean) => void; appearance: ReactNode;
   /** True only when a different destination will take focus. */
   onNavigate: (destination: Destination) => boolean;
+  /**
+   * Called after the sheet has closed for such a navigation. Until then the sheet keeps
+   * focus inside itself, so a destination that focused itself earlier has lost it.
+   */
+  onNavigated?: () => void;
   accountLabel?: string; hasAccount: boolean;
   /** Endurance (Vega) exists only in development builds (D-071). */
   hasEndurance?: boolean;
@@ -21,6 +26,7 @@ export function AppSettings({ open, onOpenChange, appearance, onNavigate, accoun
     <SheetContent side="bottom" className="settings-sheet" onCloseAutoFocus={event => {
       // A destination screen (or the intro) owns focus after navigation.
       if (navigating.current || introOpen) event.preventDefault();
+      if (navigating.current) onNavigated?.();
       navigating.current = false;
     }}>
       <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your local library.</SheetDescription></SheetHeader>

@@ -124,7 +124,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     if (!main.current?.querySelector('[data-screen-loading]')) focusSet.current = null;
     previousView.current = view;
   }, [view]);
-  /** Focus a screen that appeared after loading, unless the person has moved focus since. */
+  /**
+   * Focus a screen that appeared after loading, or after the Settings sheet released focus,
+   * unless the person has moved focus since.
+   */
   function screenAppeared(shown: View) {
     // Closing the Settings sheet can leave focus on <body> (or in the sheet as it animates out).
     const active = document.activeElement;
@@ -192,7 +195,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
           if (!navigate(target)) return false;
           setSettingsOpen(false);
           return target !== view;
-        }} />
+        }}
+        onNavigated={() => screenAppeared(previousView.current)} />
     </div></header>
     <nav aria-label="Main navigation" className="bottom-navigation">
       {([['home', 'Workout', ListBulletIcon], ['history', 'History', CalendarIcon], ['progress', 'Progress', BarChartIcon], ['analysis', 'Analyze', VideoIcon]] as const).map(([target, label, Icon]) =>
