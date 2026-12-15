@@ -51,7 +51,9 @@ beforeAll(async () => {
     response.end(JSON.stringify({ forwarded: request.url }));
   });
   await new Promise<void>(resolve => vega.listen(0, "127.0.0.1", resolve));
-  process.env.VEGA_API_TARGET = `http://127.0.0.1:${(vega.address() as AddressInfo).port}`;
+  // A form the URL parser rewrites to http://127.0.0.1:<port>, so forwarding and
+  // the athlete check work only if both use the checked, normalised origin.
+  process.env.VEGA_API_TARGET = `http://127.1:${(vega.address() as AddressInfo).port}/`;
   vite = await createServer({
     root, configFile, logLevel: "silent", clearScreen: false,
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
