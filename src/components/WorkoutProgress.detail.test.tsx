@@ -93,7 +93,7 @@ it('links each history entry to its workout and filters history with the selecte
   await render(data(), onHistory);
   await click('Open details for Bench press (kg)');
   const recent = entries()[0].querySelector('button')!;
-  expect(recent.getAttribute('aria-label')).toBe(`Open workout Workout recent from ${new Date(2026, 10, 6, 10).toLocaleString()}`);
+  expect(recent.getAttribute('aria-label')).toBe(`View workout Workout recent from ${new Date(2026, 10, 6, 10).toLocaleString()}`);
   await act(async () => recent.click());
   expect(onHistory).toHaveBeenLastCalledWith('recent');
   await selectPeriod('month');

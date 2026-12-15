@@ -40,7 +40,7 @@ export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHi
               <p className="mt-1 text-xs text-slate-400">{new Date(entry.finishedAt).toLocaleDateString()}</p>
             </div>
             <button type="button" className="shrink-0 py-1 text-sm text-accent underline underline-offset-4"
-              aria-label={`Open workout ${entry.workoutName} from ${new Date(entry.finishedAt).toLocaleString()}`}
+              aria-label={`View workout ${entry.workoutName} from ${new Date(entry.finishedAt).toLocaleString()}`}
               onClick={() => onHistory(entry.workoutId)}>View workout</button>
           </div>
           {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">
