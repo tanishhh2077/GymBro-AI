@@ -49,8 +49,12 @@ export const test = base.extend<{ firstRunIntro: boolean; localVegaAuth: boolean
 export { expect };
 
 export async function setRestControlsOpen(page: Page, open: boolean) {
-  const summary = page.getByRole('region', { name: 'Rest timer', exact: true })
-    .locator('summary').filter({ hasText: /^Timer controls$/ });
+  const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
+  // Only the docked Workout timer folds its controls; undocked they are always
+  // open. Reading them before the Workout view docks the timer can see that
+  // open state and then click them shut.
+  await expect(timer).toContainClass('rest-panel--docked');
+  const summary = timer.locator('summary').filter({ hasText: /^Timer controls$/ });
   if (await summary.evaluate(element => (element.parentElement as HTMLDetailsElement).open) !== open) {
     await summary.click();
   }
