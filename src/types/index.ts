@@ -117,6 +117,11 @@ export interface Clip {
   error?: string;
   /** Typed failure category when `status` is "error" and the cause is known. */
   errorKind?: ProcessingFailureKind;
+  /**
+   * Pipeline stage the typed failure came from, when the engine named one. A
+   * timeout during initialization concerns the model, not this video.
+   */
+  errorStage?: ProcessingStage;
   /** Live progress while processing. */
   progress?: PoseProgress;
   /**

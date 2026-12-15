@@ -171,6 +171,7 @@ export function createSessionStore(overrides: Partial<SessionDeps> = {}) {
           status: "error",
           error: err instanceof Error ? err.message : "Unknown error while processing the clip.",
           errorKind: err instanceof PoseEngineError ? err.kind : undefined,
+          errorStage: err instanceof PoseEngineError ? err.stage : undefined,
           progress: undefined,
         });
       } finally {

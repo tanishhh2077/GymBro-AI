@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PoseLandmarkerOptions, PoseLandmarkerResult } from "@mediapipe/tasks-vision";
 import type { PoseProgress, PoseResult, SetLink } from "@/types";
-import { PoseEngine } from "@/core/PoseEngine";
+import { PoseEngine, PoseEngineError } from "@/core/PoseEngine";
+import { M1_LIMITS } from "@/core/processingLimits";
 import { createSessionStore, type SessionEngine } from "./useSessionStore";
 
 const linked = (link: SetLink, analysisExerciseId = 'bench-press', exerciseName = 'Bench press') => ({ link, analysisExerciseId, exerciseName });
@@ -294,6 +295,51 @@ describe("session store: one clip, owned job, leased media", () => {
     expect(clip.error).toBeUndefined();
     expect(clip.errorKind).toBeUndefined();
     expect(store.getState().engineDelegate).toBe("GPU");
+  });
+
+  it("keeps the stage of a model that did not start in time", async () => {
+    // A detector that never arrives lets the real engine's start-up limit expire.
+    sdk.create.mockReturnValue(new Promise<Detector>(() => {}));
+    const { store } = setup();
+    store.getState().startClip(mp4());
+    await vi.advanceTimersByTimeAsync(M1_LIMITS.initializationTimeoutMs);
+
+    expect(store.getState().clips[0]).toMatchObject({
+      status: "error", errorKind: "timeout", errorStage: "initialization",
+      error: "The pose model did not start within the time limit.",
+    });
+    expect(store.getState().processingState).toBe("idle");
+  });
+
+  it("records the processing stage of a timeout the video itself caused", async () => {
+    const engine: SessionEngine = {
+      processVideo: () => Promise.reject(new PoseEngineError(
+        "Processing did not finish within the time limit.", "timeout", "processing",
+      )),
+      close: () => {},
+    };
+    const { store } = setup({ engine: () => engine });
+    store.getState().startClip(mp4());
+    await settle();
+
+    expect(store.getState().clips[0]).toMatchObject({
+      status: "error", errorKind: "timeout", errorStage: "processing",
+    });
+  });
+
+  it("leaves the stage absent when a failure does not name one", async () => {
+    const engine: SessionEngine = {
+      processVideo: () => Promise.reject(new Error("Unexpected failure")),
+      close: () => {},
+    };
+    const { store } = setup({ engine: () => engine });
+    store.getState().startClip(mp4());
+    await settle();
+
+    const [failed] = store.getState().clips;
+    expect(failed.status).toBe("error");
+    expect(failed.errorKind).toBeUndefined();
+    expect(failed.errorStage).toBeUndefined();
   });
 
   it("reports a typed processing failure, and admits a new clip once the failed one is removed", async () => {
