@@ -39,6 +39,8 @@ const timeFormat: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-dig
 /** No-break spaces keep a time such as "6:00 AM" on one line; Larger text otherwise wrapped "AM" away from "6:00". */
 const clockTime = (at: Date | number | string, timeZone: string) =>
   new Date(at).toLocaleTimeString(undefined, { ...timeFormat, timeZone }).replace(/ /g, '\u00a0');
+/** The zone label stays on the line of the time or date it qualifies, for the same reason. */
+const UTC_LABEL = '\u00a0UTC';
 
 /**
  * Times show in the event's own zone when it is known, and in labelled UTC when it is not, so
@@ -50,7 +52,7 @@ function formatTime(time: EvidenceTime) {
     return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(undefined, { ...dayFormat, timeZone: 'UTC' });
   }
   const timeZone = time.timeZone ?? 'UTC';
-  const label = time.timeZone === null ? ' UTC' : '';
+  const label = time.timeZone === null ? UTC_LABEL : '';
   const at = new Date(time.precision === 'instant' ? time.at : time.start);
   const start = `${at.toLocaleDateString(undefined, { ...dayFormat, timeZone })}, ${clockTime(at, timeZone)}`;
   if (time.precision === 'instant') return `${start}${label}`;
@@ -63,19 +65,19 @@ const utcTime = (at: number) => clockTime(at, 'UTC');
 const utcMoment = (at: number) => `${utcDay(at)}, ${utcTime(at)}`;
 /** Both times, with the end's day only when it differs from the start's. */
 const utcClockSpan = (start: number, end: number, joiner: string) =>
-  `${utcMoment(start)} ${joiner} ${utcDay(end) === utcDay(start) ? utcTime(end) : utcMoment(end)} UTC`;
+  `${utcMoment(start)} ${joiner} ${utcDay(end) === utcDay(start) ? utcTime(end) : utcMoment(end)}${UTC_LABEL}`;
 
 /** Gaps carry no source time zone, so their bounds show in labelled UTC, never the phone's zone. */
 function formatSpan(startIso: string, endIso: string) {
   const start = Date.parse(startIso);
   const end = Date.parse(endIso);
   // A point has no length, so it shows as one time; the whole-day rule below would end it a day before it starts.
-  if (start === end) return `${utcMoment(start)} UTC`;
+  if (start === end) return `${utcMoment(start)}${UTC_LABEL}`;
   if (start % DAY_MS === 0 && end % DAY_MS === 0) {
     // Whole UTC days. Gap ends are exclusive, so a span that ends at midnight belongs to the day before.
     const first = utcDay(start);
     const last = utcDay(end - DAY_MS);
-    return `${first === last ? first : `${first} to ${last}`} UTC`;
+    return `${first === last ? first : `${first} to ${last}`}${UTC_LABEL}`;
   }
   // "Until" keeps the exclusive end readable when times are shown.
   return utcClockSpan(start, end, 'until');
@@ -88,13 +90,14 @@ function formatSpan(startIso: string, endIso: string) {
 function formatOmittedSpan(startIso: string, endIso: string) {
   const start = Date.parse(startIso);
   const end = Date.parse(endIso);
-  return start === end ? `${utcMoment(start)} UTC` : utcClockSpan(start, end, 'to');
+  return start === end ? `${utcMoment(start)}${UTC_LABEL}` : utcClockSpan(start, end, 'to');
 }
 
 const sourceName = (source: { origin: string | null; relay: string | null }) =>
   `${source.origin ?? 'Unknown origin'}${source.relay ? ` via ${source.relay}` : ''}`;
+/** The value and its unit ("14 h", "7 of 10") share no-break spaces so a narrow line cannot strand the unit. */
 const measurementText = ({ name, value, unit }: { name: string; value: number; unit: string }) =>
-  `${name.charAt(0).toUpperCase()}${name.slice(1)} ${value} ${unit}`;
+  `${name.charAt(0).toUpperCase()}${name.slice(1)} ${`${value} ${unit}`.replace(/ /g, '\u00a0')}`;
 /**
  * A record's note is part of the record GymBro sent, not model text. It sits under the values
  * because it often says why one is missing, such as a meal interval that could not be measured.
