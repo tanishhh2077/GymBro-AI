@@ -11,6 +11,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { createSessionStore, type SessionEngine, type SessionStore } from '@/store/useSessionStore';
 import App from './App';
+import { waitUntil } from './testWait';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // The analysis screen loads on first use, which can take several seconds on a busy machine; Vitest's 5 s default would cancel the test before the wait below could finish.
@@ -69,9 +70,7 @@ function button(name: string) {
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
 async function settleLazy() {
-  for (let i = 0; i < 1000 && container.textContent?.includes('Opening video analysis'); i++) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-  }
+  await waitUntil(() => !container.textContent?.includes('Opening video analysis'), 'the video analysis screen opens', 20_000);
   await settleLoadingScreen();
 }
 async function click(name: string) {
@@ -124,14 +123,11 @@ function benchIds() {
 const clip = () => session.getState().clips[0];
 /**
  * Admission reopens only after a removed clip's player unmounts and releases its
- * video. React renders that unmount only between act() scopes, so wait in short
- * separate scopes, never inside one.
+ * video. React renders that unmount only between act() scopes, which waitUntil
+ * keeps separate.
  */
 async function untilReleased() {
-  for (let i = 0; i < 1000 && session.getState().processingState !== 'idle'; i++) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-  }
-  expect(session.getState().processingState).toBe('idle');
+  await waitUntil(() => session.getState().processingState === 'idle', 'the removed clip releases its video', 20_000);
 }
 const entered = 'For your logged set 1 of Bench press: 5 reps × 100 kg (entered by you, not counted from the video), in Upper body.';
 const unlinked = 'The linked set was removed or its exercise name changed, so this video is no longer linked.';
