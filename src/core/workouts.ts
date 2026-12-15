@@ -1,6 +1,6 @@
 import type { BodyMeasurementName } from '@/types/body';
 import type { SetKind, WorkoutData } from '@/types/workout';
-import { libraryFits, MAX_COMPLETED_WORKOUTS } from './librarySize';
+import { fitsLibrary, fitWithAddedDigits, measureLibraryFit, MAX_COMPLETED_WORKOUTS, type LibraryFit } from './librarySize';
 
 export const WORKOUT_SCHEMA_VERSION = 6;
 export const MAX_BODY_ENTRIES = 1000;
@@ -37,7 +37,8 @@ function requireValue(condition: unknown, message = 'Saved workout data is inval
 const frozen = new WeakSet<object>();
 /** Frozen parts that passed their own checks, keyed by the schema version and role those checks used. */
 const checked = new WeakMap<object, string>();
-const checkedDocuments = new WeakSet<object>();
+/** Frozen current-schema documents that passed every check, with the size that check measured. */
+const checkedDocuments = new WeakMap<object, LibraryFit>();
 function isChecked(value: unknown, key: string) {
   return value !== null && typeof value === 'object' && checked.get(value) === key;
 }
@@ -268,8 +269,9 @@ export function validateWorkoutData(value: unknown): WorkoutData {
   if (own(item, 'bodyLog')) once(item.bodyLog, 'bodyLog', () => bodyLog(item.bodyLog));
   if (own(item, 'exerciseNotes')) once(item.exerciseNotes, 'exerciseNotes', () => exerciseNotes(item.exerciseNotes));
   // Measured against the backup file and cloud limits; every record within the old cap stays valid.
-  requireValue(libraryFits(JSON.stringify(value)), STORAGE_LIMIT_MESSAGE);
-  if (version === WORKOUT_SCHEMA_VERSION && frozen.has(item)) checkedDocuments.add(item);
+  const fit = measureLibraryFit(JSON.stringify(value));
+  requireValue(fitsLibrary(fit), STORAGE_LIMIT_MESSAGE);
+  if (version === WORKOUT_SCHEMA_VERSION && frozen.has(item)) checkedDocuments.set(item, fit);
   // No defaults or writes: a valid legacy record at the size cap stays readable.
   return (version === WORKOUT_SCHEMA_VERSION ? value : { ...item, version: WORKOUT_SCHEMA_VERSION }) as WorkoutData;
 }
@@ -281,6 +283,22 @@ export function workoutSnapshot(value: unknown): WorkoutData {
   const valid = validateWorkoutData(plainCopy(value));
   // A legacy record comes back as a new top-level object with the current version; freeze that too.
   return (Object.isFrozen(valid) ? valid : plainCopy(valid)) as WorkoutData;
+}
+/**
+ * The same result as `workoutSnapshot({ ...valid, revision: valid.revision + 1 })`. The spread keeps the key
+ * order, so the JSON differs only in the revision's digits: a document this module checked keeps every
+ * other check, and its recorded size moves by the added digits instead of being serialized and measured again.
+ */
+export function nextRevisionSnapshot(valid: WorkoutData): WorkoutData {
+  const revision = valid.revision + 1;
+  const fit = checkedDocuments.get(valid);
+  const next = fit && Number.isSafeInteger(revision)
+    ? fitWithAddedDigits(fit, String(revision).length - String(valid.revision).length) : undefined;
+  if (!next) return workoutSnapshot({ ...valid, revision });
+  requireValue(fitsLibrary(next), STORAGE_LIMIT_MESSAGE);
+  const copy = Object.freeze({ ...valid, revision });
+  frozen.add(copy); checkedDocuments.set(copy, next);
+  return copy;
 }
 /** Validates a library that is not the saved log, replacing the full-log explanations with ones that fit the source. */
 function validateWithLimitMessages(value: unknown, count: string, storage: string): WorkoutData {

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { emptyWorkoutData, STORAGE_LIMIT_MESSAGE, validateWorkoutData, workoutSnapshot, WorkoutError } from './workouts';
+import { describe, expect, it, vi } from 'vitest';
+import { emptyWorkoutData, nextRevisionSnapshot, STORAGE_LIMIT_MESSAGE, validateWorkoutData, workoutSnapshot, WorkoutError } from './workouts';
+import { MAX_LIBRARY_BYTES } from './librarySize';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import type { Workout, WorkoutData } from '@/types/workout';
 
@@ -98,6 +99,69 @@ describe('validated workout snapshots', () => {
     expect(validateWorkoutData(outer)).toBe(outer);
     (input.history[0].exercises[0].sets[0] as { reps: number }).reps = 0;
     expect(() => validateWorkoutData(outer)).toThrow(WorkoutError);
+  });
+  describe('nextRevisionSnapshot', () => {
+    /** What a full check of the incremented copy decides: the snapshot, or the error it throws. */
+    const fullCheck = (valid: WorkoutData) => {
+      try { return workoutSnapshot({ ...valid, revision: valid.revision + 1 }); } catch (error) { return error; }
+    };
+    const shortcut = (valid: WorkoutData) => {
+      try { return nextRevisionSnapshot(valid); } catch (error) { return error; }
+    };
+    it('returns the same frozen, checked document as a full check, sharing every part', () => {
+      const first = workoutSnapshot(library());
+      const next = nextRevisionSnapshot(first);
+      expect(next).toEqual({ ...first, revision: 1 });
+      expect(JSON.stringify(next)).toBe(JSON.stringify(fullCheck(first)));
+      expect(deeplyFrozen(next)).toBe(true);
+      expect(next.history).toBe(first.history);
+      expect(next.active).toBe(first.active);
+      expect(validateWorkoutData(next)).toBe(next);
+      expect(workoutSnapshot(next)).toBe(next);
+      expect(first.revision).toBe(0);
+    });
+    it.each([
+      ['refuses a library at the byte limit when 9 becomes 10', 9, 0],
+      ['saves a library at the byte limit when 8 becomes 9', 8, 0],
+      ['saves a library one byte under the limit when 99 becomes 100', 99, 1],
+      ['refuses a library at the byte limit when 99 becomes 100', 99, 0],
+    ])('%s, exactly as a full check decides', (_, revision, under) => {
+      const valid = workoutSnapshot(fillToLibraryLimit(worstCaseLibrary(revision), worstCaseWorkout, MAX_LIBRARY_BYTES - under));
+      const expected = fullCheck(valid), actual = shortcut(valid);
+      if (expected instanceof Error) expect(actual).toEqual(expected);
+      else expect(JSON.stringify(actual)).toBe(JSON.stringify(expected));
+      expect(expected instanceof Error).toBe(under === 0 && String(revision + 1).length > String(revision).length);
+      if (expected instanceof Error) expect(expected).toEqual(new WorkoutError('validation', STORAGE_LIMIT_MESSAGE));
+    });
+    it('carries each copy\'s own size into the next increment', () => {
+      // One byte under at 9; 10 reaches the limit and 11..99 stay on it, so 100 must be refused.
+      let current = workoutSnapshot(fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout, MAX_LIBRARY_BYTES - 1));
+      while (current.revision < 99) current = nextRevisionSnapshot(current);
+      expect(fullCheck(current)).toEqual(new WorkoutError('validation', STORAGE_LIMIT_MESSAGE));
+      expect(() => nextRevisionSnapshot(current)).toThrow(STORAGE_LIMIT_MESSAGE);
+    });
+    it('does not serialize a checked library again, above or below the old character cap', () => {
+      const large = workoutSnapshot(fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout, MAX_LIBRARY_BYTES - 1));
+      const small = workoutSnapshot(library());
+      const stringify = vi.spyOn(JSON, 'stringify');
+      try {
+        expect(nextRevisionSnapshot(large).revision).toBe(10);
+        expect(nextRevisionSnapshot(small).revision).toBe(1);
+        expect(stringify).not.toHaveBeenCalled();
+      } finally { stringify.mockRestore(); }
+    });
+    it('fully checks a document this module did not check, even when the caller froze it', () => {
+      const input = library();
+      const outer = Object.freeze({ ...input, history: [{ ...input.history[0], unit: 'stone' }] }) as WorkoutData;
+      expect(() => nextRevisionSnapshot(outer)).toThrow(new WorkoutError('validation', 'Saved workout data is invalid or exceeds the supported limits.'));
+      const legacy = workoutSnapshot({ version: 1, revision: 3, active: null, history: [workout()] });
+      expect(nextRevisionSnapshot(legacy)).toEqual({ ...legacy, revision: 4 });
+    });
+    it('refuses a revision past the largest safe integer like a full check', () => {
+      const first = workoutSnapshot({ ...library(), revision: Number.MAX_SAFE_INTEGER });
+      expect(shortcut(first)).toEqual(fullCheck(first));
+      expect(() => nextRevisionSnapshot(first)).toThrow(WorkoutError);
+    });
   });
   it('keeps legacy records readable and normalizes their version', () => {
     const legacy = { version: 1, revision: 3, active: null, history: [workout()] };

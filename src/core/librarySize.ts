@@ -81,9 +81,32 @@ export function measureLibraryJson(text: string): LibrarySize {
 }
 const measured = (size: LibrarySize) => Math.max(size.backupBytes, size.cloudBytes);
 
+/** What libraryFits compares for one serialized library; bytes are left out while the old cap admits it. */
+export interface LibraryFit {
+  readonly characters: number;
+  readonly bytes?: number;
+}
+export function measureLibraryFit(text: string): LibraryFit {
+  return text.length <= LEGACY_LIBRARY_CHARACTERS ? { characters: text.length }
+    : { characters: text.length, bytes: measured(measureLibraryJson(text)) };
+}
+export function fitsLibrary(fit: LibraryFit): boolean {
+  return fit.characters <= LEGACY_LIBRARY_CHARACTERS || (fit.bytes !== undefined && fit.bytes <= MAX_LIBRARY_BYTES);
+}
 /** True when a serialized library fits on this device, in a backup file and in the cloud. */
 export function libraryFits(text: string): boolean {
-  return text.length <= LEGACY_LIBRARY_CHARACTERS || measured(measureLibraryJson(text)) <= MAX_LIBRARY_BYTES;
+  return fitsLibrary(measureLibraryFit(text));
+}
+/**
+ * The fit of the same text after an integer outside any string gains `digits` digits, as when the revision
+ * goes from 9 to 10. A digit is one character and one byte in the backup and the Postgres form alike, and
+ * JSON prints a safe integer without an exponent, so every count moves by exactly `digits`. Undefined when
+ * the result crosses the old cap but the bytes were never measured: the caller must measure the text.
+ */
+export function fitWithAddedDigits(fit: LibraryFit, digits: number): LibraryFit | undefined {
+  const characters = fit.characters + digits;
+  if (fit.bytes !== undefined) return { characters, bytes: fit.bytes + digits };
+  return characters <= LEGACY_LIBRARY_CHARACTERS ? { characters } : undefined;
 }
 export interface LibraryUsage {
   readonly workouts: number;

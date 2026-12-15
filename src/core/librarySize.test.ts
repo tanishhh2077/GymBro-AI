@@ -3,9 +3,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BACKUP_FILE_BYTES, CLOUD_LIBRARY_BYTES, LEGACY_LIBRARY_CHARACTERS, MAX_COMPLETED_WORKOUTS, MAX_LIBRARY_BYTES,
-  libraryFits, libraryUsage, measureLibraryJson, postgresNumberLength,
+  fitsLibrary, fitWithAddedDigits, libraryFits, libraryUsage, measureLibraryFit, measureLibraryJson, postgresNumberLength,
 } from './librarySize';
 import { emptyWorkoutData } from './workouts';
+import { worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 
 const utf8 = (text: string) => new TextEncoder().encode(text).byteLength;
 // The Postgres jsonb text form of these values, checked against PostgreSQL 17 by scripts/test-sync-db.mjs.
@@ -75,6 +76,39 @@ describe('libraryFits and libraryUsage', () => {
     expect(libraryFits(over)).toBe(false);
     const big = JSON.stringify({ n: 'x'.repeat(2_000_000) });
     expect(libraryFits(big)).toBe(true);
+  });
+  it('keeps what libraryFits compares and measures bytes only above the old character cap', () => {
+    const small = JSON.stringify({ w: Array.from({ length: 13_000 }, () => 5e-324) });
+    expect(measureLibraryFit(small)).toEqual({ characters: small.length });
+    expect(fitsLibrary(measureLibraryFit(small))).toBe(true);
+    const over = JSON.stringify({ w: Array.from({ length: 170_000 }, () => 5e-324) });
+    const size = measureLibraryJson(over);
+    expect(measureLibraryFit(over)).toEqual({ characters: over.length, bytes: Math.max(size.backupBytes, size.cloudBytes) });
+    expect(fitsLibrary(measureLibraryFit(over))).toBe(false);
+    expect(fitsLibrary({ characters: LEGACY_LIBRARY_CHARACTERS })).toBe(true);
+    expect(fitsLibrary({ characters: LEGACY_LIBRARY_CHARACTERS + 1 })).toBe(false);
+    expect(fitsLibrary({ characters: LEGACY_LIBRARY_CHARACTERS + 1, bytes: MAX_LIBRARY_BYTES })).toBe(true);
+    expect(fitsLibrary({ characters: LEGACY_LIBRARY_CHARACTERS + 1, bytes: MAX_LIBRARY_BYTES + 1 })).toBe(false);
+  });
+  it('adjusts the fit for a longer revision exactly as measuring the new text would', () => {
+    // Multi-byte text, escapes and exponent numbers, above and below the old character cap.
+    const large = { ...worstCaseLibrary(0), history: Array.from({ length: 450 }, (_, i) => worstCaseWorkout(i)) };
+    const small = { ...worstCaseLibrary(0), history: [worstCaseWorkout(0)] };
+    expect(JSON.stringify(large).length).toBeGreaterThan(LEGACY_LIBRARY_CHARACTERS);
+    for (const library of [large, small]) {
+      for (const revision of [0, 8, 9, 99, 12_345, 999_999_999_999_999, Number.MAX_SAFE_INTEGER - 1]) {
+        const before = measureLibraryFit(JSON.stringify({ ...library, revision }));
+        const after = measureLibraryFit(JSON.stringify({ ...library, revision: revision + 1 }));
+        expect(fitWithAddedDigits(before, String(revision + 1).length - String(revision).length)).toEqual(after);
+      }
+    }
+  });
+  it('asks for a measurement when added digits cross the old cap without measured bytes', () => {
+    expect(fitWithAddedDigits({ characters: LEGACY_LIBRARY_CHARACTERS - 1 }, 1)).toEqual({ characters: LEGACY_LIBRARY_CHARACTERS });
+    expect(fitWithAddedDigits({ characters: LEGACY_LIBRARY_CHARACTERS }, 1)).toBeUndefined();
+    expect(fitWithAddedDigits({ characters: LEGACY_LIBRARY_CHARACTERS }, 0)).toEqual({ characters: LEGACY_LIBRARY_CHARACTERS });
+    expect(fitWithAddedDigits({ characters: 2_000_000, bytes: MAX_LIBRARY_BYTES }, 1))
+      .toEqual({ characters: 2_000_001, bytes: MAX_LIBRARY_BYTES + 1 });
   });
   it('reports the fuller of the workout count and the storage size', () => {
     expect(libraryUsage(emptyWorkoutData())).toEqual({ workouts: 0, bytes: expect.any(Number), storage: expect.any(Number), fraction: expect.any(Number) });

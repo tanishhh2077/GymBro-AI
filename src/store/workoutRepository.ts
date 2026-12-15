@@ -1,4 +1,4 @@
-import { emptyWorkoutData, validateWorkoutData, workoutSnapshot, WorkoutError } from '@/core/workouts';
+import { emptyWorkoutData, nextRevisionSnapshot, validateWorkoutData, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
 import { validateSharedSnapshot, type SharedWorkoutSnapshot } from '@/core/workoutSync';
 import { readStoredLibrary } from './storedLibraryReader';
@@ -62,8 +62,8 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
               expectedRevision === Number.MAX_SAFE_INTEGER || valid.revision !== expectedRevision) {
             throw new WorkoutError('validation', 'The workout revision is invalid.');
           }
-          // Validate the incremented revision too: one more digit can cross the size cap.
-          candidate = workoutSnapshot({ ...valid, revision: expectedRevision + 1 });
+          // Check the incremented revision too: one more digit can cross the size cap.
+          candidate = nextRevisionSnapshot(valid);
         }
         const request = factory.open(databaseName, 1);
         request.onblocked = () => fail();
