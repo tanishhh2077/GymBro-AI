@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { useStore } from 'zustand';
@@ -162,6 +163,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     if (next !== 'analysis') setPendingAnalysis(undefined);
     return true;
   }
+  /**
+   * Open a workout that a save has just started. The save's own render already shows the new
+   * workout, and its undocked rest timer, on the screen being left; changing the view in that
+   * same task means the browser never paints that in-between screen.
+   */
+  function openStartedWorkout() { flushSync(() => { navigate('workout'); }); }
   function openHistory(id?: string) {
     // A new selection closes an open correction even when History is already showing.
     if (!leave()) return;
@@ -222,8 +229,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         onWorkout={() => navigate('workout')}
         onRoutines={() => navigate('routines')}
         onBackup={() => navigate('backup')} onHistory={openHistory}
-        onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) navigate('workout'); }}
-        onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) navigate('workout'); }}
+        onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) openStartedWorkout(); }}
+        onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) openStartedWorkout(); }}
         />}
       {view === 'help' && <AnalysisBoundary screen="Help"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening help…</p>}>
         <HelpCenter onClose={() => navigate('home')} />
@@ -235,7 +242,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       }} onFinished={id => { setSelected(id); setView('summary'); setNotice('Workout saved.'); }} />}
       {view === 'history' && <AnalysisBoundary screen="History"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening history…</p>}>
         <WorkoutHistory store={workouts} initialId={selected} analysis={analysis}
-          onSummary={id => { setSelected(id); navigate('summary'); }} onWorkout={() => navigate('workout')} />
+          onSummary={id => { setSelected(id); navigate('summary'); }} onWorkout={openStartedWorkout} />
         <ScreenReady onReady={() => screenAppeared('history')} />
       </Suspense></AnalysisBoundary>}
       {view === 'summary' && <WorkoutSummary data={state.data} id={selected} available={available}
@@ -246,7 +253,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <ScreenReady onReady={() => screenAppeared('analysis')} />
       </Suspense></AnalysisBoundary>}
       {view === 'routines' && <AnalysisBoundary screen="Routines"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening routines…</p>}>
-        <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />
+        <WorkoutRoutines store={workouts} onStarted={openStartedWorkout} onResume={() => navigate('workout')} />
         <ScreenReady onReady={() => screenAppeared('routines')} />
       </Suspense></AnalysisBoundary>}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening progress…</p>}>
