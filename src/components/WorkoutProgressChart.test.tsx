@@ -88,6 +88,22 @@ describe('WorkoutProgressChart converted axis tick labels', () => {
     expect(text).toContain('≈ −44 lb');
   });
 
+  it('labels the axis with the exact logged weights instead of rounding them', async () => {
+    const set = (id: string, weight: number): RecordedSet =>
+      ({ workoutId: id, workoutName: id, finishedAt: Number(id.slice(1)), exerciseId: 'e', setId: id, reps: 5, weight });
+    const ticks = () => [...container.querySelectorAll('[aria-hidden="true"] > span > span:first-child')].map(span => span.textContent);
+
+    // The heaviest point sits on the top line, so "103" there would claim a load nobody lifted.
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', 102.5), set('w2', 102.5)]} unit="kg" />); });
+    expect(ticks()).toEqual(['102.5', '51.25', '0']);
+
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', 1002.5), set('w2', 1005)]} unit="lb" />); });
+    expect(ticks()).toEqual(['1,005', '502.5', '0']);
+
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', 142.5), set('w2', 137.5)]} unit="lb" />); });
+    expect(ticks()).toEqual(['142.5', '71.25', '0']);
+  });
+
   it('makes SVG chart focusable for keyboard users with tabIndex={0} and accessible role and label', async () => {
     const workouts: RecordedSet[] = [
       { workoutId: 'w1', workoutName: 'Leg Day', finishedAt: 1000, exerciseId: 'e1', setId: 's1', reps: 5, weight: 100 },

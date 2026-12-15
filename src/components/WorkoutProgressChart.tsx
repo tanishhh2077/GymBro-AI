@@ -4,7 +4,11 @@ import type { WeightUnit } from '@/types/workout';
 import { weightParts } from './weightText';
 import { countOf } from './trainingDetailText';
 
-const axisNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 3 });
+/** Fewest decimals that write `value` back exactly, so a tick never rounds a logged weight. */
+function decimalsOf(value: number): number {
+  for (let digits = 0; digits < 19; digits++) if (Number(value.toFixed(digits)) === value) return digits;
+  return 19;
+}
 
 function tickAlternate(weight: number, unit: WeightUnit, bodyweight: boolean): string {
   // Plain bodyweight zero has no converted text; show an honest zero in the other unit.
@@ -36,6 +40,9 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
     { position: 96, value: scaleMinimum },
   ];
   const measure = bodyweight ? 'added load' : 'load';
+  // The midpoint of two values with d decimals needs at most d + 1, so the middle tick is exact too.
+  const decimals = Math.max(decimalsOf(scaleMinimum), decimalsOf(scaleMaximum));
+  const axisNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: decimals + 1 });
 
   return <section aria-labelledby={`${id}-heading`} className="border-y border-white/10 py-5">
     <h3 id={`${id}-heading`} className="font-semibold text-white">Heaviest {measure} per workout</h3>
