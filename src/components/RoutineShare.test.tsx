@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, StrictMode, useLayoutEffect, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { createRoutineShare, ROUTINE_SHARE_FORMAT } from '@/core/routineShare';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutRoutine } from '@/types/workout';
+import { waitUntil } from '@/testWait';
 import { RoutineShare } from './RoutineShare';
 import { WorkoutImport } from './WorkoutImport';
 
@@ -390,4 +391,54 @@ it('gives the routine file picker the 44 px touch target of the backup and CSV p
   // Saved workouts that have not loaded still disable the picker.
   await act(async () => root.render(<RoutineShare store={createWorkoutStore(createWorkoutRepository(new IDBFactory()))} />));
   expect(container.querySelector<HTMLInputElement>('#routine-share-file-input')!.disabled).toBe(true);
+});
+
+// The screen's own effect cleanup aborts a pending routine read. When that cleanup is not an unmount (StrictMode's
+// development replay of a first mount, or a new store), the screen must not stay on "Reading routine file...".
+describe('a routine read that the screen cleanup interrupts', () => {
+  const status = () => container.querySelector('[role="status"]')?.textContent ?? '';
+  function pick(input: HTMLInputElement) {
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([createRoutineShare(sampleRoutine())], 'routine.json')] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // Chooses the file during the commit that first shows the screen, before React runs its effects, as WebKit did for
+  // the backup screen, so StrictMode's replay cleanup aborts a read that has already started.
+  function ChooseOnFirstCommit() {
+    const chosen = useRef(false);
+    useLayoutEffect(() => {
+      if (chosen.current) return;
+      chosen.current = true;
+      pick(document.querySelector<HTMLInputElement>('#routine-share-file-input')!);
+    }, []);
+    return null;
+  }
+
+  it('finishes the read after StrictMode replay and shows its preview', async () => {
+    const reads = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer');
+    await act(async () => root.render(<StrictMode><RoutineShare store={store} /><ChooseOnFirstCommit /></StrictMode>));
+    await waitUntil(() => container.textContent!.includes('Routine preview'), 'the routine preview shows');
+    expect(status()).toBe('');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector<HTMLInputElement>('#routine-share-file-input')!.disabled).toBe(false);
+    // The interrupted read and the one that replaced it.
+    expect(reads).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the file again when a new store interrupts it, and the next choice previews', async () => {
+    const second = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
+    await second.getState().load();
+    await act(async () => root.render(<RoutineShare store={store} />));
+    // Hold the first read open so the store change lands while it is pending; later reads use jsdom's FileReader.
+    vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(() => {});
+    await act(async () => pick(container.querySelector<HTMLInputElement>('#routine-share-file-input')!));
+    expect(status()).toBe('Reading routine file...');
+    await act(async () => root.render(<RoutineShare store={second} />));
+    await waitUntil(() => status() !== 'Reading routine file...', 'the read ends');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Saved workouts changed while the routine file was being read. Choose it again.');
+    expect(container.textContent).not.toContain('Routine preview');
+    expect(container.querySelector<HTMLInputElement>('#routine-share-file-input')!.disabled).toBe(false);
+    await act(async () => pick(container.querySelector<HTMLInputElement>('#routine-share-file-input')!));
+    await waitUntil(() => container.textContent!.includes('Routine preview'), 'the second choice previews');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
 });

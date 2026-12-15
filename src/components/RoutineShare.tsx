@@ -43,12 +43,14 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   const reader = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mounted = useRef(false);
+  const watched = useRef(store);
 
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || importing || exporting;
 
   useEffect(() => {
     mounted.current = true;
+    watched.current = store;
     const unsubscribe = store.subscribe((next, previous) => {
       if (next.busy || next.needsReload || next.data !== previous.data) {
         reader.current?.abort();
@@ -57,11 +59,13 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         setPreview(null);
       }
     });
+    // Abort without clearing reader, so chooseFile() can tell this cleanup from a newer choice or a reset. The cleanup
+    // also runs while the screen stays (StrictMode's development replay, or a new store), and then chooseFile() must
+    // end the read itself.
     return () => {
       mounted.current = false;
       unsubscribe();
       reader.current?.abort();
-      reader.current = null;
     };
   }, [store]);
 
@@ -97,14 +101,23 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
     try {
       const parsed = await readRoutineShareFile(file, controller.signal);
       if (!mounted.current || reader.current !== controller) return;
+      // The cleanup may abort after the file was already read.
+      if (controller.signal.aborted) throw new DOMException('Routine selection cancelled', 'AbortError');
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) {
         throw new WorkoutError('validation', 'Reload saved workouts, then choose the routine file again.');
       }
       setPreview({ routine: parsed, filename: file.name, source: current.data });
     } catch (failure) {
-      if (mounted.current && reader.current === controller && !controller.signal.aborted) {
+      if (!mounted.current || reader.current !== controller) return;
+      if (!controller.signal.aborted) {
         setError(failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.');
+      } else if (watched.current === store) {
+        // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same
+        // store nothing the preview depends on changed, so read the person's choice again.
+        void chooseFile(file);
+      } else {
+        setError('Saved workouts changed while the routine file was being read. Choose it again.');
       }
     } finally {
       if (mounted.current && reader.current === controller) {
