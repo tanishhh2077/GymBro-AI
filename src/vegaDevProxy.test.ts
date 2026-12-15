@@ -2,7 +2,7 @@
 import { createServer as createHttpServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
-import { createServer, resolveConfig, type ViteDevServer } from "vite";
+import { createLogger, createServer, resolveConfig, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 // The real vite.config.ts in front of a stand-in for Vega, so the athlete check
@@ -137,5 +137,45 @@ describe("dev proxy to local Vega", () => {
     expect(await names({ root, configFile, logLevel: "silent" }, "build")).not.toContain("gymbro-local-vega");
     expect(await names({ root, configFile, logLevel: "silent" }, "serve", "production", "production", true))
       .not.toContain("gymbro-local-vega");
+  });
+});
+
+describe("the address the dev proxy forwards to", () => {
+  // Changes the environment only while the config is resolved; the running
+  // dev server above keeps the target it started with.
+  async function withEnv<T>(env: Record<string, string | undefined>, run: () => Promise<T>): Promise<T> {
+    const saved = Object.fromEntries(Object.keys(env).map(name => [name, process.env[name]]));
+    const apply = (values: Record<string, string | undefined>) => {
+      for (const [name, value] of Object.entries(values)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    };
+    apply(env);
+    try { return await run(); } finally { apply(saved); }
+  }
+
+  it("refuses to start the dev server when VEGA_API_TARGET is not this computer", async () => {
+    await expect(withEnv({ VEGA_API_TARGET: "http://vega.invalid:8000", VEGA_API_ALLOW_REMOTE: undefined },
+      () => resolveConfig({ root, configFile, logLevel: "silent" }, "serve")))
+      .rejects.toThrow(/VEGA_API_TARGET points at "vega\.invalid", which is not this computer/);
+  });
+
+  it("starts with a visible warning naming the host when VEGA_API_ALLOW_REMOTE=1", async () => {
+    const logger = createLogger("silent");
+    const warnings: string[] = [];
+    logger.warn = message => { warnings.push(message); };
+    const config = await withEnv({ VEGA_API_TARGET: "http://vega.invalid:8000", VEGA_API_ALLOW_REMOTE: "1" },
+      () => resolveConfig({ root, configFile, customLogger: logger }, "serve"));
+    expect(config.server.proxy?.["^/vega-api/auth/(?:me|login|logout)$"]).toMatchObject({ target: "http://vega.invalid:8000" });
+    expect(warnings).toEqual([expect.stringMatching(/^Warning: VEGA_API_ALLOW_REMOTE=1 is set, .* to vega\.invalid, which is not this computer/)]);
+  });
+
+  it("never reads VEGA_API_TARGET for a build or a preview", async () => {
+    await withEnv({ VEGA_API_TARGET: "not a url", VEGA_API_ALLOW_REMOTE: undefined }, async () => {
+      await expect(resolveConfig({ root, configFile, logLevel: "silent" }, "build")).resolves.toBeDefined();
+      await expect(resolveConfig({ root, configFile, logLevel: "silent" }, "serve", "production", "production", true))
+        .resolves.toBeDefined();
+    });
   });
 });

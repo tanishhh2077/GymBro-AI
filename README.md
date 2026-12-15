@@ -110,7 +110,11 @@ npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
 Create an account in Vega at http://localhost:5173, then open GymBro at
 http://127.0.0.1:5174 and go to **Home > Endurance**. If Vega's API is not on
 port 8000, set `VEGA_API_TARGET` (for example `http://127.0.0.1:28000`) before
-`npm run dev`. To include the Endurance browser tests, set `GYMBRO_VEGA_TEST=1`
+`npm run dev`. Because Vega passwords, session cookies and watch files pass
+through the proxy, `npm run dev` refuses to start unless that address is
+`localhost`, `127.0.0.1` or `[::1]` with no user name, password or path; to use
+another host on purpose, also set `VEGA_API_ALLOW_REMOTE=1`, which prints a
+warning naming the host. To include the Endurance browser tests, set `GYMBRO_VEGA_TEST=1`
 as well as `VEGA_API_TARGET` before `npm run test:browser`. Their plan is
 [docs/superpowers/plans/2026-12-09-vega-endurance-prototype.md](docs/superpowers/plans/2026-12-09-vega-endurance-prototype.md).
 

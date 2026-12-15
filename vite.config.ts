@@ -2,29 +2,39 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { serviceWorkerPlugin } from "./vite.serviceWorker";
+import { resolveVegaProxyTarget, type VegaProxyTarget } from "./vite.vegaProxyTarget";
 
 // The Vega API started from vega/ (see vega/README.md). VEGA_API_TARGET points the
-// proxy at another port when 8000 is taken.
-const vegaTarget = process.env.VEGA_API_TARGET ?? 'http://127.0.0.1:8000';
+// proxy at another port when 8000 is taken; it must stay on this computer.
 const vegaAthletePath = /^\/vega-api\/(?:activities(?:\/import|\/[1-9]\d*\/insight)?|training-log\?end=\d{4}-\d{2}-\d{2})$/;
-const vegaProxy = {
-  target: vegaTarget,
-  rewrite: (path: string) => path.slice('/vega-api'.length),
-};
+// Set by the config hook, which runs only when the dev server starts, so
+// builds and previews never read VEGA_API_TARGET.
+let vega: VegaProxyTarget | undefined;
 
 export default defineConfig({
   plugins: [react(), serviceWorkerPlugin(), {
     name: 'gymbro-local-vega',
     apply: (_config, { command, isPreview }) => command === 'serve' && !isPreview,
-    config: () => ({
-      server: {
-        proxy: {
-          '^/vega-api/auth/(?:me|login|logout)$': vegaProxy,
-          [vegaAthletePath.source]: vegaProxy,
+    config: () => {
+      vega = resolveVegaProxyTarget(process.env);
+      const vegaProxy = {
+        target: vega.target,
+        rewrite: (path: string) => path.slice('/vega-api'.length),
+      };
+      return {
+        server: {
+          proxy: {
+            '^/vega-api/auth/(?:me|login|logout)$': vegaProxy,
+            [vegaAthletePath.source]: vegaProxy,
+          },
         },
-      },
-    }),
+      };
+    },
+    configResolved(config) {
+      if (vega?.warning) config.logger.warn(vega.warning, { timestamp: true });
+    },
     configureServer(server) {
+      const vegaTarget = vega!.target;
       server.middlewares.use(async (request, response, next) => {
         if (!vegaAthletePath.test(request.url ?? '')) return next();
         // Verify the exact cookie this request will forward. A sign-in in
