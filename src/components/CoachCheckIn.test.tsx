@@ -14,6 +14,7 @@ import { MODEL_RESPONSE_FORMAT, checkModelResponse, type CoachResult } from '@/c
 import App from '@/App';
 import { AppSettings } from './AppSettings';
 import { CoachCheckIn } from './CoachCheckIn';
+import { waitUntil } from '@/testWait';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -21,14 +22,10 @@ let root: Root;
 beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
 
-// The demo model pauses briefly so the loading state is visible; wait for it to answer.
-// Each step is its own act() because React commits updates only when an act() scope ends.
-async function settle() {
-  for (let waited = 0; waited < 3000; waited += 20) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-    if (!/Asking the demo model/.test(container.textContent ?? '')) return;
-  }
-}
+// The demo model pauses briefly so the loading state is visible, and the app opens
+// the screen on first use; wait until neither loading line shows.
+const settle = () => waitUntil(() => !document.querySelector('[data-screen-loading]')
+  && !/Asking the demo model/.test(container.textContent ?? ''), 'the demo model answers');
 const button = (name: string) => [...document.querySelectorAll('button')]
   .find(element => (element.getAttribute('aria-label') ?? element.textContent?.trim()) === name);
 const scenarioRadio = (scenario: CoachDemoScenario) => container.querySelector<HTMLInputElement>(`input[type="radio"][value="${scenario}"]`)!;
