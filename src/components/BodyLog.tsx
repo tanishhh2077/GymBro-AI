@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { bodyLogNewestFirst } from '@/core/bodyLog';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
@@ -50,6 +50,21 @@ export function BodyLog({
     [state.data.bodyLog]
   );
 
+  // Opening or closing the form and deleting an entry take away the pressed button, which leaves focus on the page.
+  // Closing returns focus to the button that opened the form (the entry's Edit, or Add entry). Deleting focuses the
+  // entry now in that place, the one before it, or the Entries heading once none is left.
+  const section = useRef<HTMLElement>(null);
+  const focusNext = useRef<{ to: 'edit' | 'row'; id?: string } | null>(null);
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    focusNext.current = null;
+    const entry = (id?: string) => id ? [...section.current?.querySelectorAll<HTMLElement>('[data-entry-id]') ?? []].find(el => el.dataset.entryId === id) : undefined;
+    const target = next.to === 'row' ? entry(next.id) ?? section.current?.querySelector<HTMLElement>('h2')
+      : entry(next.id)?.querySelector<HTMLElement>('[data-entry-action="edit"]') ?? section.current?.querySelector<HTMLElement>('[data-entry-action="add"]');
+    target?.focus();
+  }, [editing, entries]);
+
   function handleHome() {
     if (confirmLeave()) onHome();
   }
@@ -66,7 +81,11 @@ export function BodyLog({
   async function remove(entry: BodyEntry) {
     const dateStr = toDateInputValue(entry.date);
     if (!window.confirm(`Delete body log entry for ${dateStr}?`)) return;
+    // Asked before the save, because the list can render without the entry before the await resumes.
+    const at = entries.findIndex(e => e.id === entry.id);
+    focusNext.current = { to: 'row', id: (entries[at + 1] ?? entries[at - 1])?.id };
     const result = await store.getState().deleteBodyEntry(entry.id);
+    if (!result.ok) focusNext.current = null;
     setNotice(result.ok ? 'Body log entry deleted.' : result.message);
   }
 
@@ -102,13 +121,14 @@ export function BodyLog({
       {entries.length > 0 && <BodyTrendChart entries={state.data.bodyLog ?? []} />}
 
       {/* The form lives inside Entries so its own heading sits one level below this section's. */}
-      <section aria-labelledby={entriesId} className="space-y-4">
+      <section ref={section} aria-labelledby={entriesId} className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id={entriesId} className="text-xl font-semibold text-white">Entries</h2>
+          <h2 id={entriesId} tabIndex={-1} className="text-xl font-semibold text-white outline-none">Entries</h2>
           {!editing && (
             <button
               type="button"
               className="btn-primary"
+              data-entry-action="add"
               onClick={() => open()}
             >
               Add entry
@@ -125,11 +145,13 @@ export function BodyLog({
               if (saved) {
                 open(saved);
               } else {
+                focusNext.current = { to: 'edit' };
                 setEditing(null);
                 setNotice('This body log entry was deleted on another screen.');
               }
             }}
             onClose={saved => {
+              focusNext.current = { to: 'edit', id: editing.id ?? undefined };
               setEditing(null);
               if (saved) setNotice('Body log entry saved.');
             }}
@@ -187,7 +209,8 @@ function BodyEntryRow({
     : [];
 
   return (
-    <article aria-label={`Body log entry for ${dateStr}`} className="min-w-0 space-y-2 py-4">
+    <article aria-label={`Body log entry for ${dateStr}`} data-entry-id={entry.id} tabIndex={-1}
+      className="min-w-0 space-y-2 rounded-lg py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
       <div className="flex items-start justify-between gap-3">
         <h3 className="pt-1 font-semibold text-white">{formattedDate}</h3>
         {weightInfo && (
@@ -226,6 +249,7 @@ function BodyEntryRow({
               type="button"
               className="rounded-lg px-2 text-sm font-medium text-accent transition-colors hover:bg-white/5 active:bg-white/10"
               aria-label={`Edit entry for ${dateStr}`}
+              data-entry-action="edit"
               onClick={onEdit}
             >
               Edit

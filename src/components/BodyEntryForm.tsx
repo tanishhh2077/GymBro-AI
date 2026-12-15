@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -151,6 +151,9 @@ export function BodyEntryForm({
   useUnsavedChanges(dirty);
 
   const disabled = !state.loaded || state.busy || state.needsReload;
+  // The form opens in place of the pressed Add entry, Edit or Reopen button, which leaves focus on the page.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { heading.current?.focus(); }, []);
 
   function updateField<K extends keyof BodyEntryDraft>(key: K, value: BodyEntryDraft[K]) {
     setDraft(current => ({ ...current, [key]: value }));
@@ -186,7 +189,7 @@ export function BodyEntryForm({
       onSubmit={handleSubmit}
       className="card min-w-0 space-y-4 p-4"
     >
-      <h3 className="text-lg font-semibold text-white">
+      <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold text-white outline-none">
         {editing.id ? 'Edit body log entry' : 'Add body log entry'}
       </h3>
       <p className="text-xs text-slate-400">
