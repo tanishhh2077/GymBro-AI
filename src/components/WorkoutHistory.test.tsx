@@ -79,6 +79,19 @@ it('moves keyboard focus with each History view instead of dropping it to the pa
   expect(document.activeElement).toBe(row('Upper 1'));
 });
 
+it('keeps focus on the list when Clear search or the last Show more removes the pressed button', async () => {
+  await seed(25);
+  const press = async (name: string) => {
+    const target = [...container.querySelectorAll<HTMLButtonElement>('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name)!;
+    await act(async () => { target.focus(); target.click(); });
+  };
+  await press('Show more workouts');
+  expect(document.activeElement).toBe(container.querySelector('li:nth-child(21) button'));
+  await fill('Search workouts or exercises', 'upper');
+  await press('Clear search');
+  expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
+});
+
 it('leaves focus alone when History opens directly on a workout', async () => {
   await repository.save(0, { ...emptyWorkoutData(), history: [workout(0)] });
   await act(async () => { await store.getState().load(); });

@@ -25,6 +25,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
   const [editing, setEditing] = useState<{ workout: Workout; revision: number } | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const [repeatError, setRepeatError] = useState('');
+  const search = useRef<HTMLInputElement>(null);
   // A tap that swaps History's view unmounts the pressed button and drops focus to the page. Move focus to the new
   // view's heading, or back to the workout's row in the list; mounting History leaves App's own focus alone.
   const view = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     focusNext.current = null;
     const row = next.row ? [...view.current?.querySelectorAll<HTMLElement>('[data-workout-id]') ?? []].find(el => el.dataset.workoutId === next.row) : undefined;
     (row ?? view.current?.querySelector<HTMLElement>('h1'))?.focus();
-  }, [selectedId, editing]);
+  }, [selectedId, editing, visible]);
   if (initialId !== requestedId) {
     setRequestedId(initialId);
     setSelectedId(initialId);
@@ -98,11 +99,14 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     <section aria-label="History filters" className="space-y-3">
       <div><label htmlFor={`${filterId}-search`} className="mb-1 block text-sm text-slate-400">Search workouts or exercises</label>
         <div className="flex gap-2">
-          <input id={`${filterId}-search`} type="search" className={`${inputClass} flex-1`} value={filters.query}
+          <input ref={search} id={`${filterId}-search`} type="search" className={`${inputClass} flex-1`} value={filters.query}
             placeholder="Search by workout or exercise"
             onChange={event => changeFilter('query', event.target.value)}
             onKeyDown={event => { if (event.key === 'Escape' && filters.query) { changeFilter('query', ''); } }} />
-          {filters.query && <button type="button" aria-label="Clear search" className="btn-ghost shrink-0" onClick={() => changeFilter('query', '')}>Clear search</button>}
+          {filters.query && <button type="button" aria-label="Clear search" className="btn-ghost shrink-0" onClick={() => {
+            // The button disappears with the query, so keep focus in the search box.
+            changeFilter('query', ''); search.current?.focus();
+          }}>Clear search</button>}
         </div></div>
       <p id={`${filterId}-dates`} className="text-xs text-slate-400">Completion dates, inclusive, in your local time.</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -119,6 +123,10 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     {!total ? <p className="text-slate-400">Finish a workout to see it here.</p> : !error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
       <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{new Date(w.finishedAt!).toLocaleDateString()} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
     </li>)}</ul>)}
-    {history.length > visible && <button type="button" className="btn-ghost" onClick={() => setVisible(n => n + 20)}>Show more workouts</button>}
+    {history.length > visible && <button type="button" className="btn-ghost" onClick={() => {
+      // The last page removes this button; move to the first row it revealed instead of the page.
+      if (history.length <= visible + 20) focusNext.current = { row: history[visible].id };
+      setVisible(n => n + 20);
+    }}>Show more workouts</button>}
   </div>;
 }
