@@ -104,6 +104,19 @@ describe('WorkoutProgressChart converted axis tick labels', () => {
     expect(ticks()).toEqual(['142.5', '71.25', '0']);
   });
 
+  it('ends an all-assisted scale at bodyweight instead of an added load nobody logged', async () => {
+    const set = (id: string, weight: number): RecordedSet =>
+      ({ workoutId: id, workoutName: id, finishedAt: Number(id.slice(1)), exerciseId: 'e', setId: id, reps: 8, weight });
+    const ticks = () => [...container.querySelectorAll('[aria-hidden="true"] > span > span:first-child')].map(span => span.textContent);
+
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', -20), set('w2', -20)]} unit="kg" bodyweight />); });
+    expect(ticks()).toEqual(['0', '−10', '−20']);
+
+    // A flat series still needs a span to draw, so all-bodyweight sets keep their one-unit scale.
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', 0), set('w2', 0)]} unit="kg" bodyweight />); });
+    expect(ticks()).toEqual(['+1', '+0.5', '0']);
+  });
+
   it('makes SVG chart focusable for keyboard users with tabIndex={0} and accessible role and label', async () => {
     const workouts: RecordedSet[] = [
       { workoutId: 'w1', workoutName: 'Leg Day', finishedAt: 1000, exerciseId: 'e1', setId: 's1', reps: 5, weight: 100 },

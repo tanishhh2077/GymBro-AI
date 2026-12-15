@@ -24,9 +24,10 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
   const id = useId();
   if (workouts.length === 0) return null;
 
-  // Assisted bodyweight sets are negative, so the scale extends below zero when needed.
+  // Assisted bodyweight sets are negative, so the scale extends below zero when needed. Zero (bodyweight or no
+  // load) is always on it; the one-unit floor only gives a flat series near zero a span to draw.
   const scaleMinimum = Math.min(0, ...workouts.map(record => record.weight));
-  const scaleMaximum = Math.max(scaleMinimum + 1, 1, ...workouts.map(record => record.weight));
+  const scaleMaximum = Math.max(scaleMinimum + 1, 0, ...workouts.map(record => record.weight));
   const singleWorkout = workouts.length === 1;
   const coordinates = workouts.map((record, index) => ({
     x: singleWorkout ? 50 : 4 + 92 * index / (workouts.length - 1),
