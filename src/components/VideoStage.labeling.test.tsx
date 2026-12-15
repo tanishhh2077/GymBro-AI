@@ -127,6 +127,21 @@ describe("rep labeling in the video player", () => {
     expect(container.textContent).toContain("Label reps for the accuracy study");
     expect(container.textContent).not.toContain("saved as model-assisted");
   });
+
+  it("hides the model's no-pose result while labeling until the annotator asks for it", () => {
+    const base = clip();
+    const noPose: Clip = { ...base, status: "no-pose", pose: { ...base.pose!,
+      frames: [{ index: 0, time: 0, landmarks: null, worldLandmarks: null }],
+      coverage: { totalFrames: 1, framesWithPose: 0, detectionRate: 0, meanVisibility: 0 } } };
+    act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={noPose} retainMedia={() => () => {}} />));
+    expect(container.textContent).toContain("No pose detected");
+    click(button("Label reps"));
+    expect(container.textContent).not.toContain("No pose detected");
+    expect(modelShown()).toEqual({ overlay: false, chart: false, badges: false });
+    click(button("Show them"));
+    expect(container.textContent).toContain("No pose detected");
+    expect(container.textContent).toContain("saved as model-assisted");
+  });
 });
 
 describe("recording ID from the clip's file", () => {

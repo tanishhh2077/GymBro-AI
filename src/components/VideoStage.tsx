@@ -190,7 +190,8 @@ function VideoStagePlayer({
         </div>
       </div>
 
-      <NoPoseNotice visible={clip.status === "no-pose"} />
+      {/* "No pose detected" is the model's result too, so blind labeling hides it. */}
+      <NoPoseNotice visible={clip.status === "no-pose" && showModel} />
       {playbackError && <div role="alert" className="px-4 pt-3 text-sm text-warn">{playbackError}</div>}
 
       {/* Controls */}

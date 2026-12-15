@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Download, Locator, Page } from '@playwright/test';
-import { test, expect, expectNoPose, openAnalysis } from './app';
+import { test, expect, expectNoPose, openAnalysis, sessionSnapshot } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 
@@ -12,6 +12,14 @@ async function take(page: Page, click: () => Promise<void>): Promise<{ name: str
   const name = download.suggestedFilename();
   await download.delete();
   return { name, text };
+}
+
+// Blind labeling also hides the model's no-pose notice, so wait on the session instead.
+async function expectBlindNoPose(page: Page) {
+  await expect.poll(async () => (await sessionSnapshot(page)).clips[0]?.status,
+    { timeout: 310_000 }).toMatch(/^(no-pose|ready|error)$/);
+  expect((await sessionSnapshot(page)).clips[0].status).toBe('no-pose');
+  await expect(page.getByText('No pose detected')).toHaveCount(0);
 }
 
 test('labels reps blind on a real processed clip and saves study files locally', async ({ page }) => {
@@ -117,7 +125,7 @@ test.describe('on a phone-width screen', () => {
     await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);
     await page.getByRole('button', { name: 'Label reps', exact: true }).tap();
-    await expectNoPose(page);
+    await expectBlindNoPose(page);
     await page.getByRole('button', { name: 'Forward 1 second' }).tap();
     await page.getByRole('button', { name: /^Rep start/ }).tap();
 
@@ -151,7 +159,7 @@ test.describe('on the narrowest common phone screen', () => {
     await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);
     await page.getByRole('button', { name: 'Label reps', exact: true }).tap();
-    await expectNoPose(page);
+    await expectBlindNoPose(page);
     await page.getByRole('button', { name: 'Forward 1 second' }).tap();
     await page.getByRole('button', { name: /^Rep start/ }).tap();
 
