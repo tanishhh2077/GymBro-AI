@@ -40,7 +40,7 @@ it('requires body and exercise-note choices before confirming sync through Accou
     const group = conflictOf('body').parentElement!.closest('fieldset')!;
     expect(group.querySelector(':scope > legend')?.textContent).toBe('Body log and exercise note conflicts');
     expect(conflictOf('note').parentElement!.closest('fieldset')).toBe(group);
-    expect(bodyConflict.textContent).toContain('80 kg'); expect(bodyConflict.textContent).toContain('82 kg');
+    expect(bodyConflict.textContent).toContain('80\u00a0kg'); expect(bodyConflict.textContent).toContain('82\u00a0kg');
     expect(noteConflict.textContent).toContain('Device cue'); expect(noteConflict.textContent).toContain('Cloud cue');
     expect(button('Confirm sync').disabled).toBe(true);
     await act(async () => bodyConflict.querySelector<HTMLInputElement>('input[value="cloud"]')!.click());

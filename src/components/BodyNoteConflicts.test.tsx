@@ -58,10 +58,20 @@ describe('BodyVersion', () => {
     const text = container.textContent ?? '';
     // The same date format as the entry's heading on the Body log screen.
     expect(text).toContain(bodyDay(sampleBodyEntry.date));
-    expect(text).toContain('80.5 kg');
-    expect(text).toContain('Waist: 82 cm');
-    expect(text).toContain('Left arm: 35.5 cm');
+    expect(text).toContain('80.5\u00a0kg');
+    expect(text).toContain('Waist: 82\u00a0cm');
+    expect(text).toContain('Left arm: 35.5\u00a0cm');
     expect(text).toContain('Morning before breakfast.');
+  });
+
+  it('keeps each value with its unit and lets separate values wrap', async () => {
+    await act(async () => {
+      root.render(<BodyVersion value={{ ...sampleBodyEntry, weight: 80.2 }} />);
+    });
+    const text = container.textContent ?? '';
+    // Larger text at 360 px otherwise left "kg" or "cm" alone at the start of the next line.
+    expect(text).toContain('Weight: 80.2 kg');
+    expect(text).toContain('Measurements: Waist: 82 cm, Left arm: 35.5 cm');
   });
 
   it('handles entry without weight or without unit', async () => {
@@ -75,7 +85,7 @@ describe('BodyVersion', () => {
       root.render(<BodyVersion value={entryWithoutWeight} />);
     });
     expect(container.textContent).not.toContain('Weight');
-    expect(container.textContent).toContain('Neck: 38 in');
+    expect(container.textContent).toContain('Neck: 38\u00a0in');
   });
 });
 
@@ -144,8 +154,8 @@ describe('BodyNoteConflicts', () => {
     const fieldset = container.querySelector('fieldset')!;
     expect(fieldset).toBeDefined();
     expect(fieldset.textContent).toContain('Body conflict');
-    expect(fieldset.textContent).toContain('80.5 kg');
-    expect(fieldset.textContent).toContain('81.2 kg');
+    expect(fieldset.textContent).toContain('80.5\u00a0kg');
+    expect(fieldset.textContent).toContain('81.2\u00a0kg');
 
     const radios = fieldset.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(radios).toHaveLength(2);

@@ -5,6 +5,7 @@ import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { BodyEntry } from '@/types/body';
 import { BODY_MEASUREMENT_LABELS, bodyEntryDate, bodyEntryValues, bodyNotePreview } from './bodyText';
 import { distinctTitles } from './distinctTitles';
+import { unbroken } from './trainingDetailText';
 
 function parseTimestamp(raw: unknown): number | undefined {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
@@ -33,7 +34,7 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
   const measurementEntries = value.measurements
     ? BODY_MEASUREMENT_NAMES
         .filter(name => value.measurements?.[name] !== undefined)
-        .map(name => `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)
+        .map(name => `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${unbroken(`${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)}`)
     : [];
 
   return (
@@ -41,8 +42,8 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
       <p className="font-medium text-white">{dateStr}</p>
       {value.weight !== undefined && (
         <p>
-          Weight: {value.weight}
-          {value.unit ? ` ${value.unit}` : ''}
+          {/* A value keeps its unit on its line; the label and separate values can still wrap. */}
+          Weight: {unbroken(`${value.weight}${value.unit ? ` ${value.unit}` : ''}`)}
         </p>
       )}
       {measurementEntries.length > 0 && (
