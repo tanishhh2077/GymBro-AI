@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { mergeWorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import { readWorkoutImport } from '@/core/workoutImportFile';
@@ -20,6 +20,12 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading;
   function clear() { reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false); }
+  // Opening this screen, Cancel import preview and Import additions take away the pressed button (an import disables
+  // it first), which leaves focus on the page. Focus this screen's heading, or the saved message after an import.
+  // Each request is a new object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'notice' }>({ target: 'heading' });
+  const heading = useRef<HTMLHeadingElement>(null), noticeText = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => { (focusTo.target === 'notice' ? noticeText : heading).current?.focus(); }, [focusTo]);
   useEffect(() => {
     mounted.current = true;
     const unsubscribe = store.subscribe((next, previous) => {
@@ -46,16 +52,19 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   async function save() {
     if (!preview || blocked || !acknowledged) return;
     const current = store.getState();
-    if (current.data !== preview.source || current.busy || current.needsReload) { clear(); setError('Saved records changed. Choose the CSV again.'); return; }
+    if (current.data !== preview.source || current.busy || current.needsReload) {
+      clear(); setError('Saved records changed. Choose the CSV again.'); setFocusTo({ target: 'heading' }); return;
+    }
     const result = await current.restoreBackup(preview.result.backup, preview.source.revision);
     if (!mounted.current) return;
     if (result.ok) { clear(); setNotice('Imported workout additions saved on this device.'); }
     // A store failure already shows in the page alert; repeat only a refusal the store did not report.
     else if (!store.getState().error) setError(result.message);
+    setFocusTo({ target: result.ok ? 'notice' : 'heading' });
   }
   return <section className="space-y-4" aria-labelledby="workout-import-title">
     <button type="button" className="btn-ghost" onClick={onClose}>Back to backup and restore</button>
-    <h2 id="workout-import-title" className="text-xl font-semibold text-white">Import workout CSV</h2>
+    <h2 ref={heading} id="workout-import-title" tabIndex={-1} className="text-xl font-semibold text-white outline-none">Import workout CSV</h2>
     <p className="text-sm text-slate-400">Local processing only. Supports English Strong legacy CSV, Hevy weight_lbs exports and FitNotes Android 25.1 CSV with Weight and Weight Unit columns. Metric Hevy, newer Strong and other FitNotes variants are unsupported.</p>
     <p className="text-sm text-slate-400">Only external-load weight-and-reps sets are supported. Bodyweight, assisted, timed and distance sets stop the entire import. No records are saved until you confirm the preview.</p>
     {!available && <p role="status">Reload saved workouts to import.</p>}
@@ -77,7 +86,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
         if (!files.length) return;
         if (files.length !== 1) { clear(); setError('Choose one CSV file at a time.'); return; } void choose(files[0]); }} />
     <p className="text-xs text-slate-400">One UTF-8 CSV, up to 4 MiB and 10000 set rows. Saved-library limits also apply. Re-importing the same source sessions skips identical records; changed sessions conflict. Imports from different apps can duplicate the same real workout.</p>
-    <p role="status" aria-live="polite">{reading ? 'Reading CSV…' : notice}</p>
+    <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className="outline-none">{reading ? 'Reading CSV…' : notice}</p>
     {error && <p role="alert" className="text-warn">{error}</p>}
     {preview && <div className="card space-y-3 p-4">
       <h3 className="font-semibold">Import preview</h3>
@@ -93,7 +102,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
         <label className="block text-sm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} /> I reviewed the units, times and warnings. All included exercises use external loads.</label>
         <button type="button" className="btn-primary" disabled={blocked || !acknowledged} onClick={() => { void save(); }}>Import additions</button>
       </>}
-      <button type="button" className="btn-ghost ml-2" onClick={clear}>Cancel import preview</button>
+      <button type="button" className="btn-ghost ml-2" onClick={() => { clear(); setFocusTo({ target: 'heading' }); }}>Cancel import preview</button>
     </div>}
   </section>;
 }

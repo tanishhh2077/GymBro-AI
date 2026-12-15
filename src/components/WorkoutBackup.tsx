@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { createWorkoutBackup, mergeWorkoutBackup, type BackupMerge, type WorkoutBackup as BackupFile } from '@/core/workoutBackup';
 import { readWorkoutBackup } from '@/core/workoutBackupFile';
@@ -28,6 +28,16 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   const exportPending = useRef(false);
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || exporting;
+  // Cancel preview, Restore additions and the importer's Back take away the pressed button (a restore disables it
+  // first), which leaves focus on the page. Focus the saved message after a restore, the restore heading after Cancel
+  // or a failed restore, and Import workout CSV after Back. Each request is a new object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' } | null>(null);
+  const restoreHeading = useRef<HTMLHeadingElement>(null);
+  const noticeText = useRef<HTMLParagraphElement>(null);
+  const importButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (focusTo) ({ restore: restoreHeading, notice: noticeText, import: importButton })[focusTo.target].current?.focus();
+  }, [focusTo]);
 
   useEffect(() => {
     mounted.current = true;
@@ -91,16 +101,17 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   async function restore() {
     if (!preview || blocked) return;
     if (store.getState().data !== preview.source) {
-      setPreview(null); setError('Saved records changed. Choose the backup again.'); return;
+      setPreview(null); setError('Saved records changed. Choose the backup again.'); setFocusTo({ target: 'restore' }); return;
     }
     const result = await store.getState().restoreBackup(preview.backup, preview.source.revision);
     if (!mounted.current) return;
     if (result.ok) { setPreview(null); setNotice('Backup additions saved on this device.'); }
     else if (!store.getState().error) setError(result.message);
+    setFocusTo({ target: result.ok ? 'notice' : 'restore' });
   }
 
   if (importing) return <Suspense fallback={<p role="status">Opening CSV import…</p>}>
-    <WorkoutImport store={store} onClose={() => setImporting(false)} />
+    <WorkoutImport store={store} onClose={() => { setImporting(false); setFocusTo({ target: 'import' }); }} />
   </Suspense>;
 
   return <div className="space-y-6">
@@ -127,13 +138,13 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     <section aria-labelledby="workout-csv-import-title" className="card space-y-3 p-4 sm:p-5">
       <h2 id="workout-csv-import-title" className="text-lg font-semibold text-white">Import from another workout app</h2>
       <p className="text-sm text-slate-400">Review supported Strong, Hevy or FitNotes CSV additions before saving them locally. Keep the original export for any information this importer cannot carry across.</p>
-      <button type="button" className="btn-ghost" disabled={blocked} onClick={() => {
+      <button ref={importButton} type="button" className="btn-ghost" disabled={blocked} onClick={() => {
         reader.current?.abort(); reader.current = null;
         setReading(false); setPreview(null); setError(''); setNotice(''); setImporting(true);
       }}>Import workout CSV</button>
     </section>
     <section aria-labelledby="backup-import-title" className="card min-w-0 space-y-3 p-4 sm:p-5">
-      <h2 id="backup-import-title" className="text-lg font-semibold text-white">Restore from a file</h2>
+      <h2 ref={restoreHeading} id="backup-import-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore from a file</h2>
       {/* Matches mergeWorkoutBackup: additive only, per-exercise goal and note skips, and a stop on any record conflict. */}
       <p className="text-sm text-slate-400">Restoring adds records from the backup and never changes or deletes what is already saved here. You review the additions before anything is saved.</p>
       <p className="text-sm text-slate-400">Records that match what is already saved here are skipped. If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.
@@ -151,7 +162,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         }} />
       <p className="text-xs text-slate-500">One UTF-8 .json file, up to 4 MiB. You can choose another file while a read is pending.</p>
     </section>
-    <p role="status" aria-live="polite" className="text-sm text-accent">{reading ? 'Reading backup…' : notice}</p>
+    <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className="text-sm text-accent outline-none">{reading ? 'Reading backup…' : notice}</p>
     {error && <p role="alert" className="break-words text-sm text-warn">{error}</p>}
     {preview && <section aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
       <div>
@@ -171,7 +182,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         {' '}you already have a goal for that exercise. Your saved goal is kept.</p>}
       {preview.merge.data === preview.source ? <p className="text-sm text-slate-400">These records are already on this device.</p> :
         <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void restore(); }}>Restore additions</button>}
-      <button type="button" className="btn-ghost ml-2" onClick={() => setPreview(null)}>Cancel preview</button>
+      <button type="button" className="btn-ghost ml-2" onClick={() => { setPreview(null); setFocusTo({ target: 'restore' }); }}>Cancel preview</button>
     </section>}
   </div>;
 }
