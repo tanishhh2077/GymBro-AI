@@ -73,9 +73,27 @@ async function sidewaysScroll(page: Page) {
   });
 }
 
+/** Clock times such as "6:00 AM" whose characters land on more than one line. */
+async function splitClockTimes(page: Page) {
+  return page.evaluate(() => {
+    const split: string[] = [];
+    const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const match of node.textContent!.matchAll(/\d{1,2}:\d{2}\s*[AP]M/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const lines = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top)));
+        if (lines.size > 1) split.push(`${match[0]} in "${node.textContent!.trim()}"`);
+      }
+    }
+    return split;
+  });
+}
+
 for (const theme of ['dark', 'light'] as const) {
   for (const size of ['standard', 'larger'] as const) {
-    test(`the coach demo fits a 390 px phone in ${theme} appearance at ${size} text`, async ({ page, context }) => {
+    test(`the coach demo fits a 390 px phone and keeps each time on one line in ${theme} appearance at ${size} text`, async ({ page, context }) => {
       await context.addInitScript(([theme, size]) => {
         window.localStorage.setItem('gymbro-ai:appearance', theme);
         window.localStorage.setItem('gymbro-ai:text-size-v1', size);
@@ -85,9 +103,11 @@ for (const theme of ['dark', 'light'] as const) {
       if (size === 'larger') await expect(page.locator('html')).toHaveAttribute('data-text-size', 'larger');
       await expect(interpretation(page)).toBeVisible();
       expect(await sidewaysScroll(page), 'accepted answer scrolls sideways').toBe(0);
+      expect(await splitClockTimes(page), 'accepted answer splits a time across lines').toEqual([]);
       await scenario(page, 'Bad citation').check();
       await expect(fallback(page)).toBeVisible();
       expect(await sidewaysScroll(page), 'fallback scrolls sideways').toBe(0);
+      expect(await splitClockTimes(page), 'fallback splits a time across lines').toEqual([]);
     });
   }
 }

@@ -36,6 +36,9 @@ const fallbackSentences: Record<Exclude<FallbackReason, 'rejected'>, string> = {
 
 const dayFormat: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' };
 const timeFormat: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
+/** No-break spaces keep a time such as "6:00 AM" on one line; Larger text otherwise wrapped "AM" away from "6:00". */
+const clockTime = (at: Date | number | string, timeZone: string) =>
+  new Date(at).toLocaleTimeString(undefined, { ...timeFormat, timeZone }).replace(/ /g, '\u00a0');
 
 /**
  * Times show in the event's own zone when it is known, and in labelled UTC when it is not, so
@@ -49,14 +52,14 @@ function formatTime(time: EvidenceTime) {
   const timeZone = time.timeZone ?? 'UTC';
   const label = time.timeZone === null ? ' UTC' : '';
   const at = new Date(time.precision === 'instant' ? time.at : time.start);
-  const start = `${at.toLocaleDateString(undefined, { ...dayFormat, timeZone })}, ${at.toLocaleTimeString(undefined, { ...timeFormat, timeZone })}`;
+  const start = `${at.toLocaleDateString(undefined, { ...dayFormat, timeZone })}, ${clockTime(at, timeZone)}`;
   if (time.precision === 'instant') return `${start}${label}`;
-  return `${start}–${new Date(time.end).toLocaleTimeString(undefined, { ...timeFormat, timeZone })}${label}`;
+  return `${start}–${clockTime(time.end, timeZone)}${label}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const utcDay = (at: number) => new Date(at).toLocaleDateString(undefined, { ...dayFormat, timeZone: 'UTC' });
-const utcTime = (at: number) => new Date(at).toLocaleTimeString(undefined, { ...timeFormat, timeZone: 'UTC' });
+const utcTime = (at: number) => clockTime(at, 'UTC');
 const utcMoment = (at: number) => `${utcDay(at)}, ${utcTime(at)}`;
 /** Both times, with the end's day only when it differs from the start's. */
 const utcClockSpan = (start: number, end: number, joiner: string) =>

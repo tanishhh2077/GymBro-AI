@@ -239,12 +239,12 @@ it('shows missing-data spans in labelled UTC whatever the device time zone', asy
   const east = await missingText('Pacific/Kiritimati');
   const west = await missingText('Pacific/Honolulu');
   expect(east).toBe(west);
-  expect(east).toContain('Tue, Dec 8, 6:00 AM until Wed, Dec 9, 6:00 AM UTC');
-  expect(east).toContain('Tue, Dec 1, 6:00 AM until Mon, Dec 14, 6:00 AM UTC');
+  expect(east).toContain('Tue, Dec 8, 6:00\u00a0AM until Wed, Dec 9, 6:00\u00a0AM UTC');
+  expect(east).toContain('Tue, Dec 1, 6:00\u00a0AM until Mon, Dec 14, 6:00\u00a0AM UTC');
   // Whole UTC days show as dates; the end is exclusive, so midnight belongs to the day before.
   expect(east).toContain('Tue, Dec 8 UTC');
   expect(east).toContain('Tue, Dec 8 to Wed, Dec 9 UTC');
-  expect(east).toContain('Tue, Dec 8, 6:00 AM until 11:00 AM UTC');
+  expect(east).toContain('Tue, Dec 8, 6:00\u00a0AM until 11:00\u00a0AM UTC');
 });
 
 it('shows times from records with an unknown time zone in labelled UTC whatever the device time zone', async () => {
@@ -269,8 +269,8 @@ it('shows times from records with an unknown time zone in labelled UTC whatever 
   const east = await recordsText('Pacific/Kiritimati');
   const west = await recordsText('Pacific/Honolulu');
   expect(east).toBe(west);
-  expect(east).toContain('Tue, Dec 8, 6:00 AM UTC');
-  expect(east).toContain('Tue, Dec 8, 6:30 AM–7:15 AM UTC');
+  expect(east).toContain('Tue, Dec 8, 6:00\u00a0AM UTC');
+  expect(east).toContain('Tue, Dec 8, 6:30\u00a0AM–7:15\u00a0AM UTC');
 });
 
 it('aborts the previous run when the scenario changes and on unmount, and never shows a stale result', async () => {
@@ -360,9 +360,9 @@ it('lists the categories and counts of records the evidence cap left out of the 
     expect(notice?.textContent).toContain('This period had 9, so the model did not see these 6.');
     const rows = [...notice!.querySelectorAll('li')].map(row => row.textContent);
     expect(rows).toEqual([
-      'Training: 2 recordsTue, Dec 8, 6:00 AM to 7:00 AM UTC',
-      'Nutrition: 1 recordTue, Dec 8, 9:00 AM UTC',
-      'Sleep: 3 recordsTue, Dec 8, 1:00 AM to 3:00 AM UTC',
+      'Training: 2 recordsTue, Dec 8, 6:00\u00a0AM to 7:00\u00a0AM UTC',
+      'Nutrition: 1 recordTue, Dec 8, 9:00\u00a0AM UTC',
+      'Sleep: 3 recordsTue, Dec 8, 1:00\u00a0AM to 3:00\u00a0AM UTC',
     ]);
   }
 });
@@ -431,7 +431,7 @@ it('shows a gap that starts and ends at the same instant as one labelled UTC tim
   });
   const east = await pointTimes('Pacific/Kiritimati');
   expect(await pointTimes('Pacific/Honolulu')).toEqual(east);
-  expect(east).toEqual(['Tue, Dec 8, 12:00 AM UTC', 'Tue, Dec 8, 6:30 AM UTC']);
+  expect(east).toEqual(['Tue, Dec 8, 12:00\u00a0AM UTC', 'Tue, Dec 8, 6:30\u00a0AM UTC']);
 });
 
 /** Headings in document order with their levels, as a screen reader's heading list shows them. */
