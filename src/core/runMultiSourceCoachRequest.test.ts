@@ -8,7 +8,7 @@ import { buildModelInput, type AvailabilityGap, type ModelInputRequest, type Pre
 import {
   MODEL_RESPONSE_FORMAT, requestCoachResponse, type CoachModel, type CoachModelRequest,
 } from './modelResponse';
-import type { SourceEvidence } from './runBoundCoachRequest';
+import { SourceReadTimeoutError, type SourceEvidence } from './runBoundCoachRequest';
 import {
   runMultiSourceCoachRequest, type MultiSourceCoachRequest, type SourceToRead,
 } from './runMultiSourceCoachRequest';
@@ -257,7 +257,9 @@ describe('runMultiSourceCoachRequest', () => {
     const model = vi.fn<CoachModel>();
     const pending = run(session, { model, sources: both(healthReader.readSource, async signal => { vegaSignal = signal; return vegaEvidence; }) });
     const healthSignal = await healthReader.started;
-    await vi.runAllTimersAsync();
+    // Lets the Vega reader finish while staying well inside the read time limit.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(vegaSignal?.aborted).toBe(false);
     expect(session.pendingReads()).toBe(2);
 
     session.disconnect(vega);
@@ -711,6 +713,138 @@ describe('runMultiSourceCoachRequest', () => {
     expect(model.mock.calls[0][0].input.evidence.map(item => item.recordId)).toEqual(['sleep-1', 'hk-run-1']);
     expect(outcome).toMatchObject({ status: 'delivered', sources: [health] });
     expectReleased(session);
+  });
+
+  describe('read time limit', () => {
+    it('stops every read, calls no model and names only the source that did not answer', async () => {
+      const session = confirmed(alex);
+      const caller = new AbortController();
+      const readers = [pendingReader(), pendingReader()];
+      const model = vi.fn<CoachModel>();
+      const failure = run(session, { model, signal: caller.signal, readTimeoutMs: 5_000,
+        sources: both(readers[0].readSource, readers[1].readSource) }).catch(error => error);
+      const signals = await Promise.all(readers.map(reader => reader.started));
+      readers[0].answer.resolve(healthEvidence);
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(signals.map(signal => signal.aborted)).toEqual([false, false]);
+      await vi.advanceTimersByTimeAsync(1);
+      const thrown = await failure;
+      expect(thrown).toBeInstanceOf(SourceReadTimeoutError);
+      expect(thrown).toMatchObject({ sources: [vega], timeoutMs: 5_000 });
+      expect((thrown as Error).message).toMatch(/^the vega account did not answer within 5 seconds/i);
+      // Both reads were stopped through the session's own cancellation; no partial evidence is sent.
+      expect(signals.map(reasonOf)).toEqual(['cancelled', 'cancelled']);
+
+      readers[1].answer.resolve(vegaEvidence);
+      await vi.runAllTimersAsync();
+      expect(model).not.toHaveBeenCalled();
+      expect(session.isConfirmed(health) && session.isConfirmed(vega)).toBe(true);
+      expect(expectReleased(session)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('names every source when none answers, in the order they were listed', async () => {
+      const session = confirmed(alex);
+      const readers = [pendingReader(), pendingReader()];
+      const failure = run(session, { readTimeoutMs: 1_000,
+        sources: both(readers[0].readSource, readers[1].readSource) }).catch(error => error);
+      await Promise.all(readers.map(reader => reader.started));
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      const thrown = await failure;
+      expect(thrown).toMatchObject({ name: 'SourceReadTimeoutError', sources: [health, vega] });
+      expect((thrown as Error).message).toMatch(/^Apple Health and the vega account did not answer within 1 second,/);
+      expectReleased(session);
+    });
+
+    it('waits 30 seconds by default', async () => {
+      const session = confirmed(alex);
+      const reader = pendingReader();
+      const failure = run(session, { sources: both(async () => healthEvidence, reader.readSource) }).catch(error => error);
+      await reader.started;
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(session.pendingReads()).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await failure).toMatchObject({ name: 'SourceReadTimeoutError', sources: [vega], timeoutMs: 30_000 });
+      expectReleased(session);
+    });
+
+    it('does not limit the model call once every source has answered', async () => {
+      const session = confirmed(alex);
+      const model = pendingModel();
+      const pending = run(session, { model: model.model, readTimeoutMs: 1_000, timeoutMs: 10_000 });
+      const { request, signal: modelSignal } = await model.started;
+      // Only the model call's own timer remains.
+      expect(vi.getTimerCount()).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(modelSignal.aborted).toBe(false);
+      model.answer.resolve(replyTo(request));
+      expect(await pending).toMatchObject({ status: 'delivered', value: { status: 'accepted' } });
+      expectReleased(session);
+    });
+
+    it('keeps a disconnect that comes first and clears the limit at once', async () => {
+      const session = confirmed(alex);
+      const readers = [pendingReader(), pendingReader()];
+      const pending = run(session, { readTimeoutMs: 5_000, sources: both(readers[0].readSource, readers[1].readSource) });
+      await Promise.all(readers.map(reader => reader.started));
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      session.disconnect(vega);
+      expect(await pending).toEqual({ status: 'discarded', reason: 'disconnected' });
+      expectReleased(session);
+    });
+
+    it('keeps a caller cancellation that comes first and clears the limit at once', async () => {
+      const session = confirmed(alex);
+      const caller = new AbortController();
+      const readers = [pendingReader(), pendingReader()];
+      const pending = run(session, { signal: caller.signal, readTimeoutMs: 5_000,
+        sources: both(readers[0].readSource, readers[1].readSource) });
+      await Promise.all(readers.map(reader => reader.started));
+
+      caller.abort();
+      expect(await pending).toEqual({ status: 'discarded', reason: 'cancelled' });
+      expectReleased(session);
+    });
+
+    it('clears the limit when a reader fails', async () => {
+      const session = confirmed(alex);
+      const failure = new Error('Synthetic Vega failure');
+      const reader = pendingReader();
+      const pending = run(session, { readTimeoutMs: 5_000, sources: both(reader.readSource, async () => { throw failure; }) });
+
+      await expect(pending).rejects.toBe(failure);
+      expectReleased(session);
+      reader.answer.resolve(healthEvidence);
+    });
+
+    it('applies the limit to a request with one source', async () => {
+      const session = confirmed(alex, [health]);
+      const reader = pendingReader();
+      const failure = run(session, { readTimeoutMs: 2_000, sources: [{ source: health, readSource: reader.readSource }] })
+        .catch(error => error);
+      await reader.started;
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await failure).toMatchObject({ name: 'SourceReadTimeoutError', sources: [health] });
+      expectReleased(session);
+    });
+
+    it.each([
+      ['zero', 0], ['a negative number', -1], ['not a number', Number.NaN], ['infinite', Number.POSITIVE_INFINITY],
+      ['text', '5000'], ['longer than a timer can wait', 2 ** 31],
+    ])('refuses a limit that is %s before starting any read', async (_, readTimeoutMs) => {
+      const session = confirmed(alex);
+      const startRead = vi.spyOn(session, 'startRead');
+
+      await expect(run(session, { readTimeoutMs: readTimeoutMs as number })).rejects.toThrow(new TypeError(
+        'The source read time limit must be a number of milliseconds above 0 and at most 2147483647.'));
+      expect(startRead).not.toHaveBeenCalled();
+      expectReleased(session);
+    });
   });
 
   it('refuses a source listed twice without calling either reader', async () => {

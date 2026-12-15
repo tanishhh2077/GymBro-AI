@@ -7,7 +7,9 @@ import { buildModelInput, type AvailabilityGap, type ModelInputRequest, type Pre
 import {
   MODEL_RESPONSE_FORMAT, MODEL_RESPONSE_LIMITS, requestCoachResponse, type CoachModel, type CoachModelRequest,
 } from './modelResponse';
-import { runBoundCoachRequest, type BoundCoachRequest, type SourceEvidence } from './runBoundCoachRequest';
+import {
+  runBoundCoachRequest, SourceReadTimeoutError, type BoundCoachRequest, type SourceEvidence,
+} from './runBoundCoachRequest';
 
 // Synthetic identities, records and model replies only; no real accounts, providers or health data.
 const guest: LibraryIdentity = { kind: 'guest' };
@@ -430,6 +432,116 @@ describe('runBoundCoachRequest', () => {
     expect(outcome).toMatchObject({ status: 'delivered', library: alex, source: health,
       value: { status: 'fallback', reason: 'timed-out' } });
     expectReleased(session);
+  });
+
+  describe('read time limit', () => {
+    it('stops a source that never answers, calls no model and names the source', async () => {
+      const session = confirmed(alex);
+      const caller = new AbortController();
+      const listenersReleased = watched(caller.signal);
+      const source = pendingSource();
+      const model = vi.fn<CoachModel>();
+      const pending = run(session, { readSource: source.readSource, model, signal: caller.signal, readTimeoutMs: 5_000 });
+      const failure = pending.catch(error => error);
+      const sourceSignal = await source.started;
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(sourceSignal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const thrown = await failure;
+      expect(thrown).toBeInstanceOf(SourceReadTimeoutError);
+      expect(thrown).toMatchObject({ sources: [health], timeoutMs: 5_000 });
+      expect((thrown as Error).message).toMatch(/^Apple Health did not answer within 5 seconds/);
+      // The read was stopped through the session's own cancellation, so the reader sees `cancelled`.
+      expect((sourceSignal.reason as SourceReadAborted).reason).toBe('cancelled');
+
+      source.answer.resolve(evidence);
+      await vi.runAllTimersAsync();
+      expect(model).not.toHaveBeenCalled();
+      expect(session.isConfirmed(health)).toBe(true);
+      expectReleased(session);
+      listenersReleased();
+    });
+
+    it('waits 30 seconds by default', async () => {
+      const session = confirmed(alex);
+      const source = pendingSource();
+      const failure = run(session, { readSource: source.readSource }).catch(error => error);
+      await source.started;
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(session.pendingReads()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await failure).toMatchObject({ name: 'SourceReadTimeoutError', timeoutMs: 30_000 });
+      expectReleased(session);
+    });
+
+    it('does not limit the model call once the source has answered', async () => {
+      const session = confirmed(alex);
+      const model = pendingModel();
+      const pending = run(session, { model: model.model, readTimeoutMs: 1_000, timeoutMs: 10_000 });
+      const { request, signal: modelSignal } = await model.started;
+      // Only the model call's own timer remains.
+      expect(vi.getTimerCount()).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(modelSignal.aborted).toBe(false);
+      model.answer.resolve(replyTo(request));
+      expect(await pending).toMatchObject({ status: 'delivered', value: { status: 'accepted' } });
+      expectReleased(session);
+    });
+
+    it('keeps a session discard that comes first and clears the limit at once', async () => {
+      const session = confirmed(alex);
+      const source = pendingSource();
+      const pending = run(session, { readSource: source.readSource, readTimeoutMs: 5_000 });
+      await source.started;
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      session.signOut();
+      // The reader never answers, yet the run ends with the discard instead of waiting.
+      expect(await pending).toEqual({ status: 'discarded', reason: 'signed-out' });
+      expectReleased(session);
+    });
+
+    it('keeps a caller cancellation that comes first and clears the limit at once', async () => {
+      const session = confirmed(alex);
+      const caller = new AbortController();
+      const listenersReleased = watched(caller.signal);
+      const source = pendingSource();
+      const pending = run(session, { readSource: source.readSource, signal: caller.signal, readTimeoutMs: 5_000 });
+      await source.started;
+
+      caller.abort();
+      expect(await pending).toEqual({ status: 'discarded', reason: 'cancelled' });
+      expectReleased(session);
+      listenersReleased();
+    });
+
+    it('clears the limit when the reader fails', async () => {
+      const session = confirmed(alex);
+      const failure = new Error('Synthetic health store failure');
+      const source = pendingSource();
+      const pending = run(session, { readSource: source.readSource, readTimeoutMs: 5_000 });
+      await source.started;
+
+      source.answer.reject(failure);
+      await expect(pending).rejects.toBe(failure);
+      expectReleased(session);
+    });
+
+    it.each([
+      ['zero', 0], ['a negative number', -1], ['not a number', Number.NaN], ['infinite', Number.POSITIVE_INFINITY],
+      ['text', '5000'], ['longer than a timer can wait', 2 ** 31],
+    ])('refuses a limit that is %s before reading the source', async (_, readTimeoutMs) => {
+      const session = confirmed(alex);
+      const startRead = vi.spyOn(session, 'startRead');
+
+      await expect(run(session, { readTimeoutMs: readTimeoutMs as number })).rejects.toThrow(new TypeError(
+        'The source read time limit must be a number of milliseconds above 0 and at most 2147483647.'));
+      expect(startRead).not.toHaveBeenCalled();
+      expectReleased(session);
+    });
   });
 
   it('refuses an unconfirmed source before reading it', async () => {

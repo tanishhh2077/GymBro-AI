@@ -18,6 +18,12 @@
  *   revoked request waiting; a confirmation is never removed by the run itself.
  * - A failure while every binding is current is rethrown after all reads are released; a
  *   failure after one went stale is a discard, as in runBoundCoachRequest.
+ * - The reading stage has one time limit for all sources (`readTimeoutMs`, default
+ *   DEFAULT_READ_TIMEOUT_MS); the model call keeps its own. When it passes before every reader
+ *   answered, every read is cancelled through the session, no partial evidence is sent, no
+ *   model is called, and the run throws SourceReadTimeoutError naming the sources that had not
+ *   answered. A discard or cancellation that comes first keeps its discard. The timer is
+ *   cleared once every source has answered and on every exit.
  * - Two sources can hold copies of one session, such as a watch run in Apple Health and in
  *   Vega. Copies are joined only through links the athlete confirmed, applied across every
  *   source's records by buildCoachTrainingInput before the model input is built; look-alike
@@ -35,7 +41,10 @@ import type {
 import { buildCoachTrainingInput } from './coachTrainingInput';
 import { buildModelInput, type ModelInputRequest } from './modelInput';
 import { checkCoachRequestOptions, requestCoachResponse, type CoachModel, type CoachResult } from './modelResponse';
-import { checkCallerSignal, type SourceEvidence, type SourceReader } from './runBoundCoachRequest';
+import {
+  checkCallerSignal, checkReadTimeout, DEFAULT_READ_TIMEOUT_MS, SourceReadTimeoutError, unlessStopped,
+  type SourceEvidence, type SourceReader,
+} from './runBoundCoachRequest';
 
 export interface SourceToRead { source: CoachSource; readSource: SourceReader }
 export interface MultiSourceCoachRequest {
@@ -46,7 +55,10 @@ export interface MultiSourceCoachRequest {
   model: CoachModel;
   requestId: string;
   signal?: AbortSignal;
+  /** The model call's time limit, checked by the model module. */
   timeoutMs?: number;
+  /** How long all sources together may take to answer, in milliseconds. */
+  readTimeoutMs?: number;
   /** Athlete-confirmed links between record IDs that the readers return for one session. */
   confirmedDuplicates?: readonly ConfirmedDuplicateLink[];
 }
@@ -62,9 +74,11 @@ export type MultiSourceCoachOutcome =
 
 export async function runMultiSourceCoachRequest(request: MultiSourceCoachRequest): Promise<MultiSourceCoachOutcome> {
   const { session, sources, question, model, requestId, signal, timeoutMs, confirmedDuplicates = [] } = request;
+  const { readTimeoutMs = DEFAULT_READ_TIMEOUT_MS } = request;
   checkCallerSignal(signal);
   checkQuestion(question);
   checkCoachRequestOptions({ requestId, timeoutMs });
+  checkReadTimeout(readTimeoutMs);
   checkSources(sources);
   checkLinks(confirmedDuplicates);
   const reads = startReads(session, sources);
@@ -81,25 +95,38 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
   };
   for (const read of reads) read.signal.addEventListener('abort', onReadStopped, { once: true });
   signal?.addEventListener('abort', cancelAll, { once: true });
+  // The time limit stops the run like any other cause: `stop` aborts first with the timeout,
+  // so the cancelled reads' events are no-ops and the timeout stays the reason.
+  const answered = sources.map(() => false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const onTimeout = () => {
+    if (stop.signal.aborted) return;
+    stop.abort(new SourceReadTimeoutError(reads.filter((_, index) => !answered[index]).map(read => read.source), readTimeoutMs));
+    cancelAll();
+  };
   try {
     if (signal?.aborted) cancelAll();
     let result: CoachResult;
     let prepared: ReturnType<typeof buildCoachTrainingInput>;
     try {
       if (stop.signal.aborted) return discarded(stop.signal);
+      timer = setTimeout(onTimeout, readTimeoutMs);
       const evidence = await unlessStopped(Promise.all(sources.map(async ({ readSource }, index) => {
         // An earlier reader's synchronous start can revoke a later source; never call that reader.
         if (stop.signal.aborted) throw stop.signal.reason;
         const value = await readSource(reads[index].signal);
+        answered[index] = true;
         checkEvidence(value, index);
         return value;
       })), stop.signal);
+      clearTimeout(timer);
       prepared = buildCoachTrainingInput({
         request: question, prepared: evidence.flatMap(item => item.records),
         gaps: evidence.flatMap(item => item.gaps), confirmedDuplicates,
       });
       result = await requestCoachResponse(prepared.modelInput, model, { requestId, signal: stop.signal, timeoutMs });
     } catch (error) {
+      if (stop.signal.reason instanceof SourceReadTimeoutError) throw stop.signal.reason;
       if (stop.signal.aborted) return discarded(stop.signal);
       throw error;
     }
@@ -118,6 +145,7 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
       activityMerges: prepared.activityMerges, activityConflicts: prepared.activityConflicts,
     };
   } finally {
+    clearTimeout(timer);
     signal?.removeEventListener('abort', cancelAll);
     for (const read of reads) read.signal.removeEventListener('abort', onReadStopped);
     // Does nothing for a read already delivered or discarded; otherwise releases it.
@@ -169,20 +197,6 @@ function startReads(session: CoachSourceSession, sources: readonly SourceToRead[
     throw error;
   }
   return reads;
-}
-
-// Ends the wait when the run stops, even if a reader ignores its aborted signal. The work's own
-// late result or failure is still handled here, so it never becomes an unhandled rejection.
-function unlessStopped<T>(work: Promise<T>, stop: AbortSignal): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const onStop = () => reject(stop.reason);
-    if (stop.aborted) onStop();
-    else stop.addEventListener('abort', onStop, { once: true });
-    work.then(
-      value => { stop.removeEventListener('abort', onStop); resolve(value); },
-      error => { stop.removeEventListener('abort', onStop); reject(error); },
-    );
-  });
 }
 
 // Both lists are required: buildModelInput reads a missing gaps list as "no gaps", which would
