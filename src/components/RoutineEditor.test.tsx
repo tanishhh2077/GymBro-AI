@@ -295,25 +295,25 @@ describe('RoutineEditor', () => {
         );
       });
 
-      expect(button('Move exercise 1 up').disabled).toBe(true);
-      expect(button('Move exercise 1 down').disabled).toBe(false);
-      expect(button('Move exercise 3 down').disabled).toBe(true);
+      expect(button('Move up exercise 1').disabled).toBe(true);
+      expect(button('Move down exercise 1').disabled).toBe(false);
+      expect(button('Move down exercise 3').disabled).toBe(true);
 
       // Move First down
-      await click('Move exercise 1 down');
+      await click('Move down exercise 1');
       expect(field('Exercise 1 name').value).toBe('Second');
       expect(field('Exercise 2 name').value).toBe('First');
       expect(field('Exercise 3 name').value).toBe('Third');
 
       // Move First down again
-      await click('Move exercise 2 down');
+      await click('Move down exercise 2');
       expect(field('Exercise 1 name').value).toBe('Second');
       expect(field('Exercise 2 name').value).toBe('Third');
       expect(field('Exercise 3 name').value).toBe('First');
-      expect(button('Move exercise 3 down').disabled).toBe(true);
+      expect(button('Move down exercise 3').disabled).toBe(true);
 
       // Move First up
-      await click('Move exercise 3 up');
+      await click('Move up exercise 3');
       expect(field('Exercise 1 name').value).toBe('Second');
       expect(field('Exercise 2 name').value).toBe('First');
       expect(field('Exercise 3 name').value).toBe('Third');
@@ -329,17 +329,17 @@ describe('RoutineEditor', () => {
       async function press(name: string) {
         await act(async () => { button(name).focus(); button(name).click(); });
       }
-      await press('Move exercise 1 down');
+      await press('Move down exercise 1');
       expect(field('Exercise 2 name').value).toBe('First');
-      expect(document.activeElement).toBe(button('Move exercise 2 down'));
+      expect(document.activeElement).toBe(button('Move down exercise 2'));
       // Now last, so its Move down is disabled; focus moves to the same exercise's Move up.
-      await press('Move exercise 2 down');
+      await press('Move down exercise 2');
       expect(field('Exercise 3 name').value).toBe('First');
-      expect(button('Move exercise 3 down').disabled).toBe(true);
-      expect(document.activeElement).toBe(button('Move exercise 3 up'));
-      await press('Move exercise 2 up');
+      expect(button('Move down exercise 3').disabled).toBe(true);
+      expect(document.activeElement).toBe(button('Move up exercise 3'));
+      await press('Move up exercise 2');
       expect(field('Exercise 1 name').value).toBe('Third');
-      expect(document.activeElement).toBe(button('Move exercise 1 down'));
+      expect(document.activeElement).toBe(button('Move down exercise 1'));
     });
 
     it('reorders entire superset blocks together when moved past neighbouring exercises', async () => {
@@ -362,18 +362,18 @@ describe('RoutineEditor', () => {
       });
 
       // Move superset block up past Warmup Jog
-      await click('Move exercise 2 up');
+      await click('Move up exercise 2');
       expect(field('Exercise 1 name').value).toBe('Bench Press');
       expect(field('Exercise 2 name').value).toBe('Dumbbell Row');
       expect(field('Exercise 3 name').value).toBe('Warmup Jog');
       expect(field('Exercise 4 name').value).toBe('Cooldown Stretch');
 
       // Superset block is now at the top; its Move Up buttons should be disabled
-      expect(button('Move exercise 1 up').disabled).toBe(true);
-      expect(button('Move exercise 2 up').disabled).toBe(true);
+      expect(button('Move up exercise 1').disabled).toBe(true);
+      expect(button('Move up exercise 2').disabled).toBe(true);
 
       // Move Warmup Jog down past Cooldown Stretch
-      await click('Move exercise 3 down');
+      await click('Move down exercise 3');
       expect(field('Exercise 3 name').value).toBe('Cooldown Stretch');
       expect(field('Exercise 4 name').value).toBe('Warmup Jog');
     });

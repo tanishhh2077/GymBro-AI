@@ -66,7 +66,7 @@ async function savedRoutine() {
   await render(); await click('Routines');
 }
 it('creates ordered targets and starts a workout with no completed sets or fabricated Home counts', async () => {
-  await draft(); await click('Move exercise 2 up');
+  await draft(); await click('Move up exercise 2');
   expect((document.getElementById([...container.querySelectorAll('label')].find(e => e.textContent === 'Exercise 1 name')!.htmlFor) as HTMLInputElement).value).toBe('Row');
   await submit(); const template = store.getState().data.routines![0];
   expect(template.exercises.map(e => e.name)).toEqual(['Row', 'Bench press']);

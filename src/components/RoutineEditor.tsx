@@ -118,8 +118,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
             className={inputClass} value={row.weight} onChange={e => change(row.key, 'weight', e.target.value)} /></div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" id={`${id}-${row.key}-up`} className="btn-ghost" disabled={start === 0} aria-label={`Move exercise ${index + 1} up`} onClick={() => move(row.key, -1)}>Move up</button>
-        <button type="button" id={`${id}-${row.key}-down`} className="btn-ghost" disabled={end === rows.length - 1} aria-label={`Move exercise ${index + 1} down`} onClick={() => move(row.key, 1)}>Move down</button>
+        <button type="button" id={`${id}-${row.key}-up`} className="btn-ghost" disabled={start === 0} aria-label={`Move up exercise ${index + 1}`} onClick={() => move(row.key, -1)}>Move up</button>
+        <button type="button" id={`${id}-${row.key}-down`} className="btn-ghost" disabled={end === rows.length - 1} aria-label={`Move down exercise ${index + 1}`} onClick={() => move(row.key, 1)}>Move down</button>
         <button type="button" className="btn-ghost text-danger" aria-label={`Remove routine exercise ${index + 1}`}
           onClick={() => setRows(current => pruneGroups(current.filter(e => e.key !== row.key)))}>Remove</button>
       </div>

@@ -33,7 +33,7 @@ async function draft(page: Page, name = 'Synthetic push day') {
 test('routine CRUD, order and target snapshots keep actual workout history accurate', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/');
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
-  await draft(page); await page.getByRole('button', { name: 'Move exercise 2 up', exact: true }).click();
+  await draft(page); await page.getByRole('button', { name: 'Move up exercise 2', exact: true }).click();
   await expect(page.getByLabel('Exercise 1 name', { exact: true })).toHaveValue('Row');
   await expect(page.getByLabel('Target reps for exercise 1', { exact: true })).toHaveValue('12');
   await page.getByRole('button', { name: 'Save routine', exact: true }).click();

@@ -166,7 +166,7 @@ it('saves routine supersets and bodyweight, keeps them through an edit and start
   await check('Select exercise 1 for superset'); await check('Select exercise 2 for superset');
   await click('Group as superset');
   expect(container.querySelector('[role="group"][aria-label="Superset A"]')).toBeTruthy();
-  await click('Move exercise 3 up');
+  await click('Move up exercise 3');
   await act(async () => { container.querySelector('form[aria-label="Save routine"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await idle(); });
   const saved = store.getState().data.routines![0];
   expect(saved.exercises.map(e => e.name)).toEqual(['Curl', 'Row', 'Pull-up']);
