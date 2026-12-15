@@ -18,3 +18,23 @@ export function distinctTitles(items: readonly { readonly title: string; readonl
   }
   return items.map(item => join(item, counts.get(item.title)!));
 }
+
+/**
+ * Wraps a builder of conflict titles so a list that holds the same conflicts as the last call, in the same order, gets
+ * the last titles back. Every choice re-runs the sync merge, which lists the same record objects again in new conflict
+ * objects; without this a radio tap rebuilt every title and formatted a date for each one. A title depends only on its
+ * conflict's key and two versions, so the same key and records give the same title.
+ */
+export function reuseLastTitles<T extends { readonly key: string; readonly device: unknown; readonly cloud: unknown }>(
+  build: (conflicts: readonly T[]) => string[]): (conflicts: readonly T[]) => string[] {
+  let last: { conflicts: readonly T[]; titles: string[] } | undefined;
+  return conflicts => {
+    const previous = last;
+    if (previous && previous.conflicts.length === conflicts.length && conflicts.every((conflict, index) => {
+      const before = previous.conflicts[index];
+      return conflict.key === before.key && conflict.device === before.device && conflict.cloud === before.cloud;
+    })) return previous.titles;
+    last = { conflicts, titles: build(conflicts) };
+    return last.titles;
+  };
+}

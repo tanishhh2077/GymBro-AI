@@ -1,10 +1,10 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { BackupMerge } from '@/core/workoutBackup';
 import type { BodySyncConflict, ExerciseNoteSyncConflict } from '@/core/workoutSync';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { BodyEntry } from '@/types/body';
 import { BODY_MEASUREMENT_LABELS, bodyEntryDate, bodyEntryValues, bodyNotePreview } from './bodyText';
-import { distinctTitles } from './distinctTitles';
+import { distinctTitles, reuseLastTitles } from './distinctTitles';
 import { unbroken } from './trainingDetailText';
 
 function parseTimestamp(raw: unknown): number | undefined {
@@ -79,6 +79,18 @@ export function ExerciseNoteVersion({
   );
 }
 
+/**
+ * Entries store only a day, so two conflicts from one day are told apart by the values of the version on this phone
+ * (the cloud's when this phone deleted it).
+ */
+function bodyConflictTitles(conflicts: readonly BodySyncConflict[]): string[] {
+  return distinctTitles(conflicts.map(conflict => {
+    const entry = (conflict.device ?? conflict.cloud)!;
+    return { title: `Body conflict · ${bodyEntryDate(conflict.date)}`,
+      details: [...bodyEntryValues(entry), ...(entry.note ? [`Note: ${bodyNotePreview(entry.note)}`] : [])] };
+  }));
+}
+
 export function BodyNoteConflicts({
   bodyConflicts,
   noteConflicts,
@@ -91,14 +103,10 @@ export function BodyNoteConflicts({
   onChoose: (key: string, choice: 'device' | 'cloud') => void;
 }) {
   const baseId = useId();
+  // Kept for the list's lifetime, so a choice reuses the titles of conflicts that hold the same entries.
+  const [bodyTitlesFor] = useState(() => reuseLastTitles(bodyConflictTitles));
   if (bodyConflicts.length === 0 && noteConflicts.length === 0) return null;
-  // Entries store only a day, so two conflicts from one day are told apart by the values of the version on this
-  // phone (the cloud's when this phone deleted it).
-  const bodyTitles = distinctTitles(bodyConflicts.map(conflict => {
-    const entry = (conflict.device ?? conflict.cloud)!;
-    return { title: `Body conflict · ${bodyEntryDate(conflict.date)}`,
-      details: [...bodyEntryValues(entry), ...(entry.note ? [`Note: ${bodyNotePreview(entry.note)}`] : [])] };
-  }));
+  const bodyTitles = bodyTitlesFor(bodyConflicts);
 
   return (
     <div className="space-y-4">

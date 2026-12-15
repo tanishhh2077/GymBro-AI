@@ -9,6 +9,13 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutData, WorkoutRoutine } from '@/types/workout';
 import { AccountPanel } from './AccountPanel';
+import { distinctTitles } from './distinctTitles';
+
+// Passes through to the real titles; the spy only counts how often the panel rebuilds them.
+vi.mock('./distinctTitles', async original => {
+  const actual = await original<typeof import('./distinctTitles')>();
+  return { ...actual, distinctTitles: vi.fn(actual.distinctTitles) };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -98,4 +105,18 @@ it('tells apart routine conflicts with one name by exercise count, then first ex
     `Conflict · Push day · completed ${day(workout.finishedAt!)}`,
     'Conflict · Arms',
   ].sort());
+});
+
+it('keeps the conflict titles through a choice instead of rebuilding them', async () => {
+  const history = [finished('w1', 'Push day', new Date(2026, 11, 3, 18)), finished('w2', 'Push day', new Date(2026, 11, 5, 18))];
+  await conflicting(history, [routine('r1', 'Upper', ['Bench press'])]);
+  const before = await titles();
+  const built = vi.mocked(distinctTitles).mock.calls.length;
+  // A review measured 70 to 100 ms per tap at 1101 conflicts, most of it formatting a date for each workout title.
+  const cloudChoice = container.querySelector<HTMLInputElement>('fieldset[role="radiogroup"] input[value="cloud"]')!;
+  await act(async () => cloudChoice.click());
+  expect(cloudChoice.checked).toBe(true);
+  expect(vi.mocked(distinctTitles).mock.calls.length).toBe(built);
+  expect([...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(legend => legend.textContent))
+    .toEqual(before);
 });

@@ -10,7 +10,7 @@ import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { BodyNoteConflicts } from './BodyNoteConflicts';
 import { bodyEntryDate, bodyEntryValues, bodyNotePreview } from './bodyText';
 import { plannedTarget } from './plannedTarget';
-import { distinctTitles } from './distinctTitles';
+import { distinctTitles, reuseLastTitles } from './distinctTitles';
 import { countOf, unbroken } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
 
@@ -52,13 +52,16 @@ function goalConflictTitle(conflict: { device: WorkoutGoal | null; cloud: Workou
  * date, of this phone's version (the cloud's when this phone deleted it).
  */
 function goalConflictTitles(conflicts: readonly GoalSyncConflict[]): string[] {
+  // One formatter for the list: toLocaleDateString builds a new one for every call. It uses the person's locale, as
+  // that did.
+  const date = new Intl.DateTimeFormat();
   return distinctTitles(conflicts.map(conflict => {
     // A `goal-key/` conflict (often revealed by an earlier choice) is two separate goals for one exercise group,
     // not one goal edited twice, so its title names the whole group to tell it from the conflict that revealed it.
     const goal = (conflict.device ?? conflict.cloud)!;
     return { title: conflict.key.startsWith('goal-key/') ? `Two goals for one exercise · ${groupLabel(goal)}` : goalConflictTitle(conflict),
       details: [`${countOf(goal.reps, 'rep')} × ${weightParts(goal.weight, goal.unit, goal.bodyweight === true).text}`,
-        `created ${new Date(goal.createdAt).toLocaleDateString()}`] };
+        `created ${date.format(goal.createdAt)}`] };
   }));
 }
 /**
@@ -69,8 +72,12 @@ function goalConflictTitles(conflicts: readonly GoalSyncConflict[]): string[] {
  */
 const isWorkout = (record: Workout | WorkoutRoutine): record is Workout => 'startedAt' in record;
 function recordConflictTitles(conflicts: readonly SyncConflict[]): string[] {
-  const date = (time: number) => new Date(time).toLocaleDateString();
-  const clock = (time: number) => unbroken(new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+  // Two formatters for the list: toLocaleDateString and toLocaleTimeString build a new one for every call. Both use the
+  // person's locale, as those did.
+  const dateFormat = new Intl.DateTimeFormat();
+  const clockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  const date = (time: number) => dateFormat.format(time);
+  const clock = (time: number) => unbroken(clockFormat.format(time));
   return distinctTitles(conflicts.map(conflict => {
     const record = (conflict.device ?? conflict.cloud)!;
     const details = isWorkout(record)
@@ -157,6 +164,9 @@ export function AccountPanel({ service, account, store, guest }: Props) {
   const [preview, setPreview] = useState<SyncPreview | null>(null);
   const [choices, setChoices] = useState<Record<string, SyncChoice>>({});
   const [copy, setCopy] = useState<{ backup: WorkoutBackup; revision: number; merge: BackupMerge } | null>(null);
+  // Kept for the panel's lifetime, so a conflict choice reuses the titles of conflicts that hold the same records.
+  const [recordTitlesFor] = useState(() => reuseLastTitles(recordConflictTitles));
+  const [goalTitlesFor] = useState(() => reuseLastTitles(goalConflictTitles));
   const operation = useRef(0); const running = useRef(false);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
@@ -212,8 +222,8 @@ export function AccountPanel({ service, account, store, guest }: Props) {
     }
   }
 
-  const recordTitles = recordConflictTitles(listed.conflicts);
-  const goalTitles = goalConflictTitles(listed.goalConflicts);
+  const recordTitles = recordTitlesFor(listed.conflicts);
+  const goalTitles = goalTitlesFor(listed.goalConflicts);
 
   function handleConflictKeyDown(key: string, event: React.KeyboardEvent<HTMLInputElement>) {
     if (disabled) return;

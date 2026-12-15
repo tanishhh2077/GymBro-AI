@@ -10,6 +10,13 @@ import {
   BodyVersion,
   ExerciseNoteVersion,
 } from './BodyNoteConflicts';
+import { distinctTitles } from './distinctTitles';
+
+// Passes through to the real titles; the spy only counts how often they are rebuilt.
+vi.mock('./distinctTitles', async original => {
+  const actual = await original<typeof import('./distinctTitles')>();
+  return { ...actual, distinctTitles: vi.fn(actual.distinctTitles) };
+});
 
 vi.setConfig({ testTimeout: 30_000 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -199,6 +206,25 @@ describe('BodyNoteConflicts', () => {
     const legends = [...container.querySelectorAll('legend')].map(legend => legend.textContent);
     expect(legends).toEqual([`Body conflict · ${bodyDay(morning.date)} · 80 kg`, `Body conflict · ${bodyDay(morning.date)} · 81 kg`,
       `Body conflict · ${bodyDay(nextDay.date)}`]);
+  });
+
+  it('keeps the titles through a choice that lists the same entries again', async () => {
+    const morning: BodyEntry = { id: 'b1', date: sampleBodyEntry.date, weight: 80, unit: 'kg' };
+    const evening: BodyEntry = { id: 'b2', date: sampleBodyEntry.date, weight: 81, unit: 'kg' };
+    const cloudMorning = { ...morning, weight: 79 }, cloudEvening = { ...evening, weight: 82 };
+    // Each choice re-runs the sync merge, which lists the same entries in new conflict objects.
+    const listed = () => [{ key: 'body/b1', date: morning.date, device: morning, cloud: cloudMorning },
+      { key: 'body/b2', date: evening.date, device: evening, cloud: cloudEvening }];
+    const show = (choices: Record<string, 'device' | 'cloud'>) => act(async () => {
+      root.render(<BodyNoteConflicts bodyConflicts={listed()} noteConflicts={[]} choices={choices} onChoose={vi.fn()} />);
+    });
+    await show({});
+    const built = vi.mocked(distinctTitles).mock.calls.length;
+    await show({ 'body/b1': 'cloud' });
+    expect(container.querySelector<HTMLInputElement>('input[name="body/b1"][value="cloud"]')!.checked).toBe(true);
+    expect(vi.mocked(distinctTitles).mock.calls.length).toBe(built);
+    expect([...container.querySelectorAll('legend')].map(legend => legend.textContent))
+      .toEqual([`Body conflict · ${bodyDay(morning.date)} · 80 kg`, `Body conflict · ${bodyDay(morning.date)} · 81 kg`]);
   });
 
   it('renders exercise note conflict with choices and handles deleted side', async () => {
