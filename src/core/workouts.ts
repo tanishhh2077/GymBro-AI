@@ -300,6 +300,13 @@ export function nextRevisionSnapshot(valid: WorkoutData): WorkoutData {
   frozen.add(copy); checkedDocuments.set(copy, next);
   return copy;
 }
+/**
+ * The size check recorded for a document this module checked, equal to `measureLibraryFit(JSON.stringify(data))`
+ * because the document is deep-frozen. Undefined for any other object, which the caller must measure itself.
+ */
+export function checkedLibraryFit(data: WorkoutData): LibraryFit | undefined {
+  return checkedDocuments.get(data);
+}
 /** Validates a library that is not the saved log, replacing the full-log explanations with ones that fit the source. */
 function validateWithLimitMessages(value: unknown, count: string, storage: string): WorkoutData {
   try { return validateWorkoutData(value); }

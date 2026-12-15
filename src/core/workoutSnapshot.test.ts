@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { emptyWorkoutData, nextRevisionSnapshot, STORAGE_LIMIT_MESSAGE, validateWorkoutData, workoutSnapshot, WorkoutError } from './workouts';
-import { MAX_LIBRARY_BYTES } from './librarySize';
+import { checkedLibraryFit, emptyWorkoutData, nextRevisionSnapshot, STORAGE_LIMIT_MESSAGE, validateWorkoutData, workoutSnapshot, WorkoutError } from './workouts';
+import { LEGACY_LIBRARY_CHARACTERS, libraryUsage, libraryWarning, MAX_LIBRARY_BYTES, measureLibraryFit } from './librarySize';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import type { Workout, WorkoutData } from '@/types/workout';
 
@@ -15,6 +15,22 @@ function library(): WorkoutData {
     routines: [{ id: 'r1', name: 'Plan', unit: 'kg', exercises: [{ id: 'x1', name: 'Bench' }] }],
     goals: [{ id: 'g1', name: 'Bench', unit: 'kg', weight: 100, reps: 1, createdAt: 1 }],
     bodyLog: [{ id: 'b1', date: 1, weight: 80, unit: 'kg' }], exerciseNotes: { Bench: 'Pause' } };
+}
+/** A schema6 library whose JSON is exactly `characters` long, from workouts with long notes. */
+function ofCharacters(characters: number, revision: number): WorkoutData {
+  const item = (index: number, note: string): Workout => ({ id: `n${String(index).padStart(5, '0')}`, name: 'Push', unit: 'kg',
+    startedAt: 1000, finishedAt: 2000, note, exercises: [{ id: 'e', name: 'Bench', sets: [{ id: 's', reps: 5, weight: 60 }] }] });
+  const base = JSON.stringify({ ...emptyWorkoutData(), revision }).length;
+  const each = JSON.stringify(item(0, 'x'.repeat(1000))).length + 1;
+  const history = Array.from({ length: Math.ceil((characters - base + 1) / each) }, (_, i) => item(i, 'x'.repeat(1000)));
+  let excess = JSON.stringify({ ...emptyWorkoutData(), revision, history }).length - characters;
+  for (const index of [history.length - 1, history.length - 2]) {
+    const cut = Math.min(excess, 999);
+    history[index] = item(index, 'x'.repeat(1000 - cut)); excess -= cut;
+  }
+  const data = { ...emptyWorkoutData(), revision, history };
+  if (JSON.stringify(data).length !== characters) throw new Error('The fixture could not land exactly on the length.');
+  return data;
 }
 function deeplyFrozen(value: unknown): boolean {
   if (value === null || typeof value !== 'object') return true;
@@ -150,6 +166,33 @@ describe('validated workout snapshots', () => {
         expect(nextRevisionSnapshot(nextRevisionSnapshot(small)).revision).toBe(2);
         expect(stringify).not.toHaveBeenCalled();
       } finally { stringify.mockRestore(); }
+    });
+    it('keeps each checked copy\'s fit equal to measuring it, through 9 to 10 and 99 to 100', () => {
+      // A library one character under the old cap at revision 8 reaches the cap at 10 without measured bytes and
+      // crosses it at 100, where the fit is measured again; the worst case, above the cap and over the warning,
+      // carries its bytes throughout.
+      const nearCap = workoutSnapshot(ofCharacters(LEGACY_LIBRARY_CHARACTERS - 1, 8));
+      const aboveCap = workoutSnapshot({ ...worstCaseLibrary(8), history: Array.from({ length: 760 }, (_, i) => worstCaseWorkout(i)) });
+      for (const first of [nearCap, aboveCap, workoutSnapshot({ ...library(), revision: 8 })]) {
+        let current = first;
+        while (current.revision < 102) {
+          if ([8, 9, 10, 11, 98, 99, 100, 101].includes(current.revision)) {
+            const fit = checkedLibraryFit(current);
+            expect(fit).toEqual(measureLibraryFit(JSON.stringify(current)));
+            const usage = libraryUsage(current);
+            expect(libraryWarning(current, fit)).toEqual(usage.fraction < 0.9 ? undefined : usage);
+          }
+          current = nextRevisionSnapshot(current);
+        }
+      }
+      expect(JSON.stringify({ ...nearCap, revision: 10 }).length).toBe(LEGACY_LIBRARY_CHARACTERS);
+      expect(checkedLibraryFit(aboveCap)?.bytes).toBeDefined();
+    });
+    it('has no fit for a document this module did not check', () => {
+      const checked = workoutSnapshot(library());
+      expect(checkedLibraryFit(checked)).toEqual(measureLibraryFit(JSON.stringify(checked)));
+      expect(checkedLibraryFit({ ...checked })).toBeUndefined();
+      expect(checkedLibraryFit(Object.freeze({ ...checked }))).toBeUndefined();
     });
     it('fully checks a document this module did not check, even when the caller froze it', () => {
       const input = library();

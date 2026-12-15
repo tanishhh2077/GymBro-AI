@@ -119,9 +119,27 @@ export interface LibraryUsage {
   /** The fuller of the workout count and storage, from 0; 1 or more means full. */
   readonly fraction: number;
 }
+function usageOf(workouts: number, characters: number, bytes: number): LibraryUsage {
+  const storage = Math.min(bytes / MAX_LIBRARY_BYTES, characters / LEGACY_LIBRARY_CHARACTERS);
+  return { workouts, bytes, storage, fraction: Math.max(workouts / MAX_COMPLETED_WORKOUTS, storage) };
+}
 export function libraryUsage(data: WorkoutData): LibraryUsage {
   const text = JSON.stringify(data);
-  const bytes = measured(measureLibraryJson(text));
-  const storage = Math.min(bytes / MAX_LIBRARY_BYTES, text.length / LEGACY_LIBRARY_CHARACTERS);
-  return { workouts: data.history.length, bytes, storage, fraction: Math.max(data.history.length / MAX_COMPLETED_WORKOUTS, storage) };
+  return usageOf(data.history.length, text.length, measured(measureLibraryJson(text)));
+}
+/** Home warns once the fuller limit reaches this fraction. */
+export const LIBRARY_WARNING_FRACTION = 0.9;
+/**
+ * `libraryUsage(data)` once its fraction reaches the warning, otherwise undefined. `fit` must be
+ * `measureLibraryFit(JSON.stringify(data))`, or a fit kept equal to it, such as the one a save recorded. Its
+ * bytes are the same maximum libraryUsage measures, so they give the same usage without serializing again.
+ * Without bytes, storage is still at most characters / cap, so a log under the warning on both that share
+ * and the workout count stays under it whatever the bytes; any other log is measured.
+ */
+export function libraryWarning(data: WorkoutData, fit?: LibraryFit): LibraryUsage | undefined {
+  const workouts = data.history.length;
+  if (fit && fit.bytes === undefined && fit.characters / LEGACY_LIBRARY_CHARACTERS < LIBRARY_WARNING_FRACTION
+    && workouts / MAX_COMPLETED_WORKOUTS < LIBRARY_WARNING_FRACTION) return undefined;
+  const usage = fit?.bytes !== undefined ? usageOf(workouts, fit.characters, fit.bytes) : libraryUsage(data);
+  return usage.fraction < LIBRARY_WARNING_FRACTION ? undefined : usage;
 }

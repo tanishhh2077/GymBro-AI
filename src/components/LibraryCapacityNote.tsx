@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import type { WorkoutData } from '@/types/workout';
-import { libraryUsage, MAX_COMPLETED_WORKOUTS } from '@/core/librarySize';
+import { libraryWarning, MAX_COMPLETED_WORKOUTS } from '@/core/librarySize';
+import { checkedLibraryFit } from '@/core/workouts';
 
 /** A quiet early warning once the workout log reaches 90% of its workout count or storage limit. */
 export function LibraryCapacityNote({ data }: { data: WorkoutData }) {
-  const usage = useMemo(() => libraryUsage(data), [data]);
-  if (usage.fraction < 0.9) return null;
+  // Loads and saves hand Home a checked document; its recorded size spares serializing the whole log each time.
+  const usage = useMemo(() => libraryWarning(data, checkedLibraryFit(data)), [data]);
+  if (!usage) return null;
   const byCount = usage.workouts / MAX_COMPLETED_WORKOUTS >= usage.storage;
   const full = usage.fraction >= 1;
   const amount = full ? 'full' : `${Math.floor(usage.fraction * 100)}% full`;

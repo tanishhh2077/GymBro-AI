@@ -1,8 +1,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WorkoutData } from '@/types/workout';
-import { emptyWorkoutData } from '@/core/workouts';
+import { emptyWorkoutData, nextRevisionSnapshot, workoutSnapshot } from '@/core/workouts';
 import { MAX_LIBRARY_BYTES } from '@/core/librarySize';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import { LibraryCapacityNote } from './LibraryCapacityNote';
@@ -40,6 +40,22 @@ it('does not call a log full while the old character cap still lets it save', as
     exercises: [{ id: 'e', name: 'E', sets: Array.from({ length: 100 }, (_, s) => ({ id: `s${s}`, reps: 1, weight: 5e-324 })) }] }));
   await render({ ...emptyWorkoutData(), history });
   expect(host.textContent).toBe('');
+});
+it('reuses the size a save checked instead of serializing the log again', async () => {
+  const near = fillToLibraryLimit(worstCaseLibrary(0), worstCaseWorkout, Math.ceil(MAX_LIBRARY_BYTES * 0.95)) as WorkoutData;
+  await render(near);
+  const measured = host.textContent;
+  expect(measured).toMatch(/^Your workout log is 95% full/);
+  // The repository hands the screen the copy nextRevisionSnapshot made, so test that copy and a fresh check.
+  const checked = workoutSnapshot(near), saved = nextRevisionSnapshot(workoutSnapshot(finished(899)));
+  const stringify = vi.spyOn(JSON, 'stringify');
+  try {
+    await render(checked);
+    expect(host.textContent).toBe(measured);
+    await render(saved);
+    expect(host.textContent).toBe('');
+    expect(stringify).not.toHaveBeenCalled();
+  } finally { stringify.mockRestore(); }
 });
 it('shows the capacity note on the workout landing', async () => {
   const none = () => undefined;

@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BACKUP_FILE_BYTES, CLOUD_LIBRARY_BYTES, LEGACY_LIBRARY_CHARACTERS, MAX_COMPLETED_WORKOUTS, MAX_LIBRARY_BYTES,
-  fitsLibrary, fitWithAddedDigits, libraryFits, libraryUsage, measureLibraryFit, measureLibraryJson, postgresNumberLength,
+  fitsLibrary, fitWithAddedDigits, libraryFits, libraryUsage, libraryWarning, measureLibraryFit, measureLibraryJson, postgresNumberLength,
 } from './librarySize';
 import { emptyWorkoutData } from './workouts';
+import type { WorkoutData } from '@/types/workout';
 import { worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 
 const utf8 = (text: string) => new TextEncoder().encode(text).byteLength;
@@ -134,5 +135,64 @@ describe('libraryFits and libraryUsage', () => {
     expect(usage.bytes).toBeGreaterThan(MAX_LIBRARY_BYTES);
     expect(usage.fraction).toBeCloseTo(chars / LEGACY_LIBRARY_CHARACTERS);
     expect(usage.fraction).toBeLessThan(1);
+  });
+});
+
+describe('libraryWarning', () => {
+  const finished = (count: number, sets = 1, weight = 60): WorkoutData => ({ ...emptyWorkoutData(), history: Array.from({ length: count }, (_, w) => ({
+    id: `w${w}`, name: 'W', unit: 'kg' as const, startedAt: 1, finishedAt: 2,
+    exercises: [{ id: 'e', name: 'E', sets: Array.from({ length: sets }, (_, s) => ({ id: `s${s}`, reps: 1, weight })) }] })) });
+  const worstCase = (count: number) => ({ ...worstCaseLibrary(0), history: Array.from({ length: count }, (_, i) => worstCaseWorkout(i)) }) as WorkoutData;
+  const cases: [string, WorkoutData][] = [
+    ['empty', emptyWorkoutData()],
+    ['899 small workouts', finished(899)],
+    ['900 small workouts', finished(900)],
+    ['1000 small workouts', finished(1000)],
+    ['within the old cap with worst-case text', worstCase(300)],
+    ['above the old cap, under 90% storage', worstCase(470)],
+    ['above the old cap, over 90% storage', worstCase(760)],
+    // Tiny weights expand past the byte limit, so storage is the character share: 0.98 shows, 0.47 does not.
+    ['within the old cap at 98% of it', finished(250, 100, 5e-324)],
+    ['within the old cap at 47% of it', finished(120, 100, 5e-324)],
+    // ASCII at 95% of the old cap: bytes keep storage low, which only a measurement can tell.
+    ['within the old cap at 95% of it in ASCII', finished(271, 100)],
+  ];
+  it.each(cases)('equals libraryUsage, or undefined below the warning, with and without a fit: %s', (_, data) => {
+    const usage = libraryUsage(data);
+    const expected = usage.fraction < 0.9 ? undefined : usage;
+    expect(libraryWarning(data)).toEqual(expected);
+    expect(libraryWarning(data, measureLibraryFit(JSON.stringify(data)))).toEqual(expected);
+  });
+  it('covers both sides of the old cap and of the warning in its cases', () => {
+    const sizes = cases.map(([, data]) => JSON.stringify(data).length);
+    expect(sizes.some(size => size > LEGACY_LIBRARY_CHARACTERS)).toBe(true);
+    expect(sizes.some(size => size >= 0.9 * LEGACY_LIBRARY_CHARACTERS && size <= LEGACY_LIBRARY_CHARACTERS)).toBe(true);
+    const shown = cases.map(([, data]) => libraryUsage(data).fraction >= 0.9);
+    expect(shown).toContain(true);
+    expect(shown).toContain(false);
+  });
+  it('does not serialize the library when the fit has bytes or the old cap already hides the warning', () => {
+    const large = worstCase(760), small = finished(899);
+    const largeFit = measureLibraryFit(JSON.stringify(large)), smallFit = measureLibraryFit(JSON.stringify(small));
+    expect(largeFit.bytes).toBeDefined();
+    expect(smallFit.bytes).toBeUndefined();
+    const stringify = vi.spyOn(JSON, 'stringify');
+    try {
+      expect(libraryWarning(large, largeFit)?.fraction).toBeGreaterThanOrEqual(0.9);
+      expect(libraryWarning(small, smallFit)).toBeUndefined();
+      expect(stringify).not.toHaveBeenCalled();
+    } finally { stringify.mockRestore(); }
+  });
+  it('measures the library when the fit lacks the bytes the warning needs, or there is no fit', () => {
+    const near = finished(250, 100, 5e-324);
+    const fit = measureLibraryFit(JSON.stringify(near));
+    expect(fit.bytes).toBeUndefined();
+    const stringify = vi.spyOn(JSON, 'stringify');
+    try {
+      expect(libraryWarning(near, fit)?.storage).toBe(fit.characters / LEGACY_LIBRARY_CHARACTERS);
+      expect(stringify).toHaveBeenCalledTimes(1);
+      libraryWarning(finished(10));
+      expect(stringify).toHaveBeenCalledTimes(2);
+    } finally { stringify.mockRestore(); }
   });
 });
