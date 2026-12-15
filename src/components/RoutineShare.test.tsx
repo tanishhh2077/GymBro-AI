@@ -359,8 +359,24 @@ it('words bodyweight targets in the routine preview as the Routines list does', 
     '3 sets · 8 reps per set · Bodyweight',
     '3 sets · 10 reps per set · −20 lb assist · Bodyweight',
     '3 sets · 5 reps per set · +25 lb · Bodyweight',
-    '3 sets · 15 reps per set · Bodyweight · Superset',
-    'No targets specified · Bodyweight · Superset',
+    '3 sets · 15 reps per set · Bodyweight · Superset A',
+    'No targets specified · Bodyweight · Superset A',
+  ]);
+});
+
+it('names each superset in the routine preview as the Routines list does', async () => {
+  expect(await previewTargets(sampleRoutine({ exercises: [
+    { id: 'ex-1', name: 'Bench press', superset: 'press' },
+    { id: 'ex-2', name: 'Barbell row', superset: 'press' },
+    { id: 'ex-3', name: 'Plank' },
+    { id: 'ex-4', name: 'Curl', superset: 'arms' },
+    { id: 'ex-5', name: 'Triceps pushdown', superset: 'arms' },
+  ] }))).toEqual([
+    'No targets specified · Superset A',
+    'No targets specified · Superset A',
+    'No targets specified',
+    'No targets specified · Superset B',
+    'No targets specified · Superset B',
   ]);
 });
 

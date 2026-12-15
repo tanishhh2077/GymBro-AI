@@ -7,6 +7,7 @@ import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutData } from '@/types/workout';
 import type { RoutineExerciseInput, RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import { plannedTarget } from './plannedTarget';
+import { supersetNames } from './trainingDetailText';
 
 export interface RoutineShareProps {
   store: WorkoutStore;
@@ -21,11 +22,11 @@ interface Preview {
 }
 
 /** Words the exercise as the Routines list will once it is imported. Display only; nothing parses it. */
-function formatExerciseTargets(ex: RoutineExerciseInput, unit: WeightUnit): string {
+function formatExerciseTargets(ex: RoutineExerciseInput, unit: WeightUnit, groups: ReadonlyMap<string, string>): string {
   const parts = [plannedTarget(ex, unit) || 'No targets specified'];
   // A zero added-load target already reads "Bodyweight".
   if (ex.bodyweight && ex.targetWeight !== 0) parts.push('Bodyweight');
-  if (ex.superset) parts.push('Superset');
+  if (ex.superset !== undefined) parts.push(groups.get(ex.superset)!);
   return parts.join(' · ');
 }
 
@@ -240,7 +241,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
               <li key={index} className="pt-2 first:pt-0">
                 <p className="break-words font-medium text-white">{ex.name}</p>
                 <p className="text-xs text-slate-300">
-                  {formatExerciseTargets(ex, preview.routine.unit)}
+                  {formatExerciseTargets(ex, preview.routine.unit, supersetNames(preview.routine.exercises))}
                 </p>
               </li>
             ))}
