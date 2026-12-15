@@ -24,9 +24,10 @@ async function expectBlindNoPose(page: Page) {
   await expect(page.getByText('No pose detected')).toHaveCount(0);
 }
 
-test('labels reps blind on a real processed clip and saves study files locally', async ({ page }) => {
+test('labels reps blind on a real processed clip and saves study files locally', async ({ page, baseURL }) => {
   const requests: string[] = [];
-  page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1:4179') && !r.url().startsWith('blob:')) requests.push(r.url()); });
+  const origin = new URL(baseURL!).origin;
+  page.on('request', (r) => { if (!r.url().startsWith(`${origin}/`) && !r.url().startsWith('blob:')) requests.push(r.url()); });
   await openAnalysis(page);
   await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
   await page.locator('input[type=file]').setInputFiles(noPerson);
