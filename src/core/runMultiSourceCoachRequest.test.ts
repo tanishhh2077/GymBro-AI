@@ -859,13 +859,13 @@ describe('runMultiSourceCoachRequest', () => {
 
     it.each([
       ['zero', 0], ['a negative number', -1], ['not a number', Number.NaN], ['infinite', Number.POSITIVE_INFINITY],
-      ['text', '5000'], ['longer than a timer can wait', 2 ** 31],
+      ['text', '5000'], ['longer than a timer can wait', 2 ** 31], ['not a whole number', 1.5],
     ])('refuses a limit that is %s before starting any read', async (_, readTimeoutMs) => {
       const session = confirmed(alex);
       const startRead = vi.spyOn(session, 'startRead');
 
       await expect(run(session, { readTimeoutMs: readTimeoutMs as number })).rejects.toThrow(new TypeError(
-        'The source read time limit must be a number of milliseconds above 0 and at most 2147483647.'));
+        'The source read time limit must be a whole number of milliseconds above 0 and at most 2147483647.'));
       expect(startRead).not.toHaveBeenCalled();
       expectReleased(session);
     });

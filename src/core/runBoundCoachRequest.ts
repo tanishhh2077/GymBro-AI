@@ -130,11 +130,15 @@ export function checkCallerSignal(signal: AbortSignal | undefined) {
   }
 }
 
-/** Refuses a read time limit a timer cannot honour, before any read opens. */
+/**
+ * Refuses a read time limit a timer cannot honour, before any read opens. A web view's timer
+ * drops the fraction of a delay, so a fractional limit would end sooner than the one the
+ * timeout error names; whole milliseconds also match the model call's own time limit.
+ */
 export function checkReadTimeout(readTimeoutMs: number) {
-  if (typeof readTimeoutMs !== 'number' || !Number.isFinite(readTimeoutMs)
+  if (typeof readTimeoutMs !== 'number' || !Number.isInteger(readTimeoutMs)
     || readTimeoutMs <= 0 || readTimeoutMs > MAX_READ_TIMEOUT_MS) {
-    throw new TypeError(`The source read time limit must be a number of milliseconds above 0 and at most ${MAX_READ_TIMEOUT_MS}.`);
+    throw new TypeError(`The source read time limit must be a whole number of milliseconds above 0 and at most ${MAX_READ_TIMEOUT_MS}.`);
   }
 }
 
