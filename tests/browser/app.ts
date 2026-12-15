@@ -60,6 +60,16 @@ export async function setRestControlsOpen(page: Page, open: boolean) {
   }
 }
 
+/** Opens Settings and waits until its sheet has finished sliding in. */
+export async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(settings).toHaveAttribute('data-state', 'open');
+  // WebKit ignored an Escape pressed while the sheet was still animating in.
+  await settings.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+  return settings;
+}
+
 export async function openAnalysis(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();

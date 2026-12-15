@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect } from './app';
+import { test, expect, openSettings } from './app';
 
 // Synthetic records only: two finished workouts give Progress a table and a chart.
 function data(): WorkoutData {
@@ -86,9 +86,10 @@ for (const theme of ['light', 'dark'] as const) {
       const nav = (name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name, exact: true }).click();
       const found: Record<string, string[]> = {};
       found.Home = await problems(page);
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      const settings = await openSettings(page);
       found.Settings = await problems(page);
       await page.keyboard.press('Escape');
+      await expect(settings).toHaveCount(0);
       await page.getByRole('button', { name: 'Progress', exact: true }).click();
       await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
       found.Progress = await problems(page);

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, expectNoPose } from './app';
+import { test, expect, expectNoPose, openSettings } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 const MIN = 44;
@@ -55,9 +55,10 @@ test.describe('touch targets on the narrowest common phone screen', () => {
     const nav = (name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name, exact: true }).click();
     const found: Record<string, string[]> = {};
     found.Home = await undersized(page);
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const settings = await openSettings(page);
     found.Settings = await undersized(page);
     await page.keyboard.press('Escape');
+    await expect(settings).toHaveCount(0);
     await page.getByRole('button', { name: 'Progress', exact: true }).click();
     await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
     found.Progress = await undersized(page);
