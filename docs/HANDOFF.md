@@ -157,9 +157,9 @@ in the app. Videos are never uploaded.
   2026-11-16 to 2026-11-28 STATUS entries. History, Routines, Account,
   Progress, Backup, Body log and Help load on demand and focus their
   heading when they arrive. Chromium drops focus from a control the save
-  disables; an App-level hook returns it after the save, and Workout and
-  Routines place focus where the pressed control disappears (other
-  screens are being checked). Back buttons say "Back to Workout".
+  disables; an App-level hook returns it after the save, and Workout,
+  Routines, Body log and Backup place focus where the pressed control
+  disappears. Back buttons say "Back to Workout".
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
 - **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
@@ -247,23 +247,33 @@ in the app. Videos are never uploaded.
    field should move focus (it closes the phone keyboard, and focus falls
    to the page); whether Progress, itself a tab, keeps its "Back to
    Workout" link.
+9. From the Analyze, sync preview and interface fixes (third 2026-12-15
+   STATUS entry): the top bar's rule (current tab name, section names
+   such as "Training", or no label); whether a clip's blind-labeling
+   choice survives leaving Analyze (now results show on return and the
+   annotator's answer alone decides "model-assisted"); whether pose-data
+   save controls always show while labeling blind; whether the sync
+   preview's replaced list also shows the cloud's new name and uses one
+   date style; where focus goes after Mark as done on Home.
 
 ## Known limits and backlog (details in STATUS)
 
 - Nothing is verified on a physical phone: native sharing and cancel
   semantics, multi-file share targets, camera, speed, heat, battery.
+  Playwright's WebKit on Windows found no iPhone-relevant defect, but it
+  cannot decode H.264 or play Web Audio, so it says nothing about media.
 - Sync treats a cloud library at a lower revision, or at the same revision
   with other contents, as reset: preview adds and deletes nothing, so this
   device's deletions since its last sync can return. A replacement at a
   higher revision is undetectable without a server-side library id (a
   migration); the preview names what Confirm deletes from this phone and
-  counts records it replaces with the cloud's version. Codex's `a70374b`
+  the records it replaces with the cloud's version. Codex's `a70374b`
   (LF line endings for Vega sample fixtures) is still only on
   `chore/vega-ci-followups`.
 - Still open from the bug hunt and the fixes that followed (2026-12-14
   STATUS entries): one-tap Remove set and RPE carry-over (product
-  questions) and the "Training" top bar for the Workout tab. Under heavy
-  load the `modelInput` size test nears its limit. Accessibility audit
+  questions). Under heavy load the `modelInput` size test nears its
+  limit. Accessibility audit
   leftover: History calendar days are 37-43 px at Larger text or 360 px
   (a layout call).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows

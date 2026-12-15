@@ -10,6 +10,69 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-15 - Focus on Body log and Backup, sync preview names, Analyze fixes, timer label, WebKit run
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees (four implementing, one WebKit investigation) and two fresh
+Opus 5.5 reviewers, then integrated one linear stack. Each behaviour
+change has a test that failed first. All five agents stopped once at the
+usage limit and resumed with their saved work.
+
+- Focus: 15 actions on Body log (add, save, edit, cancel, delete) and
+  Backup (restore and import previews, confirms and cancels, reminder
+  Mark as done/Snooze/Dismiss, also on Home) left focus on the page body
+  because they remove the pressed button; each now focuses the next
+  sensible element (form heading, entry's Edit button, neighbouring
+  entry, result message, "Next reminder" line). History, Progress, the
+  reminder checkbox and Settings already kept focus. Real-Chromium
+  probes before and after.
+- Sync preview ([AccountPanel](../src/components/AccountPanel.tsx),
+  [distinctTitles](../src/components/distinctTitles.ts)): same-day body
+  conflicts and goal conflicts left in one group get the fewest values
+  needed to tell them apart; a new "Will be replaced with the cloud's
+  version" list names this phone's records that Confirm overwrites
+  (`syncReplacementList`; the existing count is its length); body dates
+  use the Body log format. Display only. Independent review: ready; the
+  old and new replacement counts matched in 38,844 random merges, and
+  choices stay attached by unchanged keys.
+- Analyze ([VideoStage](../src/components/VideoStage.tsx)): arrow keys on
+  the position slider step from the video's own time (they could seek
+  backwards while playing, because the shown time lags up to 250 ms);
+  blind labeling (D-063) now also hides the model's "No pose detected"
+  notice. The bug hunt found no leak: object URLs balanced on every
+  cancel, error and completion path; corrupt and over-limit files show an
+  actionable error. Independent review: ready; it hardened one browser
+  check to wait for the finished clip.
+- Rest timer button label reads "Pause timer" with a normal space (the
+  word and its detail were separate flex items); the dev-only Endurance
+  watch file picker matches the other pickers.
+- WebKit (Playwright `webkit-2370`, Windows): 69 passed, 16 failed, 2
+  skipped; no failure is an app defect that plausibly affects iPhones.
+  This build cannot decode H.264 and has no Web Audio (the app shows its
+  error states); five failures are test timing or Chromium focus
+  assumptions; one is React's development-only double setup aborting a
+  backup file read and leaving "Reading backup..." stuck (the cleanup
+  does not reset the reading state). Follow-up tasks are running.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 217 files, 3218
+passed, 3 skipped; lint and build pass (startup chunk 424.00 kB);
+`npm run test:browser` 85 passed, 2 skipped (opt-in Vega). Not checked
+with a screen reader or on a phone.
+
+User decisions: the top bar's rule (name the current tab for all four
+tabs, keep section names such as "Training"/"Library", or drop the
+label); whether the app remembers a clip's blind-labeling choice when
+the annotator leaves Analyze and returns (now results show and the
+annotator's own answer decides whether labels are model-assisted);
+whether pose-data save controls always show during blind labeling (now
+their absence hints that no pose was found); whether the sync preview's
+replaced list also shows the cloud's new name, and whether every preview
+date uses one style; after Mark as done on Home, focus goes to the
+Workout heading (the alternative is the button above the reminder).
+
+Backlog: two goals identical in every shown value still share a conflict
+title; a body-conflict title uses one side's values only.
+
 ### 2026-12-15 - Focus kept through saves, back-button and restore wording, coach runner edges, capacity note, steady tests
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 implementation agents in
