@@ -64,3 +64,14 @@ it('shows the other unit in small display-only text next to records', async () =
   expect(container.querySelector('[aria-label="Heaviest logged set"] .text-xs')?.textContent).toBe('≈ 45.5 kg');
   expect(container.querySelector('table[aria-label="Workout progress history"]')?.textContent).toContain('45.5 kg');
 });
+
+it('writes plain bodyweight in lower case only where it continues a sentence', async () => {
+  const plain: WorkoutData = { version: 5, revision: 1, active: null, history: [workout('plain', [0], true)] };
+  await act(async () => root.render(<WorkoutProgress data={plain} available onHome={() => {}} onWorkout={() => {}} onHistory={() => {}} />));
+  await open('Pull-up (lb, bodyweight)');
+  // The value starts the heaviest-set card and the table cell, so it stays a capitalised label there.
+  expect(container.querySelector('[aria-label="Heaviest logged set"] p')?.textContent).toBe('Bodyweight × 5 reps');
+  expect(container.querySelector('table[aria-label="Rep records by weight"] td')?.textContent).toBe('Bodyweight');
+  expect(container.querySelector('[aria-label="Most reps in a set"] p')?.textContent).toBe('5 reps at bodyweight');
+  expect(container.querySelector('table[aria-label="Rep records by weight"] button')?.getAttribute('aria-label')).toBe('View record at bodyweight');
+});

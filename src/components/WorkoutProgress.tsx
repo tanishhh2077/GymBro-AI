@@ -264,6 +264,8 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
   const recentWorkouts = [...group.workouts].reverse();
   const bodyweight = group.bodyweight === true;
   const weight = (value: number) => weightParts(value, group.unit, bodyweight).text;
+  // A plain bodyweight set reads "Bodyweight" as a label but "bodyweight" after "at" in a sentence.
+  const weightInSentence = (value: number) => weightParts(value, group.unit, bodyweight, { inSentence: true }).text;
   const label = groupLabel(group);
 
   return <div className="space-y-6">
@@ -287,7 +289,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
       <section aria-label="Most reps in a set" className="card min-w-0 p-4">
         <h3 className="text-sm text-slate-400">Most reps in a set</h3>
         <p className="mt-2 break-words text-2xl font-semibold tabular-nums text-white">
-          {`${countOf(group.mostRepsSet.reps, 'rep')} at ${weight(group.mostRepsSet.weight)}`}
+          {`${countOf(group.mostRepsSet.reps, 'rep')} at ${weightInSentence(group.mostRepsSet.weight)}`}
           <AlternateWeight weight={group.mostRepsSet.weight} unit={group.unit} bodyweight={bodyweight} />
         </p>
         <p className="mt-1 text-xs text-slate-500">{finishedDate(group.mostRepsSet)}</p>
@@ -326,7 +328,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
             <td className="pr-2 tabular-nums sm:pr-4">{record.reps}</td>
             <td className="whitespace-nowrap pr-2 sm:pr-4">{finishedDate(record)}</td>
             <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
-              aria-label={`View record at ${weight(record.weight)}`} onClick={() => onHistory(record.workoutId)}>View</button></td>
+              aria-label={`View record at ${weightInSentence(record.weight)}`} onClick={() => onHistory(record.workoutId)}>View</button></td>
           </tr>)}</tbody>
         </table>
       </div>

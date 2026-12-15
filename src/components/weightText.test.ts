@@ -28,6 +28,16 @@ describe('weightParts - plain bodyweight sets', () => {
   });
 });
 
+describe('weightParts - text inside a sentence', () => {
+  it('gives lower-case "bodyweight" for a plain bodyweight set and leaves loads unchanged', () => {
+    expect(weightParts(0, 'kg', true, { inSentence: true })).toEqual({ text: 'bodyweight', alternate: null });
+    expect(weightParts(-0, 'lb', true, { inSentence: true })).toEqual({ text: 'bodyweight', alternate: null });
+    expect(weightParts(20, 'lb', true, { inSentence: true })).toEqual({ text: '+20 lb', alternate: '+9 kg' });
+    expect(weightParts(-30, 'lb', true, { inSentence: true }).text).toBe(`${MINUS}30 lb assist`);
+    expect(weightParts(0, 'kg', false, { inSentence: true }).text).toBe('0 kg');
+  });
+});
+
 describe('weightParts - added and assisted bodyweight sets', () => {
   it('formats positive added load with plus signs in both text and alternate', () => {
     expect(weightParts(20, 'lb', true)).toEqual({
