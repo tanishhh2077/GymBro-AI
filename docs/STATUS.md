@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-14 (America/Chicago).
+Updated: 2026-12-15 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,100 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-15 - Cheaper saves, coach multi-source runner and read limit, coach evidence branches, first-load focus, wording fixes
+
+Claude Code (Opus 5.5) coordinated four Opus 5.5 implementation agents in
+separate worktrees and two fresh Opus 5.5 reviewers, merged coach
+branches 2-5 when the user started that task, then integrated one linear
+stack.
+Each behaviour change has a test that failed first. Two agents swapped
+uncommitted edits through `git stash`, whose list every worktree shares;
+both were restored byte for byte and agent briefs now forbid stash.
+
+- Saves ([workouts](../src/core/workouts.ts), [library size](../src/core/librarySize.ts),
+  [repository](../src/store/workoutRepository.ts)): a save no longer
+  validates the library a second time for its next revision. A checked
+  document keeps its measured size, and `nextRevisionSnapshot` shifts the
+  character and byte counts by the added revision digits, falling back to
+  the full check for unchecked or legacy documents, past the largest safe
+  revision, or when the old 1,000,000-character rule is crossed without
+  measured bytes. Stored format, write path and errors are unchanged.
+  Log set median in Chromium, paired old/new runs on a shared machine:
+  1000 workouts about 60 -> 42 ms, 200 about 10 -> 8.6 ms (the earlier
+  92 ms was a different run). The rest is the IndexedDB put and read-back
+  copy, one full check and `sameData`. Independent review: ready; the
+  accept/refuse decision matched the old code at every boundary probed
+  (digit gains, both byte measures, the character rule, near the largest
+  safe revision); 15 of 18 mutations caught, and the one useful survivor
+  (the returned copy not being recorded) is now pinned.
+- Coach multi-source runner ([runner](../src/core/runMultiSourceCoachRequest.ts)):
+  one request over one or more confirmed sources (user decision; zero is
+  refused), reads kept open through the model call, first stop cancels
+  all, all-or-nothing delivery. Review fixes: athlete-confirmed duplicate
+  links are applied through `buildCoachTrainingInput`, so one run from
+  Apple Health and Vega reaches the model once, with merges and
+  disagreeing measurements reported; malformed or unconfirmed links and a
+  caller signal without `aborted`/`addEventListener`/`removeEventListener`
+  are refused before any read (both runners).
+- Coach read time limit: both runners take `readTimeoutMs` (default 30 s,
+  matching the model call's default; not a measured phone latency). When
+  it passes first, every read is cancelled, nothing is sent to the model
+  and `SourceReadTimeoutError` names the sources that did not answer. The
+  single-source runner now stops waiting when its read stops even if the
+  reader ignores its signal. Independent review: ready; timeout/sign-out
+  races, late answers and account switches during the model call probed
+  without a leak; 35 of 42 mutations caught, and the one real-path gap
+  (a reader that disconnects its own source and never answers) is pinned.
+- Coach evidence branches (synthetic, new files only): partial, denied and
+  stale sleep feeds through the model input ([test](../tests/coach/feedStates.test.ts));
+  [walking](../src/core/walkingEvidence.ts) daily steps and distance;
+  [wearable vitals](../src/core/wearableVitalsEvidence.ts) heart rate,
+  resting heart rate (an instant or a day), estimated VO2 max and oxygen
+  saturation; `node tests/coach/compareCandidates.mjs <a.json> <b.json>`
+  compares two saved reply files case by case without a score.
+- First-load focus ([App](../src/App.tsx)): Progress, Analyze, Backup,
+  Body log, Help, Endurance and Coach check-in focus their heading once
+  their code arrives. A defect already on master is fixed: opening a
+  Settings destination a second time left focus on the page, because the
+  closing sheet pulled focus back; [AppSettings](../src/components/AppSettings.tsx)
+  now reports the navigation after the sheet lets go (seen only in a
+  production build). The reported Escape that did not close Settings did
+  not reproduce (45 jsdom cases, 242 real key presses in Chromium).
+- Wording and wrapping: "bodyweight" in lower case inside Progress record
+  sentences; Body log placeholders name "inches"/"centimeters"; weights,
+  counts and "≈ 109 kg" stay with their units in the Progress table and
+  Routines list (found by a 360/390 px Larger-text survey); Coach values
+  and every UTC label stay on their line; each goal conflict is titled by
+  its exact exercise group; the guest-copy summary names body entries and
+  exercise notes as well.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 209 files, 3147
+passed, 3 skipped; lint and build pass (startup chunk 421.09 kB);
+`npm run test:browser` 84 passed, 1 failed, 2 skipped (opt-in Vega). The
+failure was real: the unbroken weight and its unbroken "≈ 316 lb"
+conversion had no space between them, so the rep-record table scrolled
+sideways at 360 px with Larger text. The conversion now starts with
+`<wbr>` (folded into that commit); the 13 affected browser specs then
+passed (26 tests), and `npm test`, lint and build passed again with the
+same counts. Not checked in WebKit, with a screen reader or on a phone.
+
+User decisions from the coach review: a saved duplicate link naming a
+record no source returned in this window fails the whole request
+(`unknown-record`; safe, but one stale link blocks that period; the
+reviewer suggests ignoring links with no returned record and dropping
+and reporting links with one); two accounts at one provider in one
+request cannot say which account a record came from (tag records by
+source, or refuse that pairing). Nothing saves links yet.
+
+Backlog: `runBoundCoachRequest` overlaps the multi-source runner with one
+source; a reader that throws at once still lets the next reader start
+once; a fractional `readTimeoutMs` is accepted and two same-provider
+accounts read "the vega account and the vega account"; the Goals card
+still says "× Bodyweight" mid-sentence; the rest timer button shows a
+wide gap; `LibraryCapacityNote` stringifies the library again on every
+change; a goal deleted on one side and another moved into its group on
+the other can still share a conflict title.
 
 ### 2026-12-14 - Startup bundle, accessibility audit, Vega proxy limit, Coach check-in spec, stale docs
 

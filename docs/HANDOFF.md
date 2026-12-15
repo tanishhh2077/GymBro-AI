@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-12-14, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-15, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -116,11 +116,23 @@ in the app. Videos are never uploaded.
   [runBoundCoachRequest](../src/core/runBoundCoachRequest.ts) keeps one source
   read open through the source and model stages, so a library switch,
   sign-out or disconnect discards the old result.
+  [runMultiSourceCoachRequest](../src/core/runMultiSourceCoachRequest.ts)
+  does the same for one or more confirmed sources at once, applies
+  athlete-confirmed duplicate links (one run from two sources reaches the
+  model once) and delivers all or nothing. Both runners stop after a read
+  time limit (default 30 s) with an error naming the silent sources and
+  send nothing to the model. A saved link naming a record no source
+  returned fails the request; whether to relax that is the user's call
+  (2026-12-15 STATUS). Synthetic [walking](../src/core/walkingEvidence.ts)
+  and [wearable vitals](../src/core/wearableVitalsEvidence.ts) adapters
+  and partial/denied/stale feed tests exist; `node
+  tests/coach/compareCandidates.mjs <a.json> <b.json>` compares two reply
+  files without a score.
   [compareRecordedRuns](../src/core/coachRunComparison.ts) gives `to - from`
   differences for same-name, same-unit measures of two recorded runs.
   `node tests/coach/replayCandidates.mjs <replies.json>` replays saved model
-  replies against the evaluation cases (no score, no model call). The bound
-  request and run comparison have no caller yet.
+  replies against the evaluation cases (no score, no model call). The two
+  request runners, the new adapters and run comparison have no caller yet.
   The screen shows a listed record's note (for example why a meal-to-run
   interval is unavailable), and the demo's fake model takes its quoted hours
   and citations from the request it receives. A bound request is checked
@@ -141,7 +153,8 @@ in the app. Videos are never uploaded.
   D-069, D-070); recent work was data-loss safeguards, the library size
   limit, faster saves, the rescue file and the native safety copy. See the
   2026-11-16 to 2026-11-28 STATUS entries. History, Routines, Account,
-  Progress, Backup, Body log and Help load on demand.
+  Progress, Backup, Body log and Help load on demand and focus their
+  heading when they arrive.
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
 - **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
@@ -211,14 +224,16 @@ in the app. Videos are never uploaded.
    `test/product-training-disclosures` and `fix/workout-library-integrity`
    (its two sync fixes are on master; `a392507` is superseded by D-069).
    Codex's old and Vega branches are Codex's to close. Preserve Task 4's branch.
-   Five synthetic coach branches await review, unmerged and unpushed
-   (2026-12-14 STATUS): `feat/coach-multi-source-request` (reviewed: ready
-   after it accepts confirmed duplicate links and two Low fixes; the
-   reviewer recommends one or more sources),
-   `test/coach-feed-states`, `feat/coach-walking-evidence`,
-   `feat/coach-wearable-vitals` and `feat/coach-candidate-comparison`.
+   Codex's `perf/workout-save-validation` is superseded by `82325dc` and
+   `72a3525` on master. The five synthetic coach branches merged 2026-12-15.
 6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
    master: D-038 covers only GymBro's own JSON backup.
+7. Coach runner (2026-12-15 STATUS): should a saved duplicate link that
+   names a record no source returned be ignored or dropped and reported
+   instead of failing the request, and should two accounts at one
+   provider be tagged per record or refused in one request? Also open:
+   whether the `VEGA_API_ALLOW_REMOTE` dev override should exist at all,
+   and a layout change so History calendar days reach 44 px.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -234,14 +249,13 @@ in the app. Videos are never uploaded.
   `chore/vega-ci-followups`.
 - Still open from the bug hunt and the fixes that followed (2026-12-14
   STATUS entries): one-tap Remove set and RPE carry-over (product
-  questions), focus after Duplicate and Start workout, "Bodyweight"
-  mid-sentence on Progress record cards, "in in" for inches, "Back to Home"
+  questions), focus after Duplicate and Start workout, "× Bodyweight"
+  mid-sentence on the Goals card, "Back to Home" versus "← Back to home"
   buttons and the "Training" top bar for the Workout tab, and Backup's
   restore text. Under heavy load the `modelInput` size test nears its limit;
   a stalled `vegaDevProxy` request no longer fails the next test (cause
-  unknown). Accessibility audit leftovers: History calendar days are
-  37-43 px at Larger text or 360 px (a layout call), and Progress, Backup and
-  Body log may leave focus on the page when they first load.
+  unknown). Accessibility audit leftover: History calendar days are
+  37-43 px at Larger text or 360 px (a layout call).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
@@ -255,9 +269,11 @@ in the app. Videos are never uploaded.
   keeps a native safety copy (D-070) that the app offers to restore, above
   whichever screen opens, after a wipe. None of these is checked on a phone
   yet.
-- Saves reuse frozen validated history (Log set about 92 ms at 1000
-  workouts in Chromium, was 165); the remaining cost still grows with history
-  because the library is one IndexedDB record. The library limit is now
+- Saves reuse frozen validated history and no longer re-check the library
+  for its next revision (Log set about 42 ms at 1000 workouts in Chromium,
+  was about 60 in the same paired runs); the remaining cost (IndexedDB put
+  and read-back, one full check) still grows with history because the
+  library is one IndexedDB record. The library limit is now
   measured in backup/cloud bytes (D-069), so 1000 workouts is the real cap.
   Screens fade in (opacity only). Touch sizes, contrast, hover and pressed
   states are browser-checked only (2026-11-27 STATUS).
