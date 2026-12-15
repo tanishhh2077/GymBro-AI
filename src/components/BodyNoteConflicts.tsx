@@ -187,8 +187,8 @@ export function BackupBodyNoteCounts({ merge }: { merge: BackupMerge }) {
   if (skippedNotes > 0) {
     sentences.push(
       skippedNotes === 1
-        ? '1 exercise note skipped: you already have a note for that exercise.'
-        : `${skippedNotes} exercise notes skipped: you already have a note for that exercise.`
+        ? '1 exercise note skipped: you already have a different note for that exercise. Your saved note is kept.'
+        : `${skippedNotes} exercise notes skipped: you already have a different note for those exercises. Your saved notes are kept.`
     );
   }
 

@@ -134,7 +134,10 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     </section>
     <section aria-labelledby="backup-import-title" className="card min-w-0 space-y-3 p-4 sm:p-5">
       <h2 id="backup-import-title" className="text-lg font-semibold text-white">Restore from a file</h2>
-      <p className="text-sm text-slate-400">Review additions before saving. Identical records are skipped. Conflicting versions or different active workouts stop the import.</p>
+      {/* Matches mergeWorkoutBackup: additive only, per-exercise goal and note skips, and a stop on any record conflict. */}
+      <p className="text-sm text-slate-400">Restoring adds records from the backup and never changes or deletes what is already saved here. You review the additions before anything is saved.</p>
+      <p className="text-sm text-slate-400">Records that match what is already saved here are skipped. If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.
+        {' '}If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.</p>
       <label htmlFor="workout-backup-file" className="block text-sm text-slate-300">Choose backup JSON file</label>
       {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
       <input id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}

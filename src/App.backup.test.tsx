@@ -149,6 +149,14 @@ it('opens backup from Home and requests export of saved records without a write'
   expect(container.textContent).toContain('Download requested');
   await vi.advanceTimersByTimeAsync(1000);
 });
+it('says what a restore adds, skips and stops on before a file is chosen', async () => {
+  await render(); await click('Backup and restore');
+  const intro = container.querySelector('#backup-import-title')!.parentElement!.textContent;
+  expect(intro).toContain('Restoring adds records from the backup and never changes or deletes what is already saved here.');
+  expect(intro).toContain('If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.');
+  expect(intro).toContain('If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.');
+  expect(intro).not.toContain('import');
+});
 it('previews additions before confirmation and makes restored history/routines usable', async () => {
   await render(); await click('Backup and restore'); await choose();
   expect(container.textContent).toContain('Restore preview');
@@ -242,7 +250,7 @@ it('previews schema6 body and note additions and explains skipped notes', async 
   await choose(createWorkoutBackup({ ...data(), bodyLog: [{ id: 'body', date: 1000, weight: 80, unit: 'kg' }], exerciseNotes: { Bench: 'Other note', Row: 'Seat 2' } }, 1000));
   expect(container.textContent).toContain('1 body entry added.');
   expect(container.textContent).toContain('1 exercise note added.');
-  expect(container.textContent).toContain('1 exercise note skipped: you already have a note for that exercise.');
+  expect(container.textContent).toContain('1 exercise note skipped: you already have a different note for that exercise. Your saved note is kept.');
   await click('Restore additions');
   expect(store.getState().data.bodyLog).toHaveLength(1);
   expect(store.getState().data.exerciseNotes).toEqual({ Bench: 'Device note', Row: 'Seat 2' });
