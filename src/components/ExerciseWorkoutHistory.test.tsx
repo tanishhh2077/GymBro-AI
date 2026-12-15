@@ -51,7 +51,11 @@ describe('ExerciseWorkoutHistory a11y', () => {
     const list = container.querySelector('[role="list"]');
     expect(list?.getAttribute('aria-label')).toBe('Completed workouts for this exercise');
 
-    const articles = container.querySelectorAll('article[role="listitem"]');
+    // ARIA in HTML does not allow role="listitem" on <article>, so each entry is an <li> that
+    // holds a named article.
+    expect(list?.tagName).toBe('UL');
+    expect(container.querySelectorAll('article[role]')).toHaveLength(0);
+    const articles = container.querySelectorAll('ul[role="list"] > li > article');
     expect(articles).toHaveLength(2);
     for (const article of articles) {
       const labelledBy = article.getAttribute('aria-labelledby');
