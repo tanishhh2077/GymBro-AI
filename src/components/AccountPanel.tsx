@@ -26,7 +26,7 @@ export function RecordVersion({ value }: { value: Workout | WorkoutRoutine | nul
       <span className="font-medium">{exercise.name}</span>
       {exercise.bodyweight && <span> · Bodyweight</span>}
       {exercise.superset && <span> · Superset {exercise.superset}</span>}
-      {'sets' in exercise && <span> · {exercise.sets.length ? exercise.sets.map(set => `${set.kind === 'warmup' ? 'Warm-up' : 'Regular'} ${set.reps} reps × ${weightParts(set.weight, value.unit, exercise.bodyweight === true).text}${set.rpe !== undefined ? ` RPE ${set.rpe}` : ''}`).join(', ') : 'No logged sets'}</span>}
+      {'sets' in exercise && <span> · {exercise.sets.length ? exercise.sets.map(set => `${set.kind === 'warmup' ? 'Warm-up' : 'Regular'} ${set.reps} reps × ${weightParts(set.weight, value.unit, exercise.bodyweight === true, { inSentence: true }).text}${set.rpe !== undefined ? ` RPE ${set.rpe}` : ''}`).join(', ') : 'No logged sets'}</span>}
       {'sets' in exercise && plannedTarget(exercise, value.unit) && <span> · Planned: {plannedTarget(exercise, value.unit)}</span>}
       {!('sets' in exercise) && <span> · {exercise.targetSets ?? '—'} sets / {exercise.targetReps ?? '—'} reps{exercise.targetWeight !== undefined ? ` / ${exercise.targetWeight} ${value.unit}` : ''} planned</span>}
     </li>)}</ul>
@@ -35,7 +35,7 @@ export function RecordVersion({ value }: { value: Workout | WorkoutRoutine | nul
 /** One side of a goal conflict, with every synced goal field. */
 export function GoalVersion({ value }: { value: WorkoutGoal | null }) {
   if (!value) return <p className="text-sm text-slate-400">Deleted</p>;
-  return <p className="break-words text-sm text-slate-300">{groupLabel(value)} · {value.reps} {value.reps === 1 ? 'rep' : 'reps'} × {weightParts(value.weight, value.unit, value.bodyweight === true).text}
+  return <p className="break-words text-sm text-slate-300">{groupLabel(value)} · {value.reps} {value.reps === 1 ? 'rep' : 'reps'} × {weightParts(value.weight, value.unit, value.bodyweight === true, { inSentence: true }).text}
     {' '}· Created {new Date(value.createdAt).toLocaleDateString()}</p>;
 }
 /**
@@ -60,7 +60,7 @@ function goalConflictTitles(conflicts: readonly GoalSyncConflict[]): string[] {
     // not one goal edited twice, so its title names the whole group to tell it from the conflict that revealed it.
     const goal = (conflict.device ?? conflict.cloud)!;
     return { title: conflict.key.startsWith('goal-key/') ? `Two goals for one exercise · ${groupLabel(goal)}` : goalConflictTitle(conflict),
-      details: [`${countOf(goal.reps, 'rep')} × ${weightParts(goal.weight, goal.unit, goal.bodyweight === true).text}`,
+      details: [`${countOf(goal.reps, 'rep')} × ${weightParts(goal.weight, goal.unit, goal.bodyweight === true, { inSentence: true }).text}`,
         `created ${date.format(goal.createdAt)}`] };
   }));
 }
@@ -105,7 +105,7 @@ function recordRows(records: SyncRemovals): (() => RecordRow)[] {
     ...records.workouts.map(item => () => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, details: [`completed ${date(item.finishedAt!)}`] })),
     ...records.routines.map(item => () => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
     ...records.goals.map(item => () => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item),
-      details: [`${countOf(item.reps, 'rep')} × ${weightParts(item.weight, item.unit, item.bodyweight === true).text}`] })),
+      details: [`${countOf(item.reps, 'rep')} × ${weightParts(item.weight, item.unit, item.bodyweight === true, { inSentence: true }).text}`] })),
     ...records.bodyEntries.map(item => () => ({ key: `body/${item.id}`, kind: 'Body entry', name: bodyEntryDate(item.date), details: bodyEntryValues(item),
       note: item.note && bodyNotePreview(item.note) })),
     ...records.exerciseNotes.map(name => () => ({ key: `note/${name}`, kind: 'Exercise note', name })),

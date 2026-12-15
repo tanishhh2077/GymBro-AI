@@ -8,7 +8,7 @@ import { syncSnapshot, type SharedWorkoutSnapshot, type WorkoutCloud } from '@/c
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutGoal } from '@/types/workout';
-import { AccountPanel, GoalVersion, RecordVersion } from './AccountPanel';
+import { AccountPanel, GoalVersion, RecordVersion, SyncRemovalList } from './AccountPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -106,14 +106,14 @@ it('tells apart two goal conflicts left in one group by a deletion and a move', 
   // Pull-up goal and deleted the Row goal. Each conflict then has one version, in the same group.
   expect((await store.getState().deleteGoal('g1')).ok).toBe(true);
   expect((await store.getState().updateGoal('g2', store.getState().data.revision,
-    { name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 10, reps: 3 })).ok).toBe(true);
+    { name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 0, reps: 3 })).ok).toBe(true);
   shared = { revision: shared.revision + 1, data: { ...shared.data, goals: [{ ...goal, weight: 35 }] } };
   await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }}
     store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
   await act(async () => button('Preview sync').click());
   await settle();
   const legends = [...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(item => item.textContent);
-  expect(legends).toEqual(['Goal conflict · Pull-up (lb, bodyweight) · 5 reps × +35 lb', 'Goal conflict · Pull-up (lb, bodyweight) · 3 reps × +10 lb']);
+  expect(legends).toEqual(['Goal conflict · Pull-up (lb, bodyweight) · 5 reps × +35 lb', 'Goal conflict · Pull-up (lb, bodyweight) · 3 reps × bodyweight']);
 });
 
 it('resolves two goals created separately for one exercise', async () => {
@@ -198,6 +198,18 @@ it('shows schema5 set details so workout versions differing only there are disti
   await act(async () => root.render(<RecordVersion value={{ id: 'w', name: 'Pull day', unit: 'lb', startedAt: 1, finishedAt: 2,
     exercises: [{ id: 'e', name: 'Pull-up', bodyweight: true, superset: 'pair1', sets: [{ id: 's', reps: 6, weight: -20, rpe: 8.5 }] }] }} />));
   expect(container.textContent).toContain('Pull-up · Bodyweight · Superset pair1 · Regular 6 reps × −20 lb assist RPE 8.5');
+});
+
+it('writes bodyweight in lower case where it continues a set or goal line', async () => {
+  await act(async () => root.render(<RecordVersion value={{ id: 'w', name: 'Pull day', unit: 'lb', startedAt: 1, finishedAt: 2,
+    exercises: [{ id: 'e', name: 'Pull-up', bodyweight: true, sets: [{ id: 's', reps: 6, weight: 0 }] }] }} />));
+  // The exercise's own "Bodyweight" tag starts its part of the line, so it keeps its capital.
+  expect(container.textContent).toContain('Pull-up · Bodyweight · Regular 6 reps × bodyweight');
+  await act(async () => root.render(<GoalVersion value={{ ...goal, weight: 0 }} />));
+  expect(container.textContent).toContain('Pull-up (lb, bodyweight) · 5 reps × bodyweight');
+  await act(async () => root.render(<SyncRemovalList removals={{ active: null, workouts: [], routines: [], goals: [{ ...goal, weight: 0 }],
+    bodyEntries: [], exerciseNotes: [] }} replaced={null} />));
+  expect(container.textContent).toContain('Goal · Pull-up (lb, bodyweight) · 5 reps × bodyweight');
 });
 
 it('shows a deleted goal version plainly', async () => {
