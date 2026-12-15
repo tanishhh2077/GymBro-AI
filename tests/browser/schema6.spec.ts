@@ -21,7 +21,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Body log', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Body log entry for 2026-11-07' })).toContainText('80 kg');
-  await page.getByRole('button', { name: 'Back to home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic notes');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();

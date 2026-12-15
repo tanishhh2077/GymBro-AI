@@ -83,7 +83,7 @@ export function WorkoutProgress({
   }
 
   return <div className="space-y-6">
-    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Home</button>
+    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Workout</button>
     <div>
       <h1 className="text-3xl font-bold text-white">Progress</h1>
       <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>

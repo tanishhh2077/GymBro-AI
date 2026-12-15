@@ -6,7 +6,7 @@ test('an enabled weekly reminder appears on Home and opens backup without claimi
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Remind me to back up weekly', exact: true }).check();
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Back up now', exact: true })).toHaveCount(0);
   await page.clock.fastForward(7 * 24 * 60 * 60 * 1000);
   await page.getByRole('button', { name: 'Back up now', exact: true }).click();
@@ -25,7 +25,7 @@ test('Home opens searchable help and returns without changing the workout librar
   await page.getByLabel('Search help', { exact: true }).fill('backup');
   await expect(page.getByRole('main')).toContainText('JSON');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
   expect(await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';

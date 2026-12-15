@@ -77,9 +77,9 @@ export function BodyLog({
           type="button"
           onClick={handleHome}
           className="text-sm font-medium text-accent underline underline-offset-4"
-          aria-label="Back to home"
+          aria-label="Back to Workout"
         >
-          ← Back to home
+          Back to Workout
         </button>
       </div>
 

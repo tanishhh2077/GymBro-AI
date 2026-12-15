@@ -68,7 +68,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
     return JSON.stringify(workoutStore.getState().data);
   })).toBe(source);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(summary).toContainText('No completed workouts in this seven-day window.');
 });

@@ -111,7 +111,7 @@ test('adds, edits and deletes a goal derived from a logged regular set', async (
   await exercise.getByRole('button', { name: 'Log set', exact: true }).click();
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
 
   await expect(page.getByText('Goal progress comes only from regular sets you logged in completed workouts.')).toBeVisible();

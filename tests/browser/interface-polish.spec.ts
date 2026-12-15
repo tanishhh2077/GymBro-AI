@@ -27,7 +27,7 @@ test('opening Help from the bottom arrives at its heading and returns to Home cl
   const help = page.getByRole('heading', { name: 'Help', exact: true });
   await expect(help).toBeInViewport({ ratio: 1 });
   await expect(help).toBeFocused();
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   const home = page.getByRole('heading', { name: 'Workout', exact: true });
   await expect(home).toBeInViewport({ ratio: 1 });
   await expect(home).toBeFocused();

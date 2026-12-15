@@ -100,7 +100,7 @@ it('keeps workout data independent of a failed rest-preference save', async () =
 });
 it('explains the regular-set requirement after a warm-up-only completed workout', async () => {
   await enter('Set type', 'warmup'); await enter('Reps', '10'); await enter('Weight (kg)', '20'); await click('Log set');
-  now = 181000; await click('Finish workout'); await click('Back to Home'); await click('View progress');
+  now = 181000; await click('Finish workout'); await click('Back to Workout'); await click('View progress');
   expect(container.textContent).toContain('Log a regular set, not a warm-up, in your next workout to start your records.');
 });
 it('reports a failed finish once instead of repeating the page alert beside the button', async () => {
@@ -117,7 +117,7 @@ it('counts a single rep, set, exercise and workout in the singular from logging 
   expect(container.textContent).toContain('Set 1 saved: 1 rep at 100 kg.');
   now = 181000; await click('Finish workout');
   expect(container.textContent).toContain('1. 1 rep × 100 kg');
-  await click('Back to Home');
+  await click('Back to Workout');
   expect(container.textContent).toMatch(/· 1 exercise(?!s)/);
   await click('View progress');
   expect(container.textContent).toContain('1 completed workout with 1 regular set in kg.');

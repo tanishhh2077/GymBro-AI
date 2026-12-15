@@ -70,7 +70,7 @@ describe('BodyLog', () => {
     expect(container.textContent).not.toContain('trend');
     expect(container.querySelector('select')).toBeNull();
 
-    const homeBtn = [...container.querySelectorAll('button')].find(b => /home/i.test(b.textContent ?? '') || /home/i.test(b.getAttribute('aria-label') ?? ''));
+    const homeBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Back to Workout');
     expect(homeBtn).toBeTruthy();
 
     await act(async () => {
@@ -110,7 +110,7 @@ describe('BodyLog', () => {
 
     // Clicking home prompts confirmation
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const homeBtn = [...container.querySelectorAll('button')].find(b => /home/i.test(b.textContent ?? '') || /home/i.test(b.getAttribute('aria-label') ?? ''));
+    const homeBtn = [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Back to Workout');
 
     await act(async () => {
       homeBtn?.click();

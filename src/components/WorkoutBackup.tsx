@@ -104,7 +104,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   </Suspense>;
 
   return <div className="space-y-6">
-    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={onHome}>Back to Home</button>
+    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={onHome}>Back to Workout</button>
     <div>
       <h1 className="text-3xl font-bold text-white">Backup and restore</h1>
       <p className="mt-2 text-sm text-slate-400">Keep a recovery copy of your workouts, routines, goals, body log and exercise notes.</p>

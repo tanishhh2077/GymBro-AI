@@ -39,7 +39,7 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await expect(page.getByText('684 kg', { exact: true })).toBeVisible();
   await expect(page.getByText('3m 0s', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true }).getByText(/^60\.5 kg × 8 reps/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Most reps in a set', exact: true })).toContainText('8 reps at 60.5 kg');

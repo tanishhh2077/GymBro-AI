@@ -55,7 +55,7 @@ test('routine CRUD, order and target snapshots keep actual workout history accur
   }
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   expect((await library(page)).history[0].exercises.reduce((n, e) => n + e.sets.length, 0)).toBe(2);
   await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
   await page.getByRole('button', { name: 'Start routine Synthetic push day', exact: true }).click();

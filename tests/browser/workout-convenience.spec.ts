@@ -22,7 +22,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await expect(exercise.getByRole('row')).toHaveCount(3);
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
 
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic current workout');

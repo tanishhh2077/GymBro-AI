@@ -164,7 +164,7 @@ it('previews additions before confirmation and makes restored history/routines u
   await click('Restore additions');
   expect(store.getState().data.history).toHaveLength(1);
   expect(container.textContent).toContain('Backup additions saved');
-  await click('Back to Home'); await click('View progress');
+  await click('Back to Workout'); await click('View progress');
   expect(container.textContent).toContain('20 kg × 5 reps');
   await click('Routines');
   expect(container.textContent).toContain('Upper');
@@ -237,7 +237,7 @@ it('cancels a pending file read on navigation and ignores its stale result', asy
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   expect(container.textContent).toContain('Reading backup');
-  await click('Back to Home');
+  await click('Back to Workout');
   expect(abort).toHaveBeenCalledOnce();
   await click('Backup and restore');
   expect(container.textContent).not.toContain('Restore preview');

@@ -74,7 +74,7 @@ test('malformed and conflicting backups preserve the existing library', async ({
   await choose(page, backup({ ...changed, history: [{ ...changed.history[0], name: 'Conflicting version' }] }));
   await expect(page.getByRole('alert')).toContainText('conflict');
   await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
   await page.getByRole('button', { name: 'View workout history', exact: true }).click();
   await expect(page.getByRole('button', { name: /Synthetic upper/ })).toBeVisible();
 });

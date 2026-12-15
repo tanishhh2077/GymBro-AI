@@ -72,7 +72,7 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
   return <section aria-label="Help center" className="mx-auto w-full max-w-3xl space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-white outline-none">Help</h1>
-      <button type="button" className="btn-ghost" onClick={onClose}>Back to Home</button>
+      <button type="button" className="btn-ghost" onClick={onClose}>Back to Workout</button>
     </div>
     <p className="text-sm text-slate-400">Find guidance for logging, routines, backups, privacy and exercise video observations.</p>
     <div>
