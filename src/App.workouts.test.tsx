@@ -8,6 +8,7 @@ import { WorkoutError } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
+import { waitUntil } from './testWait';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // The analysis screen loads on first use, which can take several seconds on a busy machine; Vitest's 5 s default would cancel the test before the wait below could finish.
@@ -33,9 +34,7 @@ function button(name: string) {
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }
 async function settleLazy() {
-  for (let i = 0; i < 1000 && container.textContent?.includes('Opening video analysis'); i++) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-  }
+  await waitUntil(() => !container.textContent?.includes('Opening video analysis'), 'the video analysis screen opens', 20_000);
 }
 async function click(name: string) {
   const target = await prepareNavigation(name);
