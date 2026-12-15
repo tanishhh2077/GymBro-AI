@@ -428,12 +428,13 @@ describe('runMultiSourceCoachRequest', () => {
   });
 
   it.each([
-    ['the first', 0],
-    ['a middle', 1],
-  ])('calls no later reader when %s reader throws before returning a promise, and releases every read', async (_, failing) => {
+    ['the first', 0, new Error('Synthetic reader failure')],
+    ['a middle', 1, new Error('Synthetic reader failure')],
+    // A falsy thrown value must stop the later readers too, so the kept failure cannot be a bare truthiness check.
+    ['a middle (throwing undefined)', 1, undefined],
+  ])('calls no later reader when %s reader throws before returning a promise, and releases every read', async (_, failing, failure) => {
     const listed = [health, vega, otherVega];
     const session = confirmed(alex, listed);
-    const failure = new Error('Synthetic reader failure');
     const readers = listed.map(() => pendingReader());
     readers[failing].readSource.mockImplementation(() => { throw failure; });
     const model = vi.fn<CoachModel>();
