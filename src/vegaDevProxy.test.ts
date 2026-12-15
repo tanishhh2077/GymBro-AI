@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 const athletes: Record<string, number> = { "vega_session=first": 1, "vega_session=second": 2 };
 
-interface Received { method: string; url: string; headers: IncomingHttpHeaders }
+interface Received { method: string; url: string; headers: IncomingHttpHeaders; test?: string }
 
 let vega: Server;
 let vite: ViteDevServer;
@@ -20,14 +20,22 @@ let received: Received[] = [];
 let redirectTo = "";
 const savedTarget = process.env.VEGA_API_TARGET;
 
+// Every cookie a test sends carries that test's number, and the proxy and the
+// athlete check both forward the cookie unchanged. A request that stalls and
+// reaches Vega after its test ended is then not counted against the next test.
+const TEST_COOKIE = "gymbro_test=";
+let currentTest = 0;
+
 beforeAll(async () => {
   vega = createHttpServer((request, response) => {
-    const cookie = request.headers.cookie ?? "";
+    const parts = (request.headers.cookie ?? "").split("; ");
+    const test = parts.find(part => part.startsWith(TEST_COOKIE))?.slice(TEST_COOKIE.length);
+    const cookie = parts.filter(part => !part.startsWith(TEST_COOKIE)).join("; ");
     if (cookie === "vega_session=unreachable") {
       request.socket.destroy();
       return;
     }
-    received.push({ method: request.method ?? "", url: request.url ?? "", headers: request.headers });
+    received.push({ method: request.method ?? "", url: request.url ?? "", headers: request.headers, test });
     request.resume();
     response.setHeader("Content-Type", "application/json");
     if (request.url === "/auth/me") {
@@ -60,18 +68,24 @@ afterAll(async () => {
   await new Promise<void>(resolve => (vega ? vega.close(() => resolve()) : resolve()));
 });
 
-beforeEach(() => { received = []; });
+beforeEach(() => {
+  currentTest++;
+  received = [];
+});
 
 function send(path: string, { method = "GET", cookie, athlete }: { method?: string; cookie?: string; athlete?: string } = {}) {
   // Asking for JSON keeps Vite from rendering index.html for paths it does not proxy,
   // which is slow while the whole suite runs.
   const headers: Record<string, string> = { accept: "application/json" };
-  if (cookie) headers.cookie = cookie;
+  // A request without a cookie stays without one, so it is still counted below.
+  if (cookie) headers.cookie = `${cookie}; ${TEST_COOKIE}${currentTest}`;
   if (athlete) headers["x-vega-athlete"] = athlete;
   return fetch(origin + path, { method, headers, body: method === "POST" ? "{}" : undefined });
 }
 
-const forwarded = () => received.filter(request => request.url !== "/auth/me");
+// What Vega received during this test; untagged requests count, in case one leaks.
+const reachedVega = () => received.filter(request => request.test === undefined || request.test === String(currentTest));
+const forwarded = () => reachedVega().filter(request => request.url !== "/auth/me");
 
 // Every athlete request the Endurance screen makes (src/core/vegaClient.ts).
 const athleteRequests = [
@@ -89,7 +103,7 @@ describe("dev proxy to local Vega", () => {
     expect(await response.json()).toEqual({ forwarded: vegaPath });
     expect(forwarded()).toHaveLength(1);
     expect(forwarded()[0]).toMatchObject({ method, url: vegaPath });
-    expect(forwarded()[0]!.headers.cookie).toBe("vega_session=first");
+    expect(forwarded()[0]!.headers.cookie).toBe(`vega_session=first; ${TEST_COOKIE}${currentTest}`);
     expect(forwarded()[0]!.headers).not.toHaveProperty("x-vega-athlete");
   });
 
@@ -143,7 +157,7 @@ describe("dev proxy to local Vega", () => {
   it("forwards sign-in requests without an athlete check", async () => {
     const response = await send("/vega-api/auth/me", { cookie: "vega_session=ended" });
     expect(response.status).toBe(401);
-    expect(received.map(request => request.url)).toEqual(["/auth/me"]);
+    expect(reachedVega().map(request => request.url)).toEqual(["/auth/me"]);
   });
 
   it.each([
@@ -151,7 +165,7 @@ describe("dev proxy to local Vega", () => {
     "/vega-api/admin/review-queue", "/vega-api/auth/register", "/vega-api/me",
   ])("never sends %s to Vega", async path => {
     await (await send(path, { cookie: "vega_session=first", athlete: "1" })).arrayBuffer();
-    expect(received).toEqual([]);
+    expect(reachedVega()).toEqual([]);
   });
 
   it("exists only in the dev server, never in a build or a preview", async () => {
