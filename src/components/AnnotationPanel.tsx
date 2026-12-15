@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useIsPresent } from "framer-motion";
 import type { PoseResult } from "@/types";
 import {
   MARK_EVENTS,
@@ -129,7 +130,11 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   const markIssues = markCheck && !markCheck.ok ? markCheck.issues : [];
   const signature = useMemo(() => JSON.stringify(sorted.map((m) => [m.time, m.event, m.note ?? null])), [sorted]);
   const draftChanged = edit !== null && edit.time !== String(marks.find(m => m.id === edit.id)?.time);
-  useUnsavedChanges((marks.length > 0 && signature !== savedSignature) || draftChanged);
+  // A removed clip's player stays on screen for its exit animation, but its marks
+  // were discarded with the clip (Remove asks first), so they stop counting at
+  // once; otherwise a quick tab change would ask about them a second time.
+  const present = useIsPresent();
+  useUnsavedChanges(present && ((marks.length > 0 && signature !== savedSignature) || draftChanged));
 
   const addMark = useCallback((choice: MarkEvent | "hidden") => {
     const event: MarkEvent = choice === "hidden" ? (openHidden ? "unknown_end" : "unknown_start") : choice;

@@ -6,6 +6,7 @@ import { emptyWorkoutData } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
 import type { PoseProgress, PoseResult } from '@/types';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
+import { createUnsavedChanges, UnsavedChangesContext } from './unsavedChanges';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root; let container: HTMLDivElement;
 beforeEach(() => { vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {}); vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {}); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
@@ -160,4 +161,27 @@ it('announces a cancelled job and leaves a failure to its alert', async () => {
   await failing.fail(new Error('Synthetic failure.'));
   expect(container.querySelector('[data-processing-announcement]')?.textContent).toBe('');
   expect(container.querySelector('[role="alert"]')?.textContent).toContain('Synthetic failure.');
+});
+
+it('stops guarding discarded rep marks as soon as Remove is confirmed, not after the exit animation', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const landmarks = Array.from({ length: 33 }, () => ({ x: .5, y: .5, z: 0, visibility: .9 }));
+  const session = createSessionStore();
+  session.getState().setAnalysisExercise('back-squat');
+  session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'ready',
+    pose: { frames: [{ index: 0, time: 0, landmarks, worldLandmarks: null }], fps: 30, duration: 5, width: 640, height: 360, delegate: 'CPU',
+      coverage: { totalFrames: 1, framesWithPose: 1, detectionRate: 1, meanVisibility: .9 } } }] });
+  const registry = createUnsavedChanges();
+  act(() => root.render(<UnsavedChangesContext.Provider value={registry}><AnalysisWorkspace session={session} /></UnsavedChangesContext.Provider>));
+  act(() => [...container.querySelectorAll('button')].find(b => b.textContent === 'Label reps')!.click());
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' })); });
+  expect(registry.forms.size).toBe(1);
+
+  act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Remove clip"]')!.click());
+  expect(confirm).toHaveBeenCalledOnce();
+  // The player is still on screen for its exit animation, but its marks are already discarded,
+  // so a tab change straight after must not ask a second time.
+  expect(container.querySelector('ol[aria-label="Marks in time order"]')).not.toBeNull();
+  expect(registry.forms.size).toBe(0);
 });
