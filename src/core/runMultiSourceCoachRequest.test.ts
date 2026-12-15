@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DuplicateLinkError, type ConfirmedDuplicateLink } from './coachActivityDedup';
 import {
   CoachSourceError, createCoachSourceSession, SourceReadAborted,
   type CoachSource, type CoachSourceSession, type LibraryIdentity,
@@ -40,6 +41,15 @@ const vegaGap: AvailabilityGap = { id: 'gap-vega-hr', domain: 'heart', reason: '
   source: { origin: null, relay: 'Vega' }, start: range.start, end: range.end };
 const healthEvidence: SourceEvidence = { records: [sleepRecord], gaps: [healthGap] };
 const vegaEvidence: SourceEvidence = { records: [runRecord], gaps: [vegaGap] };
+// The same synthetic run as it reaches Apple Health from the watch, next to the Vega copy.
+const healthRunCopy: PreparedRecord = {
+  id: 'hk-run-1', domain: 'exercise', label: 'Run', status: 'recorded', note: null,
+  measurements: [{ name: 'distance', value: 8.2, unit: 'km' }, { name: 'duration', value: 60, unit: 'min' }],
+  source: { origin: 'Synthetic watch', relay: 'Apple Health', sourceRecordId: 'syn-run-1' },
+  time: { ...runRecord.time },
+};
+const healthWithRun: SourceEvidence = { records: [sleepRecord, healthRunCopy], gaps: [healthGap] };
+const runLink: ConfirmedDuplicateLink = { recordIds: ['run-1', 'hk-run-1'], confirmedBy: 'athlete' };
 const question = { question: 'Should I keep my run after last night?', range };
 const requestId = 'req-multi-1';
 
@@ -468,6 +478,82 @@ describe('runMultiSourceCoachRequest', () => {
     await expect(run(session, { model, sources: both(async () => healthEvidence, async () => clash) }))
       .rejects.toMatchObject({ name: 'ModelInputError', reason: 'duplicate-id' });
     expect(model).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('sends a run read from both sources once when the athlete confirmed the two copies are one session', async () => {
+    const session = confirmed(alex);
+    const model = vi.fn<CoachModel>(async request => replyTo(request));
+    const outcome = await run(session, { model, confirmedDuplicates: [runLink],
+      sources: both(async () => healthWithRun, async () => vegaEvidence) });
+
+    expect(model).toHaveBeenCalledTimes(1);
+    const { evidence } = model.mock.calls[0][0].input;
+    expect(evidence.map(item => item.recordId)).toEqual(['sleep-1', 'hk-run-1']);
+    expect(evidence[1].measurements).toEqual([
+      { name: 'distance', value: 8.2, unit: 'km' }, { name: 'duration', value: 60, unit: 'min' },
+    ]);
+    expect(outcome).toMatchObject({ status: 'delivered', sources: [health, vega], activityConflicts: [] });
+    // Both copies keep their own source for the evidence panel, primary first.
+    expect(outcome.status === 'delivered' && outcome.activityMerges.get('hk-run-1')?.members.map(member =>
+      [member.recordId, member.source.relay])).toEqual([['hk-run-1', 'Apple Health'], ['run-1', 'Vega']]);
+    expectReleased(session);
+  });
+
+  it('keeps look-alike records from the two sources separate when no link is confirmed', async () => {
+    const session = confirmed(alex);
+    const model = vi.fn<CoachModel>(async request => replyTo(request));
+    const outcome = await run(session, { model, sources: both(async () => healthWithRun, async () => vegaEvidence) });
+
+    expect(model.mock.calls[0][0].input.evidence.map(item => item.recordId)).toEqual(['sleep-1', 'hk-run-1', 'run-1']);
+    expect(outcome).toMatchObject({ status: 'delivered', activityConflicts: [] });
+    expect(outcome.status === 'delivered' && outcome.activityMerges.size).toBe(0);
+    expectReleased(session);
+  });
+
+  it('leaves out and reports a distance the two linked copies disagree on', async () => {
+    const session = confirmed(alex);
+    const model = vi.fn<CoachModel>(async request => replyTo(request));
+    const longer: PreparedRecord = { ...healthRunCopy, measurements: [
+      { name: 'distance', value: 8.3, unit: 'km' }, { name: 'duration', value: 60, unit: 'min' },
+    ] };
+    const outcome = await run(session, { model, confirmedDuplicates: [runLink], sources: both(
+      async () => ({ ...healthWithRun, records: [sleepRecord, longer] }), async () => vegaEvidence,
+    ) });
+
+    const run1 = model.mock.calls[0][0].input.evidence.find(item => item.recordId === 'hk-run-1');
+    expect(run1?.measurements).toEqual([{ name: 'duration', value: 60, unit: 'min' }]);
+    expect(outcome).toMatchObject({ status: 'delivered', activityConflicts: [{
+      kind: 'measurement', mergedRecordId: 'hk-run-1', name: 'distance',
+      reported: [{ recordId: 'hk-run-1', value: 8.3, unit: 'km' }, { recordId: 'run-1', value: 8.2, unit: 'km' }],
+    }] });
+    expectReleased(session);
+  });
+
+  it.each([
+    ['a link the athlete did not confirm', [{ ...runLink, confirmedBy: 'device' }], 'unconfirmed-link'],
+    ['a link without a record list', [{ confirmedBy: 'athlete' }], 'invalid-link'],
+    ['links that are not a list', { links: [runLink] }, 'invalid-link'],
+  ])('refuses %s before starting any read', async (_, links, reason) => {
+    const session = confirmed(alex);
+    const startRead = vi.spyOn(session, 'startRead');
+
+    const thrown: unknown = await run(session, { confirmedDuplicates: links as unknown as ConfirmedDuplicateLink[] })
+      .catch(error => error);
+    expect(thrown).toBeInstanceOf(DuplicateLinkError);
+    expect((thrown as DuplicateLinkError).reason).toBe(reason);
+    expect(startRead).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('rethrows a link naming a record no source returned, without calling the model', async () => {
+    const session = confirmed(alex);
+    const model = vi.fn<CoachModel>();
+
+    await expect(run(session, { model, confirmedDuplicates: [runLink] }))
+      .rejects.toMatchObject({ name: 'DuplicateLinkError', reason: 'unknown-record', recordId: 'hk-run-1' });
+    expect(model).not.toHaveBeenCalled();
+    expect(session.isConfirmed(health) && session.isConfirmed(vega)).toBe(true);
     expectReleased(session);
   });
 

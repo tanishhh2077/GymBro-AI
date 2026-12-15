@@ -16,10 +16,21 @@
  *   revoked request waiting; a confirmation is never removed by the run itself.
  * - A failure while every binding is current is rethrown after all reads are released; a
  *   failure after one went stale is a discard, as in runBoundCoachRequest.
+ * - Two sources can hold copies of one session, such as a watch run in Apple Health and in
+ *   Vega. Copies are joined only through links the athlete confirmed, applied across every
+ *   source's records by buildCoachTrainingInput before the model input is built; look-alike
+ *   records without a link stay separate. A link list that is malformed or not confirmed by
+ *   the athlete is refused before any read starts. The delivered outcome carries the merges,
+ *   so every copy's source stays visible, and the measurements the copies disagreed on, which
+ *   were left out of the model input.
  */
+import {
+  DuplicateLinkError, type ConfirmedDuplicateLink, type MergeConflict, type MergedActivity,
+} from './coachActivityDedup';
 import type {
   CoachSource, CoachSourceSession, DiscardReason, LibraryIdentity, SourceRead, SourceReadAborted,
 } from './coachSourceSession';
+import { buildCoachTrainingInput } from './coachTrainingInput';
 import { buildModelInput, type ModelInputRequest } from './modelInput';
 import { checkCoachRequestOptions, requestCoachResponse, type CoachModel, type CoachResult } from './modelResponse';
 import type { SourceEvidence, SourceReader } from './runBoundCoachRequest';
@@ -34,19 +45,28 @@ export interface MultiSourceCoachRequest {
   requestId: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Athlete-confirmed links between record IDs that the readers return for one session. */
+  confirmedDuplicates?: readonly ConfirmedDuplicateLink[];
 }
 export type MultiSourceCoachOutcome =
-  | { status: 'delivered'; library: LibraryIdentity; sources: CoachSource[]; value: CoachResult }
+  | {
+    status: 'delivered'; library: LibraryIdentity; sources: CoachSource[]; value: CoachResult;
+    /** Every merged record's copies with their own sources, keyed by the merged record ID. */
+    activityMerges: Map<string, MergedActivity>;
+    /** Times and measurements the linked copies reported differently; the measurements were left out. */
+    activityConflicts: MergeConflict[];
+  }
   | { status: 'discarded'; reason: DiscardReason };
 
 export async function runMultiSourceCoachRequest(request: MultiSourceCoachRequest): Promise<MultiSourceCoachOutcome> {
-  const { session, sources, question, model, requestId, signal, timeoutMs } = request;
+  const { session, sources, question, model, requestId, signal, timeoutMs, confirmedDuplicates = [] } = request;
   if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
     throw new TypeError('The caller signal must be an AbortSignal.');
   }
   checkQuestion(question);
   checkCoachRequestOptions({ requestId, timeoutMs });
   checkSources(sources);
+  checkLinks(confirmedDuplicates);
   const reads = startReads(session, sources);
 
   // `stop` is the run's own signal: it aborts with the reason of the first read that stopped and
@@ -64,6 +84,7 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
   try {
     if (signal?.aborted) cancelAll();
     let result: CoachResult;
+    let prepared: ReturnType<typeof buildCoachTrainingInput>;
     try {
       if (stop.signal.aborted) return discarded(stop.signal);
       const evidence = await unlessStopped(Promise.all(sources.map(async ({ readSource }, index) => {
@@ -73,8 +94,11 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
         checkEvidence(value, index);
         return value;
       })), stop.signal);
-      const input = buildModelInput(question, evidence.flatMap(item => item.records), evidence.flatMap(item => item.gaps));
-      result = await requestCoachResponse(input, model, { requestId, signal: stop.signal, timeoutMs });
+      prepared = buildCoachTrainingInput({
+        request: question, prepared: evidence.flatMap(item => item.records),
+        gaps: evidence.flatMap(item => item.gaps), confirmedDuplicates,
+      });
+      result = await requestCoachResponse(prepared.modelInput, model, { requestId, signal: stop.signal, timeoutMs });
     } catch (error) {
       if (stop.signal.aborted) return discarded(stop.signal);
       throw error;
@@ -89,7 +113,10 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
       const outcome = session.deliver(read, result);
       if (outcome.status === 'discarded') return stop.signal.aborted ? discarded(stop.signal) : outcome;
     }
-    return { status: 'delivered', library: reads[0].library, sources: reads.map(read => read.source), value: result };
+    return {
+      status: 'delivered', library: reads[0].library, sources: reads.map(read => read.source), value: result,
+      activityMerges: prepared.activityMerges, activityConflicts: prepared.activityConflicts,
+    };
   } finally {
     signal?.removeEventListener('abort', cancelAll);
     for (const read of reads) read.signal.removeEventListener('abort', onReadStopped);
@@ -103,6 +130,22 @@ function checkSources(sources: readonly SourceToRead[]) {
     || !sources.every(entry => typeof entry === 'object' && entry !== null && typeof entry.readSource === 'function')) {
     throw new TypeError('A coach request needs a list of one or more sources, each with a reader function.');
   }
+}
+
+// Only the shape and the athlete's confirmation can be checked before reading; whether a link's
+// records exist, overlap and agree is checked against the records read, by the merge itself.
+function checkLinks(links: unknown) {
+  if (!Array.isArray(links)) throw new DuplicateLinkError('invalid-link', 'Duplicate links must be a list.', null);
+  links.forEach((link: unknown, index) => {
+    const where = `Duplicate link ${index + 1}`;
+    if (typeof link !== 'object' || link === null || !Array.isArray((link as ConfirmedDuplicateLink).recordIds)) {
+      throw new DuplicateLinkError('invalid-link', `${where} must be an object with a list of record IDs.`, index);
+    }
+    if ((link as ConfirmedDuplicateLink).confirmedBy !== 'athlete') {
+      throw new DuplicateLinkError('unconfirmed-link',
+        `${where} is not confirmed by the athlete; records are merged only after a person confirms they are one session.`, index);
+    }
+  });
 }
 
 // Starts every read before any reader runs, so an unconfirmed source is refused while nothing
