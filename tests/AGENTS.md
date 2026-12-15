@@ -7,6 +7,13 @@ Only the fixed first-party patterns in `fixtures/` belong to the smoke suite.
 Adding a private-video workflow requires its own reviewed handling and acceptance.
 Keep browser specs out of Vitest discovery; `*.test.ts` helper checks use Vitest.
 
+## WebKit browser check
+
+`npm run test:browser` stays Chromium-only. `npm run test:browser:webkit` runs
+the same suite and server in Playwright's WebKit (`npx playwright install webkit`)
+except `@h264` tests, whose fixtures its Windows build cannot decode. A WebKit
+pass is not iPhone validation.
+
 ## Android debug smoke
 
 Run `npm run test:android` separately from Vitest/browser checks. Read the

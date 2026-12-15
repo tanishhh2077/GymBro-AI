@@ -5,6 +5,10 @@ import process from 'node:process';
 // Recheck it on runner upgrades. This suite still permits only fixed patterns.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
+// npm names the running script in npm_lifecycle_event on every platform, so
+// `npm run test:browser:webkit` opts in without a shell-specific VAR=1 prefix.
+const webkit = process.env.npm_lifecycle_event === 'test:browser:webkit';
+
 export default defineConfig({
   testDir: './tests/browser',
   testMatch: '**/*.spec.ts',
@@ -21,7 +25,6 @@ export default defineConfig({
   outputDir: './test-results/browser',
   preserveOutput: 'never',
   use: {
-    browserName: 'chromium',
     actionTimeout: 10_000,
     navigationTimeout: 30_000,
     baseURL: 'http://127.0.0.1:4179',
@@ -31,6 +34,12 @@ export default defineConfig({
     screenshot: 'off',
     serviceWorkers: 'block',
   },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    // WebKit is the iPhone app's engine. Playwright's Windows WebKit build
+    // cannot decode the H.264 fixtures, so tests tagged @h264 stay Chromium-only.
+    ...(webkit ? [{ name: 'webkit', use: { browserName: 'webkit' as const }, grepInvert: /@h264/ }] : []),
+  ],
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 4179 --strictPort',
     url: 'http://127.0.0.1:4179',
