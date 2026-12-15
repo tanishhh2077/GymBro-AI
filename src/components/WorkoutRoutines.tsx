@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import type { WorkoutRoutine } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { RoutineEditor } from './RoutineEditor';
-import { countOf, supersetNames } from './trainingDetailText';
+import { countOf, supersetNames, unbroken } from './trainingDetailText';
 import { formatWeight } from '@/core/weightDisplay';
 
 const RoutineShare = lazy(() => import('./RoutineShare').then(module => ({ default: module.RoutineShare })).catch(() => ({
@@ -91,9 +91,9 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
           <h2 id={`routine-${routine.id}`} className="break-words text-xl font-semibold text-white">{routine.name}</h2>
           <p className="mt-1 text-sm text-slate-400">{countOf(routine.exercises.length, 'exercise')} · weights in {routine.unit}</p>
           <ol role="list" className="my-4 list-inside list-decimal space-y-2 text-sm text-slate-300">{routine.exercises.map(e => <li key={e.id} className="break-words">
-            {e.name}{e.targetSets !== undefined && <span className="text-slate-400"> · {countOf(e.targetSets, 'set')}</span>}
-            {e.targetReps !== undefined && <span className="text-slate-400"> · {countOf(e.targetReps, 'rep')} per set</span>}
-            {e.targetWeight !== undefined && <span className="text-slate-400"> · {formatWeight(e.targetWeight, routine.unit, { bodyweight: e.bodyweight === true })}</span>}
+            {e.name}{e.targetSets !== undefined && <span className="text-slate-400"> · {unbroken(countOf(e.targetSets, 'set'))}</span>}
+            {e.targetReps !== undefined && <span className="text-slate-400"> · {unbroken(countOf(e.targetReps, 'rep'))} per set</span>}
+            {e.targetWeight !== undefined && <span className="text-slate-400"> · {unbroken(formatWeight(e.targetWeight, routine.unit, { bodyweight: e.bodyweight === true }))}</span>}
             {/* A zero added-load target already reads "Bodyweight". */}
             {e.bodyweight && e.targetWeight !== 0 && <span className="text-slate-400"> · Bodyweight</span>}
             {e.superset !== undefined && <span className="text-accent"> · {supersetNames(routine.exercises).get(e.superset)}</span>}

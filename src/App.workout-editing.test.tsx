@@ -161,7 +161,7 @@ it('saves optional routine target weights and shows them apart from logged sets'
   await submit('Save routine');
   const [bench, row] = store.getState().data.routines![0].exercises;
   expect(bench.targetWeight).toBe(135); expect(row).not.toHaveProperty('targetWeight');
-  expect(container.textContent).toContain('3 sets · 8 reps per set · 135 lb');
+  expect(container.textContent).toContain('3\u00a0sets · 8\u00a0reps per set · 135\u00a0lb');
   await click('Start routine Heavy day');
   expect(container.textContent).toContain('Planned target: 3 sets · 8 reps per set · 135 lb.');
   expect(container.querySelector('tbody')).toBeNull();

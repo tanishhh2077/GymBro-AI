@@ -6,6 +6,11 @@ export function countOf(count: number, singular: string, plural = `${singular}s`
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+/** No-break spaces keep a short value such as "10 reps" or "109 kg" on one line; Larger text otherwise stranded the unit. */
+export function unbroken(text: string): string {
+  return text.replace(/ /g, '\u00a0');
+}
+
 export const BODYWEIGHT_HELP = 'Use 0 for bodyweight only, a negative number for assistance.';
 export const RPE_HELP = 'Rate of perceived exertion, 1 to 10 in steps of 0.5. Leave blank for none. It never changes records or volume.';
 

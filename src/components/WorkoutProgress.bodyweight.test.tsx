@@ -42,7 +42,7 @@ it('shows added and assisted loads with formatted weights and only bodyweight hi
   expect(container.querySelector('h1')?.textContent).toBe('Pull-up (lb, bodyweight)');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('+20 lb × 5 reps');
   expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('6 reps at −20 lb assist');
-  expect(container.querySelector('table[aria-label="Rep records by weight"]')?.textContent).toContain('−30 lb assist');
+  expect(container.querySelector('table[aria-label="Rep records by weight"]')?.textContent).toContain('−30\u00a0lb\u00a0assist');
   expect(entries().map(entry => entry.querySelector('h3')?.textContent)).toEqual(['Workout added', 'Workout assisted']);
   expect(entries()[1].textContent).toContain('5 reps × −30 lb assist');
   expect(container.textContent).not.toContain('100 lb');
@@ -61,8 +61,11 @@ it('shows the other unit in small display-only text next to records', async () =
   await render();
   await open('Pull-up (lb)');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100 lb × 5 reps');
-  expect(container.querySelector('[aria-label="Heaviest logged set"] .text-xs')?.textContent).toBe('≈ 45.5 kg');
-  expect(container.querySelector('table[aria-label="Workout progress history"]')?.textContent).toContain('45.5 kg');
+  // No-break spaces: Larger text in the narrow history table wrapped "≈ 109" away from "kg".
+  expect(container.querySelector('[aria-label="Heaviest logged set"] .text-xs')?.textContent).toBe('≈\u00a045.5\u00a0kg');
+  expect(container.querySelector('table[aria-label="Workout progress history"] .text-xs')?.textContent).toBe('≈\u00a045.5\u00a0kg');
+  // The table's narrow column wrapped "1" away from "rep" and "240" away from "lb" at Larger text on a 360 px phone.
+  expect(container.querySelector('table[aria-label="Workout progress history"] td:nth-child(2)')?.textContent).toBe('100\u00a0lb × 5\u00a0reps≈\u00a045.5\u00a0kg');
 });
 
 it('writes plain bodyweight in lower case only where it continues a sentence', async () => {
@@ -72,6 +75,7 @@ it('writes plain bodyweight in lower case only where it continues a sentence', a
   // The value starts the heaviest-set card and the table cell, so it stays a capitalised label there.
   expect(container.querySelector('[aria-label="Heaviest logged set"] p')?.textContent).toBe('Bodyweight × 5 reps');
   expect(container.querySelector('table[aria-label="Rep records by weight"] td')?.textContent).toBe('Bodyweight');
+  expect(container.querySelector('table[aria-label="Workout progress history"] td:nth-child(2)')?.textContent).toBe('Bodyweight × 5\u00a0reps');
   expect(container.querySelector('[aria-label="Most reps in a set"] p')?.textContent).toBe('5 reps at bodyweight');
   expect(container.querySelector('table[aria-label="Rep records by weight"] button')?.getAttribute('aria-label')).toBe('View record at bodyweight');
 });

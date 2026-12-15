@@ -12,7 +12,7 @@ import { WorkoutProgressChart } from './WorkoutProgressChart';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { useConfirmLeave } from './unsavedChanges';
-import { countOf } from './trainingDetailText';
+import { countOf, unbroken } from './trainingDetailText';
 
 interface Props {
   data: WorkoutData;
@@ -306,7 +306,8 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
           <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Finished</th><th className="pr-2 sm:pr-4">Heaviest set</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{recentWorkouts.slice(0, visibleWorkouts).map(record => <tr key={record.workoutId}>
             <td className="whitespace-nowrap py-3 pr-2 sm:pr-4">{finishedDate(record)}</td>
-            <td className="pr-2 tabular-nums sm:pr-4">{weight(record.weight)} × {countOf(record.reps, 'rep')}
+            {/* The column is narrow at Larger text, so only the "×" may break the weight from the reps. */}
+            <td className="pr-2 tabular-nums sm:pr-4">{unbroken(weight(record.weight))} × {unbroken(countOf(record.reps, 'rep'))}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
             <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
               aria-label={`View workout ${record.workoutName} from ${new Date(record.finishedAt).toLocaleString()}`}
@@ -323,7 +324,7 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
           <caption className="sr-only">Most reps logged at each weight for {label}</caption>
           <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Weight</th><th className="pr-2 sm:pr-4">Best reps</th><th className="pr-2 sm:pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{group.repRecords.slice(0, visibleWeights).map(record => <tr key={record.weight}>
-            <td className="py-3 pr-2 tabular-nums sm:pr-4">{weight(record.weight)}
+            <td className="py-3 pr-2 tabular-nums sm:pr-4">{unbroken(weight(record.weight))}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
             <td className="pr-2 tabular-nums sm:pr-4">{record.reps}</td>
             <td className="whitespace-nowrap pr-2 sm:pr-4">{finishedDate(record)}</td>

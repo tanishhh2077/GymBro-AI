@@ -88,7 +88,7 @@ it('adds a goal and shows the closest logged set with the remaining shortfall', 
   expect(container.textContent).toContain('Goal saved.');
   const card = goalCard('Bench press (lb)')!;
   expect(card.textContent).toContain('Goal: 5 reps × 225 lb');
-  expect(card.textContent).toContain('102 kg');
+  expect(card.textContent).toContain('102\u00a0kg');
   expect(card.textContent).toContain('Best so far: 5 reps × 205 lb');
   expect(card.textContent).toContain('20 lb to go');
 });

@@ -277,7 +277,18 @@ it('says Bodyweight once for a bodyweight exercise whose planned added load is z
   ] });
   await render();
   const items = [...container.querySelectorAll('section[aria-labelledby] ol li')].map(item => item.textContent);
-  expect(items).toContain('Dips · 3 sets · Bodyweight');
-  expect(items).toContain('Pull-up · +20 lb · Bodyweight');
+  expect(items).toContain('Dips · 3\u00a0sets · Bodyweight');
+  expect(items).toContain('Pull-up · +20\u00a0lb · Bodyweight');
   expect(items).toContain('Chin-up · Bodyweight');
+});
+
+it('keeps each target count with its unit so a narrow line cannot strand "reps per set"', async () => {
+  await store.getState().createRoutine({ name: 'Strength', unit: 'lb', exercises: [
+    { name: 'Romanian deadlift', targetSets: 1, targetReps: 10 },
+    { name: 'Back squat', targetSets: 5, targetReps: 1, targetWeight: 315 },
+  ] });
+  await render();
+  const items = [...container.querySelectorAll('section[aria-labelledby] ol li')].map(item => item.textContent);
+  // Larger text at 360 px wrapped "10" at the end of one line and "reps per set" onto the next.
+  expect(items).toEqual(expect.arrayContaining(['Romanian deadlift · 1\u00a0set · 10\u00a0reps per set', 'Back squat · 5\u00a0sets · 1\u00a0rep per set · 315\u00a0lb']));
 });
