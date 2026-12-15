@@ -103,6 +103,15 @@ it('shows the achieving set with its workout link and date', async () => {
   expect(onHistory).toHaveBeenCalledWith('win');
 });
 
+it('writes plain bodyweight in lower case where it continues a goal sentence', async () => {
+  await render([workout('bw', [{ reps: 8, weight: 0 }], { bodyweight: true, name: 'Pull-up' })],
+    [goal({ name: 'Pull-up', bodyweight: true, weight: 0, reps: 10 })]);
+  const text = goalCard('Pull-up (lb, bodyweight)')!.textContent;
+  expect(text).toContain('Goal: 10 reps × bodyweight');
+  expect(text).toContain('Best so far: 8 reps × bodyweight');
+  expect(text).not.toContain('Bodyweight');
+});
+
 it('says when no regular sets exist yet and never counts warm-ups or other units', async () => {
   await render([workout('warm', [{ reps: 10, weight: 300, warmup: true }])], [goal()]);
   expect(goalCard('Bench press (lb)')!.textContent).toContain('No regular sets logged yet for this exact name and unit.');

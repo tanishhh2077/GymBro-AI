@@ -31,8 +31,9 @@ function exerciseSuggestions(data: WorkoutData): readonly string[] {
 // Blank fields become NaN so the store rejects them with its own message instead of saving zero.
 const numeric = (value: string) => value.trim() === '' ? Number.NaN : Number(value);
 const round = (value: number) => Math.round(value * 100) / 100;
+// Every use continues a sentence ("Goal: 10 reps × bodyweight"), so plain bodyweight stays lower case.
 const sets = (reps: number, weight: number, unit: WeightUnit, bodyweight: boolean) =>
-  `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${weightParts(weight, unit, bodyweight).text}`;
+  `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${weightParts(weight, unit, bodyweight, { inSentence: true }).text}`;
 
 export function WorkoutGoals({ data, store, scope, onHistory }: {
   data: WorkoutData;
