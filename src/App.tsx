@@ -25,6 +25,7 @@ import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
 import { useFirstRunIntro } from '@/components/useFirstRunIntro';
 import { confirmDiscard, createUnsavedChanges, UnsavedChangesContext } from '@/components/unsavedChanges';
+import { useKeepFocusThroughSave } from '@/components/useKeepFocusThroughSave';
 
 const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').then(module => ({ default: module.AnalysisWorkspace })));
 
@@ -84,6 +85,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   useEffect(() => { void ensureSharedFolderNote({ isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), fs: Filesystem }); }, []);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
+  useKeepFocusThroughSave(state.busy);
   const [view, setView] = useState<View>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string | undefined>();
