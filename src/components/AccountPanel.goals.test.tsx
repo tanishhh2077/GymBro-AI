@@ -54,10 +54,10 @@ it('lists goal conflicts with both versions and confirms sync after a choice', a
   const preview = container.querySelector('[aria-label="Sync preview"]')!;
   expect(preview.textContent).toContain('This device has 0 completed workouts, 0 routines and 1 goal.');
   expect(preview.textContent).toContain('Cloud has 0 completed workouts, 0 routines and 1 goal.');
-  const conflict = [...preview.querySelectorAll('fieldset')].find(item => item.querySelector('legend')?.textContent === 'Goal conflict · Pull-up')!;
+  const conflict = [...preview.querySelectorAll('fieldset')].find(item => item.querySelector('legend')?.textContent === 'Goal conflict · Pull-up (lb, bodyweight)')!;
   expect(conflict).toBeDefined();
   // With no body log or exercise note conflicts, no empty, unnamed group is left behind.
-  expect([...preview.querySelectorAll('fieldset')].map(item => item.querySelector(':scope > legend')?.textContent)).toEqual(['Goal conflict · Pull-up']);
+  expect([...preview.querySelectorAll('fieldset')].map(item => item.querySelector(':scope > legend')?.textContent)).toEqual(['Goal conflict · Pull-up (lb, bodyweight)']);
   expect(conflict.textContent).toContain('Pull-up (lb, bodyweight) · 5 reps × +30 lb');
   expect(conflict.textContent).toContain('Pull-up (lb, bodyweight) · 8 reps × −10 lb assist');
   expect(button('Confirm sync').disabled).toBe(true);
@@ -69,6 +69,29 @@ it('lists goal conflicts with both versions and confirms sync after a choice', a
   await settle();
   expect(container.textContent).toContain('Sync complete.');
   expect(store.getState().data.goals).toEqual([{ ...goal, weight: -10, reps: 8 }]);
+});
+
+it('titles goal conflicts for one exercise name by their exact group, so each title is distinct', async () => {
+  // A second Pull-up goal in kg, added on both sides with the same ID but different targets.
+  expect((await store.getState().createGoal({ name: 'Pull-up', unit: 'kg', weight: 10, reps: 3 })).ok).toBe(true);
+  const kg = store.getState().data.goals!.find(item => item.unit === 'kg')!;
+  shared = { revision: shared.revision + 1, data: { ...shared.data, goals: [...shared.data.goals!, { ...kg, weight: 12 }] } };
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }}
+    store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  await act(async () => button('Preview sync').click());
+  await settle();
+  const titles = [...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(legend => legend.textContent);
+  expect(titles).toEqual(['Goal conflict · Pull-up (lb, bodyweight)', 'Goal conflict · Pull-up (kg)']);
+});
+
+it('names both groups in a goal conflict title when one side moved the goal to another unit', async () => {
+  shared = { ...shared, data: { ...shared.data, goals: [{ ...goal, unit: 'kg', weight: -5, reps: 8 }] } };
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }}
+    store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  await act(async () => button('Preview sync').click());
+  await settle();
+  expect(container.querySelector('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')?.textContent)
+    .toBe('Goal conflict · Pull-up (lb, bodyweight) or Pull-up (kg, bodyweight)');
 });
 
 it('resolves two goals created separately for one exercise', async () => {
@@ -109,7 +132,7 @@ it('lists the second goal conflict that appears only after keeping the cloud goa
   expect(second!.closest('fieldset')?.textContent).toContain('5 reps × +35 lb');
   // The revealed conflict asks a different question, so its title must not repeat the one that revealed it.
   const titles = [...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(legend => legend.textContent);
-  expect(titles).toEqual(['Goal conflict · Pull-up', 'Two goals for one exercise · Pull-up (lb, bodyweight)']);
+  expect(titles).toEqual(['Goal conflict · Pull-up (lb, bodyweight)', 'Two goals for one exercise · Pull-up (lb, bodyweight)']);
   expect(second!.closest('fieldset')?.querySelector('legend')?.textContent).toBe(titles[1]);
   await act(async () => second!.click());
   // Both chosen conflicts stay listed with their selected versions.

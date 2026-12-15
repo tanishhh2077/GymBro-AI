@@ -39,6 +39,14 @@ export function GoalVersion({ value }: { value: WorkoutGoal | null }) {
   return <p className="break-words text-sm text-slate-300">{groupLabel(value)} · {value.reps} {value.reps === 1 ? 'rep' : 'reps'} × {weightParts(value.weight, value.unit, value.bodyweight === true).text}
     {' '}· Created {new Date(value.createdAt).toLocaleDateString()}</p>;
 }
+/**
+ * Two goals can share an exercise name in different units or bodyweight settings, so a goal conflict is titled by its exact
+ * group; when one side moved the goal to another group, both groups are named.
+ */
+function goalConflictTitle(conflict: { device: WorkoutGoal | null; cloud: WorkoutGoal | null }): string {
+  const groups = [...new Set([conflict.device, conflict.cloud].flatMap(value => value ? [groupLabel(value)] : []))];
+  return `Goal conflict · ${groups.join(' or ')}`;
+}
 function counts(data: WorkoutData): string {
   return `${countOf(data.history.length, 'completed workout')}, ${countOf(data.routines?.length ?? 0, 'routine')} and ${countOf(data.goals?.length ?? 0, 'goal')}`;
 }
@@ -265,7 +273,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
             return (
               <fieldset key={conflict.key} role="radiogroup" aria-labelledby={legendId} className="min-w-0 space-y-3 rounded-lg border border-warn/30 p-3">
                 <legend id={legendId} className="max-w-full break-words px-1 text-sm font-semibold text-white">
-                  {pair ? `Two goals for one exercise · ${groupLabel(pair)}` : `Goal conflict · ${conflict.name}`}</legend>
+                  {pair ? `Two goals for one exercise · ${groupLabel(pair)}` : goalConflictTitle(conflict)}</legend>
                 {(['device', 'cloud'] as const).map(source => {
                   const inputId = `${legendId}-${source}`;
                   const detailsId = `${legendId}-${source}-details`;
