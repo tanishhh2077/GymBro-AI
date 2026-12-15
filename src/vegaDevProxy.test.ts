@@ -15,6 +15,10 @@ const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
 // request or test ran next. CSS plays no part here, so an inline PostCSS config
 // skips the load while the plugins still come from vite.config.ts.
 const realConfig = { root, configFile, css: { postcss: {} } };
+// Each resolveConfig call bundles vite.config.ts. In 100 runs in parallel loops
+// one call took up to 3.9 s and a test making three took 7.0 s, past Vitest's
+// 5 s default, so tests that resolve configs get about three times that.
+const RESOLVE_TIMEOUT = 20_000;
 const athletes: Record<string, number> = { "vega_session=first": 1, "vega_session=second": 2 };
 
 interface Received { method: string; url: string; headers: IncomingHttpHeaders; test?: string }
@@ -73,6 +77,8 @@ afterAll(async () => {
   if (savedTarget === undefined) delete process.env.VEGA_API_TARGET;
   else process.env.VEGA_API_TARGET = savedTarget;
   await vite?.close();
+  // A request still in flight would otherwise hold close() open until it ends.
+  vega?.closeAllConnections();
   await new Promise<void>(resolve => (vega ? vega.close(() => resolve()) : resolve()));
 });
 
@@ -158,6 +164,7 @@ describe("dev proxy to local Vega", () => {
       expect(reached).toEqual([]);
       expect(forwarded()).toEqual([]);
     } finally {
+      elsewhere.closeAllConnections();
       await new Promise<void>(resolve => elsewhere.close(() => resolve()));
     }
   });
@@ -183,7 +190,7 @@ describe("dev proxy to local Vega", () => {
     expect(await names({ ...realConfig, logLevel: "silent" }, "build")).not.toContain("gymbro-local-vega");
     expect(await names({ ...realConfig, logLevel: "silent" }, "serve", "production", "production", true))
       .not.toContain("gymbro-local-vega");
-  });
+  }, RESOLVE_TIMEOUT);
 });
 
 describe("the address the dev proxy forwards to", () => {
@@ -205,7 +212,7 @@ describe("the address the dev proxy forwards to", () => {
     await expect(withEnv({ VEGA_API_TARGET: "http://vega.invalid:8000", VEGA_API_ALLOW_REMOTE: undefined },
       () => resolveConfig({ ...realConfig, logLevel: "silent" }, "serve")))
       .rejects.toThrow(/VEGA_API_TARGET points at "vega\.invalid", which is not this computer/);
-  });
+  }, RESOLVE_TIMEOUT);
 
   it("starts with a visible warning naming the host when VEGA_API_ALLOW_REMOTE=1", async () => {
     const logger = createLogger("silent");
@@ -215,7 +222,7 @@ describe("the address the dev proxy forwards to", () => {
       () => resolveConfig({ ...realConfig, customLogger: logger }, "serve"));
     expect(config.server.proxy?.["^/vega-api/auth/(?:me|login|logout)$"]).toMatchObject({ target: "http://vega.invalid:8000" });
     expect(warnings).toEqual([expect.stringMatching(/^Warning: VEGA_API_ALLOW_REMOTE=1 is set, .* to vega\.invalid, which is not this computer/)]);
-  });
+  }, RESOLVE_TIMEOUT);
 
   it("never reads VEGA_API_TARGET for a build or a preview", async () => {
     await withEnv({ VEGA_API_TARGET: "not a url", VEGA_API_ALLOW_REMOTE: undefined }, async () => {
@@ -223,5 +230,5 @@ describe("the address the dev proxy forwards to", () => {
       await expect(resolveConfig({ ...realConfig, logLevel: "silent" }, "serve", "production", "production", true))
         .resolves.toBeDefined();
     });
-  });
+  }, RESOLVE_TIMEOUT);
 });
