@@ -183,6 +183,17 @@ describe('libraryWarning', () => {
       expect(stringify).not.toHaveBeenCalled();
     } finally { stringify.mockRestore(); }
   });
+  it('shows the warning for a log at exactly 90% of the old cap whose bytes are past the byte limit', () => {
+    const base = finished(220, 100, 5e-324);
+    const pad = LEGACY_LIBRARY_CHARACTERS * 9 / 10 - JSON.stringify(base).length;
+    const data: WorkoutData = { ...base, history: [{ ...base.history[0], name: `W${'x'.repeat(pad)}` }, ...base.history.slice(1)] };
+    const fit = measureLibraryFit(JSON.stringify(data));
+    expect(fit.characters).toBe(LEGACY_LIBRARY_CHARACTERS * 9 / 10);
+    expect(fit.bytes).toBeUndefined();
+    // Exactly at the warning the character share cannot prove the log is under it, so it must be measured.
+    expect(libraryUsage(data).fraction).toBe(0.9);
+    expect(libraryWarning(data, fit)).toEqual(libraryUsage(data));
+  });
   it('measures the library when the fit lacks the bytes the warning needs, or there is no fit', () => {
     const near = finished(250, 100, 5e-324);
     const fit = measureLibraryFit(JSON.stringify(near));
