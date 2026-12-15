@@ -19,6 +19,8 @@ async function expectBlindNoPose(page: Page) {
   await expect.poll(async () => (await sessionSnapshot(page)).clips[0]?.status,
     { timeout: 310_000 }).toMatch(/^(no-pose|ready|error)$/);
   expect((await sessionSnapshot(page)).clips[0].status).toBe('no-pose');
+  // The step buttons appear only once the finished clip is drawn, so the absence below is not just an early render.
+  await expect(page.getByRole('button', { name: 'Forward 1 second' })).toBeVisible();
   await expect(page.getByText('No pose detected')).toHaveCount(0);
 }
 
