@@ -116,7 +116,8 @@ The SDK 36 reader recognizes `apr` and its omitted-zero representation only in a
 complete app window attributes block; unknown/incomplete output fails.
 System UI ANRs are recovered only when their dialog has focus; Android retains
 hidden error windows. Detection and successful native Wait taps are separate warnings.
-The owned emulator uses one virtual CPU, host graphics and disabled Vulkan;
+The full suite runs the owned emulator with 4 virtual CPUs, host graphics and
+Vulkan disabled (`--only-appearance` uses SwiftShader instead, as above);
 software-rendered exploration exited during inference. Repeated WebGL warnings
 are recorded even when the empty-fixture check completes.
 The pinned Playwright Android protocol drops the driver-side timeout; a bounded
