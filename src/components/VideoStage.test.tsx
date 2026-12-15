@@ -120,6 +120,16 @@ describe("VideoStage", () => {
     expect(find<HTMLButtonElement>('button[aria-label="Pause"]')).toBeTruthy();
   });
 
+  it("advises retrying the same video when the pose model could not start", () => {
+    render({ ...clip("error", "init"), pose: undefined, errorKind: "init", error: "Failed to create PoseLandmarker." });
+    expect(alert()?.textContent).toContain("The pose model could not start");
+    expect(alert()?.textContent).toContain("Remove the clip, then choose the same video again to retry.");
+    expect(alert()?.textContent).not.toContain("try another");
+    // A problem with the video itself still points to another clip.
+    render({ ...clip("error", "bad"), pose: undefined, errorKind: "video-load", error: "The video could not be decoded." });
+    expect(alert()?.textContent).toContain("Remove the clip to try another.");
+  });
+
   it("updates restart time even if playback cannot start", async () => {
     render();
     emit("loadedmetadata");

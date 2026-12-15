@@ -413,6 +413,11 @@ const FAILURE_TITLES: Partial<Record<ProcessingFailureKind, string>> = {
 function ErrorLayer({ clip }: { clip: Clip }) {
   if (clip.status !== "error") return null;
   const title = (clip.errorKind && FAILURE_TITLES[clip.errorKind]) ?? "Processing failed";
+  // A model that failed to start says nothing against this video, and each new
+  // clip starts a fresh engine, so choosing the same video again is a real retry.
+  const advice = clip.errorKind === "init"
+    ? "Remove the clip, then choose the same video again to retry."
+    : "Remove the clip to try another.";
   return (
     <div
       role="alert"
@@ -424,7 +429,7 @@ function ErrorLayer({ clip }: { clip: Clip }) {
       <div className="max-w-sm text-sm">
         <div className="font-semibold text-white">{title}</div>
         <div className="mt-1 text-slate-300">{clip.error}</div>
-        <div className="mt-2 text-xs text-slate-400">Remove the clip to try another.</div>
+        <div className="mt-2 text-xs text-slate-400">{advice}</div>
       </div>
     </div>
   );
