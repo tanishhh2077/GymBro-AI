@@ -130,6 +130,30 @@ describe("VideoStage", () => {
     expect(alert()?.textContent).toContain("Remove the clip to try another.");
   });
 
+  it("advises retrying the same video when the pose model did not start in time", () => {
+    render({
+      ...clip("error", "slow-start"), pose: undefined, errorKind: "timeout", errorStage: "initialization",
+      error: "The pose model did not start within the time limit.",
+    });
+    expect(alert()?.textContent).toContain("The pose model did not start in time");
+    expect(alert()?.textContent).not.toContain("Processing took too long");
+    expect(alert()?.textContent).toContain("Remove the clip, then choose the same video again to retry.");
+    expect(alert()?.textContent).not.toContain("try another");
+  });
+
+  it.each(["processing", "seek", "metadata", undefined] as const)(
+    "keeps the video-specific advice for a %s timeout",
+    (errorStage) => {
+      render({
+        ...clip("error", `slow-${errorStage}`), pose: undefined, errorKind: "timeout", errorStage,
+        error: "Processing did not finish within the time limit.",
+      });
+      expect(alert()?.textContent).toContain("Processing took too long");
+      expect(alert()?.textContent).toContain("Remove the clip to try another.");
+      expect(alert()?.textContent).not.toContain("choose the same video again");
+    },
+  );
+
   it("updates restart time even if playback cannot start", async () => {
     render();
     emit("loadedmetadata");

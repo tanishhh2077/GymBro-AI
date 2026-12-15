@@ -412,10 +412,15 @@ const FAILURE_TITLES: Partial<Record<ProcessingFailureKind, string>> = {
 /** A processing failure: the job did not complete, so nothing can be replayed. */
 function ErrorLayer({ clip }: { clip: Clip }) {
   if (clip.status !== "error") return null;
-  const title = (clip.errorKind && FAILURE_TITLES[clip.errorKind]) ?? "Processing failed";
+  // A start-up timeout is recorded as a timeout, but it concerns the model, not
+  // the video, so it shares the model-failure advice rather than "too long".
+  const modelStartTimedOut = clip.errorKind === "timeout" && clip.errorStage === "initialization";
+  const title = modelStartTimedOut
+    ? "The pose model did not start in time"
+    : (clip.errorKind && FAILURE_TITLES[clip.errorKind]) ?? "Processing failed";
   // A model that failed to start says nothing against this video, and each new
   // clip starts a fresh engine, so choosing the same video again is a real retry.
-  const advice = clip.errorKind === "init"
+  const advice = clip.errorKind === "init" || modelStartTimedOut
     ? "Remove the clip, then choose the same video again to retry."
     : "Remove the clip to try another.";
   return (
