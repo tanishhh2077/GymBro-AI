@@ -9,6 +9,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 // is tested in the dev server's own middleware order and with its own path patterns.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
+// Every config Vite resolves starts loading postcss.config.js (Tailwind and
+// Autoprefixer) without waiting for it. That synchronous load blocked this
+// process for about 0.4 s when idle and longer under load, stalling whichever
+// request or test ran next. CSS plays no part here, so an inline PostCSS config
+// skips the load while the plugins still come from vite.config.ts.
+const realConfig = { root, configFile, css: { postcss: {} } };
 const athletes: Record<string, number> = { "vega_session=first": 1, "vega_session=second": 2 };
 
 interface Received { method: string; url: string; headers: IncomingHttpHeaders; test?: string }
@@ -55,7 +61,7 @@ beforeAll(async () => {
   // the athlete check work only if both use the checked, normalised origin.
   process.env.VEGA_API_TARGET = `http://127.1:${(vega.address() as AddressInfo).port}/`;
   vite = await createServer({
-    root, configFile, logLevel: "silent", clearScreen: false,
+    ...realConfig, logLevel: "silent", clearScreen: false,
     server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
   });
@@ -173,9 +179,9 @@ describe("dev proxy to local Vega", () => {
   it("exists only in the dev server, never in a build or a preview", async () => {
     const names = async (...args: Parameters<typeof resolveConfig>) =>
       (await resolveConfig(...args)).plugins.map(plugin => plugin.name);
-    expect(await names({ root, configFile, logLevel: "silent" }, "serve")).toContain("gymbro-local-vega");
-    expect(await names({ root, configFile, logLevel: "silent" }, "build")).not.toContain("gymbro-local-vega");
-    expect(await names({ root, configFile, logLevel: "silent" }, "serve", "production", "production", true))
+    expect(await names({ ...realConfig, logLevel: "silent" }, "serve")).toContain("gymbro-local-vega");
+    expect(await names({ ...realConfig, logLevel: "silent" }, "build")).not.toContain("gymbro-local-vega");
+    expect(await names({ ...realConfig, logLevel: "silent" }, "serve", "production", "production", true))
       .not.toContain("gymbro-local-vega");
   });
 });
@@ -197,7 +203,7 @@ describe("the address the dev proxy forwards to", () => {
 
   it("refuses to start the dev server when VEGA_API_TARGET is not this computer", async () => {
     await expect(withEnv({ VEGA_API_TARGET: "http://vega.invalid:8000", VEGA_API_ALLOW_REMOTE: undefined },
-      () => resolveConfig({ root, configFile, logLevel: "silent" }, "serve")))
+      () => resolveConfig({ ...realConfig, logLevel: "silent" }, "serve")))
       .rejects.toThrow(/VEGA_API_TARGET points at "vega\.invalid", which is not this computer/);
   });
 
@@ -206,15 +212,15 @@ describe("the address the dev proxy forwards to", () => {
     const warnings: string[] = [];
     logger.warn = message => { warnings.push(message); };
     const config = await withEnv({ VEGA_API_TARGET: "http://vega.invalid:8000", VEGA_API_ALLOW_REMOTE: "1" },
-      () => resolveConfig({ root, configFile, customLogger: logger }, "serve"));
+      () => resolveConfig({ ...realConfig, customLogger: logger }, "serve"));
     expect(config.server.proxy?.["^/vega-api/auth/(?:me|login|logout)$"]).toMatchObject({ target: "http://vega.invalid:8000" });
     expect(warnings).toEqual([expect.stringMatching(/^Warning: VEGA_API_ALLOW_REMOTE=1 is set, .* to vega\.invalid, which is not this computer/)]);
   });
 
   it("never reads VEGA_API_TARGET for a build or a preview", async () => {
     await withEnv({ VEGA_API_TARGET: "not a url", VEGA_API_ALLOW_REMOTE: undefined }, async () => {
-      await expect(resolveConfig({ root, configFile, logLevel: "silent" }, "build")).resolves.toBeDefined();
-      await expect(resolveConfig({ root, configFile, logLevel: "silent" }, "serve", "production", "production", true))
+      await expect(resolveConfig({ ...realConfig, logLevel: "silent" }, "build")).resolves.toBeDefined();
+      await expect(resolveConfig({ ...realConfig, logLevel: "silent" }, "serve", "production", "production", true))
         .resolves.toBeDefined();
     });
   });
