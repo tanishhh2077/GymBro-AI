@@ -1,9 +1,11 @@
 /**
- * Runs one coach request over several confirmed sources, such as Apple Health and one Vega
+ * Runs one coach request over one or more confirmed sources, such as Apple Health and one Vega
  * account: reads every source at once, merges their evidence into one model input, asks the
  * injected model once, and hands back the result only if every source is still confirmed for
  * the same open library.
  *
+ * - An empty source list is refused. A single source is a normal request; it then does the job
+ *   of runBoundCoachRequest, an overlap kept for now until callers move to this runner.
  * - The question and options are checked first, with the later stages' own errors. Then a
  *   source-session read is started for every listed source, and only after all of them started
  *   is any reader called. An unconfirmed source therefore throws `not-confirmed` before any
@@ -124,7 +126,10 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
 }
 
 function checkSources(sources: readonly SourceToRead[]) {
-  if (!Array.isArray(sources) || sources.length === 0
+  if (Array.isArray(sources) && sources.length === 0) {
+    throw new TypeError('A coach request needs at least one confirmed source. Ask the athlete to confirm a source first.');
+  }
+  if (!Array.isArray(sources)
     || !sources.every(entry => typeof entry === 'object' && entry !== null && typeof entry.readSource === 'function')) {
     throw new TypeError('A coach request needs a list of one or more sources, each with a reader function.');
   }

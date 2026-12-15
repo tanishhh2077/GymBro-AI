@@ -660,6 +660,59 @@ describe('runMultiSourceCoachRequest', () => {
     expectReleased(session);
   });
 
+  it('refuses an empty source list with its own message before starting any read', async () => {
+    const session = confirmed(alex);
+    const startRead = vi.spyOn(session, 'startRead');
+
+    await expect(run(session, { sources: [] })).rejects.toThrow(new TypeError(
+      'A coach request needs at least one confirmed source. Ask the athlete to confirm a source first.'));
+    expect(startRead).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('reads exactly one confirmed source and delivers the result tagged with that source alone', async () => {
+    const session = confirmed(alex, [vega]);
+    const model = vi.fn<CoachModel>(async request => replyTo(request));
+    const outcome = await run(session, { model, sources: [{ source: vega, readSource: async () => vegaEvidence }] });
+
+    expect(model.mock.calls[0][0].input.evidence.map(item => item.recordId)).toEqual(['run-1']);
+    expect(model.mock.calls[0][0].input.gaps.map(gap => gap.gapId)).toEqual(['gap-vega-hr']);
+    expect(outcome).toMatchObject({ status: 'delivered', library: alex, sources: [vega],
+      value: { status: 'accepted', requestId }, activityConflicts: [] });
+    expectReleased(session);
+  });
+
+  it('discards a one-source request when that source is disconnected, without calling the model', async () => {
+    const session = confirmed(alex, [health]);
+    const reader = pendingReader();
+    const model = vi.fn<CoachModel>();
+    const pending = run(session, { model, sources: [{ source: health, readSource: reader.readSource }] });
+    const signal = await reader.started;
+
+    session.disconnect(health);
+    expect(reasonOf(signal)).toBe('disconnected');
+    expect(await pending).toEqual({ status: 'discarded', reason: 'disconnected' });
+    reader.answer.resolve(healthEvidence);
+    await vi.runAllTimersAsync();
+    expect(model).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
+  it('applies a confirmed link between two copies that one source returned', async () => {
+    const session = confirmed(alex, [health]);
+    const model = vi.fn<CoachModel>(async request => replyTo(request));
+    // The phone's health store can hold the watch's copy and a phone-app copy of one run.
+    const phoneCopy: PreparedRecord = { ...runRecord, id: 'hk-run-2',
+      source: { origin: 'Synthetic phone app', relay: 'Apple Health', sourceRecordId: 'syn-run-2' } };
+    const outcome = await run(session, { model,
+      confirmedDuplicates: [{ recordIds: ['hk-run-1', 'hk-run-2'], confirmedBy: 'athlete' }],
+      sources: [{ source: health, readSource: async () => ({ ...healthWithRun, records: [...healthWithRun.records, phoneCopy] }) }] });
+
+    expect(model.mock.calls[0][0].input.evidence.map(item => item.recordId)).toEqual(['sleep-1', 'hk-run-1']);
+    expect(outcome).toMatchObject({ status: 'delivered', sources: [health] });
+    expectReleased(session);
+  });
+
   it('refuses a source listed twice without calling either reader', async () => {
     const session = confirmed(alex);
     const healthReader = vi.fn(async () => healthEvidence);
