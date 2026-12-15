@@ -266,3 +266,14 @@ it('supports one-second custom rests and caps extensions at sixty minutes', asyn
   expect(remaining()).toBe('60:00');
   await jump(epoch + 2_000); expect(remaining()).toBe('59:59');
 });
+
+it('keeps each main button label in one piece so the button flex gap cannot split it', async () => {
+  // .btn is an inline-flex row with a gap; two children would render "Pause  timer".
+  for (const [name, next] of [['Start rest timer', 'Pause timer'], ['Pause timer', 'Resume timer'], ['Resume timer', 'Pause timer']]) {
+    const element = button(name);
+    expect(element, `Missing button: ${name}`).toBeTruthy();
+    expect(element!.childNodes).toHaveLength(1);
+    await click(name);
+    expect(button(next)).toBeTruthy();
+  }
+});

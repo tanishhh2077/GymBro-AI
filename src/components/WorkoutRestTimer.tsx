@@ -167,8 +167,9 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
       <output aria-label="Rest time remaining" aria-live="off" className="font-mono text-3xl font-semibold tabular-nums text-white">
         {rest.phase === 'idle' && custom && !validCustom ? '--:--' : clock(Math.ceil(remainingMs / 1000))}
       </output>
-      <div className="rest-panel__action">{counting ? <button type="button" className="btn-ghost" onClick={pause}>Pause<span className="rest-action-detail"> timer</span></button>
-        : <button type="button" className="btn-ghost" disabled={!paused && custom && !validCustom} onClick={start}>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></button>}</div>
+      {/* One label span: as separate flex items, the word and its detail took the button's gap instead of a space. */}
+      <div className="rest-panel__action">{counting ? <button type="button" className="btn-ghost" onClick={pause}><span>Pause<span className="rest-action-detail"> timer</span></span></button>
+        : <button type="button" className="btn-ghost" disabled={!paused && custom && !validCustom} onClick={start}><span>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></span></button>}</div>
     </div>
     <details className="timer-controls" open={!docked || controlsOpen} onToggle={event => {
       if (docked) setControlsOpen(event.currentTarget.open);
