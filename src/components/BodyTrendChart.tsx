@@ -74,7 +74,10 @@ export function BodyTrendChart({
   const start = useMemo(() => progressRangeStart(period, now), [period, now]);
 
   const trend = useMemo(() => {
-    return bodyTrend(entries, key, { start }, chosenUnit);
+    const chosen = bodyTrend(entries, key, { start }, chosenUnit);
+    // A shorter period can leave no entry in the chosen unit; the unit buttons need two units in range, so
+    // keeping it would show an empty chart with no way back. The choice still applies when it has entries.
+    return chosenUnit === undefined || chosen.units.includes(chosenUnit) ? chosen : bodyTrend(entries, key, { start });
   }, [entries, key, start, chosenUnit]);
 
   const label = BODY_TREND_LABELS[key] ?? key;

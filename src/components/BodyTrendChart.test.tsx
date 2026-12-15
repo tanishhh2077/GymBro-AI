@@ -206,6 +206,37 @@ describe('BodyTrendChart', () => {
     expect(container.textContent).toMatch(/excluded \(different unit\)/i);
   });
 
+  it('charts the unit that has entries when a shorter period leaves none in the chosen unit', async () => {
+    const day = 86_400_000;
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: Date.now() - 200 * day, weight: 80, unit: 'kg' },
+      { id: 'b2', date: Date.now() - 100 * day, weight: 81.5, unit: 'kg' },
+      { id: 'b3', date: Date.now() - 5 * day, weight: 180, unit: 'lb' },
+      { id: 'b4', date: Date.now() - 2 * day, weight: 181, unit: 'lb' },
+    ];
+    await act(async () => { root.render(<BodyTrendChart entries={entries} />); });
+    const kg = [...container.querySelectorAll('button')].find(button => button.textContent === 'kg')!;
+    await act(async () => { kg.click(); });
+    expect(container.querySelector('table')?.textContent).toContain('81.5 kg');
+
+    const period = container.querySelector<HTMLSelectElement>('select[id$="-period"]')!;
+    await act(async () => {
+      period.value = 'month';
+      period.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    // Only lb entries are in range and the unit buttons need two units, so a kg-only view could not be left.
+    expect(container.textContent).not.toMatch(/No body weight entries/);
+    expect(container.querySelector('table')?.textContent).toContain('181 lb');
+    expect(container.textContent).not.toMatch(/excluded/);
+
+    // The choice is kept for when a period has kg entries again.
+    await act(async () => {
+      period.value = 'all';
+      period.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(container.querySelector('table')?.textContent).toContain('81.5 kg');
+  });
+
   it('allows switching trend key to measurements such as waist', async () => {
     const entries: BodyEntry[] = [
       { id: 'b1', date: 1_700_000_000_000, measurements: { waist: 32 }, lengthUnit: 'in' },
