@@ -346,8 +346,6 @@ function ProcessingLayer({ clip }: { clip: Clip }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          role="status"
-          aria-live="polite"
           className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-ink-950/80 backdrop-blur-sm"
         >
           <div

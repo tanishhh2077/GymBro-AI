@@ -4,6 +4,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createSessionStore } from '@/store/useSessionStore';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
+import type { PoseProgress, PoseResult } from '@/types';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root; let container: HTMLDivElement;
@@ -90,4 +91,73 @@ it('does not let search change or hide a linked exercise', () => {
   act(() => root.render(<AnalysisWorkspace session={session} />));
   expect(container.querySelector<HTMLInputElement>('input[aria-label="Search analysis exercises"]')?.disabled).toBe(true);
   expect(container.querySelector<HTMLSelectElement>('select')!.value).toBe('back-squat');
+});
+
+/** A session whose engine reports progress only when the test says so. */
+function controlledSession() {
+  let report: ((progress: PoseProgress) => void) | undefined;
+  let finish!: (result: PoseResult) => void;
+  let fail!: (error: Error) => void;
+  const session = createSessionStore({
+    createEngine: () => ({
+      processVideo: (_video, options) => {
+        report = options?.onProgress;
+        return new Promise<PoseResult>((yes, no) => { finish = yes; fail = no; });
+      },
+      close: () => {},
+    }),
+    createObjectURL: () => 'blob:synthetic',
+    revokeObjectURL: () => {},
+  });
+  return {
+    session,
+    progress: (fraction: number) => act(() => report?.({ processedFrames: Math.round(fraction * 120), estimatedTotalFrames: 120, fraction, currentTime: fraction * 4, duration: 4 })),
+    finish: (framesWithPose: number) => act(async () => finish({
+      frames: [], fps: 30, duration: 4, width: 640, height: 360, delegate: 'CPU',
+      coverage: { totalFrames: 120, framesWithPose, detectionRate: framesWithPose / 120, meanVisibility: 0 },
+    })),
+    fail: (error: Error) => act(async () => fail(error)),
+  };
+}
+const syntheticMp4 = () => new File([new Uint8Array(1_000)], 'synthetic.mp4', { type: 'video/mp4' });
+
+/** Everything a screen reader would speak from polite or assertive live regions, in page order. */
+function liveText() {
+  return [...container.querySelectorAll('[aria-live], [role="status"], [role="alert"]')]
+    .filter(region => region.getAttribute('aria-live') !== 'off')
+    .map(region => region.textContent ?? '').join(' | ');
+}
+
+it.each([[0, 'no-pose'], [90, 'ready']])('announces start, quarter steps and the finish, not every frame (%s frames with a pose)', async (framesWithPose) => {
+  const run = controlledSession();
+  act(() => root.render(<AnalysisWorkspace session={run.session} />));
+  act(() => { run.session.getState().startClip(syntheticMp4()); });
+  const spoken = [liveText()];
+  const record = () => { const text = liveText(); if (text !== spoken.at(-1)) spoken.push(text); };
+  for (let frame = 1; frame <= 120; frame++) { run.progress(frame / 120); record(); }
+  await run.finish(framesWithPose);
+  record();
+  // Start, 25 %, 50 %, 75 % and the finish: the visible ring still moves every frame.
+  expect(spoken.length).toBeLessThanOrEqual(6);
+  expect(spoken[0]).toContain('Estimating pose.');
+  expect(spoken.join('\n')).toContain('Estimating pose: 50% done.');
+  // The finish words a no-pose result and a result with poses alike, so blind labeling learns nothing from it.
+  expect(container.querySelector('[data-processing-announcement]')?.textContent).toBe('Pose estimation finished.');
+});
+
+it('announces a cancelled job and leaves a failure to its alert', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const run = controlledSession();
+  act(() => root.render(<AnalysisWorkspace session={run.session} />));
+  act(() => { run.session.getState().startClip(syntheticMp4()); });
+  act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Cancel processing and remove clip"]')!.click());
+  expect(container.querySelector('[data-processing-announcement]')?.textContent).toBe('Processing cancelled. The clip was removed.');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+
+  const failing = controlledSession();
+  act(() => root.render(<AnalysisWorkspace session={failing.session} />));
+  act(() => { failing.session.getState().startClip(syntheticMp4()); });
+  await failing.fail(new Error('Synthetic failure.'));
+  expect(container.querySelector('[data-processing-announcement]')?.textContent).toBe('');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Synthetic failure.');
 });

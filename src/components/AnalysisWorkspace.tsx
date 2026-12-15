@@ -3,7 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useSessionStore, type SessionStore } from "@/store/useSessionStore";
 import { resolveLinkedSet, matchingAnalysisExercise, type ResolvedSet } from "@/core/setLinks";
 import { emptyWorkoutData } from "@/core/workouts";
-import type { SetLink, SetAnalysisRequest } from "@/types";
+import type { Clip, SetLink, SetAnalysisRequest } from "@/types";
 import type { WorkoutData } from "@/types/workout";
 import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExercise } from "@/core/analysisExercises";
 import { ClipDropzone } from "@/components/ClipDropzone";
@@ -50,6 +50,8 @@ export function AnalysisWorkspace({
   const removeClip = session((s) => s.removeClip);
   const retainClipMedia = session((s) => s.retainClipMedia);
   const [refusal, setRefusal] = useState("");
+  // Spoken after a removal, when no clip is left to describe.
+  const [removalNotice, setRemovalNotice] = useState("");
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   // Resolved on every render, so a set deleted while it is pending shows at once.
@@ -64,6 +66,7 @@ export function AnalysisWorkspace({
   // the data cannot change between this check and the store creating the clip.
   const admit = (file: File) => {
     setRefusal("");
+    setRemovalNotice("");
     if (!pendingAnalysis) return startClip(file);
     if (!available || !resolveLinkedSet(data, pendingAnalysis.link, pendingAnalysis.exerciseName)) {
       onClearPending?.();
@@ -98,6 +101,8 @@ export function AnalysisWorkspace({
   const handleRemove = (id: string) => {
     // Unsaved rep labels belong to this clip and end with it.
     if (!confirmLeave()) return;
+    const processing = clips.some((c) => c.id === id && c.status === "processing");
+    setRemovalNotice(processing ? "Processing cancelled. The clip was removed." : "The clip was removed.");
     removeClip(id);
     addHeadingRef.current?.focus();
   };
@@ -243,9 +248,32 @@ export function AnalysisWorkspace({
           )}
         </AnimatePresence>
       </div>
+      <p role="status" aria-live="polite" data-processing-announcement className="sr-only">
+        {processingAnnouncement(clips[0], removalNotice)}
+      </p>
     </div>
     </MotionConfig>
   );
+}
+
+/**
+ * The one live region for processing. The visible ring changes on every sampled
+ * frame, about 120 times for a clip at the length limit, and speaking each change
+ * would bury everything else; quarter steps give at most three progress updates
+ * whatever the clip's length, without a timer to release. The progress bar still
+ * reports the exact value when a screen reader user moves to it. Completion is
+ * worded the same with and without poses, so blind labeling learns nothing from
+ * it; a failure is left to the error layer's alert.
+ */
+function processingAnnouncement(clip: Clip | undefined, removalNotice: string): string {
+  if (!clip) return removalNotice;
+  if (clip.status === "processing") {
+    const fraction = clip.progress?.fraction ?? 0;
+    const quarter = Number.isFinite(fraction) ? Math.min(75, Math.floor(fraction * 4) * 25) : 0;
+    return quarter > 0 ? `Estimating pose: ${quarter}% done.` : "Estimating pose.";
+  }
+  if (clip.status === "ready" || clip.status === "no-pose") return "Pose estimation finished.";
+  return "";
 }
 
 function ClipLink({ clip, data, available, onBackToSet }: {

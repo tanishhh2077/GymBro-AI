@@ -322,7 +322,7 @@ describe("VideoStage", () => {
     expect(toolbar).not.toBeNull();
   });
 
-  it("announces processing progress with status and progressbar roles", () => {
+  it("reports exact progress on a progress bar without a per-frame live region", () => {
     const c = clip("processing", "proc");
     c.progress = { fraction: 0.42, processedFrames: 21, estimatedTotalFrames: 50, currentTime: 1.5, duration: 5 };
     render(c);
@@ -330,8 +330,10 @@ describe("VideoStage", () => {
     expect(progressbar).not.toBeNull();
     expect(progressbar?.getAttribute("aria-valuenow")).toBe("42");
     expect(progressbar?.getAttribute("aria-label")).toBeTruthy();
-    const status = container.querySelector('[role="status"]');
-    expect(status).not.toBeNull();
+    // The workspace announces coarse steps; the ring's text changes every frame.
+    const live = [...container.querySelectorAll('[aria-live], [role="status"]')].map((region) => region.textContent).join("");
+    expect(live).not.toContain("42%");
+    expect(live).not.toContain("21 frames");
   });
 
   it("draws the progress ring in the theme's pink so it stays visible on the light overlay", () => {
