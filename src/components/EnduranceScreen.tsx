@@ -178,9 +178,10 @@ export function EnduranceScreen() {
       <div className="space-y-2">
         <label className="block" htmlFor="vega-watch-file">Watch activity file</label>
         <p className="text-sm text-slate-400" id="vega-watch-details">Choose a .fit, .gpx, or .tcx file. It goes to local Vega when you select Import to Vega.</p>
+        {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
         <input id="vega-watch-file" type="file" accept=".fit,.gpx,.tcx" aria-describedby="vega-watch-details"
           disabled={busy} onChange={event => chooseWatchFile(event.currentTarget)}
-          className="block w-full min-w-0 rounded-lg border border-white/20 p-2" />
+          className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5" />
         {watchFile && <p className="break-words text-sm">Selected file: {watchFile.name}</p>}
         <button type="button" className="btn-ghost" disabled={busy || !watchFile} onClick={confirmImport}>Import to Vega</button>
         {result && <div role={result.status === 'failed' ? 'alert' : 'status'}

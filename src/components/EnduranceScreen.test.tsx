@@ -1,7 +1,11 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createWorkoutRepository } from '@/store/workoutRepository';
+import { createWorkoutStore } from '@/store/useWorkoutStore';
 import { EnduranceScreen } from './EnduranceScreen';
+import { WorkoutImport } from './WorkoutImport';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -198,4 +202,15 @@ it('keeps the newer training log when a request from the expired session replies
   await act(async () => staleLog.resolve(weeklyLoad(111)));
   expect(container.querySelector('tbody')?.textContent).toContain('222');
   expect(container.querySelector('tbody')?.textContent).not.toContain('111');
+});
+
+it('gives the watch file picker the 44 px touch target and look of the CSV and backup pickers', async () => {
+  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
+  await act(async () => root.render(<><EnduranceScreen /><WorkoutImport store={store} onClose={() => {}} /></>));
+  expect(container.textContent).toContain(firstAthlete.email);
+  const picker = container.querySelector<HTMLInputElement>('#vega-watch-file')!;
+  // jsdom has no layout, so the 44 px box is measured in a browser; min-h-11 is 2.75rem.
+  expect(picker.className.split(/\s+/)).toEqual(expect.arrayContaining(['min-h-11', 'file:min-h-11']));
+  expect(picker.className).toBe(container.querySelector<HTMLInputElement>('#workout-import-file')!.className);
+  expect([picker.type, picker.accept, picker.labels?.[0]?.textContent]).toEqual(['file', '.fit,.gpx,.tcx', 'Watch activity file']);
 });
