@@ -237,11 +237,13 @@ function VideoStagePlayer({
               } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
                 e.preventDefault();
                 const delta = e.shiftKey ? 1 : 0.1;
-                scrub(Math.max(0, time - delta));
+                // The element's own time: the `time` state lags a playing video,
+                // so a forward step from it could land behind the current frame.
+                scrub(Math.max(0, (videoRef.current?.currentTime ?? time) - delta));
               } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
                 e.preventDefault();
                 const delta = e.shiftKey ? 1 : 0.1;
-                scrub(Math.min(displayDuration, time + delta));
+                scrub(Math.min(displayDuration, (videoRef.current?.currentTime ?? time) + delta));
               } else if (e.key === "Home") {
                 e.preventDefault();
                 scrub(0);

@@ -285,6 +285,26 @@ describe("VideoStage", () => {
     expect(video().currentTime).toBe(0);
   });
 
+  it("steps arrow keys from the playing video's own time, not the last time update", () => {
+    render();
+    emit("loadedmetadata");
+    emit("timeupdate");
+    act(() => {
+      range().dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    });
+    // Playback moved on since the last time update (browsers send one about every 250 ms).
+    video().currentTime = 2;
+    act(() => {
+      range().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(video().currentTime).toBeCloseTo(2.1, 6);
+    video().currentTime = 3;
+    act(() => {
+      range().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(video().currentTime).toBeCloseTo(2.9, 6);
+  });
+
   it("toggles playback when clicking the video element directly", async () => {
     render();
     emit("loadedmetadata");
