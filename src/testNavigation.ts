@@ -20,7 +20,7 @@ export async function prepareNavigation(name: string): Promise<string | null> {
     }
     return find('Resume workout') ? 'Resume workout' : find('Start workout') ? 'Start workout' : null;
   }
-  if (['Backup and restore', 'Body log', 'Account and sync', 'Help', 'Show intro again'].includes(name) && !find(name)) {
+  if (['Backup and restore', 'Body log', 'Account and sync', 'Help', 'Endurance', 'Coach check-in (demo)', 'Show intro again'].includes(name) && !find(name)) {
     if (find('Skip intro')) await act(async () => find('Skip intro')!.click());
     await act(async () => find('Settings')!.click());
   }
@@ -28,8 +28,9 @@ export async function prepareNavigation(name: string): Promise<string | null> {
 }
 
 /**
- * History, Routines and Account load on first use and show an "Opening…"
- * message until then, so assertions wait for the real screen instead.
+ * Every screen except Home, the active workout and the summary loads on first
+ * use and shows an "Opening…" message until then, so assertions wait for the
+ * real screen instead.
  */
 export async function settleLoadingScreen() {
   for (let i = 0; i < 400 && document.querySelector('[data-screen-loading]'); i++) {

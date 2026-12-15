@@ -219,8 +219,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) navigate('workout'); }}
         onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) navigate('workout'); }}
         />}
-      {view === 'help' && <AnalysisBoundary screen="Help"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening help…</p>}>
+      {view === 'help' && <AnalysisBoundary screen="Help"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening help…</p>}>
         <HelpCenter onClose={() => navigate('home')} />
+        <ScreenReady onReady={() => screenAppeared('help')} />
       </Suspense></AnalysisBoundary>}
       {view === 'workout' && <WorkoutEditor store={workouts} analysis={analysis} restSettings={restSettings}
         onRest={(name, seconds) => restTimer.current?.startForExercise(seconds, name)} onSetLogged={(workoutId, name, seconds) => {
@@ -233,36 +234,42 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       </Suspense></AnalysisBoundary>}
       {view === 'summary' && <WorkoutSummary data={state.data} id={selected} available={available}
         onHome={() => navigate('home')} onHistory={openHistory} />}
-      {view === 'analysis' && <AnalysisBoundary><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening video analysis…</p>}>
+      {view === 'analysis' && <AnalysisBoundary><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening video analysis…</p>}>
         <AnalysisWorkspace session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
           onClearPending={() => setPendingAnalysis(undefined)} onBackToSet={backToSet} />
+        <ScreenReady onReady={() => screenAppeared('analysis')} />
       </Suspense></AnalysisBoundary>}
       {view === 'routines' && <AnalysisBoundary screen="Routines"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening routines…</p>}>
         <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />
         <ScreenReady onReady={() => screenAppeared('routines')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening progress…</p>}>
+      {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening progress…</p>}>
         <WorkoutProgress data={state.data} available={available} store={workouts} onHome={() => navigate('home')}
           onWorkout={() => navigate('workout')} onHistory={openHistory} />
         {/* With no workouts, seven-day totals would only repeat the Progress empty state as zeros. */}
         {state.data.history.length > 0 && <WeeklyTrainingSummary data={state.data} />}
+        <ScreenReady onReady={() => screenAppeared('progress')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'backup' && <AnalysisBoundary screen="Backup and restore"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening backup…</p>}>
+      {view === 'backup' && <AnalysisBoundary screen="Backup and restore"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening backup…</p>}>
         <WorkoutBackup store={workouts} onHome={() => navigate('home')} />
+        <ScreenReady onReady={() => screenAppeared('backup')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'body' && <AnalysisBoundary screen="Body log"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening body log…</p>}>
+      {view === 'body' && <AnalysisBoundary screen="Body log"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening body log…</p>}>
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
+        <ScreenReady onReady={() => screenAppeared('body')} />
       </Suspense></AnalysisBoundary>}
       {/* AccountRoot loads the panel and its sync code on demand. */}
       {view === 'account' && <AnalysisBoundary screen="Account and sync"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
         {accountPanel}
         <ScreenReady onReady={() => screenAppeared('account')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status">Opening Endurance…</p>}>
+      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status" data-screen-loading>Opening Endurance…</p>}>
         <EnduranceScreen />
+        <ScreenReady onReady={() => screenAppeared('endurance')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'coach' && CoachCheckIn && <AnalysisBoundary screen="Coach check-in"><Suspense fallback={<p role="status">Opening coach check-in…</p>}>
+      {view === 'coach' && CoachCheckIn && <AnalysisBoundary screen="Coach check-in"><Suspense fallback={<p role="status" data-screen-loading>Opening coach check-in…</p>}>
         <CoachCheckIn />
+        <ScreenReady onReady={() => screenAppeared('coach')} />
       </Suspense></AnalysisBoundary>}
       </div>
       {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} /></div>}

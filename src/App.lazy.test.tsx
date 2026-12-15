@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount()); document.body.replaceChildren();
-  for (const path of ['AnalysisWorkspace', 'HelpCenter', 'WorkoutHistory', 'WorkoutRoutines', 'AccountPanel']) vi.doUnmock(`@/components/${path}`);
+  for (const path of ['AnalysisWorkspace', 'HelpCenter', 'WorkoutHistory', 'WorkoutRoutines', 'AccountPanel', 'WorkoutProgress', 'WorkoutBackup', 'BodyLog', 'EnduranceScreen', 'CoachCheckIn']) vi.doUnmock(`@/components/${path}`);
   vi.resetModules(); vi.restoreAllMocks(); analysis.loads = 0;
 });
 
@@ -49,7 +49,7 @@ async function until(check: () => boolean) {
   expect(check()).toBe(true);
 }
 
-it('starts without the analysis screen and loads it when Analyze opens', async () => {
+it('starts without the analysis screen, loads it when Analyze opens and focuses its heading', async () => {
   await renderApp();
   expect(container.textContent).toContain('Start workout');
   expect(analysis.loads).toBe(0);
@@ -57,6 +57,7 @@ it('starts without the analysis screen and loads it when Analyze opens', async (
   await until(() => container.textContent!.includes('Choose video'));
   expect(analysis.loads).toBe(1);
   expect(container.textContent).not.toContain('Opening video analysis');
+  expect(document.activeElement).toBe(container.querySelector('h1'));
 });
 
 it('shows reload recovery when analysis cannot load and keeps other screens usable', async () => {
@@ -120,11 +121,17 @@ async function openScreen(name: string) {
   await act(async () => { target.click(); });
 }
 
-// History, Routines and the Account panel are not part of the first screen, so they load on first use.
+// These screens are not part of the first screen, so they load on first use.
 it.each([
   ['@/components/WorkoutHistory', 'History', 'Workout history', renderApp],
   ['@/components/WorkoutRoutines', 'Routines', 'Routines', renderApp],
   ['@/components/AccountPanel', 'Account and sync', 'Account and sync', renderAccountRoot],
+  ['@/components/WorkoutProgress', 'Progress', 'Progress', renderApp],
+  ['@/components/WorkoutBackup', 'Backup and restore', 'Backup and restore', renderApp],
+  ['@/components/BodyLog', 'Body log', 'Body log', renderApp],
+  // Development builds only (Vitest runs as one).
+  ['@/components/EnduranceScreen', 'Endurance', 'Endurance', renderApp],
+  ['@/components/CoachCheckIn', 'Coach check-in (demo)', 'Coach check-in', renderApp],
 ])('starts without %s and focuses its heading once it loads', async (path, screen, heading, render) => {
   let loads = 0;
   vi.doMock(path, async importOriginal => { loads++; return importOriginal(); });
