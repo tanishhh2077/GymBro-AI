@@ -4,7 +4,12 @@ import { test, expect } from './app';
 
 async function logWorkout(page: Page, name: string, unit: WeightUnit, reps: number, weight: number) {
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  // WebKit dropped text filled into the name field within milliseconds of the
+  // form appearing (no input event at all), so let a frame and a task pass.
+  await expect(page.getByLabel('Workout name', { exact: true })).toBeEditable();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve))));
   await page.getByLabel('Workout name', { exact: true }).fill(name);
+  await expect(page.getByLabel('Workout name', { exact: true })).toHaveValue(name);
   await page.getByLabel('Weight unit', { exact: true }).selectOption(unit);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
