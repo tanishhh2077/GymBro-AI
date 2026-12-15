@@ -3,7 +3,8 @@ import type { BackupMerge } from '@/core/workoutBackup';
 import type { BodySyncConflict, ExerciseNoteSyncConflict } from '@/core/workoutSync';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { BodyEntry } from '@/types/body';
-import { BODY_MEASUREMENT_LABELS } from './bodyText';
+import { BODY_MEASUREMENT_LABELS, bodyEntryDate, bodyEntryValues, bodyNotePreview } from './bodyText';
+import { distinctTitles } from './distinctTitles';
 
 function parseTimestamp(raw: unknown): number | undefined {
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
@@ -28,7 +29,7 @@ function getNoteTimestamp(conflict: ExerciseNoteSyncConflict, value?: unknown): 
 export function BodyVersion({ value }: { value: BodyEntry | null }) {
   if (!value) return <p className="text-sm text-slate-400">Deleted</p>;
 
-  const dateStr = new Date(value.date).toLocaleDateString();
+  const dateStr = bodyEntryDate(value.date);
   const measurementEntries = value.measurements
     ? BODY_MEASUREMENT_NAMES
         .filter(name => value.measurements?.[name] !== undefined)
@@ -90,13 +91,20 @@ export function BodyNoteConflicts({
 }) {
   const baseId = useId();
   if (bodyConflicts.length === 0 && noteConflicts.length === 0) return null;
+  // Entries store only a day, so two conflicts from one day are told apart by the values of the version on this
+  // phone (the cloud's when this phone deleted it).
+  const bodyTitles = distinctTitles(bodyConflicts.map(conflict => {
+    const entry = (conflict.device ?? conflict.cloud)!;
+    return { title: `Body conflict · ${bodyEntryDate(conflict.date)}`,
+      details: [...bodyEntryValues(entry), ...(entry.note ? [`Note: ${bodyNotePreview(entry.note)}`] : [])] };
+  }));
 
   return (
     <div className="space-y-4">
       {bodyConflicts.map((conflict, index) => (
         <fieldset key={conflict.key} className="min-w-0 max-w-full space-y-3 rounded-lg border border-warn/30 p-3">
           <legend className="max-w-full break-words px-1 text-sm font-semibold text-white">
-            Body conflict · {new Date(conflict.date).toLocaleDateString()}
+            {bodyTitles[index]}
           </legend>
           <div className="grid grid-cols-2 gap-3">
             {(['device', 'cloud'] as const).map(source => {

@@ -41,6 +41,8 @@ const sampleBodyEntry: BodyEntry = {
   note: 'Morning before breakfast.',
 };
 
+const bodyDay = (time: number) => new Date(time).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
 describe('BodyVersion', () => {
   it('renders "Deleted" when value is null', async () => {
     await act(async () => {
@@ -54,7 +56,8 @@ describe('BodyVersion', () => {
       root.render(<BodyVersion value={sampleBodyEntry} />);
     });
     const text = container.textContent ?? '';
-    expect(text).toContain(new Date(sampleBodyEntry.date).toLocaleDateString());
+    // The same date format as the entry's heading on the Body log screen.
+    expect(text).toContain(bodyDay(sampleBodyEntry.date));
     expect(text).toContain('80.5 kg');
     expect(text).toContain('Waist: 82 cm');
     expect(text).toContain('Left arm: 35.5 cm');
@@ -162,6 +165,30 @@ describe('BodyNoteConflicts', () => {
       radios[1].click();
     });
     expect(onChoose).toHaveBeenCalledWith('body/b1', 'cloud');
+  });
+
+  it('titles two conflicts from one day by the values that tell them apart', async () => {
+    const morning: BodyEntry = { id: 'b1', date: sampleBodyEntry.date, weight: 80, unit: 'kg' };
+    const evening: BodyEntry = { id: 'b2', date: sampleBodyEntry.date, weight: 81, unit: 'kg', note: 'After dinner' };
+    const nextDay: BodyEntry = { id: 'b3', date: sampleBodyEntry.date + 86_400_000, weight: 80, unit: 'kg' };
+    await act(async () => {
+      root.render(
+        <BodyNoteConflicts
+          bodyConflicts={[
+            { key: 'body/b1', date: morning.date, device: morning, cloud: { ...morning, weight: 79 } },
+            // Deleted on this phone, so the cloud's version names it.
+            { key: 'body/b2', date: evening.date, device: null, cloud: evening },
+            { key: 'body/b3', date: nextDay.date, device: nextDay, cloud: { ...nextDay, weight: 82 } },
+          ]}
+          noteConflicts={[]}
+          choices={{}}
+          onChoose={vi.fn()}
+        />
+      );
+    });
+    const legends = [...container.querySelectorAll('legend')].map(legend => legend.textContent);
+    expect(legends).toEqual([`Body conflict · ${bodyDay(morning.date)} · 80 kg`, `Body conflict · ${bodyDay(morning.date)} · 81 kg`,
+      `Body conflict · ${bodyDay(nextDay.date)}`]);
   });
 
   it('renders exercise note conflict with choices and handles deleted side', async () => {
