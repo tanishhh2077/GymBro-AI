@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyWorkoutData } from './workouts';
-import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacements, syncSnapshot } from './workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, syncReplacements, syncSnapshot } from './workoutSync';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
@@ -170,6 +170,9 @@ describe('records a sync merge removes from this device', () => {
     const cloud: WorkoutData = { ...library(workout('a', 60), workout('b')), routines: [{ ...routine, name: 'Upper A' }],
       goals: [{ ...goal, weight: 105 }], bodyLog: [{ ...body, weight: 79 }], exerciseNotes: notes('Slow') };
     expect(syncReplacements(device, mergeWorkoutSync(device, device, cloud).data)).toBe(5);
+    // The list holds this device's versions, the ones a lifter knows, so the preview can name what is replaced.
+    expect(syncReplacementList(device, mergeWorkoutSync(device, device, cloud).data)).toEqual({ active: null, workouts: [workout('a')],
+      routines: [routine], goals: [goal], bodyEntries: [body], exerciseNotes: ['__proto__'] });
   });
   it('does not count a removal, an addition or this device\'s own kept edit as a replacement', () => {
     const base = library(workout('a'), workout('b'));
@@ -177,11 +180,13 @@ describe('records a sync merge removes from this device', () => {
     const merged = mergeWorkoutSync(base, device, library(workout('a'), workout('c'))).data;
     expect(syncRemovals(device, merged)).toEqual({ ...none, workouts: [workout('b')] });
     expect(syncReplacements(device, merged)).toBe(0);
+    expect(syncReplacementList(device, merged)).toEqual(none);
   });
   it('counts an active workout that another device finished as replaced, not removed', () => {
     const base = { ...library(), active: workout('w', 50, null) };
     const merged = mergeWorkoutSync(base, base, library(workout())).data;
     expect(syncRemovals(base, merged)).toEqual(none);
     expect(syncReplacements(base, merged)).toBe(1);
+    expect(syncReplacementList(base, merged)).toEqual({ ...none, active: base.active });
   });
 });

@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
-import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacements, type SyncChoice, type SyncConflictLists,
-  type SyncPreview, type SyncRemovals } from '@/core/workoutSync';
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type SyncChoice, type SyncConflictLists,
+  type SyncPreview, type SyncRemovals, type SyncReplacements } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutRepository } from '@/store/workoutRepository';
@@ -48,32 +48,50 @@ function goalConflictTitle(conflict: { device: WorkoutGoal | null; cloud: Workou
 function counts(data: WorkoutData): string {
   return `${countOf(data.history.length, 'completed workout')}, ${countOf(data.routines?.length ?? 0, 'routine')} and ${countOf(data.goals?.length ?? 0, 'goal')}`;
 }
-/** Names at most this many removed records so the preview stays short; the summary still counts every one. */
+/** Names at most this many records in each list so the preview stays short; the summary still counts every one. */
 const REMOVALS_NAMED = 5;
 const amount = (count: number, one: string, many: string) => count ? [`${count} ${count === 1 ? one : many}`] : [];
 const joinWithAnd = (parts: string[]) => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+// Each detail stays on one line; a note is free text, so it alone may wrap.
+type RecordRow = { key: string; kind: string; name: string; details?: string[]; note?: string };
+/** Rows are built only for the records named, since a reset can remove thousands. */
+function recordRows(records: SyncRemovals): (() => RecordRow)[] {
+  const date = (time: number) => new Date(time).toLocaleDateString();
+  const active = records.active;
+  return [
+    ...(active ? [() => ({ key: `active/${active.id}`, kind: 'Active workout', name: active.name, details: [`started ${date(active.startedAt)}`] })] : []),
+    ...records.workouts.map(item => () => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, details: [`completed ${date(item.finishedAt!)}`] })),
+    ...records.routines.map(item => () => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
+    ...records.goals.map(item => () => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item),
+      details: [`${countOf(item.reps, 'rep')} × ${weightParts(item.weight, item.unit, item.bodyweight === true).text}`] })),
+    ...records.bodyEntries.map(item => () => ({ key: `body/${item.id}`, kind: 'Body entry', name: bodyEntryDate(item.date), details: bodyEntryValues(item),
+      note: item.note && bodyNotePreview(item.note) })),
+    ...records.exerciseNotes.map(name => () => ({ key: `note/${name}`, kind: 'Exercise note', name })),
+  ];
+}
+/** The first records of one list, named by kind, then how many more the list holds. */
+function RecordRows({ labelledBy, records, total }: { labelledBy: string; records: SyncRemovals; total: number }) {
+  return <>
+    {/* Tailwind removes list markers, and iOS VoiceOver then stops announcing a list without this role. */}
+    <ul role="list" aria-labelledby={labelledBy} className="divide-y divide-white/10 text-sm text-slate-300">{recordRows(records).slice(0, REMOVALS_NAMED).map(make => make()).map(row => <li key={row.key} className="break-words py-2">
+      <span className="text-slate-400">{row.kind} · </span><span className="font-medium text-white">{row.name}</span>
+      {row.details?.map(detail => <Fragment key={detail}> · <span className="whitespace-nowrap">{detail}</span></Fragment>)}
+      {row.note && <> · <span>Note: {row.note}</span></>}
+    </li>)}</ul>
+    {total > REMOVALS_NAMED && <p className="text-sm text-slate-300">Plus {total - REMOVALS_NAMED} more.</p>}
+  </>;
+}
 /**
- * Names the records Confirm sync deletes from this phone and counts those it replaces with the cloud's version, so an
+ * Names the records Confirm sync deletes from this phone and those it replaces with the cloud's version, so an
  * unexpected loss is visible before confirming. `removals` is null while the choices give no result to confirm.
  * The summary stays one live paragraph in every state, so a choice that changes the outcome is announced.
  */
-export function SyncRemovalList({ removals, replaced }: { removals: SyncRemovals | null; replaced: number }) {
-  const date = (time: number) => new Date(time).toLocaleDateString();
+export function SyncRemovalList({ removals, replaced: replacedRecords }: { removals: SyncRemovals | null; replaced: SyncReplacements | null }) {
+  const id = useId();
   const total = removals ? syncRemovalCount(removals) : 0;
-  // Each detail stays on one line; a note is free text, so it alone may wrap.
-  type Row = { key: string; kind: string; name: string; details?: string[]; note?: string };
-  // Rows are built only for the records named, since a reset can remove thousands.
-  const active = removals?.active ?? null;
-  const rows: (() => Row)[] = removals ? [
-    ...(active ? [() => ({ key: `active/${active.id}`, kind: 'Active workout', name: active.name, details: [`started ${date(active.startedAt)}`] })] : []),
-    ...removals.workouts.map(item => () => ({ key: `workout/${item.id}`, kind: 'Workout', name: item.name, details: [`completed ${date(item.finishedAt!)}`] })),
-    ...removals.routines.map(item => () => ({ key: `routine/${item.id}`, kind: 'Routine', name: item.name })),
-    ...removals.goals.map(item => () => ({ key: `goal/${item.id}`, kind: 'Goal', name: groupLabel(item),
-      details: [`${countOf(item.reps, 'rep')} × ${weightParts(item.weight, item.unit, item.bodyweight === true).text}`] })),
-    ...removals.bodyEntries.map(item => () => ({ key: `body/${item.id}`, kind: 'Body entry', name: bodyEntryDate(item.date), details: bodyEntryValues(item),
-      note: item.note && bodyNotePreview(item.note) })),
-    ...removals.exerciseNotes.map(name => () => ({ key: `note/${name}`, kind: 'Exercise note', name })),
-  ] : [];
+  // Replacements come from the same merge as removals, so neither is shown without the other.
+  const replacements = removals ? replacedRecords : null;
+  const replaced = replacements ? syncRemovalCount(replacements) : 0;
   const kinds = removals ? [...amount(removals.active ? 1 : 0, 'active workout', 'active workouts'),
     ...amount(removals.workouts.length, 'completed workout', 'completed workouts'), ...amount(removals.routines.length, 'routine', 'routines'),
     ...amount(removals.goals.length, 'goal', 'goals'), ...amount(removals.bodyEntries.length, 'body entry', 'body entries'),
@@ -85,16 +103,13 @@ export function SyncRemovalList({ removals, replaced }: { removals: SyncRemovals
     : replaced ? `Confirm sync deletes no records from this phone.${replacing}` : 'Confirm sync deletes nothing from this phone.';
   const changes = total + replaced;
   return <div className="space-y-2 border-t border-white/10 pt-4">
-    {total > 0 && <h3 className="text-sm font-semibold text-warn">Will be removed from this phone</h3>}
+    {total > 0 && <h3 id={`${id}-removed`} className="text-sm font-semibold text-warn">Will be removed from this phone</h3>}
     <p aria-live="polite" className="text-sm text-slate-300">{summary}</p>
-    {total > 0 && <>
-      {/* Tailwind removes list markers, and iOS VoiceOver then stops announcing a list without this role. */}
-      <ul role="list" className="divide-y divide-white/10 text-sm text-slate-300">{rows.slice(0, REMOVALS_NAMED).map(make => make()).map(row => <li key={row.key} className="break-words py-2">
-        <span className="text-slate-400">{row.kind} · </span><span className="font-medium text-white">{row.name}</span>
-        {row.details?.map(detail => <Fragment key={detail}> · <span className="whitespace-nowrap">{detail}</span></Fragment>)}
-        {row.note && <> · <span>Note: {row.note}</span></>}
-      </li>)}</ul>
-      {total > REMOVALS_NAMED && <p className="text-sm text-slate-300">Plus {total - REMOVALS_NAMED} more.</p>}
+    {removals && total > 0 && <RecordRows labelledBy={`${id}-removed`} records={removals} total={total} />}
+    {replacements && replaced > 0 && <>
+      {/* This phone's versions are named, since those are the ones the lifter knows and the ones Confirm sync overwrites. */}
+      <h3 id={`${id}-replaced`} className="pt-2 text-sm font-semibold text-warn">Will be replaced with the cloud's version</h3>
+      <RecordRows labelledBy={`${id}-replaced`} records={replacements} total={replaced} />
     </>}
     {changes > 0 && <p className="text-sm text-slate-400">If you did not expect {changes === 1 ? 'this change' : 'these changes'}, cancel sync and export a backup from Backup and restore first.</p>}
   </div>;
@@ -287,7 +302,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               choices={choices} onChoose={(key, choice) => setChoices(value => ({ ...value, [key]: choice }))} /></fieldset>}
           {/* Recomputed from the merge on every render, so each conflict choice updates it. It stays mounted through a
               merge error, so its live summary announces the outcome that a later choice restores. */}
-          <SyncRemovalList removals={merged ? syncRemovals(state.data, merged.data) : null} replaced={merged ? syncReplacements(state.data, merged.data) : 0} />
+          <SyncRemovalList removals={merged ? syncRemovals(state.data, merged.data) : null} replaced={merged ? syncReplacementList(state.data, merged.data) : null} />
           <div className="flex flex-wrap gap-3"><button type="button" className="btn-primary" disabled={disabled || !merged || hasSyncConflicts(merged)} onClick={() => { void run(async token => {
             const result = await store.getState().confirmSync(current, choices, service.cloud(account.id));
             setPreview(null);

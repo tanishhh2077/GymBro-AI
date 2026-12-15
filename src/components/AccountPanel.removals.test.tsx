@@ -63,6 +63,14 @@ function removalSection() {
   return heading?.parentElement ?? null;
 }
 const items = (section: Element) => [...section.querySelectorAll('ul[role="list"] > li')].map(item => item.textContent);
+/** The rows of the list that a heading names, read through the list's own label. */
+function listed(heading: string) {
+  const found = [...container.querySelectorAll('h3')].find(item => item.textContent === heading);
+  if (!found) return null;
+  return [...container.querySelectorAll(`ul[aria-labelledby="${found.id}"] > li`)].map(item => item.textContent);
+}
+const REPLACED = "Will be replaced with the cloud's version";
+const nothing = { active: null, workouts: [], routines: [], goals: [], bodyEntries: [], exerciseNotes: [] };
 /** The live paragraph that states what Confirm sync does to this phone's records. */
 const liveSummary = (preview: Element) => [...preview.querySelectorAll('p[aria-live="polite"]')].find(item => item.textContent?.startsWith('Confirm sync'))!;
 
@@ -112,7 +120,7 @@ it('says that nothing is removed when the cloud only adds records', async () => 
   expect(preview.querySelector('ul[role="list"]')).toBeNull();
 });
 
-it('counts records whose content Confirm sync replaces with the cloud version', async () => {
+it('names records whose content Confirm sync replaces with the cloud version', async () => {
   const logged: Workout = { ...push, exercises: [{ ...push.exercises[0], sets: [1, 2, 3, 4].map(n => ({ id: `s${n}`, reps: 5, weight: 100 })) }] };
   await syncedLibrary([logged]);
   // An older library replaced the cloud at a higher revision, which this phone cannot detect: nothing is
@@ -121,6 +129,7 @@ it('counts records whose content Confirm sync replaces with the cloud version', 
   const preview = await openPreview();
   expect(removalSection()).toBeNull();
   expect(liveSummary(preview).textContent).toBe("Confirm sync deletes no records from this phone. It replaces 1 record on this phone with the cloud's version.");
+  expect(listed(REPLACED)).toEqual([`Workout · Push day · completed ${day(push.finishedAt!)}`]);
   expect(preview.textContent).toContain('If you did not expect this change, cancel sync and export a backup from Backup and restore first.');
   await act(async () => button('Confirm sync').click());
   await settle();
@@ -209,18 +218,40 @@ it('labels every kind of removed record and leaves no line when nothing is cut',
   await act(async () => root.render(<SyncRemovalList removals={{ active: { ...push, id: 'a', name: 'Pull', startedAt: started, finishedAt: null },
     workouts: [push], routines: [{ id: 'r', name: 'Upper A', unit: 'kg', exercises: [] }],
     goals: [{ id: 'g', name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 25, reps: 5, createdAt: 1 }],
-    bodyEntries: [{ id: 'b', date: bodyDate, weight: 80, unit: 'kg' }], exerciseNotes: ['Bench press'] }} replaced={2} />));
+    bodyEntries: [{ id: 'b', date: bodyDate, weight: 80, unit: 'kg' }], exerciseNotes: ['Bench press'] }}
+    replaced={{ ...nothing, routines: [{ id: 'r2', name: 'Lower B', unit: 'kg', exercises: [] }], exerciseNotes: ['Row'] }} />));
   expect(container.textContent).toContain('Confirm sync deletes 1 active workout, 1 completed workout, 1 routine, 1 goal, 1 body entry'
     + " and 1 exercise note from this phone. It replaces 2 records on this phone with the cloud's versions.");
   expect(container.textContent).toContain('If you did not expect these changes, cancel sync');
-  expect(items(container)).toEqual([`Active workout · Pull · started ${day(started)}`, `Workout · Push day · completed ${day(push.finishedAt!)}`,
-    'Routine · Upper A', 'Goal · Pull-up (lb, bodyweight) · 5 reps × +25 lb', `Body entry · ${bodyDay(bodyDate)} · 80 kg`]);
+  expect(listed('Will be removed from this phone')).toEqual([`Active workout · Pull · started ${day(started)}`,
+    `Workout · Push day · completed ${day(push.finishedAt!)}`, 'Routine · Upper A', 'Goal · Pull-up (lb, bodyweight) · 5 reps × +25 lb',
+    `Body entry · ${bodyDay(bodyDate)} · 80 kg`]);
   expect(container.textContent).toContain('Plus 1 more.');
+  expect(listed(REPLACED)).toEqual(['Routine · Lower B', 'Exercise note · Row']);
   await act(async () => root.render(<SyncRemovalList removals={{ active: null, workouts: [], routines: [], goals: [], bodyEntries: [],
-    exerciseNotes: ['Bench press', 'Row'] }} replaced={0} />));
+    exerciseNotes: ['Bench press', 'Row'] }} replaced={nothing} />));
   expect(container.textContent).toContain('Confirm sync deletes 2 exercise notes from this phone.');
   expect(items(container)).toEqual(['Exercise note · Bench press', 'Exercise note · Row']);
   expect(container.textContent).not.toContain('more.');
+  expect(listed(REPLACED)).toBeNull();
+});
+
+it('names replaced records like removed ones and caps a long list', async () => {
+  const started = Date.UTC(2026, 11, 12, 17);
+  const bodyDate = Date.UTC(2026, 11, 1, 12);
+  await act(async () => root.render(<SyncRemovalList removals={nothing} replaced={{
+    active: { ...push, id: 'a', name: 'Pull', startedAt: started, finishedAt: null }, workouts: [push],
+    routines: [{ id: 'r', name: 'Upper A', unit: 'kg', exercises: [] }],
+    goals: [{ id: 'g', name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 25, reps: 5, createdAt: 1 }],
+    bodyEntries: [{ id: 'b1', date: bodyDate, weight: 80, unit: 'kg' }, { id: 'b2', date: bodyDate, weight: 81, unit: 'kg', note: 'Evening' }],
+    exerciseNotes: ['Row'] }} />));
+  expect(container.textContent).toContain("Confirm sync deletes no records from this phone. It replaces 7 records on this phone with the cloud's versions.");
+  // No removal heading: nothing is removed.
+  expect(listed('Will be removed from this phone')).toBeNull();
+  expect(listed(REPLACED)).toEqual([`Active workout · Pull · started ${day(started)}`, `Workout · Push day · completed ${day(push.finishedAt!)}`,
+    'Routine · Upper A', 'Goal · Pull-up (lb, bodyweight) · 5 reps × +25 lb', `Body entry · ${bodyDay(bodyDate)} · 80 kg`]);
+  expect(container.textContent).toContain('Plus 2 more.');
+  expect(container.textContent).toContain('If you did not expect these changes, cancel sync');
 });
 
 it('tells apart removed body entries from one day and removed goals for one exercise', async () => {
@@ -231,7 +262,7 @@ it('tells apart removed body entries from one day and removed goals for one exer
       { id: 'g2', name: 'Bench press', unit: 'kg', weight: 90, reps: 1, createdAt: 2 }],
     bodyEntries: [{ id: 'b1', date: bodyDate, weight: 80, unit: 'kg', measurements: { waist: 82, leftArm: 36.5 }, lengthUnit: 'cm' },
       { id: 'b2', date: bodyDate, weight: 80, unit: 'kg', note: longNote },
-      { id: 'b3', date: bodyDate, measurements: { chest: 40 }, lengthUnit: 'in' }], exerciseNotes: [] }} replaced={0} />));
+      { id: 'b3', date: bodyDate, measurements: { chest: 40 }, lengthUnit: 'in' }], exerciseNotes: [] }} replaced={nothing} />));
   // Each row carries the values that differ, so two same-day entries or two goals no longer read as one.
   expect(items(container)).toEqual(['Goal · Bench press (kg) · 5 reps × 100 kg', 'Goal · Bench press (kg) · 1 rep × 90 kg',
     `Body entry · ${bodyDay(bodyDate)} · 80 kg · Waist: 82 cm · Left arm: 36.5 cm`,
