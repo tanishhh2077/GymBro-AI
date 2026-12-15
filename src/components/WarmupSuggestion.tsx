@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { WeightUnit } from '@/types/workout';
 import type { WorkoutResult } from '@/types/workout';
 import { suggestWarmupRamp } from '@/core/warmupRamp';
@@ -25,6 +25,17 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
   const [adding, setAdding] = useState(false);
   const [counter, setCounter] = useState(0);
   useUnsavedChanges(open && rows.length > 0);
+  // Adding disables its button, which drops focus to the page, and success closes the panel with it. Focus the
+  // toggle beside the result, or Add these warm-up sets again when rows are left after a failure.
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const added = useRef(false);
+  useLayoutEffect(() => {
+    if (adding || !added.current) return;
+    added.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    (addButton.current ?? toggleButton.current)?.focus();
+  }, [adding]);
 
   function build(text: string) {
     setStatus(''); setMessage('');
@@ -46,7 +57,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     setRows(current => current.map(row => row.key === key ? { ...row, [field]: value } : row));
   }
   async function add() {
-    setAdding(true); setMessage(''); setStatus('');
+    added.current = true; setAdding(true); setMessage(''); setStatus('');
     let done = 0;
     for (const row of rows) {
       const result = await addWarmup(row.reps.trim() ? Number(row.reps) : NaN, row.weight.trim() ? Number(row.weight) : NaN);
@@ -60,7 +71,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     setRows([]); setOpen(false); setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'}.`); setAdding(false);
   }
   return <div className="mb-4">
-    <button type="button" className="btn-ghost" aria-expanded={open} aria-label={`Suggest warm-up sets for ${name}`}
+    <button type="button" ref={toggleButton} className="btn-ghost" aria-expanded={open} aria-label={`Suggest warm-up sets for ${name}`}
       disabled={disabled} onClick={toggle}>Suggest warm-up sets</button>
     <span role="status" className="ml-3 text-sm text-accent">{status}</span>
     {open && <form aria-label={`Warm-up suggestion for ${name}`} className="mt-3 space-y-3 rounded-lg bg-white/5 p-3"
@@ -84,7 +95,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
           onClick={() => setRows(current => current.filter(item => item.key !== row.key))}>Remove</button>
       </li>)}</ol>}
       {message && <p role="alert" className="text-sm text-warn">{message}</p>}
-      {rows.length > 0 && <button type="button" className="btn-primary" disabled={adding} onClick={add}>Add these warm-up sets</button>}
+      {rows.length > 0 && <button type="button" ref={addButton} className="btn-primary" disabled={adding} onClick={add}>Add these warm-up sets</button>}
     </form>}
   </div>;
 }

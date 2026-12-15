@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { emulateChromiumDisabledBlur } from '@/testFocus';
 import type { Workout } from '@/types/workout';
 import { WorkoutEditor } from './WorkoutEditor';
 
@@ -89,6 +90,22 @@ it('stops at the first store failure, keeping logged sets and the remaining rows
   expect(container.querySelector('[role="alert"]')!.textContent).toBeTruthy();
   expect(container.textContent).toContain('Added 1 warm-up set before the problem.');
   expect(container.querySelectorAll('ol input').length).toBe(4);
+});
+
+// Adding disables its button, and Chromium drops focus to the page (emulated here); success also closes the panel.
+it('focuses the warm-up toggle beside its result after adding, or Add these warm-up sets after a failure', async () => {
+  const store = await open(bench()); emulateChromiumDisabledBlur();
+  await click('Suggest warm-up sets for Bench press');
+  await type(input('Working weight (lb)'), '100');
+  await click('Build suggestion');
+  await type(input('Warm-up 2 reps'), '0');
+  await act(async () => { btn('Add these warm-up sets').focus(); btn('Add these warm-up sets').click(); }); await settle(store);
+  expect(container.textContent).toContain('Added 1 warm-up set before the problem.');
+  expect(document.activeElement).toBe(btn('Add these warm-up sets'));
+  await type(input('Warm-up 1 reps'), '3');
+  await act(async () => { btn('Add these warm-up sets').focus(); btn('Add these warm-up sets').click(); }); await settle(store);
+  expect(container.textContent).toContain('Added 2 warm-up sets.');
+  expect(document.activeElement).toBe(btn('Suggest warm-up sets for Bench press'));
 });
 
 it('is not offered for bodyweight exercises', async () => {
