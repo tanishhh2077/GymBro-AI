@@ -700,6 +700,21 @@ describe('runMultiSourceCoachRequest', () => {
     expectReleased(session);
   });
 
+  it('discards at once when the only reader disconnects its own source and never answers', async () => {
+    const session = confirmed(alex, [health]);
+    const model = vi.fn<CoachModel>();
+    let outcome: unknown;
+    // The read is already stopped when the runner starts waiting on it, so waiting must end without an answer.
+    void run(session, { model, sources: [{ source: health,
+      readSource: () => { session.disconnect(health); return new Promise<SourceEvidence>(() => {}); } }] })
+      .then(value => { outcome = value; });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(outcome).toEqual({ status: 'discarded', reason: 'disconnected' });
+    expect(model).not.toHaveBeenCalled();
+    expectReleased(session);
+  });
+
   it('applies a confirmed link between two copies that one source returned', async () => {
     const session = confirmed(alex, [health]);
     const model = vi.fn<CoachModel>(async request => replyTo(request));
