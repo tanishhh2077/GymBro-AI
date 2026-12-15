@@ -79,6 +79,15 @@ it('lists each exact name and unit group and opens its detail view and back', as
   expect(document.activeElement).toBe(button('Open details for Bench press (kg)'));
 });
 
+// The row's aria-label replaces its content as the spoken name, so the workout count shown
+// beside the exercise was never announced. It is now the row's description.
+it('describes each exercise row with its visible workout count', async () => {
+  await render(data());
+  const rows = [...container.querySelector('[aria-label="Exercises"]')!.querySelectorAll('button')];
+  expect(rows.map(row => (row.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
+    .map(id => document.getElementById(id)?.textContent).join(' '))).toEqual(['2 workouts', '1 workout', '1 workout']);
+});
+
 it('links each history entry to its workout and filters history with the selected period', async () => {
   const onHistory = vi.fn();
   await render(data(), onHistory);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { buildExerciseHistory } from '@/core/exerciseHistory';
 import { buildWorkoutProgress } from '@/core/workoutProgress';
 import { filterProgressHistory, progressRangeStart, PROGRESS_PERIODS, type ProgressPeriod } from '@/core/progressRange';
@@ -47,6 +47,7 @@ export function WorkoutProgress({
   loading = false,
 }: Props) {
   const confirmLeave = useConfirmLeave();
+  const rowCount = useId();
   const handleWorkout = onWorkout ?? onStartWorkout ?? (onNavigate ? () => onNavigate('workout') : () => {});
   const handleHome = onHome ?? (onNavigate ? () => onNavigate('home') : () => {});
   const groups = useMemo(() => buildWorkoutProgress(data.history), [data.history]);
@@ -125,14 +126,14 @@ export function WorkoutProgress({
       <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Exercise details</h2>
       <p className="text-sm text-slate-400">Open one exact exercise name and unit for its records, chart and completed workouts.</p>
       <ul role="list" ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10 rounded-lg border border-white/10">
-        {groups.map(group => <li key={group.key}>
-          <button type="button" data-group-key={group.key} aria-label={`Open details for ${groupLabel(group)}`}
+        {groups.map((group, index) => <li key={group.key}>
+          <button type="button" data-group-key={group.key} aria-label={`Open details for ${groupLabel(group)}`} aria-describedby={`${rowCount}-${index}`}
             className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left focus-visible:outline focus-visible:outline-accent"
             onClick={() => {
               if (confirmLeave()) setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true });
             }}>
             <span className="min-w-0 break-words text-white">{groupLabel(group)}</span>
-            <span className="shrink-0 text-xs text-slate-400">{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'} ›</span>
+            <span className="shrink-0 text-xs text-slate-400"><span id={`${rowCount}-${index}`}>{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'}</span> ›</span>
           </button>
         </li>)}
       </ul>
