@@ -14,9 +14,13 @@ export function unbroken(text: string): string {
 export const BODYWEIGHT_HELP = 'Use 0 for bodyweight only, a negative number for assistance.';
 export const RPE_HELP = 'Rate of perceived exertion, 1 to 10 in steps of 0.5. Leave blank for none. It never changes records or volume.';
 
-/** Saved-unit text plus the converted unit, e.g. ["60 kg", "132.5 lb"], or ["−20 kg assist", "−44 lb assist"]. */
-export function weightParts(weight: number, unit: WeightUnit, bodyweight = false): [string, string | null] {
-  const main = formatWeight(weight, unit, { bodyweight });
+/**
+ * Saved-unit text plus the converted unit, e.g. ["60 kg", "132.5 lb"], or ["−20 kg assist", "−44 lb assist"].
+ * `inSentence` gives "bodyweight" mid-line, as in the set line "8 reps × bodyweight".
+ */
+export function weightParts(weight: number, unit: WeightUnit, bodyweight = false,
+  { inSentence = false }: { inSentence?: boolean } = {}): [string, string | null] {
+  const main = formatWeight(weight, unit, { bodyweight, inSentence });
   // formatWeight puts the converted value after " · "; "Bodyweight" alone has no second unit.
   const alternate = formatWeight(weight, unit, { bodyweight, alternate: true }).split(' · ')[1] ?? null;
   return [main, alternate];

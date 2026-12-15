@@ -43,7 +43,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
         {(exercise.superset !== undefined || exercise.bodyweight) && <p className="text-xs text-accent">
           {[exercise.superset !== undefined ? groups.get(exercise.superset) : '', exercise.bodyweight ? 'Bodyweight exercise' : ''].filter(Boolean).join(' · ')}</p>}
         <ol role="list" className="mt-2 space-y-1 text-sm text-slate-300">{exercise.sets.map((set, index) => {
-          const [weight, alternate] = weightParts(set.weight, workout.unit, exercise.bodyweight);
+          const [weight, alternate] = weightParts(set.weight, workout.unit, exercise.bodyweight, { inSentence: true });
           return <li key={set.id}>{index + 1}. {countOf(set.reps, 'rep')} × {weight}{alternate && <span className="text-xs text-slate-500"> (≈ {alternate})</span>}
             {set.rpe !== undefined && ` · RPE ${set.rpe}`}{set.kind === 'warmup' && ' · Warm-up'}</li>;
         })}</ol>

@@ -95,4 +95,11 @@ describe('ExerciseWorkoutHistory a11y', () => {
     expect(container.querySelector('button.btn-ghost')).toBeNull();
     expect(document.activeElement).not.toBe(document.body);
   });
+
+  it('writes plain bodyweight in lower case after the reps in a set line', async () => {
+    const entries: ExerciseHistoryWorkout[] = [{ workoutId: 'w', workoutName: 'Pull day', finishedAt: 1000,
+      exercises: [{ id: 'e', name: 'Pull-up', sets: [{ id: 's', reps: 8, weight: 0 }] }] }];
+    await act(async () => root.render(<ExerciseWorkoutHistory entries={entries} unit="lb" bodyweight onHistory={() => {}} />));
+    expect(container.querySelector('ol li')?.textContent).toBe('1. Regular · 8 reps × bodyweight');
+  });
 });
