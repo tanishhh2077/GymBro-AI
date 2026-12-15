@@ -33,7 +33,7 @@ import type {
 import { buildCoachTrainingInput } from './coachTrainingInput';
 import { buildModelInput, type ModelInputRequest } from './modelInput';
 import { checkCoachRequestOptions, requestCoachResponse, type CoachModel, type CoachResult } from './modelResponse';
-import type { SourceEvidence, SourceReader } from './runBoundCoachRequest';
+import { checkCallerSignal, type SourceEvidence, type SourceReader } from './runBoundCoachRequest';
 
 export interface SourceToRead { source: CoachSource; readSource: SourceReader }
 export interface MultiSourceCoachRequest {
@@ -60,9 +60,7 @@ export type MultiSourceCoachOutcome =
 
 export async function runMultiSourceCoachRequest(request: MultiSourceCoachRequest): Promise<MultiSourceCoachOutcome> {
   const { session, sources, question, model, requestId, signal, timeoutMs, confirmedDuplicates = [] } = request;
-  if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
-    throw new TypeError('The caller signal must be an AbortSignal.');
-  }
+  checkCallerSignal(signal);
   checkQuestion(question);
   checkCoachRequestOptions({ requestId, timeoutMs });
   checkSources(sources);

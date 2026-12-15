@@ -644,6 +644,9 @@ describe('runMultiSourceCoachRequest', () => {
 
   it.each([
     ['a caller signal that is not an abort signal', { signal: {} as AbortSignal }],
+    ['a caller signal that cannot remove its listener', { signal: { aborted: false, addEventListener: () => {} } as unknown as AbortSignal }],
+    ['a caller signal without an aborted flag',
+      { signal: { addEventListener: () => {}, removeEventListener: () => {} } as unknown as AbortSignal }],
     ['a missing source list', { sources: undefined as unknown as SourceToRead[] }],
     ['an empty source list', { sources: [] }],
     ['a source without a reader', { sources: [{ source: health }] as unknown as SourceToRead[] }],

@@ -39,10 +39,7 @@ export type BoundCoachOutcome = DeliveryOutcome<CoachResult>;
 
 export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<BoundCoachOutcome> {
   const { session, source, readSource, question, model, requestId, signal, timeoutMs } = request;
-  // Checked before the read opens: a failing addEventListener would otherwise leave it pending.
-  if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
-    throw new TypeError('The caller signal must be an AbortSignal.');
-  }
+  checkCallerSignal(signal);
   // A request that can never be sent is a caller error: refuse it before any health data is
   // read, and throw it even if the binding would have gone stale during that read. The question
   // goes first, matching the later order in which the model input is built before the request.
@@ -76,6 +73,21 @@ export async function runBoundCoachRequest(request: BoundCoachRequest): Promise<
     signal?.removeEventListener('abort', onAbort);
     // Does nothing once the read was delivered or discarded; otherwise releases it.
     session.cancel(read);
+  }
+}
+
+/**
+ * Refuses a caller signal that lacks what the run uses, before any read opens. The run adds an
+ * abort listener, reads `aborted` and removes the listener on every exit; a missing method
+ * would throw from that exit path and skip releasing the read, and a missing flag would let
+ * an already cancelled request read health data. Checking the three members rather than
+ * `instanceof AbortSignal` accepts genuine signals from another realm, such as a test runner's.
+ */
+export function checkCallerSignal(signal: AbortSignal | undefined) {
+  if (signal === undefined) return;
+  if (typeof signal !== 'object' || signal === null || typeof signal.aborted !== 'boolean'
+    || typeof signal.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function') {
+    throw new TypeError('The caller signal must be an AbortSignal.');
   }
 }
 

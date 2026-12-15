@@ -314,11 +314,21 @@ describe('runBoundCoachRequest', () => {
     expectReleased(session);
   });
 
-  it('refuses a caller signal that is not an abort signal without leaving a read pending', async () => {
+  it.each([
+    ['an empty object', {}],
+    // Adding would work, but the listener could never be removed after the run.
+    ['an object that cannot remove its listener', { aborted: false, addEventListener: () => {} }],
+    // Without `aborted`, a signal the caller already cancelled would look current.
+    ['an object without an aborted flag', { addEventListener: () => {}, removeEventListener: () => {} }],
+  ])('refuses a caller signal that is %s before starting the read', async (_, signal) => {
     const session = confirmed(alex);
+    const startRead = vi.spyOn(session, 'startRead');
     const readSource = vi.fn(async () => evidence);
 
-    await expect(run(session, { readSource, signal: {} as AbortSignal })).rejects.toBeInstanceOf(TypeError);
+    const thrown: unknown = await run(session, { readSource, signal: signal as unknown as AbortSignal }).catch(error => error);
+    expect(thrown).toBeInstanceOf(TypeError);
+    expect((thrown as Error).message).toBe('The caller signal must be an AbortSignal.');
+    expect(startRead).not.toHaveBeenCalled();
     expect(readSource).not.toHaveBeenCalled();
     expectReleased(session);
   });
