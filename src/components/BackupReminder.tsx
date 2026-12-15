@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DAY, WEEK, readReminder, saveReminder, type ReminderPreference } from '@/core/localUtilities';
 
-export function BackupReminder({ blocked, onBackup, showSettings = true }: { blocked: boolean; onBackup: () => Promise<boolean>; showSettings?: boolean }) {
+export function BackupReminder({ blocked, onBackup, showSettings = true, onHidden }: {
+  blocked: boolean; onBackup: () => Promise<boolean>; showSettings?: boolean;
+  /** Places focus after a reminder action hides this section, which happens when `showSettings` is false. */
+  onHidden?: () => void;
+}) {
   const [preference, setPreference] = useState(readReminder);
   const [now, setNow] = useState(Date.now);
   const [pending, setPending] = useState(false);
@@ -16,6 +20,16 @@ export function BackupReminder({ blocked, onBackup, showSettings = true }: { blo
     return () => { alive.current = false; window.clearInterval(interval); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, []);
   function update(value: ReminderPreference) { setPreference(saveReminder(value, Boolean(preference.notice))); setNow(Date.now()); }
+  // Mark as done, Snooze and Dismiss end the due reminder, which removes their buttons and leaves focus on the page.
+  // Focus the next reminder time, or let the screen place focus when the whole section goes.
+  const settled = useRef(false);
+  const nextText = useRef<HTMLParagraphElement>(null);
+  function settle(value: ReminderPreference) { settled.current = true; update(value); }
+  useLayoutEffect(() => {
+    if (!settled.current) return;
+    settled.current = false;
+    if (nextText.current) nextText.current.focus(); else onHidden?.();
+  }, [preference, onHidden]);
   const due = preference.value.enabled && preference.value.nextDue !== null && now >= preference.value.nextDue;
   if (!showSettings && !due) return null;
   return <section aria-label="Backup reminder" className="card space-y-3 p-4 sm:p-5">
@@ -32,9 +46,9 @@ export function BackupReminder({ blocked, onBackup, showSettings = true }: { blo
           try { await onBackup(); }
           finally { running.current = false; if (alive.current) setPending(false); }
         }}>Back up now</button>
-        <button type="button" className="btn-ghost" disabled={pending} onClick={() => update({ enabled: true, nextDue: Date.now() + WEEK })}>Mark as done</button>
-        <button type="button" className="btn-ghost" disabled={pending} onClick={() => update({ enabled: true, nextDue: Date.now() + DAY })}>Snooze 1 day</button>
-        <button type="button" className="btn-ghost" disabled={pending} onClick={() => update({ enabled: true, nextDue: Date.now() + WEEK })}>Dismiss for 1 week</button>
-      </div></div> : preference.value.enabled && <p className="text-sm text-slate-400">Next reminder: {new Date(preference.value.nextDue!).toLocaleString()}</p>}
+        <button type="button" className="btn-ghost" disabled={pending} onClick={() => settle({ enabled: true, nextDue: Date.now() + WEEK })}>Mark as done</button>
+        <button type="button" className="btn-ghost" disabled={pending} onClick={() => settle({ enabled: true, nextDue: Date.now() + DAY })}>Snooze 1 day</button>
+        <button type="button" className="btn-ghost" disabled={pending} onClick={() => settle({ enabled: true, nextDue: Date.now() + WEEK })}>Dismiss for 1 week</button>
+      </div></div> : preference.value.enabled && <p ref={nextText} tabIndex={-1} className="text-sm text-slate-400 outline-none">Next reminder: {new Date(preference.value.nextDue!).toLocaleString()}</p>}
   </section>;
 }

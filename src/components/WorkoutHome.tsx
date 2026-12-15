@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import type { WorkoutData } from '@/types/workout';
 import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
@@ -18,8 +18,9 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
   const history = [...data.history].sort((a, b) => b.finishedAt! - a.finishedAt!);
   const routines = data.routines ?? [];
   const startDetail = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   return <div className="workout-landing">
-    <header className="page-heading"><h1 tabIndex={-1}>Workout</h1><p>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p></header>
+    <header className="page-heading"><h1 ref={heading} tabIndex={-1}>Workout</h1><p>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p></header>
     <section aria-label="Quick start" className="quick-start">
       <button type="button" aria-label={data.active ? 'Resume workout' : 'Start workout'} aria-describedby={startDetail} className="training-start" disabled={!available || busy} onClick={onWorkout}>
         <span className="training-start__content">
@@ -42,7 +43,8 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
       <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon /></button>
       {onRepeatLast && !data.active && <Button variant="outline" className="w-full" disabled={busy} onClick={() => onRepeatLast(history[0].id)}><ReloadIcon />Repeat last workout</Button>}
     </section>}
-    <BackupReminder showSettings={false} blocked={!available || busy} onBackup={async () => { onBackup(); return false; }} />
+    <BackupReminder showSettings={false} blocked={!available || busy} onBackup={async () => { onBackup(); return false; }}
+      onHidden={() => heading.current?.focus()} />
     {available && <LibraryCapacityNote data={data} />}
   </div>;
 }
