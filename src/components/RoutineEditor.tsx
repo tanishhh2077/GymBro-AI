@@ -59,6 +59,21 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
     const [same, other] = moved.direction < 0 ? [button('up'), button('down')] : [button('down'), button('up')];
     (same && !same.disabled ? same : other)?.focus();
   }, [rows, id]);
+  // Remove and Ungroup take the pressed button away with its exercise or group, which drops focus to the page.
+  // Focus the exercise now in that place (or the last one), or Add routine exercise when none is left.
+  const focusAfter = useRef<{ key?: string } | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const next = focusAfter.current;
+    if (!next) return;
+    focusAfter.current = null;
+    (next.key ? document.getElementById(`${id}-${next.key}-exercise`) : addButton.current)?.focus();
+  }, [rows, id]);
+  function remove(key: string) {
+    const at = rows.findIndex(row => row.key === key);
+    focusAfter.current = { key: (rows[at + 1] ?? rows[at - 1])?.key };
+    setRows(current => pruneGroups(current.filter(e => e.key !== key)));
+  }
   function move(key: string, direction: number) {
     const at = rows.findIndex(row => row.key === key);
     if (at < 0) return;
@@ -92,7 +107,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   }
   function rowFields(row: Row, index: number) {
     const [start, end] = blockAt(rows, index);
-    return <fieldset key={row.key} className="min-w-0 rounded-xl border border-white/10 p-4">
+    return <fieldset key={row.key} id={`${id}-${row.key}-exercise`} tabIndex={-1} className="min-w-0 rounded-xl border border-white/10 p-4 outline-none">
       <legend className="px-1 text-sm font-semibold text-slate-300">Exercise {index + 1}</legend>
       <ExercisePicker id={`${id}-${row.key}-name`} label={`Exercise ${index + 1} name`} value={row.name}
         onChange={value => change(row.key, 'name', value)} data={state.data} />
@@ -121,7 +136,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
         <button type="button" id={`${id}-${row.key}-up`} className="btn-ghost" disabled={start === 0} aria-label={`Move up exercise ${index + 1}`} onClick={() => move(row.key, -1)}>Move up</button>
         <button type="button" id={`${id}-${row.key}-down`} className="btn-ghost" disabled={end === rows.length - 1} aria-label={`Move down exercise ${index + 1}`} onClick={() => move(row.key, 1)}>Move down</button>
         <button type="button" className="btn-ghost text-danger" aria-label={`Remove routine exercise ${index + 1}`}
-          onClick={() => setRows(current => pruneGroups(current.filter(e => e.key !== row.key)))}>Remove</button>
+          onClick={() => remove(row.key)}>Remove</button>
       </div>
     </fieldset>;
   }
@@ -150,13 +165,16 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-accent">{label} · {block.items.length} exercises</p>
               <button type="button" className="btn-ghost" aria-label={`Ungroup ${label}`}
-                onClick={() => setRows(current => current.map(row => row.superset === block.group ? withoutGroup(row) : row))}>Ungroup superset</button>
+                onClick={() => {
+                  focusAfter.current = { key: block.items[0].key };
+                  setRows(current => current.map(row => row.superset === block.group ? withoutGroup(row) : row));
+                }}>Ungroup superset</button>
             </div>
             {block.items.map((row, offset) => rowFields(row, block.start + offset))}
           </div>;
         })}</div>
         {!rows.length && <p className="text-sm text-slate-400">Add at least one exercise before saving.</p>}
-        <button type="button" className="btn-ghost" disabled={rows.length >= 100} onClick={() => {
+        <button type="button" ref={addButton} className="btn-ghost" disabled={rows.length >= 100} onClick={() => {
           const key = `draft:${++sequence.current}`; setRows(current => [...current, blankRow(key)]);
         }}>Add routine exercise</button>
         <div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn-primary" disabled={!rows.length}>Save routine</button>

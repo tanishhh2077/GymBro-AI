@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WorkoutError } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { emulateChromiumDisabledBlur } from '@/testFocus';
 import { WorkoutRoutines } from './WorkoutRoutines';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -184,7 +185,11 @@ it('transitions to empty state after deleting the only routine and clears notice
 
 
 // Focus the button first, as a keyboard user's Enter would, so a dropped focus shows up as the page body.
-async function press(name: string) { await act(async () => { const target = button(name); target.focus(); target.click(); await idle(); }); }
+// Leaving act() after the click renders the saving state on its own, as a phone does.
+async function press(name: string) {
+  await act(async () => { const target = button(name); target.focus(); target.click(); });
+  await act(idle);
+}
 async function type(labelText: string, value: string) {
   const label = [...container.querySelectorAll('label')].find(el => el.textContent?.trim() === labelText);
   expect(label, `Missing field ${labelText}`).toBeDefined();
@@ -251,6 +256,14 @@ it('moves focus to the Routines heading after deleting a routine', async () => {
   await press('Delete routine Upper day');
   expect(store.getState().data.routines!.map(routine => routine.name)).toEqual(['Leg day']);
   expect(focusedHeading()).toBe('Routines');
+});
+
+// A failed duplicate leaves the button in place, and App returns focus to it (App.focus.test.tsx).
+it('moves focus to the new copy after Duplicate, ready to edit it, after Chromium dropped it to the page', async () => {
+  await render(); emulateChromiumDisabledBlur();
+  await press('Duplicate routine Upper day');
+  expect(store.getState().data.routines!.map(routine => routine.name)).toEqual(['Upper day', 'Upper day (copy)']);
+  expect(document.activeElement).toBe(button('Edit routine Upper day (copy)'));
 });
 
 it('returns focus to the button that opened routine sharing when sharing closes', async () => {

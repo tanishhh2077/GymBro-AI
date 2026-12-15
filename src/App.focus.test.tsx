@@ -21,7 +21,8 @@ beforeEach(async () => {
   localStorage.setItem('gymbro-intro-v1', 'seen');
   repository = createWorkoutRepository(new IDBFactory());
   await repository.save(0, { ...emptyWorkoutData(), active: { id: 'w1', name: 'Upper', unit: 'kg', startedAt: 1000, finishedAt: null,
-    exercises: [{ id: 'e1', name: 'Bench press', sets: [{ id: 's1', reps: 5, weight: 60 }] }] } });
+    exercises: [{ id: 'e1', name: 'Bench press', sets: [{ id: 's1', reps: 5, weight: 60 }] }] },
+  routines: [{ id: 'r1', name: 'Upper day', unit: 'kg', exercises: [{ id: 're1', name: 'Bench press' }] }] });
   store = createWorkoutStore(repository);
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(<App workouts={store} />)); await act(idle);
@@ -68,4 +69,14 @@ it('returns focus to a button whose save failed, beside the error it reports', a
   await press('Remove set 1 for Bench press');
   expect(store.getState().data.active!.exercises[0].sets).toHaveLength(1);
   expect(document.activeElement).toBe(button('Remove set 1 for Bench press'));
+});
+
+it('moves focus to the copy after Duplicate, or back to Duplicate when the save fails', async () => {
+  await open('Routines');
+  await press('Duplicate routine Upper day');
+  expect(document.activeElement).toBe(button('Edit routine Upper day (copy)'));
+  failNextSave();
+  await press('Duplicate routine Upper day');
+  expect(store.getState().data.routines).toHaveLength(2);
+  expect(document.activeElement).toBe(button('Duplicate routine Upper day'));
 });

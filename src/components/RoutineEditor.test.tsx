@@ -342,6 +342,36 @@ describe('RoutineEditor', () => {
       expect(document.activeElement).toBe(button('Move down exercise 1'));
     });
 
+    it('moves focus to the neighbouring exercise after Remove or Ungroup, which take away the pressed button', async () => {
+      const routine: WorkoutRoutine = { id: 'r-remove', name: 'Remove test', unit: 'lb', exercises: [
+        { id: 'e-1', name: 'First', superset: 'g' }, { id: 'e-2', name: 'Second', superset: 'g' },
+        { id: 'e-3', name: 'Third' }, { id: 'e-4', name: 'Fourth' },
+      ] };
+      await act(async () => {
+        root.render(<RoutineEditor store={store} routine={routine} expectedRevision={0} onClose={() => {}} />);
+      });
+      async function press(name: string) {
+        await act(async () => { button(name).focus(); button(name).click(); });
+      }
+      const focusedExercise = () => {
+        const focused = document.activeElement;
+        expect(focused?.tagName).toBe('FIELDSET');
+        return [focused!.querySelector('legend')!.textContent, (focused!.querySelector('input') as HTMLInputElement).value];
+      };
+      // The group's label and button disappear with it; its first member takes focus.
+      await press('Ungroup Superset A');
+      expect(focusedExercise()).toEqual(['Exercise 1', 'First']);
+      // Removing a middle exercise focuses the one that moves up into its place.
+      await press('Remove routine exercise 2');
+      expect(focusedExercise()).toEqual(['Exercise 2', 'Third']);
+      // Removing the last focuses the one before it.
+      await press('Remove routine exercise 3');
+      expect(focusedExercise()).toEqual(['Exercise 2', 'Third']);
+      await press('Remove routine exercise 1');
+      await press('Remove routine exercise 1');
+      expect(document.activeElement).toBe(button('Add routine exercise'));
+    });
+
     it('reorders entire superset blocks together when moved past neighbouring exercises', async () => {
       const routine: WorkoutRoutine = {
         id: 'r-block-order',

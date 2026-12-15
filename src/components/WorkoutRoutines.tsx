@@ -21,6 +21,8 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
   // list heading when that control is hidden or disabled; mounting Routines leaves App's own focus alone.
   const view = useRef<HTMLDivElement>(null);
   const focusNext = useRef<{ control?: string } | null>(null);
+  // A duplicate's ID is known only after its save, when the list may already show it, so it asks for this effect again.
+  const [focusRequest, setFocusRequest] = useState(0);
   useLayoutEffect(() => {
     const next = focusNext.current;
     if (!next) return;
@@ -28,7 +30,7 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
     const control = next.control ? [...view.current?.querySelectorAll<HTMLButtonElement>('[data-routine-control]') ?? []]
       .find(el => el.dataset.routineControl === next.control) : undefined;
     (control && !control.disabled ? control : view.current?.querySelector<HTMLElement>('h1'))?.focus();
-  }, [editor, sharing]);
+  }, [editor, sharing, focusRequest]);
   function openEditor(opened: NonNullable<typeof editor>) { focusNext.current = {}; setNotice(''); setEditor(opened); }
   const filterId = useId();
   const [query, setQuery] = useState('');
@@ -107,7 +109,12 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
               disabled={disabled} onClick={() => setSharing({ id: routine.id })}>Share</button>
             <button type="button" className="btn-ghost" aria-label={`Duplicate routine ${routine.name}`} disabled={disabled || routines.length >= 100} onClick={async () => {
               setNotice('');
-              if ((await state.duplicateRoutine(routine.id)).ok) setNotice('Routine duplicated.');
+              if (!(await state.duplicateRoutine(routine.id)).ok) return;
+              // The save disabled this button, which dropped focus to the page. The copy is appended, like a new
+              // routine; a person duplicates to change something, so its Edit button is the next step.
+              const copies = store.getState().data.routines ?? [];
+              focusNext.current = { control: `edit:${copies[copies.length - 1].id}` };
+              setNotice('Routine duplicated.'); setFocusRequest(count => count + 1);
             }}>Duplicate</button>
             <button type="button" className="btn-ghost text-danger" aria-label={`Delete routine ${routine.name}`} disabled={disabled} onClick={async () => {
               if (!window.confirm(`Delete routine ${routine.name}? Existing workouts will stay saved.`) || !(await state.deleteRoutine(routine.id)).ok) return;
