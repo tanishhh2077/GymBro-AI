@@ -54,20 +54,35 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
   const confirmLeave = useConfirmLeave();
   useUnsavedChanges(state.loaded && !workout && (name !== 'Workout' || unit !== 'lb'));
   useUnsavedChanges(state.loaded && !!workout && exerciseName.trim() !== '');
-  // Discard swaps the active workout for the start form inside this screen, which unmounts the pressed button and drops
-  // focus to the page; App only moves focus when the screen changes, as to the summary's heading after Finish. Focus the
-  // start form's heading the same way. Only a Discard tap asks, so opening this screen leaves App's focus alone.
+  // Discard and Start workout swap the session and the start form inside this screen, which unmounts the pressed button
+  // and drops focus to the page; App only moves focus when the screen changes, as to the summary's heading after Finish.
+  // Focus the heading that replaces it the same way. Only those taps ask, so opening this screen leaves App's focus alone.
   const view = useRef<HTMLDivElement>(null);
-  const focusStart = useRef(false);
+  const focusHeading = useRef<'start' | 'session' | null>(null);
+  // Removing, grouping or ungrouping exercises unmounts or re-nests the pressed button's section. Focus the exercise
+  // that takes its place (by ID), or the session heading when none is left.
+  const focusExercise = useRef<{ id?: string } | null>(null);
+  // Both are asked for before the save, because the new screen can render before its await resumes; a failed save
+  // withdraws the request. The saving render leaves `workout` unchanged, so only the saved one runs this effect.
   useLayoutEffect(() => {
-    if (!focusStart.current || workout) return;
-    focusStart.current = false;
-    view.current?.querySelector<HTMLElement>('h1')?.focus();
+    const exercise = workout ? focusExercise.current : null;
+    if (!exercise && focusHeading.current !== (workout ? 'session' : 'start')) return;
+    focusHeading.current = null; focusExercise.current = null;
+    (exercise?.id ? document.getElementById(`exercise-heading-${exercise.id}`) : view.current?.querySelector<HTMLElement>('h1'))?.focus();
   }, [workout]);
+  async function saveThenFocus(exerciseId: string | undefined, save: () => Promise<{ ok: boolean }>) {
+    focusExercise.current = { id: exerciseId };
+    const ok = (await save()).ok;
+    if (!ok) focusExercise.current = null;
+    return ok;
+  }
   if (!state.loaded) return <div><h1 className="text-3xl font-bold text-white">Workout</h1><p className="mt-3 text-slate-400">Open saved workouts to begin.</p></div>;
   if (!workout) return <div ref={view} className="max-w-lg space-y-5">
     <div><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Start a workout</h1><p className="mt-2 text-sm text-slate-400">Choose your weight unit before logging. Each workout keeps its original unit.</p></div>
-    <form aria-label="Start a workout" onSubmit={async (event: FormEvent) => { event.preventDefault(); await state.startWorkout(name, unit); }}>
+    <form aria-label="Start a workout" onSubmit={async (event: FormEvent) => {
+      event.preventDefault(); focusHeading.current = 'session';
+      if (!(await state.startWorkout(name, unit)).ok) focusHeading.current = null;
+    }}>
       <fieldset disabled={disabled} className="min-w-0 space-y-4">
         <div><label htmlFor="workout-name" className="text-sm text-slate-300">Workout name</label>
           <input id="workout-name" required maxLength={80} className={inputClass} value={name} onChange={e => setName(e.target.value)}
@@ -84,9 +99,9 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
   // Only still-present, ungrouped exercises count; a stale selection never reaches the store.
   const choosable = selected.filter(id => workout.exercises.some(e => e.id === id && e.superset === undefined));
   const groups = supersetNames(workout.exercises);
-  return <div className="workout-session space-y-6">
+  return <div ref={view} className="workout-session space-y-6">
     <header className="session-header">
-      <div className="min-w-0 flex-1"><h1 className="session-title break-words text-white">{workout.name}</h1><p className="mt-1 text-xs text-slate-400">Active workout · weights in {workout.unit}</p>
+      <div className="min-w-0 flex-1"><h1 tabIndex={-1} className="session-title break-words text-white outline-none">{workout.name}</h1><p className="mt-1 text-xs text-slate-400">Active workout · weights in {workout.unit}</p>
         <WorkoutElapsed startedAt={workout.startedAt} /></div>
       <FinishWorkout store={store} workout={workout} disabled={disabled} confirmLeave={confirmLeave} onFinished={onFinished} />
     </header>
@@ -99,14 +114,19 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
           groupSize={block.group === undefined ? undefined : block.items.length}
           selected={label === undefined ? choosable.includes(exercise.id) : undefined}
           onSelect={label === undefined ? checked => setSelected(current => checked ? [...current, exercise.id] : current.filter(id => id !== exercise.id)) : undefined}
-          store={store} analysis={analysis} onSetLogged={onSetLogged} restSettings={restSettings} onRest={onRest} />);
+          store={store} analysis={analysis} onSetLogged={onSetLogged} restSettings={restSettings} onRest={onRest}
+          onRemove={() => {
+            const at = workout.exercises.findIndex(e => e.id === exercise.id);
+            const neighbour = workout.exercises[at + 1] ?? workout.exercises[at - 1];
+            return saveThenFocus(neighbour?.id, () => state.removeExercise(exercise.id));
+          }} />);
         // A lone exercise is returned bare, not in an array, so React keeps its exercise-ID key across moves.
         if (label === undefined) return editors[0];
         return <div key={block.group} role="group" aria-label={label} className="space-y-4 border-l-4 border-accent/60 pl-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold text-accent">{label} · {block.items.length} exercises. Alternate sets between them.</p>
             <button type="button" className="btn-ghost" aria-label={`Ungroup ${label}`} onClick={async () => {
-              if (confirmLeave()) await state.ungroupSuperset(block.group!);
+              if (confirmLeave()) await saveThenFocus(block.items[0].id, () => state.ungroupSuperset(block.group!));
             }}>Ungroup superset</button>
           </div>
           {editors}
@@ -116,7 +136,9 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
       {workout.exercises.length > 1 && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
         <button type="button" className="btn-ghost" disabled={choosable.length < 2} onClick={async () => {
           // Grouping re-nests the exercise sections, which resets their typed set entries.
-          if (confirmLeave() && (await state.groupSuperset(choosable)).ok) setSelected([]);
+          if (!confirmLeave()) return;
+          const first = workout.exercises.find(e => choosable.includes(e.id));
+          if (await saveThenFocus(first?.id, () => state.groupSuperset(choosable))) setSelected([]);
         }}>Group as superset</button>
         <p className="min-w-0 flex-[1_1_12rem] text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
       </div>}
@@ -131,8 +153,8 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
       <button type="button" className="btn-ghost text-danger" onClick={async () => {
         if (!window.confirm('Discard this workout and its logged sets?')) return;
         // Ask before the save: the start form can render before this await resumes. A failed discard withdraws the request.
-        focusStart.current = true;
-        if (!(await state.discardWorkout()).ok) focusStart.current = false;
+        focusHeading.current = 'start';
+        if (!(await state.discardWorkout()).ok) focusHeading.current = null;
       }}>Discard workout</button>
     </fieldset>
   </div>;
@@ -214,18 +236,27 @@ function ActiveWorkoutNote({ store, workoutId, note }: { store: WorkoutStore; wo
   const dirty = draft.trim() !== saved;
   useUnsavedChanges(dirty);
   function reopen() { setDraft(saved); setBase(saved); setOpened(revision); setConflict(false); setError(''); setStatus(''); }
+  // A saved note disables Save note until the note changes, which drops focus to the page. Focus the message in its
+  // place, so a screen reader confirms the save and Tab carries on from here.
+  const statusText = useRef<HTMLSpanElement>(null);
+  const focusStatus = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusStatus.current || !status) return;
+    focusStatus.current = false;
+    statusText.current?.focus();
+  }, [status]);
   return <form aria-label="Active workout note" className="space-y-2" onSubmit={async event => {
     event.preventDefault(); setStatus(''); setError(''); setConflict(false);
     const result = await store.getState().setWorkoutNote(workoutId, draft, opened);
     if (result.ok) {
       const stored = store.getState().data.active?.note ?? '';
       setBase(stored); setOpened(store.getState().data.revision);
-      setStatus(stored ? 'Note saved.' : 'Note removed.');
+      focusStatus.current = true; setStatus(stored ? 'Note saved.' : 'Note removed.');
     } else { setError(result.message); setConflict(saved !== base); }
   }}>
     <WorkoutNoteField id={id} value={draft} dirty={dirty} onChange={value => { setDraft(value); setStatus(''); }} />
     <div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn-ghost" disabled={!dirty}>Save note</button>
-      <span role="status" className="text-sm text-accent">{status}</span></div>
+      <span ref={statusText} role="status" tabIndex={-1} className="text-sm text-accent outline-none">{status}</span></div>
     {error && error !== storeError && <p role="alert" className="text-sm text-warn">{error}</p>}
     {conflict && <div className="text-sm text-slate-300">
       <p>Your typed note is still in the field. Copy anything you need, then load the saved note.</p>
@@ -235,8 +266,10 @@ function ActiveWorkoutNote({ store, workoutId, note }: { store: WorkoutStore; wo
 }
 
 function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogged, restSettings, onRest, index, count, first, last,
-  groupName, groupSize, selected, onSelect }: {
+  groupName, groupSize, selected, onSelect, onRemove }: {
   workoutId: string; exercise: WorkoutExercise; unit: WeightUnit; store: WorkoutStore; analysis?: SetAnalysisActions; index: number; count: number;
+  /** Removes this exercise; the parent places focus, since this section goes with it. */
+  onRemove: () => Promise<boolean>;
   /** Whether this exercise's block (itself, or its whole superset) is first or last; Move steps whole blocks. */
   first: boolean; last: boolean; groupName?: string; groupSize?: number; selected?: boolean; onSelect?: (checked: boolean) => void;
   onSetLogged?: (workoutId: string, name: string, seconds: number) => void;
@@ -274,6 +307,17 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     const preferred = direction === 'up' ? moveUp.current : moveDown.current;
     (preferred && !preferred.disabled ? preferred : direction === 'up' ? moveDown.current : moveUp.current)?.focus();
   }, [index, count]);
+  // Remove set takes its row and button away. Focus the set now in that place, the one before it, or this exercise's
+  // heading once none is left. Asked before the save, which can render before its await resumes; a failure withdraws it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const removedSetAt = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const at = removedSetAt.current;
+    if (at === null) return;
+    removedSetAt.current = null;
+    const next = exercise.sets[at] ?? exercise.sets[at - 1];
+    (next ? document.getElementById(`set-row-${next.id}`) : heading.current)?.focus();
+  }, [exercise.sets]);
   const state = useStore(store);
   const bodyweight = exercise.bodyweight === true;
   const previous = state.data.active ? findPreviousExercise(state.data.history, state.data.active, exercise.name, kind, bodyweight) : null;
@@ -288,12 +332,12 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   }
   return <section className="exercise-workspace" aria-label={exercise.name}>
     <div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0">
-      <h2 className="break-words text-xl font-semibold text-white">{exercise.name}</h2>
+      <h2 ref={heading} id={`exercise-heading-${exercise.id}`} tabIndex={-1} className="break-words text-xl font-semibold text-white outline-none">{exercise.name}</h2>
       {groupName && <p className="text-xs text-accent">In {groupName}</p>}
     </div>
       <button type="button" className="shrink-0 text-sm text-slate-400 underline underline-offset-4" aria-label={`Remove exercise ${exercise.name}`} onClick={async () => {
         if (groupSize === 2 && !confirmLeave()) return;
-        if (window.confirm(`Remove ${exercise.name} and its logged sets?`)) await state.removeExercise(exercise.id);
+        if (window.confirm(`Remove ${exercise.name} and its logged sets?`)) await onRemove();
       }}>Remove</button></div>
     {(exercise.targetSets !== undefined || exercise.targetReps !== undefined || exercise.targetWeight !== undefined) && <p className="mb-4 text-sm text-slate-400">
       <span className="text-accent">Planned target: {plannedTarget(exercise, unit)}.</span> Log actual sets below.
@@ -370,7 +414,10 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
             focusReps();
           }}>Edit</button>
           <button type="button" className="px-2 py-2 text-slate-400" aria-label={`Remove set ${index + 1} for ${exercise.name}`} onClick={async () => {
-            if ((await state.removeSet(exercise.id, set.id)).ok && editing === set.id) { setEditing(null); setBase({ reps, weight, rpe, kind }); }
+            removedSetAt.current = index;
+            const removed = (await state.removeSet(exercise.id, set.id)).ok;
+            if (!removed) removedSetAt.current = null;
+            if (removed && editing === set.id) { setEditing(null); setBase({ reps, weight, rpe, kind }); }
           }}>Remove</button></div></td>
       </tr>)}</tbody>
     </table></div>}
