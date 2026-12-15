@@ -25,6 +25,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   const [notice, setNotice] = useState('');
   const reader = useRef<AbortController | null>(null);
   const mounted = useRef(false);
+  const watched = useRef(store);
   const exportPending = useRef(false);
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || exporting;
@@ -40,7 +41,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   }, [focusTo]);
 
   useEffect(() => {
-    mounted.current = true;
+    mounted.current = true; watched.current = store;
     // Observe load start synchronously, even if React batches busy true/false.
     const unsubscribe = store.subscribe((next, previous) => {
       if (next.busy || next.needsReload || next.data !== previous.data) {
@@ -48,10 +49,10 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         setReading(false); setPreview(null);
       }
     });
-    return () => {
-      mounted.current = false; unsubscribe();
-      reader.current?.abort(); reader.current = null;
-    };
+    // Abort without clearing reader, so choose() can tell this cleanup from a newer choice or a reset. The cleanup
+    // also runs while the screen stays (StrictMode's development replay, or a new store), and then choose() must end
+    // the read itself.
+    return () => { mounted.current = false; unsubscribe(); reader.current?.abort(); };
   }, [store]);
 
   async function choose(file: File) {
@@ -62,15 +63,20 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     try {
       const backup = await readWorkoutBackup(file, controller.signal);
       if (!mounted.current || reader.current !== controller) return;
+      // The cleanup may abort after the file was already read.
+      if (controller.signal.aborted) throw new DOMException('Backup selection cancelled', 'AbortError');
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) {
         throw new WorkoutError('validation', 'Reload saved workouts, then choose the backup again.');
       }
       setPreview({ backup, source: current.data, merge: mergeWorkoutBackup(current.data, backup), filename: file.name });
     } catch (failure) {
-      if (mounted.current && reader.current === controller && !controller.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : 'The backup could not be opened. Choose it again.');
-      }
+      if (!mounted.current || reader.current !== controller) return;
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The backup could not be opened. Choose it again.');
+      // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same store
+      // nothing the preview depends on changed, so read the person's choice again; a new store means other records.
+      else if (watched.current === store) void choose(file);
+      else setError('Saved workouts changed while the backup was being read. Choose the backup again.');
     } finally {
       if (mounted.current && reader.current === controller) { reader.current = null; setReading(false); }
     }
