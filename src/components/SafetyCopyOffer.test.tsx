@@ -9,6 +9,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutData } from '@/types/workout';
 import { SafetyCopyOffer } from './SafetyCopyOffer';
+import { waitUntil } from '@/testWait';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Library: 'LIBRARY' }, Encoding: { UTF8: 'utf8' }, Filesystem: {} }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,18 +22,30 @@ function library(revision: number, workouts: number): WorkoutData {
     id: `w${index}`, name: 'Legs', unit: 'kg' as const, startedAt: 1000 + index, finishedAt: 2000 + index,
     exercises: [{ id: `e${index}`, name: 'Squat', sets: [{ id: `s${index}`, reps: 5, weight: 100 }] }] })) };
 }
-const factory = (libraryName: string, onProblem: (m: string | null) => void) =>
-  createSafetyCopyKeeper({ fs, libraryName, delayMs: 5, onProblem });
+let started: Promise<unknown> | undefined;
+/** A real keeper whose start check the test can await. */
+const keeperWith = (delayMs: number) => (libraryName: string, onProblem: (m: string | null) => void) => {
+  const keeper = createSafetyCopyKeeper({ fs, libraryName, delayMs, onProblem });
+  return { ...keeper, start: (data: WorkoutData) => (started = keeper.start(data)) };
+};
+const factory = keeperWith(5);
 const copyFiles = () => [...files.keys()].filter(path => !path.endsWith('-hold.json'));
-const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+/** The component handles the start result first, as it subscribed to it first. */
+const untilStarted = () => act(async () => { await started; });
+// Kept as a pause because it proves no write follows: the keeper writes only from
+// its 5 ms timer, and timers fire in order, so a wrong write lands before this ends.
+const pastWriteDelay = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+const slotsHold = (workouts: number) => [slotA, slotB]
+  .every(slot => files.has(slot) && parseSafetyCopy(files.get(slot)!).backup.data.history.length === workouts);
 const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent === label);
 async function mount(isNative = true) {
   await act(async () => root.render(<SafetyCopyOffer store={store} libraryName={name} isNative={isNative} createKeeper={factory} />));
   await act(async () => { await store.getState().load(); });
-  await settle();
+  await untilStarted();
 }
 
 beforeEach(() => {
+  started = undefined;
   files = new Map();
   fs = {
     readFile: vi.fn(async ({ path }) => { const data = files.get(path); if (data === undefined) throw Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' }); return { data }; }),
@@ -47,7 +60,8 @@ describe('SafetyCopyOffer', () => {
   it('does nothing in a browser run', async () => {
     await mount(false);
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
-    await settle();
+    // A keeper would read the files as soon as the loaded library reached it, so
+    // after the awaited save no read means no write can follow either.
     expect(fs.readFile).not.toHaveBeenCalled();
     expect(fs.writeFile).not.toHaveBeenCalled();
     expect(host.textContent).toBe('');
@@ -56,7 +70,9 @@ describe('SafetyCopyOffer', () => {
   it('keeps the copy current after saves when there is nothing to restore', async () => {
     await mount();
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
-    await settle();
+    const revision = store.getState().data.revision;
+    await waitUntil(() => copyFiles().some(path => parseSafetyCopy(files.get(path)!).revision === revision),
+      'the copy holds the saved workout');
     expect(host.textContent).toBe('');
     const written = copyFiles().map(path => parseSafetyCopy(files.get(path)!).revision);
     expect(Math.max(...written)).toBe(store.getState().data.revision);
@@ -71,7 +87,7 @@ describe('SafetyCopyOffer', () => {
     expect(host.textContent).toMatch(/Restoring adds 3 workouts/);
     expect(copyFiles()).toEqual([slotA]);
     await act(async () => { button('Restore from safety copy')!.click(); });
-    await settle();
+    await waitUntil(() => slotsHold(3), 'both copy files hold the restored library');
     expect(store.getState().data.history).toHaveLength(3);
     expect(host.textContent).toBe('');
     // Both slots now hold the restored library, so the old copy cannot be offered again.
@@ -83,11 +99,11 @@ describe('SafetyCopyOffer', () => {
     await mount();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     await act(async () => { button('Replace safety copy')!.click(); });
-    await settle();
+    await pastWriteDelay();
     expect(copyFiles()).toEqual([slotA]);
     confirm.mockReturnValueOnce(true);
     await act(async () => { button('Replace safety copy')!.click(); });
-    await settle();
+    await waitUntil(() => slotsHold(0), 'both copy files hold the current library');
     for (const slot of [slotA, slotB]) expect(parseSafetyCopy(files.get(slot)!).backup.data.history).toHaveLength(0);
   });
 
@@ -96,7 +112,7 @@ describe('SafetyCopyOffer', () => {
     await mount();
     await act(async () => { button('Not now')!.click(); });
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
-    await settle();
+    await pastWriteDelay();
     expect(host.textContent).toMatch(/paused until you choose/);
     expect(copyFiles()).toEqual([slotA]);
     await act(async () => { button('Review safety copy')!.click(); });
@@ -108,22 +124,21 @@ describe('SafetyCopyOffer', () => {
     await mount();
     expect(host.textContent).toMatch(/The safety copy could not be read/);
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
-    await settle();
+    await pastWriteDelay();
     expect(files.get(slotA)).toBe('{"broken');
     expect(copyFiles()).toEqual([slotA]);
   });
 
   it('writes a pending change when the app goes to the background', async () => {
-    const slow = (libraryName: string, onProblem: (m: string | null) => void) =>
-      createSafetyCopyKeeper({ fs, libraryName, delayMs: 60_000, onProblem });
+    const slow = keeperWith(60_000);
     await act(async () => root.render(<SafetyCopyOffer store={store} libraryName={name} isNative createKeeper={slow} />));
     await act(async () => { await store.getState().load(); });
-    await settle();
+    await untilStarted();
     await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
     expect(fs.writeFile).not.toHaveBeenCalled();
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
-    await settle();
+    await waitUntil(() => vi.mocked(fs.writeFile).mock.calls.length > 0, 'the pending change is written');
     expect(fs.writeFile).toHaveBeenCalledTimes(1);
   });
 });
