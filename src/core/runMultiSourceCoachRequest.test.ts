@@ -19,6 +19,7 @@ const alex: LibraryIdentity = { kind: 'account', namespace: 'demo.supabase.co', 
 const sam: LibraryIdentity = { kind: 'account', namespace: 'demo.supabase.co', accountId: '22222222-2222-4222-8222-222222222222' };
 const health: CoachSource = { kind: 'device-health', store: 'apple-health' };
 const vega: CoachSource = { kind: 'external-account', provider: 'vega', accountId: 'vega-demo-7' };
+const otherVega: CoachSource = { kind: 'external-account', provider: 'vega', accountId: 'vega-demo-8' };
 
 const hour = 60 * 60 * 1000;
 const dayStart = Date.UTC(2025, 11, 7, 6);
@@ -426,17 +427,25 @@ describe('runMultiSourceCoachRequest', () => {
     expectReleased(session);
   });
 
-  it('rethrows a reader that throws before returning a promise and still stops the other read', async () => {
-    const session = confirmed(alex);
-    const failure = new Error('Synthetic Apple Health failure');
-    const vegaReader = pendingReader();
-    const pending = run(session, { sources: both(() => { throw failure; }, vegaReader.readSource) });
+  it.each([
+    ['the first', 0],
+    ['a middle', 1],
+  ])('calls no later reader when %s reader throws before returning a promise, and releases every read', async (_, failing) => {
+    const listed = [health, vega, otherVega];
+    const session = confirmed(alex, listed);
+    const failure = new Error('Synthetic reader failure');
+    const readers = listed.map(() => pendingReader());
+    readers[failing].readSource.mockImplementation(() => { throw failure; });
+    const model = vi.fn<CoachModel>();
 
-    await expect(pending).rejects.toBe(failure);
-    const vegaSignal = await vegaReader.started;
-    expect(reasonOf(vegaSignal)).toBe('cancelled');
-    vegaReader.answer.reject(vegaSignal.reason);
+    await expect(run(session, { model, sources: listed.map((source, index) => ({ source, readSource: readers[index].readSource })) }))
+      .rejects.toBe(failure);
+    expect(readers.map(reader => reader.readSource.mock.calls.length)).toEqual(listed.map((__, index) => index <= failing ? 1 : 0));
+    // A reader that started before the failure is stopped as after any other reader failure.
+    for (const reader of readers.slice(0, failing)) expect(reasonOf(reader.readSource.mock.calls[0][0])).toBe('cancelled');
     await vi.runAllTimersAsync();
+    expect(model).not.toHaveBeenCalled();
+    expect(listed.every(source => session.isConfirmed(source))).toBe(true);
     expectReleased(session);
   });
 

@@ -292,6 +292,20 @@ describe('runBoundCoachRequest', () => {
     listenersReleased();
   });
 
+  it('releases the read and rethrows when the source adapter throws before returning a promise', async () => {
+    const session = confirmed(alex);
+    const caller = new AbortController();
+    const listenersReleased = watched(caller.signal);
+    const failure = new Error('Synthetic source failure');
+    const model = vi.fn<CoachModel>();
+
+    await expect(run(session, { signal: caller.signal, model, readSource: () => { throw failure; } })).rejects.toBe(failure);
+    expect(model).not.toHaveBeenCalled();
+    expect(session.isConfirmed(health)).toBe(true);
+    expectReleased(session);
+    listenersReleased();
+  });
+
   it('releases the read and rethrows when the source returns evidence the model input refuses', async () => {
     const session = confirmed(alex);
     const model = vi.fn<CoachModel>();

@@ -17,7 +17,8 @@
  *   first, and ignores late results. A reader that ignores its aborted signal cannot keep a
  *   revoked request waiting; a confirmation is never removed by the run itself.
  * - A failure while every binding is current is rethrown after all reads are released; a
- *   failure after one went stale is a discard, as in runBoundCoachRequest.
+ *   failure after one went stale is a discard, as in runBoundCoachRequest. A reader that throws
+ *   before returning a promise fails the run the same way, and no later reader is called.
  * - The reading stage has one time limit for all sources (`readTimeoutMs`, default
  *   DEFAULT_READ_TIMEOUT_MS); the model call keeps its own. When it passes before every reader
  *   answered, every read is cancelled through the session, no partial evidence is sent, no
@@ -111,10 +112,23 @@ export async function runMultiSourceCoachRequest(request: MultiSourceCoachReques
     try {
       if (stop.signal.aborted) return discarded(stop.signal);
       timer = setTimeout(onTimeout, readTimeoutMs);
+      // `map` calls every reader in one synchronous pass, and a reader that throws before
+      // returning a promise only rejects its own entry, so the pass would go on to the next one.
+      // The failure is kept here and rethrown for every later entry, which also keeps it the
+      // error Promise.all reports.
+      let startFailure: { error: unknown } | undefined;
       const evidence = await unlessStopped(Promise.all(sources.map(async ({ readSource }, index) => {
         // An earlier reader's synchronous start can revoke a later source; never call that reader.
         if (stop.signal.aborted) throw stop.signal.reason;
-        const value = await readSource(reads[index].signal);
+        if (startFailure) throw startFailure.error;
+        let answer: Promise<SourceEvidence>;
+        try {
+          answer = readSource(reads[index].signal);
+        } catch (error) {
+          startFailure = { error };
+          throw error;
+        }
+        const value = await answer;
         answered[index] = true;
         checkEvidence(value, index);
         return value;
