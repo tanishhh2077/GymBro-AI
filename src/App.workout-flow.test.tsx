@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -37,7 +37,7 @@ async function click(name: string) {
   const target = await prepareNavigation(name);
   if (target === null) return;
   name = target;
-  await act(async () => { findButton(name).click(); await settle(); }); }
+  await act(async () => { findButton(name).click(); await settle(); }); await settleLoadingScreen(); }
 async function enter(label: string, value: string) {
   const source = [...container.querySelectorAll('label')].find(item => item.textContent === label);
   if (!source) throw new Error(`Missing label ${label}`);

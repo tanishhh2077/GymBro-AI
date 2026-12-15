@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import App from './App';
 import { accountConfiguration, openAccountService, type Account, type AccountService } from '@/core/accountService';
-import { AccountPanel } from '@/components/AccountPanel';
 import { SafetyCopyOffer } from '@/components/SafetyCopyOffer';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, workoutStore } from '@/store/useWorkoutStore';
 import { useSessionStore } from '@/store/useSessionStore';
+
+// The panel and its sync preview are opened from Settings, so they load on first use (App owns the fallback).
+const AccountPanel = lazy(() => import('@/components/AccountPanel').then(module => ({ default: module.AccountPanel })));
 
 let configuredService: Promise<AccountService | null> | undefined;
 function loadConfiguredService() {

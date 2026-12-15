@@ -17,9 +17,7 @@ import { useNativeAppearance } from '@/mobile/useNativeAppearance';
 import { useNativeKeyboard } from '@/mobile/useNativeKeyboard';
 import { WorkoutHome } from '@/components/WorkoutHome';
 import { WorkoutEditor } from '@/components/WorkoutEditor';
-import { WorkoutHistory } from '@/components/WorkoutHistory';
 import { WorkoutRestTimer, type WorkoutRestTimerHandle } from '@/components/WorkoutRestTimer';
-import { WorkoutRoutines } from '@/components/WorkoutRoutines';
 import { WorkoutSummary } from '@/components/WorkoutSummary';
 import { CalendarIcon, BarChartIcon, VideoIcon, ListBulletIcon } from '@radix-ui/react-icons';
 import { AppSettings } from '@/components/AppSettings';
@@ -33,6 +31,10 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 // Progress and Backup are opened rarely, so they load on demand and keep the first screen small.
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
+// History (with its calendar and correction editor) and Routines (with the routine editor) are
+// opened from the first screen, not shown on it; the active-workout editor stays in the startup bundle.
+const WorkoutHistory = lazy(() => import('@/components/WorkoutHistory').then(module => ({ default: module.WorkoutHistory })));
+const WorkoutRoutines = lazy(() => import('@/components/WorkoutRoutines').then(module => ({ default: module.WorkoutRoutines })));
 const WorkoutBackup = lazy(() => import('@/components/WorkoutBackup').then(module => ({ default: module.WorkoutBackup })));
 // Help carries the bundled license texts (about 30 kB), which the first screen never shows.
 const HelpCenter = lazy(() => import('@/components/HelpCenter').then(module => ({ default: module.HelpCenter })));
@@ -54,6 +56,17 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
       <button type="button" className="mt-3 underline underline-offset-4" onClick={() => window.location.reload()}>Reload app</button>
     </div>;
   }
+}
+
+/**
+ * Rendered after a screen that loads on demand. A screen that was already loaded
+ * renders with the view change and App's layout effect focuses it; this covers a
+ * screen that appears after its "Opening…" message, when that effect found none.
+ */
+function ScreenReady({ onReady }: { onReady: () => void }) {
+  const ready = useRef(onReady);
+  useLayoutEffect(() => ready.current(), []);
+  return null;
 }
 
 type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help' | 'endurance' | 'coach';
@@ -97,18 +110,29 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   }, [unsaved]);
   /** Ask once before a view change would unmount forms holding typed, unsaved input. */
   function leave() { return confirmDiscard(unsaved.forms.size > 0); }
+  function focusScreen() {
+    const row = focusSet.current ? document.getElementById(`set-row-${focusSet.current}`) : null;
+    const target = row ?? main.current?.querySelector<HTMLElement>('h1') ?? main.current;
+    if (target && !row) target.tabIndex = -1;
+    target?.focus();
+    if (!row && document.scrollingElement) document.scrollingElement.scrollTop = 0;
+  }
   // Set navigation focus before paint so a later effect cannot steal a user's focus.
   useLayoutEffect(() => {
-    if (previousView.current !== view) {
-      const row = focusSet.current ? document.getElementById(`set-row-${focusSet.current}`) : null;
-      const target = row ?? main.current?.querySelector<HTMLElement>('h1') ?? main.current;
-      if (target && !row) target.tabIndex = -1;
-      target?.focus();
-      if (!row && document.scrollingElement) document.scrollingElement.scrollTop = 0;
-    }
-    focusSet.current = null;
+    if (previousView.current !== view) focusScreen();
+    // A screen that is still loading keeps the requested set row for ScreenReady.
+    if (!main.current?.querySelector('[data-screen-loading]')) focusSet.current = null;
     previousView.current = view;
   }, [view]);
+  /** Focus a screen that appeared after loading, unless the person has moved focus since. */
+  function screenAppeared(shown: View) {
+    // Closing the Settings sheet can leave focus on <body> (or in the sheet as it animates out).
+    const active = document.activeElement;
+    const unowned = !active || active === document.body || active === main.current || !!active.closest('[role="dialog"][data-state="closed"]');
+    if (previousView.current !== shown || !unowned) return;
+    focusScreen();
+    focusSet.current = null;
+  }
   // Return focus to Home's heading after the intro closes, not to <body>.
   const introWasOpen = useRef(intro.open);
   useEffect(() => {
@@ -202,15 +226,21 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         onRest={(name, seconds) => restTimer.current?.startForExercise(seconds, name)} onSetLogged={(workoutId, name, seconds) => {
         if (workouts.getState().data.active?.id === workoutId) restTimer.current?.afterSetLogged(seconds, name);
       }} onFinished={id => { setSelected(id); setView('summary'); setNotice('Workout saved.'); }} />}
-      {view === 'history' && <WorkoutHistory store={workouts} initialId={selected} analysis={analysis}
-        onSummary={id => { setSelected(id); navigate('summary'); }} onWorkout={() => navigate('workout')} />}
+      {view === 'history' && <AnalysisBoundary screen="History"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening history…</p>}>
+        <WorkoutHistory store={workouts} initialId={selected} analysis={analysis}
+          onSummary={id => { setSelected(id); navigate('summary'); }} onWorkout={() => navigate('workout')} />
+        <ScreenReady onReady={() => screenAppeared('history')} />
+      </Suspense></AnalysisBoundary>}
       {view === 'summary' && <WorkoutSummary data={state.data} id={selected} available={available}
         onHome={() => navigate('home')} onHistory={openHistory} />}
       {view === 'analysis' && <AnalysisBoundary><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening video analysis…</p>}>
         <AnalysisWorkspace session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
           onClearPending={() => setPendingAnalysis(undefined)} onBackToSet={backToSet} />
       </Suspense></AnalysisBoundary>}
-      {view === 'routines' && <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />}
+      {view === 'routines' && <AnalysisBoundary screen="Routines"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening routines…</p>}>
+        <WorkoutRoutines store={workouts} onStarted={() => navigate('workout')} onResume={() => navigate('workout')} />
+        <ScreenReady onReady={() => screenAppeared('routines')} />
+      </Suspense></AnalysisBoundary>}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening progress…</p>}>
         <WorkoutProgress data={state.data} available={available} store={workouts} onHome={() => navigate('home')}
           onWorkout={() => navigate('workout')} onHistory={openHistory} />
@@ -223,7 +253,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'body' && <AnalysisBoundary screen="Body log"><Suspense fallback={<p role="status" className="text-sm text-slate-400">Opening body log…</p>}>
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
       </Suspense></AnalysisBoundary>}
-      {view === 'account' && accountPanel}
+      {/* AccountRoot loads the panel and its sync code on demand. */}
+      {view === 'account' && <AnalysisBoundary screen="Account and sync"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
+        {accountPanel}
+        <ScreenReady onReady={() => screenAppeared('account')} />
+      </Suspense></AnalysisBoundary>}
       {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status">Opening Endurance…</p>}>
         <EnduranceScreen />
       </Suspense></AnalysisBoundary>}

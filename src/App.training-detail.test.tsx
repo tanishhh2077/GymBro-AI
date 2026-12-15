@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -33,7 +33,7 @@ async function click(name: string) {
   const target = await prepareNavigation(name);
   if (target === null) return;
   name = target;
-  await act(async () => { button(name).click(); await idle(); }); }
+  await act(async () => { button(name).click(); await idle(); }); await settleLoadingScreen(); }
 function field(name: string, scope: ParentNode = container) {
   const label = [...scope.querySelectorAll('label')].find(el => el.textContent?.trim() === name);
   const input = label && document.getElementById(label.htmlFor) as HTMLInputElement | HTMLSelectElement;

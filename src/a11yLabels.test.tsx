@@ -14,6 +14,8 @@ import App from './App';
 // loading itself is covered by App.lazy.test.tsx.
 import '@/components/AnalysisWorkspace';
 import '@/components/WorkoutBackup';
+import '@/components/WorkoutHistory';
+import '@/components/WorkoutRoutines';
 import '@/components/WorkoutProgress';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -296,7 +298,7 @@ async function settleLazy() {
   }, { timeout: 4_000, interval: 20 });
 }
 
-// Progress and Backup show an "Opening…" placeholder until their module
+// Progress, Backup, History and Routines show an "Opening…" placeholder until their module
 // resolves. Without this wait their audits checked only the navigation bar.
 async function settleScreen(heading: string) {
   await vi.waitFor(async () => {
@@ -338,6 +340,7 @@ describe('Accessible labels smoke test', () => {
     });
     await renderApp();
     await clickButton('View workout history');
+    await settleScreen('Workout history');
     assertScreenAccessibility('History');
   });
 
@@ -348,6 +351,7 @@ describe('Accessible labels smoke test', () => {
     });
     await renderApp();
     await clickNav('Routines');
+    await settleScreen('Routines');
     assertScreenAccessibility('Routines');
   });
 

@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -33,6 +33,7 @@ async function click(name: string) {
   const found = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === target);
   if (!found) throw new Error(`Missing button: ${target}`);
   await act(async () => { found.click(); await idle(); });
+  await settleLoadingScreen();
 }
 function field(name: string) {
   const label = [...container.querySelectorAll('label')].find(el => el.textContent?.trim() === name);

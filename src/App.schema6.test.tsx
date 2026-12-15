@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
@@ -24,6 +24,7 @@ async function click(name: string) {
   const target = await prepareNavigation(name); if (target === null) return; name = target;
   const button = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   expect(button, name).toBeDefined(); await act(async () => button!.click());
+  await settleLoadingScreen();
 }
 it('opens body log from Home and protects an unsaved entry on global navigation', async () => {
   await act(async () => { root.render(<App workouts={store} />); });

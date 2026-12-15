@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -52,6 +52,7 @@ async function click(text: string) {
   const target = await prepareNavigation(text);
   if (target === null) return;
   await act(async () => button(target).click());
+  await settleLoadingScreen();
 }
 async function fill(label: string, value: string) {
   const item = [...container.querySelectorAll('input')].find(input => input.getAttribute('aria-label') === label);

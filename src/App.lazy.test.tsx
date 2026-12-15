@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount()); document.body.replaceChildren();
-  vi.doUnmock('@/components/AnalysisWorkspace'); vi.doUnmock('@/components/HelpCenter');
+  for (const path of ['AnalysisWorkspace', 'HelpCenter', 'WorkoutHistory', 'WorkoutRoutines', 'AccountPanel']) vi.doUnmock(`@/components/${path}`);
   vi.resetModules(); vi.restoreAllMocks(); analysis.loads = 0;
 });
 
@@ -112,3 +112,45 @@ it('shows reload recovery when help cannot load and keeps other screens usable',
   await nav('Home');
   expect(container.textContent).toContain('Start workout');
 });
+
+/** Opens a screen through the visible controls, as a person would. */
+async function openScreen(name: string) {
+  const label = await prepareNavigation(name);
+  const target = [...document.querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent?.trim() === label)!;
+  await act(async () => { target.click(); });
+}
+
+// History, Routines and the Account panel are not part of the first screen, so they load on first use.
+it.each([
+  ['@/components/WorkoutHistory', 'History', 'Workout history', renderApp],
+  ['@/components/WorkoutRoutines', 'Routines', 'Routines', renderApp],
+  ['@/components/AccountPanel', 'Account and sync', 'Account and sync', renderAccountRoot],
+])('starts without %s and focuses its heading once it loads', async (path, screen, heading, render) => {
+  let loads = 0;
+  vi.doMock(path, async importOriginal => { loads++; return importOriginal(); });
+  await render();
+  expect(container.textContent).toContain('Start workout');
+  expect(loads).toBe(0);
+  await openScreen(screen);
+  await until(() => container.querySelector('h1')?.textContent === heading);
+  expect(loads).toBe(1);
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+  expect(container.textContent).not.toContain('Opening');
+});
+
+it('shows reload recovery when history cannot load and keeps other screens usable', async () => {
+  vi.doMock('@/components/WorkoutHistory', () => { throw new Error('chunk unavailable'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await renderApp();
+  await nav('History');
+  await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('History could not be opened') ?? false);
+  await nav('Home');
+  expect(container.textContent).toContain('Start workout');
+});
+
+async function renderAccountRoot() {
+  const { AccountRoot } = await import('./AccountRoot');
+  // A configured account service is not needed: the panel is offered whenever the root renders it.
+  await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
+  await until(() => container.textContent!.includes('Start workout'));
+}

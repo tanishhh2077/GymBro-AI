@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -72,6 +72,7 @@ async function settleLazy() {
   for (let i = 0; i < 1000 && container.textContent?.includes('Opening video analysis'); i++) {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   }
+  await settleLoadingScreen();
 }
 async function click(name: string) {
   const target = await prepareNavigation(name);

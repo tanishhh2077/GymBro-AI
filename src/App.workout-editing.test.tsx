@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -35,7 +35,7 @@ async function click(name: string) {
   const target = await prepareNavigation(name);
   if (target === null) return;
   name = target;
-  await act(async () => { button(name).click(); await idle(); }); }
+  await act(async () => { button(name).click(); await idle(); }); await settleLoadingScreen(); }
 /** Corrections and a changed note save as two commits; wait past both. */
 async function settle() { for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); await idle(); }); }
 function field(name: string) {

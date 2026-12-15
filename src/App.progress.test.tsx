@@ -1,4 +1,4 @@
-import { prepareNavigation } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -65,6 +65,7 @@ function button(name: string) {
 async function click(name: string) {
   const target = await prepareNavigation(name); if (target === null) return; name = target;
   await act(async () => { button(name).click(); await idle(); });
+  await settleLoadingScreen();
 }
 async function selectGroup(label: string) {
   // The weekly target control is also a select, so pick the one that offers this group.

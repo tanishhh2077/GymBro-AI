@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
+import { settleLoadingScreen } from './testNavigation';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -25,6 +26,7 @@ async function tab(name: string) {
   const nav = container.querySelector('nav[aria-label="Main navigation"]')!;
   const found = [...nav.querySelectorAll('button')].find(el => el.textContent?.trim() === name)!;
   await act(async () => { found.click(); await idle(); });
+  await settleLoadingScreen();
 }
 const screen = () => container.querySelector('main .screen-fade');
 

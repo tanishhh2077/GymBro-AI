@@ -26,3 +26,14 @@ export async function prepareNavigation(name: string): Promise<string | null> {
   }
   return name;
 }
+
+/**
+ * History, Routines and Account load on first use and show an "Opening…"
+ * message until then, so assertions wait for the real screen instead.
+ */
+export async function settleLoadingScreen() {
+  for (let i = 0; i < 400 && document.querySelector('[data-screen-loading]'); i++) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  }
+  if (document.querySelector('[data-screen-loading]')) throw new Error('A screen is still loading after 4 seconds');
+}
