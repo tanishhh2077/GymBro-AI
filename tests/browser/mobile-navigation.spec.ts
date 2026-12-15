@@ -32,12 +32,21 @@ test('cancelled Settings navigation keeps a workout draft and modal focus', asyn
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Workout name', { exact: true }).fill('Draft session');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  const help = settings.getByRole('button', { name: 'Help', exact: true });
+  page.once('dialog', dialog => dialog.dismiss());
+  await help.click();
   await expect(settings).toBeVisible();
   await expect(settings).toHaveAttribute('data-state', 'open');
-  await expect(settings.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
+  // WebKit, like an iPhone tap, does not focus a clicked button, so a tap can
+  // only show that focus stayed in the modal. The keyboard pins it to Help.
+  await expect(settings.and(page.locator(':focus-within'))).toHaveCount(1);
+  await help.focus();
+  const declined = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
+  await page.keyboard.press('Enter');
+  await declined;
+  await expect(settings).toHaveAttribute('data-state', 'open');
+  await expect(help).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Workout name', { exact: true })).toHaveValue('Draft session');
 });
