@@ -17,6 +17,7 @@ let vega: Server;
 let vite: ViteDevServer;
 let origin: string;
 let received: Received[] = [];
+let redirectTo = "";
 const savedTarget = process.env.VEGA_API_TARGET;
 
 beforeAll(async () => {
@@ -30,7 +31,10 @@ beforeAll(async () => {
     request.resume();
     response.setHeader("Content-Type", "application/json");
     if (request.url === "/auth/me") {
-      if (cookie === "vega_session=broken") response.statusCode = 500;
+      if (cookie === "vega_session=redirect") {
+        response.statusCode = 307;
+        response.setHeader("Location", redirectTo);
+      } else if (cookie === "vega_session=broken") response.statusCode = 500;
       else if (athletes[cookie]) response.write(JSON.stringify({ id: athletes[cookie], email: "athlete@example.test" }));
       else response.statusCode = 401;
       response.end();
@@ -114,6 +118,26 @@ describe("dev proxy to local Vega", () => {
     const response = await send("/vega-api/activities", { cookie, athlete: "1" });
     expect(response.status).toBe(503);
     expect(forwarded()).toEqual([]);
+  });
+
+  it("answers 503 and asks no other server when Vega redirects its sign-in check", async () => {
+    // Another server that would vouch for any cookie, standing in for a host off this computer.
+    const reached: string[] = [];
+    const elsewhere = createHttpServer((request, response) => {
+      reached.push(request.url ?? "");
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ id: 1, email: "athlete@example.test" }));
+    });
+    await new Promise<void>(resolve => elsewhere.listen(0, "127.0.0.1", resolve));
+    redirectTo = `http://127.0.0.1:${(elsewhere.address() as AddressInfo).port}/auth/me`;
+    try {
+      const response = await send("/vega-api/activities", { cookie: "vega_session=redirect", athlete: "1" });
+      expect(response.status).toBe(503);
+      expect(reached).toEqual([]);
+      expect(forwarded()).toEqual([]);
+    } finally {
+      await new Promise<void>(resolve => elsewhere.close(() => resolve()));
+    }
   });
 
   it("forwards sign-in requests without an athlete check", async () => {

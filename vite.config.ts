@@ -44,7 +44,10 @@ export default defineConfig({
         let status = 401;
         if (typeof expectedAthlete === 'string' && /^\d+$/.test(expectedAthlete) && cookie) {
           try {
-            const selected = await fetch(vegaTarget + '/auth/me', { headers: { cookie }, signal: AbortSignal.timeout(5000) });
+            // A redirect is refused, not followed: only the target may vouch for the cookie.
+            const selected = await fetch(vegaTarget + '/auth/me', {
+              headers: { cookie }, redirect: 'manual', signal: AbortSignal.timeout(5000),
+            });
             if (selected.ok) {
               const athlete: unknown = await selected.json();
               if (athlete && typeof athlete === 'object' && 'id' in athlete && typeof athlete.id === 'number'
