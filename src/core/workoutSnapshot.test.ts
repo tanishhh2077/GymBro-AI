@@ -145,8 +145,9 @@ describe('validated workout snapshots', () => {
       const small = workoutSnapshot(library());
       const stringify = vi.spyOn(JSON, 'stringify');
       try {
-        expect(nextRevisionSnapshot(large).revision).toBe(10);
-        expect(nextRevisionSnapshot(small).revision).toBe(1);
+        // The returned copy is recorded too, so the save after it needs no serialization either.
+        expect(nextRevisionSnapshot(nextRevisionSnapshot(large)).revision).toBe(11);
+        expect(nextRevisionSnapshot(nextRevisionSnapshot(small)).revision).toBe(2);
         expect(stringify).not.toHaveBeenCalled();
       } finally { stringify.mockRestore(); }
     });
