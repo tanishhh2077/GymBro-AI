@@ -120,8 +120,10 @@ in the app. Videos are never uploaded.
   does the same for one or more confirmed sources at once, applies
   athlete-confirmed duplicate links (one run from two sources reaches the
   model once) and delivers all or nothing. Both runners stop after a read
-  time limit (default 30 s) with an error naming the silent sources and
-  send nothing to the model. A saved link naming a record no source
+  time limit (default 30 s, whole milliseconds) with an error naming the
+  silent sources and send nothing to the model; a reader that throws
+  before returning a promise stops the run and no later reader is called.
+  A saved link naming a record no source
   returned fails the request; whether to relax that is the user's call
   (2026-12-15 STATUS). Synthetic [walking](../src/core/walkingEvidence.ts)
   and [wearable vitals](../src/core/wearableVitalsEvidence.ts) adapters
@@ -154,7 +156,10 @@ in the app. Videos are never uploaded.
   limit, faster saves, the rescue file and the native safety copy. See the
   2026-11-16 to 2026-11-28 STATUS entries. History, Routines, Account,
   Progress, Backup, Body log and Help load on demand and focus their
-  heading when they arrive.
+  heading when they arrive. Chromium drops focus from a control the save
+  disables; an App-level hook returns it after the save, and Workout and
+  Routines place focus where the pressed control disappears (other
+  screens are being checked). Back buttons say "Back to Workout".
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
 - **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
@@ -234,6 +239,14 @@ in the app. Videos are never uploaded.
    provider be tagged per record or refused in one request? Also open:
    whether the `VEGA_API_ALLOW_REMOTE` dev override should exist at all,
    and a layout change so History calendar days reach 44 px.
+8. From the focus, wording and coach fixes (second 2026-12-15 STATUS
+   entry): how the read-timeout message names two accounts at one
+   provider (an athlete label on the source confirmation, ordinals that
+   match a future source picker, or a screen naming them from
+   `error.sources`); whether Enter in the Reps, RPE or exercise name
+   field should move focus (it closes the phone keyboard, and focus falls
+   to the page); whether Progress, itself a tab, keeps its "Back to
+   Workout" link.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -249,13 +262,10 @@ in the app. Videos are never uploaded.
   `chore/vega-ci-followups`.
 - Still open from the bug hunt and the fixes that followed (2026-12-14
   STATUS entries): one-tap Remove set and RPE carry-over (product
-  questions), focus after Duplicate and Start workout, "× Bodyweight"
-  mid-sentence on the Goals card, "Back to Home" versus "← Back to home"
-  buttons and the "Training" top bar for the Workout tab, and Backup's
-  restore text. Under heavy load the `modelInput` size test nears its limit;
-  a stalled `vegaDevProxy` request no longer fails the next test (cause
-  unknown). Accessibility audit leftover: History calendar days are
-  37-43 px at Larger text or 360 px (a layout call).
+  questions) and the "Training" top bar for the Workout tab. Under heavy
+  load the `modelInput` size test nears its limit. Accessibility audit
+  leftover: History calendar days are 37-43 px at Larger text or 360 px
+  (a layout call).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
@@ -273,8 +283,10 @@ in the app. Videos are never uploaded.
   for its next revision (Log set about 42 ms at 1000 workouts in Chromium,
   was about 60 in the same paired runs); the remaining cost (IndexedDB put
   and read-back, one full check) still grows with history because the
-  library is one IndexedDB record. The library limit is now
-  measured in backup/cloud bytes (D-069), so 1000 workouts is the real cap.
+  library is one IndexedDB record. The Workout screen's 90% capacity note
+  reuses the size a save recorded instead of serializing the log. The
+  library limit is now measured in backup/cloud bytes (D-069), so 1000
+  workouts is the real cap.
   Screens fade in (opacity only). Touch sizes, contrast, hover and pressed
   states are browser-checked only (2026-11-27 STATUS).
 - Optional Task C muscle diagram stays deferred and needs approval. Licences

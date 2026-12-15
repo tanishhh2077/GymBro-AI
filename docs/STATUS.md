@@ -10,6 +10,78 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-15 - Focus kept through saves, back-button and restore wording, coach runner edges, capacity note, steady tests
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 implementation agents in
+separate worktrees and two fresh Opus 5.5 reviewers, then integrated one
+linear stack. Each behaviour change has a test that failed first.
+
+- Focus ([hook](../src/components/useKeepFocusThroughSave.ts), App,
+  Routines, routine editor, workout editor, warm-up suggestion): Chromium
+  moves focus to the page body when a focused control or its fieldset is
+  disabled, and the app disables its forms during every save, so Log set,
+  Repeat last set, Add exercise, Save set, Remove set, the bodyweight
+  checkbox, Save note and Duplicate all lost focus. An App-level hook
+  returns focus to that control when the save ends, if focus is still on
+  the body and the control is still there and enabled (text fields are
+  skipped: the set form closes the phone keyboard on purpose). Where the
+  control disappears, the screen places focus: the copy's Edit button
+  after Duplicate, the neighbouring row or heading after Remove, the
+  first exercise after Ungroup, the new workout's heading after Start
+  workout. `src/testFocus.ts` emulates Chromium's drop in jsdom; every
+  case was probed in real Chromium before and after. Routine editor
+  open/save/cancel and Discard workout were already correct.
+- Wording: the six back buttons say "Back to Workout", the tab they
+  return to (no screen is called Home); goal sentences say "×
+  bodyweight"; Backup's restore card states the actual rules (additive
+  only; identical records skipped; a backup goal for an exercise that
+  already has one, or a different exercise note, is skipped and the saved
+  one kept; a different version of a saved record or a different active
+  workout stops the restore and saves nothing); the routine share preview
+  names "Superset A" like the list.
+- Coach runners: a reader that throws before returning a promise stops the
+  run and no later reader is called; `readTimeoutMs` must be a whole
+  number of milliseconds. `runBoundCoachRequest` stays separate: as a
+  wrapper it would change an error message, the check order for a missing
+  reader, the timeout error's source object and microtask timing. The
+  two-account timeout message is unchanged, because a source carries only
+  `{kind, provider, accountId}` and no screen lists sources (decision
+  below). Independent review: ready, no defects (15 probes, 4 mutations);
+  its one test gap, a falsy thrown value, is now pinned.
+- Capacity note: the Workout screen's 90% note reuses the size a save
+  recorded for a checked document instead of serializing the log on each
+  Home render (about 19 ms to under 1 µs at 1000 workouts, Node on this
+  PC). Without recorded bytes it is hidden only when the character and
+  workout shares are both under 90%; otherwise it measures. Independent
+  review: ready; every recorded size is measured from the same
+  deep-frozen object it is keyed on; the exact-90% boundary is now pinned.
+- Tests: the `vegaDevProxy` stall was Vite loading `postcss.config.js`
+  in the background on every config resolve (tailwind, autoprefixer,
+  caniuse-lite), blocking the event loop for 356-483 ms during the first
+  request tests. The tests pass an inline PostCSS config, the
+  config-resolving tests have a 20 s limit (worst measured 7.0 s), and
+  open proxy connections are dropped before close: 0 failures in 100
+  loaded runs, against 2 of 40 before. Fixed sleeps in five test files
+  became named condition waits (`src/testWait.ts`); three no-write checks
+  keep a 10 ms pause with the reason.
+
+Checks on Node 22.23.2 on the stacked tip: `npm test` 213 files, 3195
+passed, 3 skipped; lint and build pass (startup chunk 423.58 kB, was
+421.09); `npm run test:browser` 85 passed, 2 skipped (opt-in Vega). Not
+checked in WebKit, with a screen reader or on a phone.
+
+User decisions: how the read-timeout message names two accounts at one
+provider (an athlete label on the source confirmation, ordinals matching
+a future source picker, or a screen naming them from `error.sources`);
+whether Enter in the Reps, RPE or exercise name field should move focus
+(it closes the phone keyboard and focus falls to the page); whether
+Progress, itself a tab, keeps a "Back to Workout" link.
+
+Backlog: CoachCheckIn's time-zone test fails under `--pool=threads`
+(worker threads ignore `process.env.TZ`; the suite uses forks); the
+workout summary and exercise history lists still start a line with "×
+Bodyweight"; jsdom only emulates Chromium's focus drop.
+
 ### 2026-12-15 - Cheaper saves, coach multi-source runner and read limit, coach evidence branches, first-load focus, wording fixes
 
 Claude Code (Opus 5.5) coordinated four Opus 5.5 implementation agents in
