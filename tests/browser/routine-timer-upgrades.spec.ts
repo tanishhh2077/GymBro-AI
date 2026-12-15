@@ -36,9 +36,17 @@ test('routine search and sorting preserve saved order and timer alerts are sessi
   await timer.getByText('Timer options', { exact: true }).click();
   await expect(timer.getByLabel('Sound on completion', { exact: true })).not.toBeChecked();
   await expect(timer.getByLabel('Vibrate on completion', { exact: true })).not.toBeChecked();
-  await timer.getByLabel('Sound on completion', { exact: true }).check();
-  await expect(timer.getByText('Sound enabled for this workout.', { exact: true })).toBeVisible();
-  await timer.getByLabel('Sound on completion', { exact: true }).uncheck();
+  const sound = timer.getByLabel('Sound on completion', { exact: true });
+  if (await page.evaluate(() => typeof window.AudioContext === 'function')) {
+    await sound.check();
+    await expect(timer.getByText('Sound enabled for this workout.', { exact: true })).toBeVisible();
+    await sound.uncheck();
+  } else {
+    // Playwright's Windows WebKit build has no Web Audio. The opt-in must say so and stay off.
+    await sound.click();
+    await expect(timer.getByText('Sound is unavailable in this browser.', { exact: true })).toBeVisible();
+    await expect(sound).not.toBeChecked();
+  }
   await expect(timer).toContainText('without a guaranteed background alert');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.reload();
