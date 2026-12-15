@@ -94,6 +94,28 @@ it('names both groups in a goal conflict title when one side moved the goal to a
     .toBe('Goal conflict · Pull-up (lb, bodyweight) or Pull-up (kg, bodyweight)');
 });
 
+it('tells apart two goal conflicts left in one group by a deletion and a move', async () => {
+  repository = createWorkoutRepository(new IDBFactory());
+  store = createWorkoutStore(repository);
+  const row: WorkoutGoal = { id: 'g2', name: 'Row', unit: 'kg', weight: 80, reps: 8, createdAt: 2 };
+  await repository.save(0, { ...emptyWorkoutData(), goals: [goal, row] });
+  await store.getState().load();
+  shared = { revision: 0, data: emptyWorkoutData() };
+  expect((await store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud)).ok).toBe(true);
+  // This phone deleted the Pull-up goal and moved the Row goal into the Pull-up group; the cloud edited the
+  // Pull-up goal and deleted the Row goal. Each conflict then has one version, in the same group.
+  expect((await store.getState().deleteGoal('g1')).ok).toBe(true);
+  expect((await store.getState().updateGoal('g2', store.getState().data.revision,
+    { name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 10, reps: 3 })).ok).toBe(true);
+  shared = { revision: shared.revision + 1, data: { ...shared.data, goals: [{ ...goal, weight: 35 }] } };
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }}
+    store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  await act(async () => button('Preview sync').click());
+  await settle();
+  const legends = [...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(item => item.textContent);
+  expect(legends).toEqual(['Goal conflict · Pull-up (lb, bodyweight) · 5 reps × +35 lb', 'Goal conflict · Pull-up (lb, bodyweight) · 3 reps × +10 lb']);
+});
+
 it('resolves two goals created separately for one exercise', async () => {
   // Same exercise, unit and bodyweight setting with a different ID in the cloud.
   shared = { revision: shared.revision + 1, data: { ...shared.data, goals: [{ ...goal, id: 'g2', weight: 40, createdAt: 2 }] } };

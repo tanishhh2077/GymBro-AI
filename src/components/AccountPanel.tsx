@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
-import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type SyncChoice, type SyncConflictLists,
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type GoalSyncConflict, type SyncChoice, type SyncConflictLists,
   type SyncPreview, type SyncRemovals, type SyncReplacements } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
@@ -10,6 +10,7 @@ import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { BodyNoteConflicts } from './BodyNoteConflicts';
 import { bodyEntryDate, bodyEntryValues, bodyNotePreview } from './bodyText';
 import { plannedTarget } from './plannedTarget';
+import { distinctTitles } from './distinctTitles';
 import { countOf } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
 
@@ -44,6 +45,21 @@ export function GoalVersion({ value }: { value: WorkoutGoal | null }) {
 function goalConflictTitle(conflict: { device: WorkoutGoal | null; cloud: WorkoutGoal | null }): string {
   const groups = [...new Set([conflict.device, conflict.cloud].flatMap(value => value ? [groupLabel(value)] : []))];
   return `Goal conflict · ${groups.join(' or ')}`;
+}
+/**
+ * Titles for every listed goal conflict. A goal deleted on one side and another goal moved into its group on the other
+ * leave two conflicts that each name only that group, so titles that still match add the target, then the creation
+ * date, of this phone's version (the cloud's when this phone deleted it).
+ */
+function goalConflictTitles(conflicts: readonly GoalSyncConflict[]): string[] {
+  return distinctTitles(conflicts.map(conflict => {
+    // A `goal-key/` conflict (often revealed by an earlier choice) is two separate goals for one exercise group,
+    // not one goal edited twice, so its title names the whole group to tell it from the conflict that revealed it.
+    const goal = (conflict.device ?? conflict.cloud)!;
+    return { title: conflict.key.startsWith('goal-key/') ? `Two goals for one exercise · ${groupLabel(goal)}` : goalConflictTitle(conflict),
+      details: [`${countOf(goal.reps, 'rep')} × ${weightParts(goal.weight, goal.unit, goal.bodyweight === true).text}`,
+        `created ${new Date(goal.createdAt).toLocaleDateString()}`] };
+  }));
 }
 function counts(data: WorkoutData): string {
   return `${countOf(data.history.length, 'completed workout')}, ${countOf(data.routines?.length ?? 0, 'routine')} and ${countOf(data.goals?.length ?? 0, 'goal')}`;
@@ -177,6 +193,8 @@ export function AccountPanel({ service, account, store, guest }: Props) {
     }
   }
 
+  const goalTitles = goalConflictTitles(listed.goalConflicts);
+
   function handleConflictKeyDown(key: string, event: React.KeyboardEvent<HTMLInputElement>) {
     if (disabled) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
@@ -266,13 +284,10 @@ export function AccountPanel({ service, account, store, guest }: Props) {
           })}
           {listed.goalConflicts.map((conflict, index) => {
             const legendId = `${baseId}-goal-conflict-${index}`;
-            // A `goal-key/` conflict (often revealed by an earlier choice) is two separate goals for one exercise group,
-            // not one goal edited twice, so its title names the whole group to tell it from the conflict that revealed it.
-            const pair = conflict.key.startsWith('goal-key/') && (conflict.device ?? conflict.cloud);
             return (
               <fieldset key={conflict.key} role="radiogroup" aria-labelledby={legendId} className="min-w-0 space-y-3 rounded-lg border border-warn/30 p-3">
                 <legend id={legendId} className="max-w-full break-words px-1 text-sm font-semibold text-white">
-                  {pair ? `Two goals for one exercise · ${groupLabel(pair)}` : goalConflictTitle(conflict)}</legend>
+                  {goalTitles[index]}</legend>
                 {(['device', 'cloud'] as const).map(source => {
                   const inputId = `${legendId}-${source}`;
                   const detailsId = `${legendId}-${source}-details`;
