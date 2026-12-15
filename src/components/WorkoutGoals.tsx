@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { buildExerciseLibrary } from '@/core/exerciseCatalog';
 import { goalProgress, type GoalProgress } from '@/core/goalProgress';
@@ -46,62 +46,65 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
     (goal.name === scope.name && goal.unit === scope.unit && (goal.bodyweight === true) === (scope.bodyweight === true)));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState('');
-  const addBtnRef = useRef<HTMLButtonElement | null>(null);
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const wasEditing = useRef(false);
+  // Opening the form removes every goal's buttons and Add goal, and deleting removes the pressed Delete, which leaves
+  // focus on the page. Closing returns focus to the goal's Edit button, created again with the list, or Add goal.
+  // Deleting focuses the goal now in that place, the one before it, or the Goals heading once none is left.
+  const section = useRef<HTMLElement>(null);
+  const focusNext = useRef<{ to: 'edit' | 'card'; id?: string } | null>(null);
+  useLayoutEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    focusNext.current = null;
+    const card = (id?: string) => id ? [...section.current?.querySelectorAll<HTMLElement>('[data-goal-id]') ?? []].find(el => el.dataset.goalId === id) : undefined;
+    const target = next.to === 'card' ? card(next.id) ?? section.current?.querySelector<HTMLElement>('h2')
+      : card(next.id)?.querySelector<HTMLElement>('[data-goal-action="edit"]') ?? section.current?.querySelector<HTMLElement>('[data-goal-action="add"]');
+    target?.focus();
+  }, [editing, data.goals]);
 
-  useEffect(() => {
-    if (wasEditing.current && !editing) {
-      if (triggerRef.current && document.body.contains(triggerRef.current)) {
-        triggerRef.current.focus();
-      } else {
-        addBtnRef.current?.focus();
-      }
-    }
-    wasEditing.current = !!editing;
-  }, [editing]);
-
-  function open(goal?: WorkoutGoal, trigger?: HTMLElement | null) {
+  function open(goal?: WorkoutGoal) {
     setNotice('');
-    triggerRef.current = trigger ?? (document.activeElement as HTMLElement | null);
     setEditing({ id: goal?.id ?? null, revision: data.revision, draft: goal ? draftOf(goal) :
       { name: scope?.name ?? '', unit: scope?.unit ?? 'lb', bodyweight: scope?.bodyweight === true, weight: '', reps: '' } });
   }
   async function remove(goal: WorkoutGoal) {
     if (!store || !window.confirm(`Delete the goal for ${groupLabel(goal)}? Logged workouts stay saved.`)) return;
+    // Asked before the save, because the list can render without the goal before the await resumes.
+    const at = goals.findIndex(g => g.id === goal.id);
+    focusNext.current = { to: 'card', id: (goals[at + 1] ?? goals[at - 1])?.id };
+    // Emptied first so a second "Goal deleted." is a change the status region announces.
+    setNotice('');
     const result = await store.getState().deleteGoal(goal.id);
+    if (!result.ok) focusNext.current = null;
     setNotice(result.ok ? 'Goal deleted.' : result.message);
-    if (result.ok) {
-      addBtnRef.current?.focus();
-    }
   }
 
-  return <section aria-labelledby={titleId} className="space-y-3">
-    <h2 id={titleId} className="text-xl font-semibold text-white">Goals</h2>
+  return <section ref={section} aria-labelledby={titleId} className="space-y-3">
+    <h2 id={titleId} tabIndex={-1} className="text-xl font-semibold text-white outline-none">Goals</h2>
     <p className="text-sm text-slate-400">Goal progress comes only from regular sets you logged in completed workouts. Warm-ups and planned targets never count.
       {' '}Each goal matches one exact exercise name, unit and bodyweight setting.</p>
     <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>
     {!goals.length && <p className="text-slate-400">{scope ? 'No goal for this exercise yet.' : 'No goals yet.'}</p>}
     {goals.length > 0 && <ul role="list" className="space-y-3">{goals.map(goal => <li key={goal.id}>
       <GoalCard goal={goal} progress={goalProgress(data.history, goal)} onHistory={onHistory}
-        onEdit={store && !editing ? trigger => open(goal, trigger) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
+        onEdit={store && !editing ? () => open(goal) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
     </li>)}</ul>}
     {store && editing && <GoalForm key={`${editing.id}:${editing.revision}`} store={store} editing={editing}
       onReopen={() => {
         const saved = store.getState().data.goals?.find(goal => goal.id === editing.id);
-        if (saved) open(saved); else { setEditing(null); setNotice('This goal was deleted on another screen.'); }
+        if (saved) open(saved); else { focusNext.current = { to: 'edit' }; setEditing(null); setNotice('This goal was deleted on another screen.'); }
       }}
-      onClose={saved => { setEditing(null); if (saved) setNotice('Goal saved.'); }} />}
-    {store && !editing && <button ref={addBtnRef} type="button" className="btn-ghost" onClick={e => open(undefined, e.currentTarget)}>Add goal</button>}
+      onClose={saved => { focusNext.current = { to: 'edit', id: editing.id ?? undefined }; setEditing(null); if (saved) setNotice('Goal saved.'); }} />}
+    {store && !editing && <button type="button" className="btn-ghost" data-goal-action="add" onClick={() => open()}>Add goal</button>}
   </section>;
 }
 
 function GoalCard({ goal, progress, onHistory, onEdit, onDelete }: {
-  goal: WorkoutGoal; progress: GoalProgress; onHistory: (id: string) => void; onEdit?: (trigger?: HTMLElement | null) => void; onDelete?: () => void;
+  goal: WorkoutGoal; progress: GoalProgress; onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
 }) {
   const label = groupLabel(goal);
   const bodyweight = goal.bodyweight === true;
-  return <article aria-label={`Goal for ${label}`} className="card min-w-0 space-y-2 p-4">
+  return <article aria-label={`Goal for ${label}`} data-goal-id={goal.id} tabIndex={-1}
+    className="card min-w-0 space-y-2 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
     <h3 className="break-words font-semibold text-white">{label}</h3>
     <p className="text-sm tabular-nums text-slate-300">Goal: {sets(goal.reps, goal.weight, goal.unit, bodyweight)}
       <AlternateWeight weight={goal.weight} unit={goal.unit} bodyweight={bodyweight} /></p>
@@ -119,7 +122,7 @@ function GoalCard({ goal, progress, onHistory, onEdit, onDelete }: {
         onClick={() => onHistory(progress.set.workoutId)}>View workout</button>
     </div>}
     {(onEdit || onDelete) && <div className="flex flex-wrap gap-2">
-      {onEdit && <button type="button" className="btn-ghost" aria-label={`Edit goal for ${label}`} onClick={e => onEdit(e.currentTarget)}>Edit</button>}
+      {onEdit && <button type="button" className="btn-ghost" aria-label={`Edit goal for ${label}`} data-goal-action="edit" onClick={onEdit}>Edit</button>}
       {onDelete && <button type="button" className="btn-ghost" aria-label={`Delete goal for ${label}`} onClick={onDelete}>Delete</button>}
     </div>}
   </article>;

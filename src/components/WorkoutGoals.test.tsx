@@ -266,7 +266,7 @@ it.each(['new', 'existing'] as const)('keeps a changed %s goal when discard is d
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
   expect(store.getState().data).toBe(saved);
-  expect(document.activeElement).toBe(button('Add goal'));
+  expect(document.activeElement).toBe(button(existing ? 'Edit goal for Bench press (lb)' : 'Add goal'));
 });
 
 it.each(['new', 'existing'] as const)('closes an untouched %s goal without a discard prompt', async kind => {

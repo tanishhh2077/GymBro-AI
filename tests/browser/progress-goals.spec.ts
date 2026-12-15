@@ -84,7 +84,7 @@ test('goal Cancel preserves declined drafts and discards only after confirmation
   page.once('dialog', dialog => dialog.accept());
   await form.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add goal', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Edit goal for Bench press (lb)', exact: true })).toBeFocused();
 
   await page.getByRole('button', { name: 'Edit goal for Bench press (lb)', exact: true }).click();
   await form.getByRole('button', { name: 'Cancel', exact: true }).click();
