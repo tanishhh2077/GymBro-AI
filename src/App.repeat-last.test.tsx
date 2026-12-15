@@ -8,6 +8,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutData } from '@/types/workout';
 import App from './App';
+import { waitUntil } from './testWait';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -38,10 +39,8 @@ it('repeats the most recent finished workout from Home with no logged sets', asy
   await render({ ...emptyWorkoutData(), history: [finished('old', 'Older day', 100_000), finished('new', 'Newest day', 200_000)] });
   expect(find('Repeat last workout')).toBeTruthy();
   await act(async () => { find('Repeat last workout')!.click(); });
-  // Saving goes through IndexedDB, so wait in separate act() scopes until the workout exists.
-  for (let i = 0; i < 500 && !store.getState().data.active; i++) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
-  }
+  // Saving goes through IndexedDB, so wait until the workout exists.
+  await waitUntil(() => Boolean(store.getState().data.active), 'the repeated workout is saved');
 
   const active = store.getState().data.active!;
   expect(active.name).toBe('Newest day');
