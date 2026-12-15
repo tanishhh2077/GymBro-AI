@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
-import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type GoalSyncConflict, type SyncChoice, type SyncConflictLists,
+import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type GoalSyncConflict, type SyncChoice, type SyncConflict, type SyncConflictLists,
   type SyncPreview, type SyncRemovals, type SyncReplacements } from '@/core/workoutSync';
 import { mergeWorkoutBackup, type WorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
@@ -11,7 +11,7 @@ import { BodyNoteConflicts } from './BodyNoteConflicts';
 import { bodyEntryDate, bodyEntryValues, bodyNotePreview } from './bodyText';
 import { plannedTarget } from './plannedTarget';
 import { distinctTitles } from './distinctTitles';
-import { countOf } from './trainingDetailText';
+import { countOf, unbroken } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
 
 interface Props { service: AccountService | null; account: Account | null; store: WorkoutStore; guest: WorkoutRepository }
@@ -59,6 +59,25 @@ function goalConflictTitles(conflicts: readonly GoalSyncConflict[]): string[] {
     return { title: conflict.key.startsWith('goal-key/') ? `Two goals for one exercise · ${groupLabel(goal)}` : goalConflictTitle(conflict),
       details: [`${countOf(goal.reps, 'rep')} × ${weightParts(goal.weight, goal.unit, goal.bodyweight === true).text}`,
         `created ${new Date(goal.createdAt).toLocaleDateString()}`] };
+  }));
+}
+/**
+ * Titles for every listed workout and routine conflict. Two records can share a name, and a workout started from a
+ * routine often takes its name, so titles that still match add details of this phone's version (the cloud's when this
+ * phone deleted it): a workout's completion date in the removal list's style, then its start time; a routine's exercise
+ * count, then its first exercise, both shown in its version box.
+ */
+const isWorkout = (record: Workout | WorkoutRoutine): record is Workout => 'startedAt' in record;
+function recordConflictTitles(conflicts: readonly SyncConflict[]): string[] {
+  const date = (time: number) => new Date(time).toLocaleDateString();
+  const clock = (time: number) => unbroken(new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+  return distinctTitles(conflicts.map(conflict => {
+    const record = (conflict.device ?? conflict.cloud)!;
+    const details = isWorkout(record)
+      ? record.finishedAt === null ? [`active, started ${date(record.startedAt)}`, `at ${clock(record.startedAt)}`]
+        : [`completed ${date(record.finishedAt)}`, `started ${clock(record.startedAt)}`]
+      : [`routine with ${countOf(record.exercises.length, 'exercise')}`, ...record.exercises.slice(0, 1).map(exercise => `starts with ${exercise.name}`)];
+    return { title: `Conflict · ${conflict.name}`, details };
   }));
 }
 function counts(data: WorkoutData): string {
@@ -193,6 +212,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
     }
   }
 
+  const recordTitles = recordConflictTitles(listed.conflicts);
   const goalTitles = goalConflictTitles(listed.goalConflicts);
 
   function handleConflictKeyDown(key: string, event: React.KeyboardEvent<HTMLInputElement>) {
@@ -261,7 +281,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
             const legendId = `${baseId}-record-conflict-${index}`;
             return (
               <fieldset key={conflict.key} role="radiogroup" aria-labelledby={legendId} className="min-w-0 space-y-3 rounded-lg border border-warn/30 p-3">
-                <legend id={legendId} className="max-w-full break-words px-1 text-sm font-semibold text-white">Conflict · {conflict.name}</legend>
+                <legend id={legendId} className="max-w-full break-words px-1 text-sm font-semibold text-white">{recordTitles[index]}</legend>
                 {(['device', 'cloud'] as const).map(source => {
                   const inputId = `${legendId}-${source}`;
                   const detailsId = `${legendId}-${source}-details`;
