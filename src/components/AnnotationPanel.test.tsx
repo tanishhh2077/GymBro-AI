@@ -471,3 +471,11 @@ it("reports a cancelled single save neutrally too", async () => {
   expect(container.querySelector('[role="status"]')?.textContent).toBe("Share sheet closed; the files may not have been saved.");
   expect(registry.forms.size).toBe(1);
 });
+
+// DESIGN.md: no card nested in the video player's panel. The notice is text with its control.
+it.each([true, false])("states the overlay visibility (shown: %s) as text, not a box inside the player", (modelVisible) => {
+  render({ modelVisible });
+  const notice = [...container.querySelectorAll("p")].find(p => /^The pose overlay and angle chart are (visible|hidden)/.test(p.textContent ?? ""))!;
+  expect(notice).toBeDefined();
+  expect(notice.parentElement!.className).not.toMatch(/(^|\s)(border|rounded-\S+|bg-\S+)(\s|$)/);
+});

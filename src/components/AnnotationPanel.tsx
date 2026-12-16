@@ -275,7 +275,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
         not an analysis by GymBro AI. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
       </p>
 
-      <div className="mt-3 rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2">
+      {/* Text, not a box: this panel already sits inside the player's panel (DESIGN.md). */}
+      <div className="mt-3">
         {modelVisible ? (
           <p>The pose overlay and angle chart are visible, so these labels will be saved as model-assisted.{" "}
             <button type="button" className="inline-flex min-h-11 min-w-11 items-center text-left underline underline-offset-4" onClick={onHideModel}>Hide them</button></p>
