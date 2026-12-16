@@ -65,7 +65,10 @@ function localDay(date: number) {
   const day = new Date(date);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
-function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(current: readonly T[], incoming: readonly T[], label: string): T[] {
+/** Where the incoming records came from, so a conflict says what to choose or change next. */
+export type MergeSource = 'backup' | 'csv';
+function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(current: readonly T[], incoming: readonly T[], label: string,
+  source: MergeSource = 'backup'): T[] {
   const records = new Map(current.map(item => [item.id, item]));
   for (const item of incoming) {
     const existing = records.get(item.id);
@@ -73,14 +76,17 @@ function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEnt
       // Workouts started from one routine share its name, so the saved workout's date tells them apart.
       const what = 'startedAt' in existing ? `${label} "${existing.name}" dated ${localDay(existing.startedAt)}`
         : 'name' in item ? `${label} "${item.name}"` : `a ${label} dated ${localDay(item.date)}`;
-      throw new WorkoutError('validation', `Backup conflict for ${what}. Choose another backup. Saved records were kept.`);
+      // A CSV import holds only workouts, keyed by source date, title and unit: an edited set or another UTC offset differs.
+      throw new WorkoutError('validation', source === 'csv' ? `This CSV has a different version of ${what}, which was imported earlier. ` +
+        'Nothing was saved. Use the UTC offset from that import, or delete that workout in History to import this version.'
+        : `Backup conflict for ${what}. Choose another backup. Saved records were kept.`);
     }
     if (!existing) records.set(item.id, item);
   }
   return [...records.values()];
 }
 
-export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup): BackupMerge {
+export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, source: MergeSource = 'backup'): BackupMerge {
   const destination = validateWorkoutData(current);
   const incoming = validateBackup(backup).data;
   if (destination.active && incoming.active && destination.active.id !== incoming.active.id) {
@@ -88,7 +94,7 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup):
   }
   const workouts = mergeRecords(
     [...destination.history, ...(destination.active ? [destination.active] : [])],
-    [...incoming.history, ...(incoming.active ? [incoming.active] : [])], 'workout');
+    [...incoming.history, ...(incoming.active ? [incoming.active] : [])], 'workout', source);
   const routines = mergeRecords(destination.routines ?? [], incoming.routines ?? [], 'routine');
   // One goal per exercise: keep the destination's goal and report skipped incoming ones.
   const goalKey = (goal: WorkoutGoal) => JSON.stringify([goal.name, goal.unit, goal.bodyweight === true]);

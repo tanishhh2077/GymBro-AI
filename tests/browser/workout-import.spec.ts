@@ -19,6 +19,6 @@ test('previews a local CSV then imports only additions and skips a repeat', asyn
   await page.getByLabel('Choose workout CSV file', { exact: true }).setInputFiles(file);
   await expect(page.getByText('These imported records are already on this device.', { exact: true })).toBeVisible();
   await page.getByLabel('Choose workout CSV file', { exact: true }).setInputFiles({ ...file, buffer: Buffer.from(csv.replace(',60,8,', ',70,8,')) });
-  await expect(page.getByRole('alert')).toContainText('conflict');
+  await expect(page.getByRole('alert')).toContainText('This CSV has a different version of workout "Synthetic import"');
   await expect(page.getByRole('heading', { name: 'Import preview', exact: true })).toHaveCount(0);
 });

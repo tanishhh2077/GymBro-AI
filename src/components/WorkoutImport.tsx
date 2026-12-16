@@ -49,7 +49,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       if (controller.signal.aborted) throw new DOMException('Import selection cancelled', 'AbortError');
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) throw new Error('Reload saved workouts, then choose the CSV again.');
-      setPreview({ result, source: current.data, merge: mergeWorkoutBackup(current.data, result.backup), filename: file.name });
+      setPreview({ result, source: current.data, merge: mergeWorkoutBackup(current.data, result.backup, 'csv'), filename: file.name });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The CSV could not be opened.');

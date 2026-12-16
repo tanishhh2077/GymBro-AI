@@ -109,3 +109,13 @@ it('asks for the CSV again when a new store interrupts a pending read, and the n
   await choose(); expect(container.textContent).toContain('Import preview');
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
+it('explains a changed re-export in CSV terms and what to do next', async () => {
+  const noon = text.replace('18:00:00', '12:00:00');
+  await choose(noon); await acknowledgeAndSave();
+  // The source app's copy gained a rep after the first import.
+  await choose(noon.replace(',60,8', ',60,9'));
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('This CSV has a different version of workout "Synthetic upper" ' +
+    'dated 2025-01-02, which was imported earlier. Nothing was saved. Use the UTC offset from that import, or delete that workout ' +
+    'in History to import this version.');
+  expect(container.textContent).not.toContain('Import preview');
+});
