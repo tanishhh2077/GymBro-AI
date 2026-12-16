@@ -382,7 +382,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         }}>Repeat last set</button>}
         {editing && <button type="button" className="text-sm text-slate-400 underline" onClick={() => {
           if (!confirmDiscard(entryDirty)) return;
-          setEditing(null); setBase({ reps, weight, rpe, kind });
+          // The discarded values must not stay ready to log as a new set; the set's own values remain as a prefill.
+          setEditing(null); setReps(base.reps); setWeight(base.weight); setRpe(base.rpe); setKind(base.kind);
         }}>Cancel edit</button>}
         <span id={`${id}-weight-help`} className="text-xs text-slate-500">{bodyweight ? BODYWEIGHT_HELP : 'Use 0 for no added load.'}</span></div>
       <div className={`set-save-feedback${feedback ? ` set-save-feedback--${feedback.kind}` : ''}`}>

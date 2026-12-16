@@ -58,6 +58,24 @@ it('clears the type-only dirty flag after saving and after an explicit discard',
   expect(store.getState().data.active!.exercises[0].sets[0].kind).toBe('warmup');
 });
 
+it('drops a discarded edit from the entry instead of offering it as a new set', async () => {
+  await click(container.querySelector<HTMLButtonElement>('button[aria-label="Edit set 1 for Bench"]')!);
+  const weight = [...container.querySelectorAll('label')].find(l => l.textContent === 'Weight (kg)')!.control as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(weight, '600');
+    weight.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await kind('warmup');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await click(button('Cancel edit'));
+  // The typed 600 was discarded, so the entry shows the set's own values, not a ready-to-log 600 kg.
+  expect(weight.value).toBe('60');
+  const type = [...container.querySelectorAll('label')].find(l => l.textContent === 'Set type')!.control as HTMLSelectElement;
+  expect(type.value).toBe('regular');
+  expect(button('Log set')).toBeDefined();
+  expect(unsaved.forms.size).toBe(0);
+});
+
 it('tracks and clears a new-entry type change when reverted', async () => {
   await kind('warmup'); expect(unsaved.forms.size).toBe(1);
   await kind('regular'); expect(unsaved.forms.size).toBe(0);
