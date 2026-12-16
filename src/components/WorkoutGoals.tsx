@@ -131,6 +131,7 @@ function GoalCard({ goal, spelling, progress, otherSetting, onHistory, onEdit, o
       : 'No regular sets logged yet for this exact name and unit.'}</p>}
     {progress.status !== 'none' && <div className="text-sm tabular-nums text-slate-300">
       {progress.status === 'achieved' ? <p>Achieved: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}
+        <AlternateWeight weight={progress.set.weight} unit={goal.unit} bodyweight={bodyweight} />
         {' '}in {progress.set.workoutName} on {new Date(progress.set.finishedAt).toLocaleDateString()}.</p> :
         <p>Best so far: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}
           <AlternateWeight weight={progress.set.weight} unit={goal.unit} bodyweight={bodyweight} />

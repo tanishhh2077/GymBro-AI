@@ -97,7 +97,8 @@ it('shows the achieving set with its workout link and date', async () => {
   const onHistory = vi.fn();
   await render([workout('win', [{ reps: 6, weight: 230 }])], [goal()], onHistory);
   const card = goalCard('Bench press (lb)')!;
-  expect(card.textContent).toContain('Achieved: 6 reps × 230 lb');
+  // The converted weight follows the logged one, as on the goal and "Best so far" lines.
+  expect(card.textContent).toContain('Achieved: 6 reps × 230 lb≈ 104.5 kg in Workout win');
   expect(card.textContent).toContain(`Workout win on ${new Date(finished).toLocaleDateString()}`);
   await click('View achieving workout for Bench press (lb)');
   expect(onHistory).toHaveBeenCalledWith('win');
