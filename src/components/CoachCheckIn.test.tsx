@@ -315,6 +315,25 @@ it('aborts the previous run when the scenario changes and on unmount, and never 
   root = createRoot(container);
 });
 
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says each new request in a loading region that stays on the screen between answers', async () => {
+  const accepted = await runCoachDemo('accepted');
+  const completions: Array<(result: typeof accepted) => void> = [];
+  const run = vi.fn(() => new Promise<typeof accepted>(resolve => { completions.push(resolve); }));
+  await act(async () => root.render(<CoachCheckIn run={run} />));
+  const region = container.querySelector('[role="status"]')!;
+  expect(region.textContent).toBe('Asking the demo model…');
+  await act(async () => completions[0](accepted));
+  expect(container.textContent).toContain('Written by AI');
+  expect(container.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  await act(async () => scenarioRadio('unknown-reference').click());
+  expect(container.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toBe('Asking the demo model…');
+  expect(region.className).toBe('text-sm text-slate-400');
+});
+
 it('shows loading when returning to an earlier scenario until the new run finishes', async () => {
   const accepted = await runCoachDemo('accepted');
   const completions: Array<(result: typeof accepted) => void> = [];

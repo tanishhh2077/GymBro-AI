@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { COACH_DEMO_SCENARIOS, buildCoachDemoInput, runCoachDemo, type CoachDemoScenario } from '@/core/coachCheckInDemo';
 import type { EvidenceDomain, EvidenceItem, EvidenceTime, GapItem, GapReason, ModelInput } from '@/core/modelInput';
 import type { AcceptedCoachResponse, CoachFallback, CoachResult, FallbackReason, ResponseProblemCode } from '@/core/modelResponse';
+import { LiveStatus } from './LiveStatus';
 
 type DemoRun = (scenario: CoachDemoScenario, signal?: AbortSignal) => Promise<{ input: ModelInput; result: CoachResult }>;
 
@@ -289,7 +290,8 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
       </div>
     </section>
 
-    {outcome === null && <p role="status" className="text-sm text-slate-400">Asking the demo model…</p>}
+    {/* Stays on the screen between answers, so each new request is a change a screen reader announces. */}
+    <LiveStatus message={outcome === null ? 'Asking the demo model…' : ''} className="text-sm text-slate-400" />
     {outcome && 'error' in outcome && <div role="alert" className="space-y-2 text-sm text-warn">
       <p>The demo could not run. {outcome.error}</p>
       <button type="button" className="btn-ghost" onClick={() => setRequest({ scenario })}>Try again</button>
