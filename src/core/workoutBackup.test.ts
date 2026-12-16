@@ -3,6 +3,8 @@ import type { Workout, WorkoutData, WorkoutRoutine } from '@/types/workout';
 import { emptyWorkoutData } from './workouts';
 import { createWorkoutBackup, MAX_BACKUP_BYTES, mergeWorkoutBackup, parseWorkoutBackup } from './workoutBackup';
 import { measureLibraryJson } from './librarySize';
+import { createRescueFile } from './libraryRescue';
+import { createRoutineShare } from './routineShare';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 
 function workout(id: string, finishedAt: number | null = 20): Workout {
@@ -133,4 +135,11 @@ it('names the date of a conflicting workout, since repeated routine workouts sha
   const changed = { ...saved, exercises: [{ ...saved.exercises[0], sets: [{ id: 'set', reps: 9, weight: 22.125 }] }] };
   expect(() => mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] })))).toThrow(
     'Backup conflict for workout "Push" dated 2025-01-02. Choose another backup. Saved records were kept.');
+});
+it('says where the app\'s other JSON files belong instead of calling them unsupported backups', () => {
+  // Both are GymBro AI .json files a person can have beside their backups.
+  expect(() => parseWorkoutBackup(createRoutineShare(routine('r')))).toThrow(
+    'This is a shared GymBro AI routine, not a backup. Open it with Import routine file in Routines.');
+  expect(() => parseWorkoutBackup(createRescueFile({ broken: true }, 1000))).toThrow(
+    'This is a GymBro AI rescue file of data the app could not open. It is for repair by hand and cannot be restored. Choose a backup file.');
 });

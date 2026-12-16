@@ -1,5 +1,7 @@
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
+import { RESCUE_FORMAT } from './libraryRescue';
+import { ROUTINE_SHARE_FORMAT } from './routineShare';
 import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
 export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
@@ -30,6 +32,14 @@ function validateBackup(value: unknown): WorkoutBackup {
     throw new WorkoutError('validation', 'Choose a GymBro AI workout backup JSON file.');
   }
   const item = value as Record<string, unknown>;
+  // The app saves these .json files too, so a person can pick one here; say where each belongs.
+  if (item.format === ROUTINE_SHARE_FORMAT) {
+    throw new WorkoutError('validation', 'This is a shared GymBro AI routine, not a backup. Open it with Import routine file in Routines.');
+  }
+  if (item.format === RESCUE_FORMAT) {
+    throw new WorkoutError('validation', 'This is a GymBro AI rescue file of data the app could not open. ' +
+      'It is for repair by hand and cannot be restored. Choose a backup file.');
+  }
   const fields = ['format', 'version', 'exportedAt', 'data'];
   if (Object.keys(item).length !== fields.length || !fields.every(key => Object.prototype.hasOwnProperty.call(item, key)) ||
       item.format !== 'gymbro-ai-workout-backup' || item.version !== 1 ||
