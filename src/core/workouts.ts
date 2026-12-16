@@ -29,7 +29,8 @@ export function requireMergeLimits(bodyEntries: number, exerciseNotes: number): 
   }
 }
 
-function requireValue(condition: unknown, message = 'Saved workout data is invalid or exceeds the supported limits.'): asserts condition {
+const INVALID_DATA_MESSAGE = 'Saved workout data is invalid or exceeds the supported limits.';
+function requireValue(condition: unknown, message = INVALID_DATA_MESSAGE): asserts condition {
   if (!condition) throw new WorkoutError('validation', message);
 }
 // workoutSnapshot's copies are deep-frozen before anyone else can reach them, so a part that passed its
@@ -308,11 +309,12 @@ export function checkedLibraryFit(data: WorkoutData): LibraryFit | undefined {
   return checkedDocuments.get(data);
 }
 /** Validates a library that is not the saved log, replacing the full-log explanations with ones that fit the source. */
-function validateWithLimitMessages(value: unknown, count: string, storage: string): WorkoutData {
+function validateWithLimitMessages(value: unknown, count: string, storage: string, invalid = INVALID_DATA_MESSAGE): WorkoutData {
   try { return validateWorkoutData(value); }
   catch (error) {
     if (error instanceof WorkoutError && error.message === WORKOUT_LIMIT_MESSAGE) throw new WorkoutError('validation', count);
     if (error instanceof WorkoutError && error.message === STORAGE_LIMIT_MESSAGE) throw new WorkoutError('validation', storage);
+    if (error instanceof WorkoutError && error.message === INVALID_DATA_MESSAGE) throw new WorkoutError('validation', invalid);
     throw error;
   }
 }
@@ -324,7 +326,13 @@ export function validateMergedLibrary(value: unknown): WorkoutData {
 }
 /** A backup or import file that is over a limit by itself says so, whatever the saved log holds. */
 export function validateFileLibrary(value: unknown): WorkoutData {
+  // Two devices can run different app versions; a newer schema is not damage, and updating fixes it.
+  const version = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).version : undefined;
+  if (Number.isSafeInteger(version) && (version as number) > WORKOUT_SCHEMA_VERSION) {
+    throw new WorkoutError('validation', 'This backup comes from a newer version of GymBro AI. Update the app on this device, then restore it. Nothing was changed.');
+  }
   return validateWithLimitMessages(value,
     `This file has more than ${MAX_COMPLETED_WORKOUTS} finished workouts, the most a workout log holds. Nothing was changed.`,
-    "This file is larger than the workout log's storage limit. Nothing was changed.");
+    "This file is larger than the workout log's storage limit. Nothing was changed.",
+    'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
 }

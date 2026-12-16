@@ -143,3 +143,11 @@ it('says where the app\'s other JSON files belong instead of calling them unsupp
   expect(() => parseWorkoutBackup(createRescueFile({ broken: true }, 1000))).toThrow(
     'This is a GymBro AI rescue file of data the app could not open. It is for repair by hand and cannot be restored. Choose a backup file.');
 });
+it('says a backup from a newer app or with damaged data is the file\'s problem, not the saved log\'s', () => {
+  const envelope = (data: unknown) => JSON.stringify({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 1000, data });
+  // A phone on a newer app version can export a schema this device does not know yet.
+  expect(() => parseWorkoutBackup(envelope({ ...library(), version: 7 }))).toThrow(
+    'This backup comes from a newer version of GymBro AI. Update the app on this device, then restore it. Nothing was changed.');
+  expect(() => parseWorkoutBackup(envelope(library({ history: [{ ...workout('w'), name: '' }] })))).toThrow(
+    'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
+});
