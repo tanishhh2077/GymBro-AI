@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { FirstRunIntroState } from '@/components/useFirstRunIntro';
+import { LiveStatus } from './LiveStatus';
 
 const STEPS = [
   {
@@ -75,6 +76,6 @@ export function FirstRunIntro({ onClose }: { onClose: () => void }) {
 export function ShowIntroAgain({ intro }: { intro: FirstRunIntroState }) {
   return <div className="space-y-1">
     <button type="button" className="btn-ghost" onClick={intro.show}>Show intro again</button>
-    {intro.notice && <p role="status" className="text-xs text-slate-500">{intro.notice}</p>}
+    <LiveStatus message={intro.notice} className="text-xs text-slate-500" />
   </div>;
 }

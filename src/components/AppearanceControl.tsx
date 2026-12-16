@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { isAppearancePreference, type AppearanceSettings } from '@/store/useAppearance';
+import { LiveStatus } from './LiveStatus';
 import { applyStoredTextSize, isTextSize, TEXT_SIZES, useTextSize } from './textSizePreference';
 
 // Runs once when the app loads so a saved size is in place before the first paint.
@@ -24,7 +25,8 @@ export function AppearanceControl({ settings }: { settings: AppearanceSettings }
         </select>
       </div>
       <p role="status" className="text-xs text-slate-500">Using the {settings.resolved} appearance.</p>
-      {settings.notice && <p role="status" className="text-xs text-warn">{settings.notice}</p>}
+      {/* Each change chooses a new value, so a notice standing from an earlier change is said again for this one. */}
+      <LiveStatus message={settings.notice} repeat={settings.preference} className="text-xs text-warn" />
     </div>
     <div role="group" aria-labelledby={`${id}-size-label`} className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -35,7 +37,7 @@ export function AppearanceControl({ settings }: { settings: AppearanceSettings }
           {TEXT_SIZES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
-      {textSize.notice && <p role="status" className="text-xs text-warn">{textSize.notice}</p>}
+      <LiveStatus message={textSize.notice} repeat={textSize.size} className="text-xs text-warn" />
     </div>
   </div>;
 }
