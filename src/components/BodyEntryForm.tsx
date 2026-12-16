@@ -5,6 +5,7 @@ import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 /** Measurement placeholders name the unit in words; "in" before the abbreviation read "in in" for inches. */
 const LENGTH_UNIT_NAMES: Record<LengthUnit, string> = { in: 'inches', cm: 'centimeters' };
@@ -23,6 +24,16 @@ const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
 };
 
 const STALE = 'Body log changed';
+/**
+ * Shown once under the measurement grid, whose narrow cells would wrap a per-field alert into a tall column, so it
+ * names the measurements; an invalid field has no visible mark of its own.
+ */
+function droppedMeasurementText(names: readonly BodyMeasurementName[]): string {
+  const labels = names.map(name => BODY_MEASUREMENT_LABELS[name].toLowerCase());
+  const list = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : labels[0];
+  return `A typed character was not accepted, so the ${list} ${labels.length > 1 ? 'measurements' : 'measurement'} may be wrong. `
+    + `Select ${labels.length > 1 ? 'each one' : 'it'} and retype it with a point for decimals, or delete it.`;
+}
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 
 function toDateInputValue(epochMs: number): string {
@@ -143,6 +154,9 @@ export function BodyEntryForm({
   const [draft, setDraft] = useState<BodyEntryDraft>(() => initialDraftFrom(editing.entry));
   const initialDraft = useMemo(() => initialDraftFrom(editing.entry), [editing.entry]);
   const [error, setError] = useState('');
+  const dropped = useDroppedInput();
+  const weightFlagged = dropped.flagged('weight');
+  const measurementsFlagged = BODY_MEASUREMENT_KEYS.filter(key => dropped.flagged(key));
 
   const dirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(initialDraft),
@@ -169,6 +183,13 @@ export function BodyEntryForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
+
+    const flagged = (['weight', ...BODY_MEASUREMENT_KEYS] as const).find(key => dropped.blocked(key));
+    if (flagged) {
+      setError(`Entry not saved. Retype the flagged ${flagged === 'weight' ? 'weight' : 'measurement'} first.`);
+      document.getElementById(`${id}-${flagged}`)?.focus();
+      return;
+    }
 
     const input = draftToInput(draft);
     const result = editing.id
@@ -244,9 +265,13 @@ export function BodyEntryForm({
               max="1000"
               placeholder="e.g. 175"
               className={inputClass}
+              ref={dropped.watch('weight')}
+              aria-invalid={weightFlagged || undefined}
+              aria-describedby={weightFlagged ? `${id}-weight-dropped` : undefined}
               value={draft.weight}
               onChange={e => updateField('weight', e.target.value)}
             />
+            {weightFlagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
           </div>
           <div>
             <label htmlFor={`${id}-unit`} className="block text-sm font-medium text-slate-300">
@@ -301,12 +326,17 @@ export function BodyEntryForm({
                   max="500"
                   placeholder={LENGTH_UNIT_NAMES[draft.lengthUnit]}
                   className={inputClass}
+                  ref={dropped.watch(key)}
+                  aria-invalid={dropped.flagged(key) || undefined}
+                  aria-describedby={dropped.flagged(key) ? `${id}-measurement-dropped` : undefined}
                   value={draft.measurements[key]}
                   onChange={e => updateMeasurement(key, e.target.value)}
                 />
               </div>
             ))}
           </div>
+          {measurementsFlagged.length > 0 && <p id={`${id}-measurement-dropped`} role="alert" className="text-sm text-warn">
+            {droppedMeasurementText(measurementsFlagged)}</p>}
         </div>
 
         <div>

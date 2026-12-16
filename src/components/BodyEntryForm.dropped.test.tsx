@@ -1,0 +1,95 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createWorkoutRepository } from '@/store/workoutRepository';
+import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { waitUntil } from '@/testWait';
+import { DROPPED_COMMA, RETYPED, keys, keysThenSubmit } from '@/testDropped';
+import { DROPPED_TEXT } from './useDroppedInput';
+import { BodyEntryForm } from './BodyEntryForm';
+
+// A dropped comma turns 72,5 kg into 725 kg, or a 22,5 cm arm into 225 cm, and both pass the field limits once a
+// digit follows; the entry must not save until the number is retyped.
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+let root: Root; let container: HTMLDivElement; let store: WorkoutStore; let close: ReturnType<typeof vi.fn<(saved: boolean) => void>>;
+const field = (text: string) => {
+  const label = [...container.querySelectorAll('label')].find(l => l.textContent?.trim() === text)!;
+  return document.getElementById(label.htmlFor) as HTMLInputElement;
+};
+const alerts = () => [...container.querySelectorAll('[role=alert]')].map(alert => alert.textContent);
+const entries = () => store.getState().data.bodyLog ?? [];
+async function save() {
+  await act(async () => { container.querySelector('form')!.requestSubmit(); });
+  await waitUntil(() => !store.getState().busy, 'the save settles');
+}
+beforeEach(async () => {
+  store = createWorkoutStore(createWorkoutRepository(new IDBFactory())); await store.getState().load();
+  close = vi.fn<(saved: boolean) => void>();
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(<BodyEntryForm store={store} editing={{ id: null, revision: store.getState().data.revision }}
+    onReopen={() => {}} onClose={close} />));
+});
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
+
+it('flags a body weight that dropped a comma and saves nothing until it is retyped', async () => {
+  const weight = field('Body weight (lb)');
+  await keys(weight, DROPPED_COMMA);
+  expect(weight.value).toBe('225');
+  expect(alerts()).toEqual([DROPPED_TEXT]);
+  expect(weight.getAttribute('aria-invalid')).toBe('true');
+  expect(weight.getAttribute('aria-describedby')).toBe(container.querySelector('[role=alert]')!.id);
+  await save();
+  expect(entries()).toEqual([]);
+  expect(close).not.toHaveBeenCalled();
+  expect(weight.value).toBe('225');
+  expect(alerts()).toContain('Entry not saved. Retype the flagged weight first.');
+  expect(document.activeElement).toBe(weight);
+  await keys(weight, RETYPED);
+  expect(alerts()).not.toContain(DROPPED_TEXT);
+  await save();
+  expect(close).toHaveBeenCalledWith(true);
+  expect(entries()).toMatchObject([{ weight: 22.5, unit: 'lb' }]);
+});
+
+it('flags a measurement that dropped a comma and saves nothing until it is retyped', async () => {
+  const arm = field('Left arm');
+  await keys(arm, DROPPED_COMMA);
+  expect(alerts()).toEqual(['A typed character was not accepted, so the left arm measurement may be wrong. '
+    + 'Select it and retype it with a point for decimals, or delete it.']);
+  expect(arm.getAttribute('aria-invalid')).toBe('true');
+  expect(arm.getAttribute('aria-describedby')).toBe(container.querySelector('[role=alert]')!.id);
+  expect(field('Waist').hasAttribute('aria-invalid')).toBe(false);
+  await save();
+  expect(entries()).toEqual([]);
+  expect(arm.value).toBe('225');
+  expect(alerts()).toContain('Entry not saved. Retype the flagged measurement first.');
+  expect(document.activeElement).toBe(arm);
+  await keys(arm, RETYPED);
+  expect(alerts().filter(alert => alert?.includes('not accepted'))).toEqual([]);
+  await save();
+  expect(entries()).toMatchObject([{ measurements: { leftArm: 22.5 }, lengthUnit: 'in' }]);
+});
+
+it.each([['body weight', 'Body weight (lb)'], ['measurement', 'Waist']])(
+  'refuses a dropped comma in the %s when Save follows the last key with no timer turn in between', async (_, label) => {
+    await keysThenSubmit(field(label), DROPPED_COMMA);
+    await waitUntil(() => !store.getState().busy, 'the save settles');
+    expect(entries()).toEqual([]);
+  });
+
+it.each([['102.5', [['1', '1'], ['0', '10'], ['2', '102'], ['.', '102'], ['5', '102.5']], 102.5], ['.5', [['.', ''], ['5', '.5']], 0.5]] as const)(
+  'saves an ordinary typed body weight and measurement %s with no flag', async (_, typed, saved) => {
+    await keys(field('Body weight (lb)'), typed);
+    await keys(field('Chest'), typed);
+    expect(alerts()).toEqual([]);
+    await save();
+    expect(entries()).toMatchObject([{ weight: saved, measurements: { chest: saved } }]);
+  });
+
+it('names every flagged measurement in the one alert under the grid', async () => {
+  await keys(field('Waist'), DROPPED_COMMA);
+  await keys(field('Left arm'), DROPPED_COMMA);
+  expect(alerts()).toEqual(['A typed character was not accepted, so the waist and left arm measurements may be wrong. '
+    + 'Select each one and retype it with a point for decimals, or delete it.']);
+});
