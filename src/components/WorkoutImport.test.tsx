@@ -100,9 +100,11 @@ it('asks for the CSV again when a new store interrupts a pending read, and the n
     Object.defineProperty(input, 'files', { configurable: true, value: [new File([text], 'synthetic.csv')] });
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  expect(container.querySelector('[role="status"]')?.textContent).toBe('Reading CSV…');
+  // The import's own notice, which takes focus; the reload notice above it keeps a region of its own.
+  const notice = () => container.querySelector('[role="status"][tabindex]')?.textContent;
+  expect(notice()).toBe('Reading CSV…');
   await act(async () => root.render(<WorkoutImport store={second} onClose={() => {}} />));
-  await waitUntil(() => container.querySelector('[role="status"]')?.textContent !== 'Reading CSV…', 'the read ends');
+  await waitUntil(() => notice() !== 'Reading CSV…', 'the read ends');
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Saved workouts changed while the CSV was being read. Choose the CSV again.');
   expect(container.textContent).not.toContain('Import preview');
   expect(container.querySelector<HTMLInputElement>('input[type="file"]')!.disabled).toBe(false);
@@ -118,4 +120,18 @@ it('explains a changed re-export in CSV terms and what to do next', async () => 
     'dated 2025-01-02, which was imported earlier. Nothing was saved. Use the UTC offset from that import, or delete that workout ' +
     'in History to import this version.');
   expect(container.textContent).not.toContain('Import preview');
+});
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says that saved workouts need a reload in a region that was already on the screen', async () => {
+  const region = container.querySelector('[role="status"]')!;
+  expect(region.hasAttribute('tabindex')).toBe(false);
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  await act(async () => store.setState({ needsReload: true }));
+  expect(container.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toBe('Reload saved workouts to import.');
+  expect(region.className).toBe('');
+  await act(async () => store.setState({ needsReload: false }));
+  expect(region.textContent).toBe('');
 });

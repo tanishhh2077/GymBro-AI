@@ -5,6 +5,7 @@ import { readWorkoutImport } from '@/core/workoutImportFile';
 import type { WorkoutImport as ImportResult } from '@/core/workoutImport';
 import type { WeightUnit, WorkoutData } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { LiveStatus } from './LiveStatus';
 import { countOf } from './trainingDetailText';
 
 interface Preview { result: ImportResult; source: WorkoutData; merge: BackupMerge; filename: string }
@@ -77,7 +78,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     <h2 ref={heading} id="workout-import-title" tabIndex={-1} className="text-xl font-semibold text-white outline-none">Import workout CSV</h2>
     <p className="text-sm text-slate-400">Local processing only. Supports English Strong legacy CSV, Hevy weight_lbs exports and FitNotes Android 25.1 CSV with Weight and Weight Unit columns. Metric Hevy, newer Strong and other FitNotes variants are unsupported.</p>
     <p className="text-sm text-slate-400">Only external-load weight-and-reps sets are supported. Bodyweight, assisted, timed and distance sets stop the entire import. No records are saved until you confirm the preview.</p>
-    {!available && <p role="status">Reload saved workouts to import.</p>}
+    {/* On the screen while workouts are available too, so a reload becoming necessary is announced. */}
+    <LiveStatus message={available ? '' : 'Reload saved workouts to import.'} />
     <label className="block text-sm">Strong file weight unit
       <select aria-label="Strong file weight unit" className="mt-2 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white disabled:opacity-60" value={unit} disabled={state.busy} onChange={event => { clear(); setUnit(event.target.value as WeightUnit | ''); }}>
         <option value="">Choose if importing Strong</option><option value="kg">kg</option><option value="lb">lb</option>
