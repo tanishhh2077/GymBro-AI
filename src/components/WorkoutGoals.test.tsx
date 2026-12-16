@@ -117,6 +117,17 @@ it('says when no regular sets exist yet and never counts warm-ups or other units
   expect(goalCard('Bench press (lb)')!.textContent).toContain('No regular sets logged yet for this exact name and unit.');
 });
 
+it('explains an empty goal whose name and unit have sets under the other bodyweight setting', async () => {
+  await render([workout('bw', [{ reps: 8, weight: 0 }], { bodyweight: true, name: 'Pull-up' }),
+    workout('loaded', [{ reps: 5, weight: 100 }])],
+  [goal({ id: 'loaded-goal', name: 'Pull-up', weight: 25, reps: 5 }), goal({ id: 'bw-goal', bodyweight: true, weight: 0, reps: 10 })]);
+  // "No regular sets ... for this exact name and unit" alone was false here: both have sets in lb.
+  expect(goalCard('Pull-up (lb)')!.textContent).toContain(
+    'No regular sets logged yet for this goal. Pull-up sets in lb were logged as a bodyweight exercise, which a loaded goal does not count.');
+  expect(goalCard('Bench press (lb, bodyweight)')!.textContent).toContain(
+    'No regular sets logged yet for this goal. Bench press sets in lb were logged with a loaded weight, which a bodyweight goal does not count.');
+});
+
 it('describes rep and weight shortfalls together', async () => {
   await render([workout('a', [{ reps: 2, weight: 200 }])], [goal()]);
   expect(goalCard('Bench press (lb)')!.textContent).toContain('25 lb and 3 more reps to go');

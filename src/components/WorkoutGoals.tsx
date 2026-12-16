@@ -87,7 +87,8 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
     <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>
     {!goals.length && <p className="text-slate-400">{scope ? 'No goal for this exercise yet.' : 'No goals yet.'}</p>}
     {goals.length > 0 && <ul role="list" className="space-y-3">{goals.map(goal => <li key={goal.id}>
-      <GoalCard goal={goal} spelling={spellings.get(goal.name)} progress={goalProgress(data.history, goal)} onHistory={onHistory}
+      <GoalCard goal={goal} spelling={spellings.get(goal.name)} progress={goalProgress(data.history, goal)}
+        otherSetting={goalProgress(data.history, { ...goal, bodyweight: goal.bodyweight === true ? undefined : true }).status !== 'none'} onHistory={onHistory}
         onEdit={store && !editing ? () => open(goal) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
     </li>)}</ul>}
     {store && editing && <GoalForm key={`${editing.id}:${editing.revision}`} store={store} editing={editing}
@@ -100,8 +101,10 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
   </section>;
 }
 
-function GoalCard({ goal, spelling, progress, onHistory, onEdit, onDelete }: {
-  goal: WorkoutGoal; spelling?: number; progress: GoalProgress; onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
+function GoalCard({ goal, spelling, progress, otherSetting, onHistory, onEdit, onDelete }: {
+  goal: WorkoutGoal; spelling?: number; progress: GoalProgress;
+  /** Whether this name and unit have regular sets under the other bodyweight setting, which the goal never counts. */
+  otherSetting: boolean; onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
 }) {
   const label = groupLabel(goal, spelling);
   const bodyweight = goal.bodyweight === true;
@@ -110,7 +113,10 @@ function GoalCard({ goal, spelling, progress, onHistory, onEdit, onDelete }: {
     <h3 className="break-words font-semibold text-white">{label}</h3>
     <p className="text-sm tabular-nums text-slate-300">Goal: {sets(goal.reps, goal.weight, goal.unit, bodyweight)}
       <AlternateWeight weight={goal.weight} unit={goal.unit} bodyweight={bodyweight} /></p>
-    {progress.status === 'none' && <p className="text-sm text-slate-400">No regular sets logged yet for this exact name and unit.</p>}
+    {progress.status === 'none' && <p className="text-sm text-slate-400">{otherSetting
+      ? `No regular sets logged yet for this goal. ${goal.name} sets in ${goal.unit} were logged ${bodyweight
+        ? 'with a loaded weight, which a bodyweight goal' : 'as a bodyweight exercise, which a loaded goal'} does not count.`
+      : 'No regular sets logged yet for this exact name and unit.'}</p>}
     {progress.status !== 'none' && <div className="text-sm tabular-nums text-slate-300">
       {progress.status === 'achieved' ? <p>Achieved: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}
         {' '}in {progress.set.workoutName} on {new Date(progress.set.finishedAt).toLocaleDateString()}.</p> :
