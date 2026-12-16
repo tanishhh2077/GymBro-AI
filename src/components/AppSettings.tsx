@@ -22,7 +22,7 @@ export function AppSettings({ open, onOpenChange, appearance, onNavigate, onNavi
 }) {
   const navigating = useRef(false);
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Settings"><GearIcon /></Button></SheetTrigger>
+    <SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Settings"><GearIcon aria-hidden="true" /></Button></SheetTrigger>
     <SheetContent side="bottom" className="settings-sheet" onCloseAutoFocus={event => {
       // A destination screen (or the intro) owns focus after navigation.
       if (navigating.current || introOpen) event.preventDefault();
@@ -32,7 +32,7 @@ export function AppSettings({ open, onOpenChange, appearance, onNavigate, onNavi
       <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your local library.</SheetDescription></SheetHeader>
       <div className="settings-group">{appearance}</div>
       <div className="settings-group">{([['body', 'Body log'], ...(hasEndurance ? [['endurance', 'Endurance']] : []), ...(hasCoachCheckIn ? [['coach', 'Coach check-in (demo)']] : []), ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account and sync']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
-        <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon /></Button>)}
+        <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" /></Button>)}
         {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
       </div>
       <p className="text-xs leading-relaxed text-slate-400">Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.</p>

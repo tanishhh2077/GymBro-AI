@@ -48,17 +48,17 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
       </button>
     </section>
     <section aria-label="Saved routines" className="routine-section">
-      <div className="section-title"><h2>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon /></Button></div>
+      <div className="section-title"><h2>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon aria-hidden="true" /></Button></div>
       {routines.length ? <ul role="list" className="routine-list">{routines.map(routine => <li key={routine.id}>
         <div className="routine-list__body"><h3>{routine.name}</h3><p>{routine.exercises.map(exercise => exercise.name).join(', ') || 'No exercises yet'}</p></div>
         <Button type="button" variant="secondary" size="sm" disabled={!available || busy || !!data.active} onClick={() => onStartRoutine(routine.id)}>Start routine<span className="sr-only"> {routine.name}</span></Button>
-      </li>)}</ul> : <div className="routine-empty"><h3>Your exercises, in order.</h3><p>Save a routine once. Start a fresh workout from it next time.</p><Button variant="outline" disabled={!available || busy} onClick={onRoutines}><PlusIcon />Create a routine</Button></div>}
+      </li>)}</ul> : <div className="routine-empty"><h3>Your exercises, in order.</h3><p>Save a routine once. Start a fresh workout from it next time.</p><Button variant="outline" disabled={!available || busy} onClick={onRoutines}><PlusIcon aria-hidden="true" />Create a routine</Button></div>}
       {data.active && routines.length > 0 && <p className="mt-3 text-xs text-slate-400">Finish your active workout before starting a routine.</p>}
     </section>
     {available && history.length > 0 && <section aria-label="Last workout" className="last-session">
-      <div className="section-title"><h2>Last workout</h2><Button variant="ghost" size="sm" onClick={() => onHistory()}>View workout history<ChevronRightIcon /></Button></div>
-      <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon /></button>
-      {onRepeatLast && !data.active && <Button variant="outline" className="w-full" disabled={busy} onClick={() => onRepeatLast(history[0].id)}><ReloadIcon />Repeat last workout</Button>}
+      <div className="section-title"><h2>Last workout</h2><Button variant="ghost" size="sm" onClick={() => onHistory()}>View workout history<ChevronRightIcon aria-hidden="true" /></Button></div>
+      <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon aria-hidden="true" /></button>
+      {onRepeatLast && !data.active && <Button variant="outline" className="w-full" disabled={busy} onClick={() => onRepeatLast(history[0].id)}><ReloadIcon aria-hidden="true" />Repeat last workout</Button>}
     </section>}
     <BackupReminder showSettings={false} blocked={!available || busy} onBackup={async () => { onBackup(); return false; }}
       onHidden={() => heading.current?.focus()} />

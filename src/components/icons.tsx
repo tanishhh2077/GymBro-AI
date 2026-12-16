@@ -2,7 +2,10 @@ import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
 
+// Every icon here decorates a text label or sits in a control that carries the name, and an SVG
+// without a title is announced as an unnamed image. A meaningful icon can pass its own aria props.
 const base = (props: IconProps) => ({
+  "aria-hidden": true,
   width: 24,
   height: 24,
   viewBox: "0 0 24 24",
