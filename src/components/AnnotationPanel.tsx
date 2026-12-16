@@ -14,6 +14,7 @@ import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
 import { fingerprintVideo } from "@/core/videoFingerprint";
 import { isShareCancel, saveStudyFile, saveStudyFiles, type StudyFile } from "@/mobile/workoutBackupExport";
 import { useUnsavedChanges } from "./unsavedChanges";
+import { useDroppedInput } from "./useDroppedInput";
 
 /** Labels for the accuracy study (D-063). Marks live only in this component, so
  * they end with the clip or a reload; files leave the device only when the user
@@ -41,6 +42,7 @@ interface AnnotationPanelProps {
 }
 
 const RECORDING_ID = /^[A-Za-z0-9._-]{1,80}$/;
+const DROPPED_TIME = "A typed character was not accepted, so this time may be wrong. Select the time and retype it with a point for decimals, or delete it.";
 const FILLED_HINT = "Filled from the video file, so the same copied video gets the same ID on every phone. You can change it.";
 const SHORTCUTS: Record<string, MarkEvent | "hidden"> = { s: "rep_start", b: "bottom", n: "bottom_unobservable", e: "rep_end", h: "hidden" };
 const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }> = [
@@ -100,9 +102,22 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   const nextId = useRef(1);
   const [edit, setEdit] = useState<{ id: string; time: string } | null>(null);
   const [editError, setEditError] = useState("");
-  const editInput = useRef<HTMLInputElement>(null);
+  const editInput = useRef<HTMLInputElement | null>(null);
   const editReturn = useRef<HTMLButtonElement | null>(null);
   const editErrorId = useId();
+  const droppedId = useId();
+  // A number field drops a comma it cannot read, so a typed 1,5 s becomes 15 s and passes the clip length check.
+  const dropped = useDroppedInput();
+  const timeDropped = dropped.flagged("time");
+  const watchTime = dropped.watch("time");
+  // Stable, so a re-render never detaches the watcher while a keystroke awaits its input event.
+  const timeRef = useCallback((element: HTMLInputElement | null) => { editInput.current = element; watchTime(element); }, [watchTime]);
+  const startEdit = (id: string, time: number) => {
+    // The app fills the field in, which replaces whatever an earlier edit dropped.
+    dropped.clear("time");
+    setEdit({ id, time: String(time) });
+    setEditError("");
+  };
   const editingId = edit?.id;
   useEffect(() => {
     if (!open) return;
@@ -176,6 +191,11 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
 
   const saveTime = () => {
     if (!edit) return;
+    if (dropped.blocked("time")) {
+      setEditError("Time not saved. Retype the time first.");
+      editInput.current?.focus();
+      return;
+    }
     const value = Number(edit.time);
     if (!edit.time.trim() || !Number.isFinite(value) || !Number.isFinite(duration) || duration <= 0 || value < 0 || value > duration) {
       setEditError(`Enter a time from 0 to ${duration} seconds.`);
@@ -302,20 +322,22 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
                 <button type="button" className="inline-flex min-h-11 min-w-11 items-center px-1 text-xs text-slate-400 underline underline-offset-4" onClick={() => removeMark(m.id)}
                   aria-label={`Remove ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Remove</button>
                 <button type="button" className="inline-flex min-h-11 min-w-11 items-center px-1 text-xs text-slate-300 underline underline-offset-4" disabled={busy || edit !== null}
-                  onClick={e => { editReturn.current = e.currentTarget; setEdit({ id: m.id, time: String(m.time) }); setEditError(""); }}
+                  onClick={e => { editReturn.current = e.currentTarget; startEdit(m.id, m.time); }}
                   aria-label={`Edit ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Edit time</button>
                 {edit?.id === m.id && <form noValidate aria-label={`Edit ${MARK_EVENTS[m.event].label} time`}
                   className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-white/15 p-3"
                   onSubmit={e => { e.preventDefault(); saveTime(); }}>
                   <label className="flex min-w-0 flex-col gap-1">
                     <span>Mark time (seconds)</span>
-                    <input ref={editInput} aria-label="Mark time (seconds)" type="number" inputMode="decimal" step="any" min={0} max={duration}
-                      value={edit.time} aria-invalid={!!editError} aria-describedby={editError ? editErrorId : undefined}
+                    <input ref={timeRef} aria-label="Mark time (seconds)" type="number" inputMode="decimal" step="any" min={0} max={duration}
+                      value={edit.time} aria-invalid={!!editError || timeDropped}
+                      aria-describedby={[timeDropped && droppedId, editError && editErrorId].filter(Boolean).join(" ") || undefined}
                       onChange={e => { setEdit({ ...edit, time: e.target.value }); setEditError(""); }}
                       className="min-h-11 w-36 rounded-lg border border-white/15 bg-ink-950 px-2 py-2 text-white" />
                   </label>
                   <button type="submit" className="btn-ghost min-h-11">Save time</button>
                   <button type="button" className="btn-ghost min-h-11" onClick={() => { setEdit(null); setEditError(""); }}>Cancel edit</button>
+                  {timeDropped && <p id={droppedId} role="alert" className="w-full text-warn">{DROPPED_TIME}</p>}
                   {editError && <p id={editErrorId} role="alert" className="w-full text-warn">{editError}</p>}
                 </form>}
               </li>
