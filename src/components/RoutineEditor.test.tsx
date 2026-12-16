@@ -643,6 +643,30 @@ describe('RoutineEditor', () => {
     });
   });
 
+  describe('a save that cannot be confirmed', () => {
+    it('does not repeat the reload request after the person reloads saved workouts', async () => {
+      const onClose = vi.fn();
+      await act(async () => {
+        root.render(<RoutineEditor store={store} expectedRevision={0} onClose={onClose} />);
+      });
+      await type('Routine name', 'Leg day');
+      await type('Exercise 1 name', 'Squat');
+      const failure = 'The save could not be confirmed. Reload saved workouts before trying again.';
+      vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk full'));
+      await submit();
+      // App shows the store's message with its Reload button, so the editor does not show it twice.
+      expect(store.getState().error).toBe(failure);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+
+      await act(async () => { await store.getState().load(); });
+      expect(store.getState().error).toBeNull();
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect((field('Routine name') as HTMLInputElement).value).toBe('Leg day');
+      await submit();
+      expect(onClose).toHaveBeenCalledWith(true);
+    });
+  });
+
   describe('stale-revision refusal', () => {
     it('refuses to save when expected revision does not match current store revision', async () => {
       await store.getState().createRoutine({

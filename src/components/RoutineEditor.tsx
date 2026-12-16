@@ -106,7 +106,9 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
       ...(row.weight.trim() ? { targetWeight: Number(row.weight) } : {}),
       ...(row.superset !== undefined ? { superset: row.superset } : {}), ...(row.bodyweight ? { bodyweight: true as const } : {}) })) };
     const result = routine ? await state.updateRoutine(routine.id, expectedRevision, input) : await state.createRoutine(input);
-    if (result.ok) onClose(true); else setError(result.message);
+    // App already shows a message the store reports, with its Reload button, and clears it after a reload or the next
+    // save; a copy kept here would still ask for a reload after one.
+    if (result.ok) onClose(true); else if (result.message !== store.getState().error) setError(result.message);
   }
   function rowFields(row: Row, index: number) {
     const [start, end] = blockAt(rows, index);
@@ -146,7 +148,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   return <div className="space-y-5">
     <div><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">{routine ? 'Edit routine' : 'New routine'}</h1>
       <p className="mt-2 text-sm text-slate-400">Plan exercises in order. Optional targets are separate from the sets you actually log.</p></div>
-    {error && error !== state.error && <p role="alert" className="text-sm text-warn">{error}</p>}
+    {error && <p role="alert" className="text-sm text-warn">{error}</p>}
     <form aria-label="Save routine" onSubmit={save}>
       <fieldset disabled={disabled} className="min-w-0 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
