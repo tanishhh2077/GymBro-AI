@@ -2,6 +2,7 @@ import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WorkoutRestTimer } from './WorkoutRestTimer';
+import { REPEAT_GAP_MS } from './LiveStatus';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -275,5 +276,26 @@ it('keeps each main button label in one piece so the button flex gap cannot spli
     expect(element!.childNodes).toHaveLength(1);
     await click(name);
     expect(button(next)).toBeTruthy();
+  }
+});
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says sound and vibration problems in regions already on the panel, and again for the next attempt', async () => {
+  const regions = () => [...container.querySelectorAll('section > p[role="status"]')];
+  expect(regions().map(region => region.textContent)).toEqual(['', '']);
+  const [sound, vibration] = regions();
+  expect(sound.className).toBe('sr-only');
+  for (const [label, region, text] of [['Sound on completion', sound, 'Sound is unavailable in this browser.'],
+    ['Vibrate on completion', vibration, 'Vibration is unavailable in this browser.']] as const) {
+    await act(async () => checkbox(label).click());
+    expect(regions()).toEqual([sound, vibration]);
+    expect(region.textContent).toBe(text);
+    expect(region.className).toBe('mt-2 text-xs text-slate-400');
+    // The checkbox turned itself off again, so the next tap is a new attempt that fails the same way.
+    await act(async () => checkbox(label).click());
+    expect(region.textContent).toBe('');
+    await act(async () => vi.advanceTimersByTime(REPEAT_GAP_MS));
+    expect(regions()).toEqual([sound, vibration]);
+    expect(region.textContent).toBe(text);
   }
 });

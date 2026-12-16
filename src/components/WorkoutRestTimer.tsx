@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { REST_DURATIONS } from '@/store/useExerciseRest';
+import { LiveStatus } from './LiveStatus';
 
 type Rest = { phase: 'idle' } | { phase: 'running'; endsAt: number; maximumMs: number } | { phase: 'paused'; remainingMs: number };
 const MAX_REST_SECONDS = 3600;
@@ -27,8 +28,9 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
   const [exerciseName, setExerciseName] = useState('');
   const [sound, setSound] = useState(false);
   const [vibration, setVibration] = useState(false);
-  const [soundStatus, setSoundStatus] = useState('');
-  const [vibrationStatus, setVibrationStatus] = useState('');
+  // Each report is a new object, so a problem that happens again is said again (LiveStatus's repeat key).
+  const [soundStatus, setSoundStatus] = useState({ text: '' });
+  const [vibrationStatus, setVibrationStatus] = useState({ text: '' });
   const audio = useRef<AudioContext | null>(null);
   const releaseTone = useRef<(() => void) | null>(null);
   const armed = useRef(false);
@@ -95,24 +97,24 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
         oscillator.connect(gain); gain.connect(context.destination);
         oscillator.onended = () => { release(); if (releaseTone.current === release) releaseTone.current = null; };
         oscillator.start(); oscillator.stop(context.currentTime + 0.2);
-      } catch { releaseTone.current?.(); releaseTone.current = null; setSoundStatus('Sound was blocked or unavailable. Enable sound again to retry.'); }
+      } catch { releaseTone.current?.(); releaseTone.current = null; setSoundStatus({ text: 'Sound was blocked or unavailable. Enable sound again to retry.' }); }
     }
     if (vibration) {
       try {
-        if (!navigator.vibrate(200)) setVibrationStatus('Vibration was blocked or unavailable.');
+        if (!navigator.vibrate(200)) setVibrationStatus({ text: 'Vibration was blocked or unavailable.' });
         else didVibrate.current = true;
-      } catch { setVibrationStatus('Vibration was blocked or unavailable.'); }
+      } catch { setVibrationStatus({ text: 'Vibration was blocked or unavailable.' }); }
     }
   }, [complete, rest.phase, sound, vibration]);
 
   async function enableSound(enabled: boolean) {
-    setSound(enabled); setSoundStatus('');
+    setSound(enabled); setSoundStatus({ text: '' });
     const previous = audio.current; audio.current = null;
     releaseTone.current?.(); releaseTone.current = null;
     if (previous) void previous.close().catch(() => {});
     if (!enabled) return;
     if (typeof window.AudioContext !== 'function') {
-      setSound(false); setSoundStatus('Sound is unavailable in this browser.'); return;
+      setSound(false); setSoundStatus({ text: 'Sound is unavailable in this browser.' }); return;
     }
     let context: AudioContext | null = null;
     try {
@@ -120,12 +122,12 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
       await context.resume();
       if (audio.current !== context) return;
       if (context.state !== 'running') throw new Error('Audio suspended');
-      setSoundStatus('Sound enabled for this workout.');
+      setSoundStatus({ text: 'Sound enabled for this workout.' });
     } catch {
       if (audio.current !== context) return;
       audio.current = null;
       if (context) void context.close().catch(() => {});
-      setSound(false); setSoundStatus('Sound was blocked or unavailable. Enable sound again to retry.');
+      setSound(false); setSoundStatus({ text: 'Sound was blocked or unavailable. Enable sound again to retry.' });
     }
   }
 
@@ -225,8 +227,8 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
         <label className="flex items-center gap-3"><input type="checkbox" checked={vibration} onChange={event => {
           const enabled = event.target.checked;
           if (enabled && typeof navigator.vibrate !== 'function') {
-            setVibration(false); setVibrationStatus('Vibration is unavailable in this browser.');
-          } else { setVibration(enabled); setVibrationStatus(''); }
+            setVibration(false); setVibrationStatus({ text: 'Vibration is unavailable in this browser.' });
+          } else { setVibration(enabled); setVibrationStatus({ text: '' }); }
         }} className="h-4 w-4 accent-accent" />Vibrate on completion</label>
       </div>
       <p className="my-3 text-xs text-slate-500">
@@ -236,8 +238,8 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
     </details>
     </div>
     </details>
-    {soundStatus && <p role="status" className="mt-2 text-xs text-slate-400">{soundStatus}</p>}
-    {vibrationStatus && <p role="status" className="mt-2 text-xs text-slate-400">{vibrationStatus}</p>}
+    <LiveStatus message={soundStatus.text} repeat={soundStatus} className="mt-2 text-xs text-slate-400" />
+    <LiveStatus message={vibrationStatus.text} repeat={vibrationStatus} className="mt-2 text-xs text-slate-400" />
     <p id={`${id}-limits`} className="mt-3 text-xs text-slate-500">
       Resets on reload or a new workout. Completion appears in-app; background alerts aren't guaranteed.
     </p>
