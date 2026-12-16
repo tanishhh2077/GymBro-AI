@@ -32,6 +32,7 @@ function exerciseSuggestions(data: WorkoutData): readonly string[] {
 // Blank fields become NaN so the store rejects them with its own message instead of saving zero.
 const numeric = (value: string) => value.trim() === '' ? Number.NaN : Number(value);
 const round = (value: number) => Math.round(value * 100) / 100;
+const otherUnit = (unit: WeightUnit): WeightUnit => unit === 'kg' ? 'lb' : 'kg';
 // Every use continues a sentence ("Goal: 10 reps × bodyweight"), so plain bodyweight stays lower case.
 const sets = (reps: number, weight: number, unit: WeightUnit, bodyweight: boolean) =>
   `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${weightParts(weight, unit, bodyweight, { inSentence: true }).text}`;
@@ -100,7 +101,8 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
     {!goals.length && <p className="text-slate-400">{scope ? 'No goal for this exercise yet.' : 'No goals yet.'}</p>}
     {goals.length > 0 && <ul role="list" className="space-y-3">{goals.map(goal => <li key={goal.id}>
       <GoalCard goal={goal} spelling={spellings.get(goal.name)} progress={goalProgress(data.history, goal)}
-        otherSetting={goalProgress(data.history, { ...goal, bodyweight: goal.bodyweight === true ? undefined : true }).status !== 'none'} onHistory={onHistory}
+        otherSetting={goalProgress(data.history, { ...goal, bodyweight: goal.bodyweight === true ? undefined : true }).status !== 'none'}
+        inOtherUnit={goalProgress(data.history, { ...goal, unit: otherUnit(goal.unit) }).status !== 'none'} onHistory={onHistory}
         onEdit={store && !editing ? () => open(goal) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
     </li>)}</ul>}
     {store && editing && <GoalForm key={`${editing.id}:${editing.revision}`} store={store} editing={editing}
@@ -113,21 +115,28 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
   </section>;
 }
 
-function GoalCard({ goal, spelling, progress, otherSetting, onHistory, onEdit, onDelete }: {
+function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHistory, onEdit, onDelete }: {
   goal: WorkoutGoal; spelling?: number; progress: GoalProgress;
   /** Whether this name and unit have regular sets under the other bodyweight setting, which the goal never counts. */
-  otherSetting: boolean; onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
+  otherSetting: boolean;
+  /** Whether this name and bodyweight setting have regular sets in the other unit, which the goal never counts or converts. */
+  inOtherUnit: boolean;
+  onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
 }) {
   const label = groupLabel(goal, spelling);
   const bodyweight = goal.bodyweight === true;
+  const uncounted = [
+    otherSetting ? `${goal.name} sets in ${goal.unit} were logged ${bodyweight
+      ? 'with a loaded weight, which a bodyweight goal' : 'as a bodyweight exercise, which a loaded goal'} does not count.` : '',
+    inOtherUnit ? `${goal.name} sets were logged in ${otherUnit(goal.unit)}, which a goal in ${goal.unit} does not count.` : '',
+  ].filter(Boolean);
   return <article aria-label={`Goal for ${label}`} data-goal-id={goal.id} tabIndex={-1}
     className="card min-w-0 space-y-2 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
     <h3 className="break-words font-semibold text-white">{label}</h3>
     <p className="text-sm tabular-nums text-slate-300">Goal: {sets(goal.reps, goal.weight, goal.unit, bodyweight)}
       <AlternateWeight weight={goal.weight} unit={goal.unit} bodyweight={bodyweight} /></p>
-    {progress.status === 'none' && <p className="text-sm text-slate-400">{otherSetting
-      ? `No regular sets logged yet for this goal. ${goal.name} sets in ${goal.unit} were logged ${bodyweight
-        ? 'with a loaded weight, which a bodyweight goal' : 'as a bodyweight exercise, which a loaded goal'} does not count.`
+    {progress.status === 'none' && <p className="text-sm text-slate-400">{uncounted.length
+      ? `No regular sets logged yet for this goal. ${uncounted.join(' ')}`
       : 'No regular sets logged yet for this exact name and unit.'}</p>}
     {progress.status !== 'none' && <div className="text-sm tabular-nums text-slate-300">
       {progress.status === 'achieved' ? <p>Achieved: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}

@@ -129,6 +129,18 @@ it('explains an empty goal whose name and unit have sets under the other bodywei
     'No regular sets logged yet for this goal. Bench press sets in lb were logged with a loaded weight, which a bodyweight goal does not count.');
 });
 
+it('explains an empty goal whose name has sets only in the other unit, without converting them', async () => {
+  await render([workout('row', [{ reps: 10, weight: 135 }], { name: 'Row' }),
+    workout('bw', [{ reps: 8, weight: 0 }], { bodyweight: true, name: 'Pull-up' }),
+    { ...workout('kg', [{ reps: 5, weight: 20 }], { name: 'Pull-up' }), unit: 'kg' }],
+  [goal({ id: 'row-goal', name: 'Row', unit: 'kg', weight: 60, reps: 10 }), goal({ id: 'pull-goal', name: 'Pull-up', weight: 25, reps: 5 })]);
+  // 135 lb is about 61 kg, past the goal, but a kg goal never counts lb sets.
+  expect(goalCard('Row (kg)')!.textContent).toContain(
+    'No regular sets logged yet for this goal. Row sets were logged in lb, which a goal in kg does not count.');
+  expect(goalCard('Pull-up (lb)')!.textContent).toContain('No regular sets logged yet for this goal. Pull-up sets in lb were logged '
+    + 'as a bodyweight exercise, which a loaded goal does not count. Pull-up sets were logged in kg, which a goal in lb does not count.');
+});
+
 it('describes rep and weight shortfalls together', async () => {
   await render([workout('a', [{ reps: 2, weight: 200 }])], [goal()]);
   expect(goalCard('Bench press (lb)')!.textContent).toContain('25 lb and 3 more reps to go');
