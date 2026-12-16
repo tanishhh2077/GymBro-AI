@@ -33,6 +33,8 @@ it('searches case-insensitive words, shows an empty result and clears search', (
   search('BACKUP restore');
   expect(container.querySelectorAll('article')).toHaveLength(1);
   expect(container.textContent).toContain('Backup and restore');
+  // The status is announced to screen readers after each search.
+  expect(container.querySelector('[role=status]')!.textContent).toBe('1 help topic');
   search('unmatched-xyz');
   expect(container.querySelectorAll('article')).toHaveLength(0);
   expect(container.textContent).toContain('No help topics match');

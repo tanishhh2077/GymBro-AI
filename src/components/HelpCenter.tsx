@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import archivoLicense from '@/assets/archivo-OFL.txt?raw';
 import barlowLicense from '@/assets/BARLOW-OFL.txt?raw';
 import uiLicense from './shadcn-LICENSE.txt?raw';
+import { countOf } from './trainingDetailText';
 import dependencyLicenses from './ui-dependency-LICENSE.txt?raw';
 
 const TOPICS = [
@@ -82,7 +83,7 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
         className="mt-1 w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-base text-white" />
       {query && <button type="button" className="btn-ghost mt-2" onClick={() => setQuery('')}>Clear search</button>}
     </div>
-    <p role="status" className="text-sm text-slate-400">{matches.length ? `${matches.length} help topics` : 'No help topics match. Try fewer words or clear your search.'}</p>
+    <p role="status" className="text-sm text-slate-400">{matches.length ? countOf(matches.length, 'help topic') : 'No help topics match. Try fewer words or clear your search.'}</p>
     {matches.map(topic => <article key={topic.title} className="space-y-3 rounded-xl border border-white/10 bg-ink-900 p-4">
       <h2 className="text-lg font-semibold text-white">{topic.title}</h2>
       {topic.paragraphs.map(paragraph => <p key={paragraph} className="text-sm leading-relaxed text-slate-300">{paragraph}</p>)}
