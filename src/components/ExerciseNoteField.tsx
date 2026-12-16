@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { exerciseNoteFor } from '@/core/bodyLog';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { LiveStatus } from './LiveStatus';
 import { useUnsavedChanges } from './unsavedChanges';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
@@ -132,11 +133,9 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
             <button type="submit" className="btn-primary">
               Save note
             </button>
-            {status && (
-              <span role="status" aria-live="polite" className="text-sm text-accent">
-                {status}
-              </span>
-            )}
+            {/* Stays beside the button, empty and out of the layout, so each save is a change a screen reader
+                announces. Each save empties it first, so the same words again are still a change. */}
+            <LiveStatus message={status} className="text-sm text-accent" />
           </div>
         </fieldset>
       </form>

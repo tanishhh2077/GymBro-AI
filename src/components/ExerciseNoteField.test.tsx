@@ -155,6 +155,24 @@ describe('ExerciseNoteField', () => {
     expect(container.querySelector('summary')?.textContent).toContain('Drive through midfoot.');
   });
 
+  // A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+  it('says each save in a region that was already beside Save note', async () => {
+    await render('Deadlift');
+    const region = container.querySelector('[role="status"]')!;
+    expect(region.textContent).toBe('');
+    expect(region.className).toBe('sr-only');
+    await typeNote('Drive through midfoot.');
+    await submitForm();
+    expect(container.querySelector('[role="status"]')).toBe(region);
+    expect(region.textContent).toBe('Note saved.');
+    expect(region.className).toBe('text-sm text-accent');
+    await typeNote('Drive through the floor.');
+    expect(region.textContent).toBe('');
+    await submitForm();
+    expect(container.querySelector('[role="status"]')).toBe(region);
+    expect(region.textContent).toBe('Note saved.');
+  });
+
   it('removes note when blank or whitespace is saved', async () => {
     await render('Overhead press', { 'Overhead press': 'Brace core.' });
     expect(textarea().value).toBe('Brace core.');
