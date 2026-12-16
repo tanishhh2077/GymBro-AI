@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { WEEKLY_TARGET_KEY } from './weeklyTargetPreference';
 import type { Workout } from '@/types/workout';
 import { WeeklyConsistency } from './WeeklyConsistency';
+import { REPEAT_GAP_MS } from './LiveStatus';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -153,4 +154,29 @@ it('formats week dates as the locale date text without building a formatter per 
   const weekStart = new Date(2026, 10, 1).getTime();
   expect(last).toContain(`${expected(weekStart)} – ${expected(new Date(2026, 10, 8).getTime() - 1)}`);
   expect(container.textContent).toContain(`through ${expected(new Date(2026, 10, 8).getTime() - 1, true)}.`);
+});
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says the week count and an unsaved target in regions already on the page, and the notice again for the next change', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await render(history());
+    const section = container.querySelector('section')!;
+    const regions = () => [...section.querySelectorAll('[role="status"]')];
+    expect(regions().map(region => region.textContent)).toEqual(['', '']);
+    const [notice, count] = regions();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Blocked'); });
+    await chooseTarget('4');
+    expect(regions()).toEqual([notice, count]);
+    expect(notice.textContent).toContain('applies for this session');
+    expect(notice.className).toBe('text-xs text-warn');
+    expect(count.textContent).toBe('2 of 4 workouts this week');
+    expect(count.className).toBe('text-sm font-medium text-white');
+    await chooseTarget('5');
+    expect(notice.textContent).toBe('');
+    expect(count.textContent).toBe('2 of 5 workouts this week');
+    await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
+    expect(regions()).toEqual([notice, count]);
+    expect(notice.textContent).toContain('applies for this session');
+  } finally { vi.useRealTimers(); }
 });

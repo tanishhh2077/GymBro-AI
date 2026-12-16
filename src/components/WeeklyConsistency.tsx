@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { MAX_WEEKLY_TARGET, readWeeklyTarget, WEEKLY_TARGET_NOTICE, writeWeeklyTarget } from './weeklyTargetPreference';
 import { weeklyWorkoutCounts } from '@/core/weeklyWorkoutCounts';
 import type { Workout } from '@/types/workout';
+import { LiveStatus } from './LiveStatus';
 
 const WEEKS = 12;
 // toLocaleDateString with options builds a new formatter on each call, and the table formats 26 dates per
@@ -52,11 +53,12 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
         {Array.from({ length: MAX_WEEKLY_TARGET }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
       </select>
     </div>
-    {setting.notice && <p role="status" className="text-xs text-warn">{setting.notice}</p>}
+    {/* Both regions stay on the page so their changes are announced. Every choice makes a new setting, so a notice
+        standing from the last unsaved choice is said again. */}
+    <LiveStatus message={setting.notice} repeat={setting} className="text-xs text-warn" />
     {hasCompleted && <>
-      {target !== null && <p role="status" className="text-sm font-medium text-white">
-        {weeks[WEEKS - 1].count} of {target} {target === 1 ? 'workout' : 'workouts'} this week
-      </p>}
+      <LiveStatus message={target === null ? '' : `${weeks[WEEKS - 1].count} of ${target} ${target === 1 ? 'workout' : 'workouts'} this week`}
+        className="text-sm font-medium text-white" />
       <p className="text-sm text-slate-300">{total === 0 ? `No completed workouts in the last ${WEEKS} weeks.` :
         `${total} completed ${total === 1 ? 'workout' : 'workouts'} in the last ${WEEKS} weeks. ${active} of ${WEEKS} weeks have at least one.`}</p>
       <table aria-label="Completed workouts per week" className="w-full table-fixed text-left text-sm">
