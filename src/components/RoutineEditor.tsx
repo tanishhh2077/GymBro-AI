@@ -59,8 +59,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
     const [same, other] = moved.direction < 0 ? [button('up'), button('down')] : [button('down'), button('up')];
     (same && !same.disabled ? same : other)?.focus();
   }, [rows, id]);
-  // Remove and Ungroup take the pressed button away with its exercise or group, which drops focus to the page.
-  // Focus the exercise now in that place (or the last one), or Add routine exercise when none is left.
+  // Remove and Ungroup take the pressed button away with its exercise or group, and Group disables it, which drops
+  // focus to the page. Focus the exercise now in that place (or the last one), or Add routine exercise when none is left.
   const focusAfter = useRef<{ key?: string } | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -92,6 +92,9 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
       setError('Choose exercises that are next to each other. Move them together first, then group them.'); return;
     }
     const groupId = `draft-group-${++sequence.current}`, members = new Set(choosable);
+    // Clearing the selection disables the pressed Group button, which drops focus to the page. Like Ungroup,
+    // focus the group's first exercise, so a screen reader announces the new superset around it.
+    focusAfter.current = { key: rows[indexes[0]].key };
     setRows(current => current.map(row => members.has(row.key) ? { ...row, superset: groupId } : row));
     setSelected([]);
   }

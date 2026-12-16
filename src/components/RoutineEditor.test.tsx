@@ -7,6 +7,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutRoutine } from '@/types/workout';
 import { RoutineEditor } from './RoutineEditor';
 import { createUnsavedChanges, DISCARD_MESSAGE, UnsavedChangesContext } from './unsavedChanges';
+import { emulateChromiumDisabledBlur } from '@/testFocus';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -370,6 +371,24 @@ describe('RoutineEditor', () => {
       await press('Remove routine exercise 1');
       await press('Remove routine exercise 1');
       expect(document.activeElement).toBe(button('Add routine exercise'));
+    });
+
+    it('focuses the first grouped exercise after Group as superset, which disables the pressed button', async () => {
+      emulateChromiumDisabledBlur();
+      const routine: WorkoutRoutine = { id: 'r-group', name: 'Group test', unit: 'lb', exercises: [
+        { id: 'e-1', name: 'First' }, { id: 'e-2', name: 'Second' }, { id: 'e-3', name: 'Third' },
+      ] };
+      await act(async () => {
+        root.render(<RoutineEditor store={store} routine={routine} expectedRevision={0} onClose={() => {}} />);
+      });
+      await toggleCheckbox('Select exercise 2 for superset');
+      await toggleCheckbox('Select exercise 3 for superset');
+      await act(async () => { button('Group as superset').focus(); button('Group as superset').click(); });
+      expect(button('Group as superset').disabled).toBe(true);
+      const focused = document.activeElement;
+      expect(focused?.tagName).toBe('FIELDSET');
+      expect(focused?.querySelector('legend')?.textContent).toBe('Exercise 2');
+      expect(focused?.closest('[role="group"]')?.getAttribute('aria-label')).toBe('Superset A');
     });
 
     it('reorders entire superset blocks together when moved past neighbouring exercises', async () => {
