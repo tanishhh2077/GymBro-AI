@@ -7,6 +7,7 @@ import { WorkoutNoteField } from './WorkoutEditor';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeightHint } from './trainingDetail';
 import { BODYWEIGHT_HELP, RPE_HELP } from './trainingDetailText';
+import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClose }: {
@@ -25,6 +26,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   const dirty = JSON.stringify({ name, note: note.trim(), exercises }) !== opened;
   useUnsavedChanges(dirty);
   const [error, setError] = useState('');
+  const dropped = useDroppedInput();
   const stale = state.data.revision !== expectedRevision;
   const disabled = state.busy || !state.loaded || state.needsReload || stale;
   function change(exerciseId: string, setId: string, field: 'reps' | 'weight' | 'kind' | 'rpe', value: string) {
@@ -33,6 +35,13 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   }
   async function save(event: FormEvent) {
     event.preventDefault(); setError('');
+    const flagged = exercises.flatMap(e => e.sets.map(set => `${e.id}-${set.id}`)).find(key => dropped.blocked(key));
+    if (flagged) {
+      // The alert sits under the field, which may be far below the top of a long workout.
+      setError('Corrections not saved. Retype the flagged weight first.');
+      document.getElementById(`${id}-${flagged}-weight`)?.focus();
+      return;
+    }
     if (exercises.some(e => e.sets.some(set => !set.reps.trim() || !set.weight.trim()))) {
       setError('Enter reps and weight for every set. Use 0 for no added load.'); return;
     }
@@ -71,6 +80,8 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
           {exercise.sets.map((set, index) => {
             const prefix = `${id}-${exercise.id}-${set.id}`;
             const label = `Exercise ${exerciseIndex + 1} set ${index + 1}`;
+            const key = `${exercise.id}-${set.id}`;
+            const flagged = dropped.flagged(key);
             return <div key={set.id} className="min-w-0 rounded-lg border border-white/10 p-3">
               <p className="text-sm text-slate-300">Set {index + 1}</p>
               <div className="mt-2 grid min-w-0 grid-cols-2 gap-3">
@@ -79,8 +90,10 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
                     value={set.reps} onChange={e => change(exercise.id, set.id, 'reps', e.target.value)} /></div>
                 <div className="min-w-0"><label htmlFor={`${prefix}-weight`} className="text-xs text-slate-400">{label} {exercise.bodyweight ? 'added weight' : 'weight'} ({workout.unit})</label>
                   <input id={`${prefix}-weight`} required type="number" inputMode="decimal" min={exercise.bodyweight ? -1000 : 0} max={10000} step="any"
-                    className={inputClass} aria-describedby={exercise.bodyweight ? `${id}-${exercise.id}-bodyweight` : undefined}
+                    className={inputClass} ref={dropped.watch(key)} aria-invalid={flagged || undefined}
+                    aria-describedby={[flagged && `${prefix}-weight-dropped`, exercise.bodyweight && `${id}-${exercise.id}-bodyweight`].filter(Boolean).join(' ') || undefined}
                     value={set.weight} onChange={e => change(exercise.id, set.id, 'weight', e.target.value)} />
+                  {flagged && <p id={`${prefix}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
                   <AlternateWeightHint value={set.weight} unit={workout.unit} bodyweight={exercise.bodyweight} /></div>
               </div>
               <label htmlFor={`${prefix}-rpe`} className="mt-3 block text-xs text-slate-400">{label} RPE</label>
