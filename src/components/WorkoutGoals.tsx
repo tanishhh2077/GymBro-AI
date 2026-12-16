@@ -8,6 +8,7 @@ import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { nameSpellings } from './nameSpellings';
+import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 const STALE = 'Saved goals changed';
@@ -166,6 +167,8 @@ function GoalForm({ store, editing, onReopen, onClose }: {
   const suggestions = useMemo(() => exerciseSuggestions(state.data), [state.data]);
   const [draft, setDraft] = useState(editing.draft);
   const [error, setError] = useState('');
+  const dropped = useDroppedInput();
+  const flagged = dropped.flagged('weight');
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(editing.draft), [draft, editing.draft]);
   useUnsavedChanges(dirty);
   const disabled = !state.loaded || state.busy || state.needsReload;
@@ -177,6 +180,11 @@ function GoalForm({ store, editing, onReopen, onClose }: {
 
   async function save(event: FormEvent) {
     event.preventDefault(); setError('');
+    if (dropped.blocked('weight')) {
+      setError('Goal not saved. Retype the flagged weight first.');
+      document.getElementById(`${id}-weight`)?.focus();
+      return;
+    }
     const input: WorkoutGoalInput = { name: draft.name, unit: draft.unit, bodyweight: draft.bodyweight,
       weight: numeric(draft.weight), reps: numeric(draft.reps) };
     const result = editing.id ? await store.getState().updateGoal(editing.id, editing.revision, input) : await store.getState().createGoal(input);
@@ -207,8 +215,10 @@ function GoalForm({ store, editing, onReopen, onClose }: {
       <div className="grid grid-cols-2 gap-4">
         <div><label htmlFor={`${id}-weight`} className="text-sm text-slate-300">{draft.bodyweight ? 'Added weight' : 'Goal weight'} ({draft.unit})</label>
           <input id={`${id}-weight`} type="number" inputMode="decimal" min={draft.bodyweight ? -1000 : 0} max={10000} step="any"
-            aria-describedby={draft.bodyweight ? `${id}-weight-desc` : undefined}
-            className={inputClass} value={draft.weight} onChange={e => change('weight', e.target.value)} /></div>
+            ref={dropped.watch('weight')} aria-invalid={flagged || undefined}
+            aria-describedby={[flagged && `${id}-weight-dropped`, draft.bodyweight && `${id}-weight-desc`].filter(Boolean).join(' ') || undefined}
+            className={inputClass} value={draft.weight} onChange={e => change('weight', e.target.value)} />
+          {flagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}</div>
         <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Goal reps</label>
           <input id={`${id}-reps`} type="number" inputMode="numeric" min={1} max={1000} step={1}
             className={inputClass} value={draft.reps} onChange={e => change('reps', e.target.value)} /></div>
