@@ -11,7 +11,7 @@ import { WorkoutEditor } from './WorkoutEditor';
 // raises beforeinput and then no input event, so "22,5" becomes 225 kg; WebKit reports the dropped text as empty.
 // jsdom cannot drop characters, so these tests replay those event sequences on the real component.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const DROPPED = 'A typed character was not accepted, so this weight may be wrong. Retype it, with a point for decimals.';
+const DROPPED = 'A typed character was not accepted, so this weight may be wrong. Select the weight and retype it with a point for decimals, or delete it.';
 let root: Root; let container: HTMLDivElement; let store: WorkoutStore;
 const field = (text: string) => {
   const label = [...container.querySelectorAll('label')].find(l => l.textContent === text)!;
@@ -115,6 +115,33 @@ it('withdraws the flag when the lifter selects the whole weight and types over i
   await key(weight, '2', '22'); await key(weight, '.', '22'); await key(weight, '5', '22.5');
   await submit('Log a set for Bench');
   expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
+});
+
+it.each([
+  ['2,5', [['2', '2'], [',', null], ['5', '25']], [['2', '2'], ['.', '2'], ['5', '2.5']], 2.5],
+  ['7,5', [['7', '7'], [',', null], ['5', '75']], [['7', '7'], ['.', '7'], ['5', '7.5']], 7.5],
+  [',5', [[',', null], ['5', '5']], [['0', '0'], ['.', '0'], ['5', '0.5']], 0.5],
+] as const)('withdraws the flag when %s is selected and retyped correctly', async (_, typed, retyped, saved) => {
+  const weight = field('Weight (kg)');
+  await type(field('Reps'), '5');
+  for (const [data, kept] of typed) await key(weight, data, kept);
+  expect(alerts()).toContain(DROPPED);
+  // Select all, then type: the first key's input event leaves the whole value equal to that key.
+  for (const [data, kept] of retyped) await key(weight, data, kept);
+  expect(alerts()).not.toContain(DROPPED);
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: saved }]);
+});
+
+it('keeps the flag when a digit is added elsewhere in the weight', async () => {
+  const weight = field('Weight (kg)');
+  await type(field('Reps'), '5');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, ',', null); await key(weight, '5', '225');
+  // Home, then 1: the field holds 1225, which is not a retype of the whole weight.
+  await key(weight, '1', '1225');
+  expect(alerts()).toContain(DROPPED);
+  await submit('Log a set for Bench');
+  expect(sets()).toEqual([]);
 });
 
 it('withdraws the flag on undo', async () => {
