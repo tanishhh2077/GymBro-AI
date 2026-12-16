@@ -75,3 +75,16 @@ it('says the file itself is over the workout limit rather than that the log is f
   expect(() => parseWorkoutImport(text, options)).toThrow(
     'This file has more than 1000 finished workouts, the most a workout log holds. Nothing was changed.');
 });
+it('names the row and the reason when a weight or rep count is not a plain number', () => {
+  // A Hevy push-up or plank row has no weight_lbs; the whole file is still refused.
+  const pushUp = hevy + '\nUpper,"25 Aug 2025, 09:38","25 Aug 2025, 10:54",,Push Up,,,0,normal,,12,,0,';
+  expect(() => parseWorkoutImport(pushUp, options)).toThrow(
+    'Row 3: the weight is empty. Bodyweight, timed and distance sets need manual logging and are not imported.');
+  const decimalComma = 'Date;Workout Name;Duration;Exercise Name;Set Order;Weight;Reps\n2025-01-02 18:00:00;Upper;45m;Bench Press;1;62,5;8';
+  expect(() => parseWorkoutImport(decimalComma, options)).toThrow(
+    'Row 2: the weight is not a plain number. Use the original export; decimal commas such as 62,5 are not supported.');
+  expect(() => parseWorkoutImport(hevy.replace(',45,8,', ',45,,'), options)).toThrow(
+    'Row 2: the rep count is empty. Bodyweight, timed and distance sets need manual logging and are not imported.');
+  expect(() => parseWorkoutImport(strong.replace(',,,8', ',,,high'), options)).toThrow(
+    'Row 2: the RPE is not a plain number. Use the original export; decimal commas such as 62,5 are not supported.');
+});

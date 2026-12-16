@@ -38,8 +38,10 @@ function csv(text: string): string[][] {
   if (new Set(header).size !== header.length || rows.some(item => item.length !== header.length)) invalid('CSV columns do not match the header.');
   return rows;
 }
-function number(text: string, label: string): number {
-  if (!/^-?\d+(?:\.\d+)?$/.test(text)) invalid(`Enter a numeric ${label} in every row.`);
+// Hevy leaves weight_lbs empty on bodyweight and timed sets, so an empty weight is the common case to explain.
+function number(text: string, label: 'weight' | 'rep count' | 'RPE', row: number): number {
+  if (!text) invalid(`Row ${row}: the ${label} is empty. Bodyweight, timed and distance sets need manual logging and are not imported.`);
+  if (!/^-?\d+(?:\.\d+)?$/.test(text)) invalid(`Row ${row}: the ${label} is not a plain number. Use the original export; decimal commas such as 62,5 are not supported.`);
   return Number(text);
 }
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -102,7 +104,7 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
       warnings.add('FitNotes date-only rows are grouped by date and unit. Start and finish use the same midnight; actual time and duration are unavailable.');
       warnings.add('FitNotes does not encode warm-up set kind here; imported sets are Regular.');
     } else { unit = format === 'Strong' ? options.unit! : 'lb'; weightText = get(format === 'Strong' ? 'Weight' : unit === 'kg' ? 'weight_kg' : 'weight_lbs'); }
-    const weight = number(weightText, 'weight'), reps = number(get('Reps') || get('reps'), 'rep count');
+    const weight = number(weightText, 'weight', i + 2), reps = number(get('Reps') || get('reps'), 'rep count', i + 2);
     if (weight <= 0 || /body\s*weight|assisted|weighted\s*(?:pull|chin|dip)|(?:pull|chin)[ -]?up|chest dip/i.test(exerciseName)) invalid(`Row ${i + 2}: bodyweight, assisted, zero or negative loads need manual logging and are not imported.`);
     for (const key of ['Distance', 'Seconds', 'distance_km', 'distance_miles', 'duration_seconds', 'Time']) {
       if (get(key) && !/^0+(?:\.0+)?$/.test(get(key))) invalid(`Row ${i + 2}: timed or distance sets are unsupported; no rows have been saved.`);
@@ -125,7 +127,7 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     if (seen.has(String(Number(order)))) invalid(`Row ${i + 2}: repeated set index; workouts or exercise blocks cannot be distinguished safely.`);
     seen.add(String(Number(order))); indices.set(indexKey, seen);
     const rpe = get('RPE') || get('rpe');
-    (exercise.sets as WorkoutSet[]).push({ id: id(`${indexKey}/${order}`), reps, weight, kind: kindText === 'warmup' ? 'warmup' : 'regular', ...(rpe ? { rpe: number(rpe, 'RPE') } : {}) });
+    (exercise.sets as WorkoutSet[]).push({ id: id(`${indexKey}/${order}`), reps, weight, kind: kindText === 'warmup' ? 'warmup' : 'regular', ...(rpe ? { rpe: number(rpe, 'RPE', i + 2) } : {}) });
     sets++;
   }
   const data = validateFileLibrary({ ...emptyWorkoutData(), history: [...workouts.values()] });
