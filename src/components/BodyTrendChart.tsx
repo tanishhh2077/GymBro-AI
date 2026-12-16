@@ -185,12 +185,18 @@ export function BodyTrendChart({
           <div className="flex items-start gap-3">
             <div
               aria-hidden="true"
-              className="relative h-44 w-14 shrink-0 text-right text-xs tabular-nums text-slate-400"
+              className="relative h-44 min-w-[3.5rem] shrink-0 text-right text-xs tabular-nums text-slate-400"
             >
+              {/* Exact ticks can be long ("987.654321"), so invisible in-flow copies give the column its widest label's width. */}
+              <div className="invisible h-0 overflow-hidden leading-tight">
+                {scale.ticks.map(tick => (
+                  <span key={tick.position} className="block whitespace-nowrap">{tick.label}</span>
+                ))}
+              </div>
               {scale.ticks.map(tick => (
                 <span
                   key={tick.position}
-                  className="absolute right-0 -translate-y-1/2 leading-tight"
+                  className="absolute right-0 -translate-y-1/2 whitespace-nowrap leading-tight"
                   style={{ top: `${tick.position}%` }}
                 >
                   {tick.label}

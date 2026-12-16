@@ -120,6 +120,26 @@ describe('BodyTrendChart', () => {
     expect(plotted()).toEqual([{ x: 4, y: 96 }, { x: 96, y: 4 }]);
   });
 
+  it('sizes the label column to its widest exact tick instead of a fixed width', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 123.456789, unit: 'kg' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 987.654321, unit: 'kg' },
+    ];
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+
+    const column = container.querySelector<HTMLElement>('[aria-hidden="true"].relative')!;
+    // jsdom has no layout, so this checks the structure the browser sizes from: a fixed width let "987.654321" spill
+    // past the column's left edge, while in-flow copies of every label make the column at least that wide.
+    expect(column.className).not.toMatch(/(^|\s)w-/);
+    const sizer = column.querySelector<HTMLElement>(':scope > div')!;
+    expect(sizer.className).toContain('invisible');
+    expect([...sizer.children].map(line => line.textContent)).toEqual(['987.654321', '555.555555', '123.456789']);
+    expect(axisLabels()).toEqual(['987.654321', '555.555555', '123.456789']);
+  });
+
   it('spans a varied series from its lowest to its highest logged value', async () => {
     const entries: BodyEntry[] = [
       { id: 'b1', date: 1_700_000_000_000, weight: 180, unit: 'lb' },
