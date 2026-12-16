@@ -7,6 +7,7 @@ import type { WeightUnit, WorkoutData, WorkoutGoal, WorkoutGoalInput } from '@/t
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
+import { nameSpellings } from './nameSpellings';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 const STALE = 'Saved goals changed';
@@ -44,6 +45,7 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
   const titleId = useId();
   const goals = (data.goals ?? []).filter(goal => !scope ||
     (goal.name === scope.name && goal.unit === scope.unit && (goal.bodyweight === true) === (scope.bodyweight === true)));
+  const spellings = useMemo(() => nameSpellings(data), [data]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState('');
   // Opening the form removes every goal's buttons and Add goal, and deleting removes the pressed Delete, which leaves
@@ -67,7 +69,7 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
       { name: scope?.name ?? '', unit: scope?.unit ?? 'lb', bodyweight: scope?.bodyweight === true, weight: '', reps: '' } });
   }
   async function remove(goal: WorkoutGoal) {
-    if (!store || !window.confirm(`Delete the goal for ${groupLabel(goal)}? Logged workouts stay saved.`)) return;
+    if (!store || !window.confirm(`Delete the goal for ${groupLabel(goal, spellings.get(goal.name))}? Logged workouts stay saved.`)) return;
     // Asked before the save, because the list can render without the goal before the await resumes.
     const at = goals.findIndex(g => g.id === goal.id);
     focusNext.current = { to: 'card', id: (goals[at + 1] ?? goals[at - 1])?.id };
@@ -85,7 +87,7 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
     <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>
     {!goals.length && <p className="text-slate-400">{scope ? 'No goal for this exercise yet.' : 'No goals yet.'}</p>}
     {goals.length > 0 && <ul role="list" className="space-y-3">{goals.map(goal => <li key={goal.id}>
-      <GoalCard goal={goal} progress={goalProgress(data.history, goal)} onHistory={onHistory}
+      <GoalCard goal={goal} spelling={spellings.get(goal.name)} progress={goalProgress(data.history, goal)} onHistory={onHistory}
         onEdit={store && !editing ? () => open(goal) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
     </li>)}</ul>}
     {store && editing && <GoalForm key={`${editing.id}:${editing.revision}`} store={store} editing={editing}
@@ -98,10 +100,10 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
   </section>;
 }
 
-function GoalCard({ goal, progress, onHistory, onEdit, onDelete }: {
-  goal: WorkoutGoal; progress: GoalProgress; onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
+function GoalCard({ goal, spelling, progress, onHistory, onEdit, onDelete }: {
+  goal: WorkoutGoal; spelling?: number; progress: GoalProgress; onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
 }) {
-  const label = groupLabel(goal);
+  const label = groupLabel(goal, spelling);
   const bodyweight = goal.bodyweight === true;
   return <article aria-label={`Goal for ${label}`} data-goal-id={goal.id} tabIndex={-1}
     className="card min-w-0 space-y-2 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">

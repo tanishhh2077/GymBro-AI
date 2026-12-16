@@ -11,6 +11,7 @@ import { WorkoutGoals } from './WorkoutGoals';
 import { WorkoutProgressChart } from './WorkoutProgressChart';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
+import { nameSpellings, SPELLING_NOTE } from './nameSpellings';
 import { useConfirmLeave } from './unsavedChanges';
 import { countOf, unbroken } from './trainingDetailText';
 
@@ -51,6 +52,8 @@ export function WorkoutProgress({
   const handleWorkout = onWorkout ?? onStartWorkout ?? (onNavigate ? () => onNavigate('workout') : () => {});
   const handleHome = onHome ?? (onNavigate ? () => onNavigate('home') : () => {});
   const groups = useMemo(() => buildWorkoutProgress(data.history), [data.history]);
+  const spellings = useMemo(() => nameSpellings(data), [data]);
+  const label = (group: { name: string; unit: WeightUnit; bodyweight?: boolean }) => groupLabel(group, spellings.get(group.name));
   const [selectedKey, setSelectedKey] = useState('');
   const [{ period, now }, setRange] = useState(() => ({ period: 'all' as ProgressPeriod, now: Date.now() }));
   const [openedAt] = useState(() => Date.now());
@@ -74,7 +77,7 @@ export function WorkoutProgress({
   }, [detail]);
 
   if (available && detail && !loading) {
-    return <ExerciseDetail target={detail} data={data} groups={groups} period={period} now={now} periodLabel={periodLabel}
+    return <ExerciseDetail target={detail} spelling={spellings.get(detail.name)} data={data} groups={groups} period={period} now={now} periodLabel={periodLabel}
       onPeriod={choosePeriod} onHistory={onHistory} store={store} onBack={() => {
         if (!confirmLeave()) return;
         returnKey.current = detail.key; setDetail(null);
@@ -125,14 +128,15 @@ export function WorkoutProgress({
     {!loading && available && groups.length > 0 && <section aria-labelledby="progress-exercises-title" className="space-y-3">
       <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Exercise details</h2>
       <p className="text-sm text-slate-400">Open one exact exercise name and unit for its records, chart and completed workouts.</p>
+      {groups.some(group => spellings.has(group.name)) && <p className="text-sm text-slate-400">{SPELLING_NOTE}</p>}
       <ul role="list" ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10 rounded-lg border border-white/10">
         {groups.map((group, index) => <li key={group.key}>
-          <button type="button" data-group-key={group.key} aria-label={`Open details for ${groupLabel(group)}`} aria-describedby={`${rowCount}-${index}`}
+          <button type="button" data-group-key={group.key} aria-label={`Open details for ${label(group)}`} aria-describedby={`${rowCount}-${index}`}
             className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left focus-visible:outline focus-visible:outline-accent"
             onClick={() => {
               if (confirmLeave()) setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true });
             }}>
-            <span className="min-w-0 break-words text-white">{groupLabel(group)}</span>
+            <span className="min-w-0 break-words text-white">{label(group)}</span>
             <span className="shrink-0 text-xs text-slate-400"><span id={`${rowCount}-${index}`}>{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'}</span> ›</span>
           </button>
         </li>)}
@@ -145,16 +149,16 @@ export function WorkoutProgress({
         <label htmlFor="progress-exercise" className="text-sm text-slate-300">Exercise and unit</label>
         <select id="progress-exercise" value={selected.key} onChange={event => setSelectedKey(event.target.value)}
           className="mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
-          {groups.map(group => <option key={group.key} value={group.key}>{groupLabel(group)}</option>)}
+          {groups.map(group => <option key={group.key} value={group.key}>{label(group)}</option>)}
         </select>
         <p className="mt-2 text-xs text-slate-500">Each saved exercise name and weight unit has its own history. Use consistent names when logging.</p>
       </div>
       <PeriodControl period={period} now={now} onChange={choosePeriod} />
       <div aria-live="polite">
         <p className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
-        {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} onHistory={onHistory} /> : (
+        {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} spelling={spellings.get(periodGroup.name)} onHistory={onHistory} /> : (
           // Every listed exercise has all-time records, so only a shorter period can leave this empty.
-          <EmptyPeriod detail={`Earlier records for ${groupLabel(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
+          <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
         )}
       </div>
     </>}
@@ -174,8 +178,9 @@ function PeriodControl({ period, now, onChange }: { period: ProgressPeriod; now:
   </div>;
 }
 
-function ExerciseDetail({ target, data, groups, period, now, periodLabel, onPeriod, onHistory, store, onBack, onWorkout }: {
+function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onHistory, store, onBack, onWorkout }: {
   target: DetailTarget;
+  spelling?: number;
   data: WorkoutData;
   groups: readonly ExerciseProgress[];
   period: ProgressPeriod;
@@ -199,13 +204,14 @@ function ExerciseDetail({ target, data, groups, period, now, periodLabel, onPeri
   const remaining = useMemo(() => hasRecords ||
     buildExerciseHistory(data.history, Number.POSITIVE_INFINITY, target.name, target.unit, target.bodyweight).length > 0,
   [hasRecords, data.history, target]);
-  const label = groupLabel(target);
+  const label = groupLabel(target, spelling);
 
   return <div className="space-y-6">
     <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={onBack}>Back to Progress</button>
     <div>
       <h1 ref={heading} tabIndex={-1} className="break-words text-3xl font-bold text-white focus:outline-none">{label}</h1>
       <p className="mt-2 text-sm text-slate-400">Only this exact saved exercise name and {target.unit} unit. Other names and units stay separate and are never converted.{target.bodyweight ? ' Weights are added load on top of bodyweight; negative values are assistance. Loaded entries of this name are listed separately.' : ''}</p>
+      {spelling !== undefined && <p className="mt-2 text-sm text-slate-400">{SPELLING_NOTE}</p>}
     </div>
     <WorkoutGoals data={data} store={store} scope={target} onHistory={onHistory} />
     {!remaining ? (
@@ -225,7 +231,7 @@ function ExerciseDetail({ target, data, groups, period, now, periodLabel, onPeri
       <PeriodControl period={period} now={now} onChange={onPeriod} />
       <div aria-live="polite" className="space-y-3">
         <p className="text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`} from regular sets. Warm-ups are excluded.</p>
-        {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} onHistory={onHistory} showTitle={false} /> :
+        {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} spelling={spelling} onHistory={onHistory} showTitle={false} /> :
           hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={() => onPeriod('all')} /> : (
             // Only warm-ups remain, so a longer period would show nothing more.
             <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
@@ -254,8 +260,9 @@ function EmptyPeriod({ detail, onAllTime }: { detail: string; onAllTime: () => v
   </div>;
 }
 
-function ProgressDetails({ group, onHistory, showTitle = true }: {
+function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
   group: ExerciseProgress;
+  spelling?: number;
   onHistory: (id: string) => void;
   showTitle?: boolean;
 }) {
@@ -266,11 +273,12 @@ function ProgressDetails({ group, onHistory, showTitle = true }: {
   const weight = (value: number) => weightParts(value, group.unit, bodyweight).text;
   // A plain bodyweight set reads "Bodyweight" as a label but "bodyweight" after "at" in a sentence.
   const weightInSentence = (value: number) => weightParts(value, group.unit, bodyweight, { inSentence: true }).text;
-  const label = groupLabel(group);
+  const label = groupLabel(group, spelling);
+  const qualifiers = [bodyweight ? 'bodyweight' : '', spelling ? `spelling ${spelling}` : ''].filter(Boolean).join(', ');
 
   return <div className="space-y-6">
     <div>
-      {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{bodyweight ? `${group.name} (bodyweight)` : group.name}</h2>}
+      {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{qualifiers ? `${group.name} (${qualifiers})` : group.name}</h2>}
       <p className="mt-1 text-sm text-slate-400">{countOf(group.workouts.length, 'completed workout')} with {countOf(group.loggedSetCount, 'regular set')} in {group.unit}.
         {bodyweight && ' Weights are added load; negative values are assistance.'}</p>
       <p className="mt-1 text-xs text-slate-500">Small converted values are rounded for display only; records stay in the saved unit.</p>

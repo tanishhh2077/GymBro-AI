@@ -14,7 +14,10 @@ export function weightParts(weight: number, unit: WeightUnit, bodyweight = false
   return { text, alternate };
 }
 
-/** One exact progress or goal group, e.g. "Pull-up (lb, bodyweight)". */
-export function groupLabel(group: { name: string; unit: WeightUnit; bodyweight?: boolean }): string {
-  return `${group.name} (${group.unit}${group.bodyweight ? ', bodyweight' : ''})`;
+/**
+ * One exact progress or goal group, e.g. "Pull-up (lb, bodyweight)". `spelling` numbers a name that looks
+ * like another saved name (see nameSpellings), e.g. "Bench press (kg, spelling 2)".
+ */
+export function groupLabel(group: { name: string; unit: WeightUnit; bodyweight?: boolean }, spelling?: number): string {
+  return `${group.name} (${group.unit}${group.bodyweight ? ', bodyweight' : ''}${spelling ? `, spelling ${spelling}` : ''})`;
 }
