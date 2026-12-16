@@ -7,6 +7,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutRoutine } from '@/types/workout';
 import { waitUntil } from '@/testWait';
+import { emulateChromiumDisabledBlur } from '@/testFocus';
 import { RoutineShare } from './RoutineShare';
 import { WorkoutImport } from './WorkoutImport';
 
@@ -440,5 +441,58 @@ describe('a routine read that the screen cleanup interrupts', () => {
     await act(async () => pick(container.querySelector<HTMLInputElement>('#routine-share-file-input')!));
     await waitUntil(() => container.textContent!.includes('Routine preview'), 'the second choice previews');
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+// Reading a file disables the file input, and importing disables Import this routine before the preview goes; Cancel
+// takes itself away. Chromium then leaves keyboard focus on the page body.
+describe('focus after routine share actions', () => {
+  function pick(name: string, text: string) {
+    const input = container.querySelector<HTMLInputElement>('#routine-share-file-input')!;
+    input.focus();
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([text], name)] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  const focusedText = () => document.activeElement === document.body ? 'BODY' : document.activeElement?.textContent?.trim();
+
+  it('focuses the preview, the import heading after Cancel, and the saved message after an import', async () => {
+    emulateChromiumDisabledBlur();
+    const text = createRoutineShare(sampleRoutine());
+    await act(async () => root.render(<RoutineShare store={store} />));
+    await act(async () => pick('routine.json', text));
+    await waitUntil(() => container.textContent!.includes('Routine preview'), 'the routine preview shows');
+    expect(focusedText()).toBe('Routine preview');
+
+    await act(async () => { button('Cancel preview').focus(); button('Cancel preview').click(); });
+    expect(focusedText()).toBe('Import routine');
+
+    await act(async () => pick('routine.json', text));
+    await waitUntil(() => container.textContent!.includes('Routine preview'), 'the routine preview shows again');
+    await act(async () => { button('Import this routine').focus(); button('Import this routine').click(); await idle(); });
+    await waitUntil(() => !container.textContent!.includes('Routine preview'), 'the import finishes');
+    expect(focusedText()).toBe('Routine "Push Hypertrophy" imported successfully.');
+  });
+
+  it('returns focus to the file input after a file it cannot read', async () => {
+    emulateChromiumDisabledBlur();
+    await act(async () => root.render(<RoutineShare store={store} />));
+    await act(async () => pick('invalid.json', '{ "format": "wrong" }'));
+    await waitUntil(() => !!container.querySelector('[role="alert"]'), 'the read fails');
+    expect(document.activeElement).toBe(container.querySelector('#routine-share-file-input'));
+  });
+
+  it('focuses the import heading after a failed import, whose save start closed the preview', async () => {
+    emulateChromiumDisabledBlur();
+    const current = store.getState().data;
+    await repository.save(current.revision, { ...current, routines: Array.from({ length: 100 }, (_, i) => ({
+      id: `saved-${i}`, name: `Routine ${i}`, unit: 'lb' as const, exercises: [{ id: `e-${i}`, name: 'Bench' }] })) });
+    await store.getState().load();
+    await act(async () => root.render(<RoutineShare store={store} />));
+    await act(async () => pick('routine.json', createRoutineShare(sampleRoutine())));
+    await waitUntil(() => container.textContent!.includes('Routine preview'), 'the routine preview shows');
+    await act(async () => { button('Import this routine').focus(); button('Import this routine').click(); await idle(); });
+    await waitUntil(() => !!container.querySelector('[role="alert"]'), 'the import fails');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('You already have 100 routines');
+    expect(focusedText()).toBe('Import routine');
   });
 });

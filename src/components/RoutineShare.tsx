@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { createRoutineShare, readRoutineShareFile, routineShareFilename } from '@/core/routineShare';
 import { saveRoutineFile } from '@/mobile/workoutBackupExport';
@@ -44,6 +44,18 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mounted = useRef(false);
   const watched = useRef(store);
+  // A read disables the file input, an import disables its button and its save start closes the preview, and Cancel
+  // takes itself away, which leaves focus on the page. Focus the preview once it shows, the input after a failed read,
+  // the saved message after an import, and the import heading after Cancel or a failed import. A read moves focus only
+  // if it was lost, as the person may have moved on. Each request is a new object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'input' | 'notice' | 'preview'; ifLost?: boolean } | null>(null);
+  const importHeading = useRef<HTMLHeadingElement>(null);
+  const noticeText = useRef<HTMLParagraphElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (!focusTo || (focusTo.ifLost && document.activeElement && document.activeElement !== document.body)) return;
+    ({ heading: importHeading, input: fileInputRef, notice: noticeText, preview: previewHeading })[focusTo.target].current?.focus();
+  }, [focusTo]);
 
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || importing || exporting;
@@ -108,10 +120,12 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         throw new WorkoutError('validation', 'Reload saved workouts, then choose the routine file again.');
       }
       setPreview({ routine: parsed, filename: file.name, source: current.data });
+      setFocusTo({ target: 'preview', ifLost: true });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) {
         setError(failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.');
+        setFocusTo({ target: 'input', ifLost: true });
       } else if (watched.current === store) {
         // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same
         // store nothing the preview depends on changed, so read the person's choice again.
@@ -130,7 +144,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   async function confirmImport() {
     if (!preview || blocked) return;
     if (store.getState().data !== preview.source) {
-      setPreview(null); setError('Saved records changed. Choose the routine file again.'); return;
+      setPreview(null); setError('Saved records changed. Choose the routine file again.'); setFocusTo({ target: 'heading' }); return;
     }
     setImporting(true);
     setError('');
@@ -144,12 +158,15 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         setPreview(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
         setNotice(`Routine "${importedName}" imported successfully.`);
+        setFocusTo({ target: 'notice' });
       } else {
         setError(result.message);
+        setFocusTo({ target: 'heading' });
       }
     } catch (failure) {
       if (mounted.current) {
         setError(failure instanceof Error ? failure.message : 'Import failed. Please try again.');
+        setFocusTo({ target: 'heading' });
       }
     } finally {
       if (mounted.current) {
@@ -161,6 +178,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   function cancelPreview() {
     setPreview(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+    setFocusTo({ target: 'heading' });
   }
 
   return (
@@ -186,7 +204,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
       )}
 
       <section aria-labelledby="routine-share-import-title" className="card min-w-0 max-w-full space-y-3 p-4 sm:p-5">
-        <h2 id="routine-share-import-title" className="text-lg font-semibold text-white">
+        <h2 ref={importHeading} id="routine-share-import-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">
           Import routine
         </h2>
         <p className="text-sm text-slate-300">Choose a GymBro AI routine .json file to preview and import.</p>
@@ -215,7 +233,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         <p className="text-xs text-slate-400">One UTF-8 .json routine file, up to 64 KiB.</p>
       </section>
 
-      <p role="status" aria-live="polite" className="text-sm text-accent">
+      <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className="text-sm text-accent outline-none">
         {reading ? 'Reading routine file...' : importing ? 'Importing routine...' : exporting ? 'Opening routine export...' : notice}
       </p>
 
@@ -231,7 +249,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
           className="card min-w-0 max-w-full space-y-4 p-4 sm:p-5 border-t border-white/10"
         >
           <div>
-            <h3 id="routine-share-preview-title" className="text-lg font-semibold text-white">
+            <h3 ref={previewHeading} id="routine-share-preview-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">
               Routine preview
             </h3>
             <p className="break-all text-xs text-slate-400 mt-0.5">{preview.filename}</p>
