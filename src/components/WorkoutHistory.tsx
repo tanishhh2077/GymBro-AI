@@ -7,7 +7,7 @@ import type { Workout } from '@/types/workout';
 import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
 import { WorkoutCalendar } from './WorkoutCalendar';
 import { RpeText, WeightText } from './trainingDetail';
-import { countOf, supersetNames } from './trainingDetailText';
+import { countOf, supersetNames, unbroken } from './trainingDetailText';
 
 const inputClass = 'w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 
@@ -47,6 +47,13 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
   const selected = state.data.history.find(w => w.id === selectedId);
   const total = state.data.history.filter(w => typeof w.finishedAt === 'number' && w.finishedAt > 0).length;
   const { workouts: history, error } = filterWorkoutHistory(state.data.history, filters);
+  // Two sessions on one day (often with the same name) would read identically, so those rows also show the finish time.
+  const dayCounts = new Map<string, number>();
+  for (const w of history) { const day = new Date(w.finishedAt!).toLocaleDateString(); dayCounts.set(day, (dayCounts.get(day) ?? 0) + 1); }
+  function finished(time: number) {
+    const day = new Date(time).toLocaleDateString();
+    return dayCounts.get(day)! > 1 ? `${day} ${unbroken(new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}` : day;
+  }
   function changeFilter(field: keyof HistoryFilters, value: string) {
     setFilters(current => ({ ...current, [field]: value }));
     setVisible(20);
@@ -121,7 +128,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     </section>
     {error ? <p id={`${filterId}-error`} role="alert" className="text-sm text-warn">{error}</p> : <p role="status" className="text-sm text-slate-400">{history.length} of {total} workouts match</p>}
     {!total ? <p className="text-slate-400">Finish a workout to see it here.</p> : !error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
-      <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{new Date(w.finishedAt!).toLocaleDateString()} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
+      <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{finished(w.finishedAt!)} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
     </li>)}</ul>)}
     {history.length > visible && <button type="button" className="btn-ghost" onClick={() => {
       // The last page removes this button; move to the first row it revealed instead of the page.

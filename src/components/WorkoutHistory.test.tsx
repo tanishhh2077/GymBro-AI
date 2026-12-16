@@ -56,6 +56,17 @@ async function click(name: string) {
 function rows() { return [...container.querySelectorAll('li button span:first-child')].map(el => el.textContent); }
 async function openFirst() { await act(async () => container.querySelector<HTMLButtonElement>('li button')!.click()); }
 
+it('adds the finish time only to workouts that share a day, so same-named sessions can be told apart', async () => {
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).getTime();
+  const session = (id: string, day: number, hour: number): Workout => ({ ...workout(1), id, name: 'Upper', startedAt: at(day, hour - 1), finishedAt: at(day, hour) });
+  await repository.save(0, { ...emptyWorkoutData(), history: [session('am', 14, 8), session('pm', 14, 19), session('other', 12, 8)] });
+  await act(async () => { await store.getState().load(); }); await render();
+  const details = [...container.querySelectorAll('li button span:last-child')].map(el => el.textContent);
+  const time = (day: number, hour: number) => new Date(at(day, hour)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/ /g, '\u00a0');
+  const date = (day: number) => new Date(at(day, 8)).toLocaleDateString();
+  expect(details).toEqual([`${date(14)} ${time(14, 19)} · 1 exercise · kg`, `${date(14)} ${time(14, 8)} · 1 exercise · kg`, `${date(12)} · 1 exercise · kg`]);
+});
+
 it('names a one-exercise workout in the singular in the list', async () => {
   await seed(1);
   const row = container.querySelector('ul button')!;
