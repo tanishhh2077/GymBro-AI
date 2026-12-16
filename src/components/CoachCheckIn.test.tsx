@@ -15,6 +15,7 @@ import App from '@/App';
 import { AppSettings } from './AppSettings';
 import { CoachCheckIn } from './CoachCheckIn';
 import { waitUntil } from '@/testWait';
+import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement;
@@ -199,13 +200,10 @@ it('shows each sent record note in the fallback list', async () => {
   expect(rowOf('run-dec-02').textContent).not.toMatch(/unavailable|Probe note/);
 });
 
-/** Runs `body` with Node's default time zone set to `zone`, the zone a phone setting would change. */
+/** Runs `body` with local time read in `zone`, the zone a phone setting would change. */
 async function inTimeZone<T>(zone: string, body: () => Promise<T>) {
-  const previous = process.env.TZ;
-  process.env.TZ = zone;
-  try { return await body(); } finally {
-    if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous;
-  }
+  setTimeZone(zone);
+  try { return await body(); } finally { restoreTimeZone(); }
 }
 
 it('shows missing-data spans in labelled UTC whatever the device time zone', async () => {

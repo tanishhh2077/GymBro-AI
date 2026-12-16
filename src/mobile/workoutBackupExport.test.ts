@@ -4,17 +4,16 @@ import { Share } from '@capacitor/share';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWorkoutBackup } from '@/core/workoutBackup';
 import { emptyWorkoutData } from '@/core/workouts';
+import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 import { isShareCancel, saveRoutineFile, saveStudyFile, saveStudyFiles, saveWorkoutBackup, saveWorkoutCsv } from './workoutBackupExport';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encoding: { UTF8: 'utf8' },
   Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 const text = () => createWorkoutBackup(emptyWorkoutData(), 1000);
-// Deleting TZ on Windows keeps the last zone set instead of the host zone, so restore it by name.
-const hostZone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 function useZone(zone: string, at: number, offsetMinutes: number) {
-  process.env.TZ = zone;
-  // Fail, rather than pass by accident in the host zone, if the runtime ignores the change.
+  setTimeZone(zone);
+  // Fail, rather than pass by accident in the host zone, if local time does not follow the zone.
   expect(new Date(at).getTimezoneOffset()).toBe(offsetMinutes);
 }
 beforeEach(() => {
@@ -25,7 +24,7 @@ beforeEach(() => {
   vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:backup'), revokeObjectURL: vi.fn() });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 });
-afterEach(() => { process.env.TZ = hostZone; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+afterEach(() => { restoreTimeZone(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
 it('requests a JSON download and releases its URL after admission', async () => {
   vi.useFakeTimers();

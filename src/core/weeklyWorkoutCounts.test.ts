@@ -1,15 +1,12 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Workout } from '@/types/workout';
+import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 import { WorkoutError } from './workouts';
 import { weeklyWorkoutCounts } from './weeklyWorkoutCounts';
 
 // Pin a zone with daylight-saving changes so week lengths are deterministic on any host.
-const originalZone = process.env.TZ;
-process.env.TZ = 'America/Chicago';
-afterAll(() => {
-  if (originalZone === undefined) delete process.env.TZ;
-  else process.env.TZ = originalZone;
-});
+beforeAll(() => setTimeZone('America/Chicago'));
+afterAll(restoreTimeZone);
 
 const HOUR = 60 * 60 * 1000;
 const local = (month: number, day: number, hour = 0, minute = 0, ms = 0) =>

@@ -2,17 +2,16 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 import { saveRescueFile } from './workoutBackupExport';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encoding: { UTF8: 'utf8' },
   Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }));
 const at = Date.UTC(2026, 10, 28);
-// Deleting TZ on Windows keeps the last zone set instead of the host zone, so restore it by name.
-const hostZone = process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 function useZone(zone: string, time: number, offsetMinutes: number) {
-  process.env.TZ = zone;
-  // Fail, rather than pass by accident in the host zone, if the runtime ignores the change.
+  setTimeZone(zone);
+  // Fail, rather than pass by accident in the host zone, if local time does not follow the zone.
   expect(new Date(time).getTimezoneOffset()).toBe(offsetMinutes);
 }
 beforeEach(() => {
@@ -22,7 +21,7 @@ beforeEach(() => {
   vi.mocked(Share.share).mockReset().mockResolvedValue({});
   vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:rescue'), revokeObjectURL: vi.fn() });
 });
-afterEach(() => { process.env.TZ = hostZone; vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+afterEach(() => { restoreTimeZone(); vi.restoreAllMocks(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 
 it('downloads the rescue file under its own dated name in a browser', async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
