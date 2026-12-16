@@ -47,7 +47,7 @@ export function BackupReminder({ blocked, onBackup, showSettings = true, onHidde
     {preference.notice && <p role="status" className="text-sm text-warn">{preference.notice}</p>}
     {due ? <div className="space-y-3"><p className="text-sm text-slate-300">Time to make a recovery copy. Exporting requests a file. Check that you kept it, then select Mark as done.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-primary" disabled={blocked || pending} onClick={async () => {
+        <button type="button" className="btn-ghost" disabled={blocked || pending} onClick={async () => {
           if (running.current || blocked) return;
           running.current = true; setPending(true);
           try { await onBackup(); }

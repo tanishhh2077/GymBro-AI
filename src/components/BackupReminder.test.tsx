@@ -72,3 +72,11 @@ it.each(['Mark as done', 'Snooze 1 day', 'Dismiss for 1 week'])('keeps Home\'s r
   expect(document.activeElement?.textContent).toMatch(/^Next reminder: /);
   expect(button('Back up now')).toBeUndefined();
 });
+
+// DESIGN.md: the action colour marks only a screen's primary action, which is Start workout
+// on Home and Export backup on the Backup screen; the reminder sits on both.
+it.each([true, false])('keeps Back up now out of the primary-action style (showSettings %s)', async showSettings => {
+  saveReminder({ enabled: true, nextDue: 0 });
+  await act(async () => root.render(<BackupReminder showSettings={showSettings} blocked={false} onBackup={async () => true} />));
+  expect(button('Back up now').className).not.toContain('btn-primary');
+});
