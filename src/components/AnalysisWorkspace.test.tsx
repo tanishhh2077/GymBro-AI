@@ -76,6 +76,34 @@ it('filters names and groups without making a selection and can clear the search
   expect(options()).toHaveLength(31);
 });
 
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says the search count in a region that was already on the screen before the first letter', () => {
+  act(() => root.render(<AnalysisWorkspace session={createSessionStore()} />));
+  const region = container.querySelector('[role="status"]')!;
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  search('curl');
+  expect(container.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toBe('3 matching exercises.');
+  expect(region.className).toBe('mb-2 text-xs text-slate-400');
+  search('');
+  expect(container.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toBe('');
+});
+
+it('says that an open video lost its set link in a region that was already beside the video', () => {
+  const session = createSessionStore(); session.getState().setAnalysisExercise('back-squat');
+  session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing', link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, linkedExerciseName: 'Back squat' }] });
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  const region = container.querySelector('button[aria-label="Cancel processing and remove clip"]')!.parentElement!.nextElementSibling!;
+  expect(region.getAttribute('role')).toBe('status');
+  expect(region.textContent).toBe('');
+  act(() => session.getState().detachLink('synthetic'));
+  expect(region.isConnected).toBe(true);
+  expect(region.textContent).toBe('The linked set was removed or its exercise name changed, so this video is no longer linked.');
+  expect(region.className).toBe('mb-3 text-sm text-warn');
+});
+
 it('retains an explicit selection when it is outside the search results', () => {
   const session = createSessionStore(); session.getState().setAnalysisExercise('back-squat');
   act(() => root.render(<AnalysisWorkspace session={session} />));

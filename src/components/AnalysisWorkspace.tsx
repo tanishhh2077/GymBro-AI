@@ -9,6 +9,7 @@ import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExe
 import { ClipDropzone } from "@/components/ClipDropzone";
 import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
+import { LiveStatus } from "@/components/LiveStatus";
 import { useConfirmLeave } from "@/components/unsavedChanges";
 import { countOf } from "@/components/trainingDetailText";
 import { formatWeight } from "@/core/weightDisplay";
@@ -131,10 +132,10 @@ export function AnalysisWorkspace({
             {search && <button type="button" aria-label="Clear exercise search" className="btn-ghost" disabled={pickerLocked}
               onClick={() => { setSearch(""); searchRef.current?.focus(); }}>Clear</button>}
           </div>
-          {search.trim() && <p role="status" className="mb-2 text-xs text-slate-400">
-            {matches.length ? `${matches.length} matching exercises.` : 'No matching exercises. Try another name or clear the search.'}
-            {selectionOutsideSearch && ' Current selection is kept in the list.'}
-          </p>}
+          {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
+          <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
+            (matches.length ? `${matches.length} matching exercises.` : 'No matching exercises. Try another name or clear the search.')
+            + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
           <label className="mb-4 block text-sm text-slate-300">
             <span className="mb-1 block">Exercise for this analysis</span>
             <select aria-label="Analysis exercise" value={selected?.id ?? ''} disabled={pickerLocked}
@@ -262,18 +263,18 @@ function ClipLink({ clip, data, available, onBackToSet }: {
   available: boolean;
   onBackToSet?: (link: SetLink) => void;
 }) {
-  if (clip.linkRemoved) {
-    return <p role="status" className="mb-3 text-sm text-warn">The linked set was removed or its exercise name changed, so this video is no longer linked.</p>;
-  }
   const found = clip.link ? resolveLinkedSet(data, clip.link, clip.linkedExerciseName) : null;
-  if (!clip.link || !found) return null;
   const link = clip.link;
-  return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+  // The removal notice stays beside the video, empty and out of the layout, so a link lost while the video is open is
+  // a change a screen reader announces.
+  return <>
+    <LiveStatus className="mb-3 text-sm text-warn"
+      message={clip.linkRemoved ? 'The linked set was removed or its exercise name changed, so this video is no longer linked.' : ''} />
+    {link && found && <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-slate-300">
       <p className="min-w-0 flex-1">{describeSet("Linked to your logged", found)}</p>
       <button type="button" className="btn-ghost" disabled={!available} onClick={() => onBackToSet?.(link)}>Back to set</button>
-    </div>
-  );
+    </div>}
+  </>;
 }
 
 function Hero() {
