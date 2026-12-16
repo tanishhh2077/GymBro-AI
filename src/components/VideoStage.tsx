@@ -163,7 +163,7 @@ function VideoStagePlayer({
   };
 
   return (
-    <div role="region" aria-label="Video player" className="overflow-hidden rounded-2xl border border-white/5 bg-ink-900">
+    <div role="region" aria-label="Video player" className="overflow-hidden rounded-xl border border-white/5 bg-ink-900">
       <div className="flex w-full justify-center bg-black">
         <div className="relative min-h-[220px]">
           <video
@@ -201,7 +201,7 @@ function VideoStagePlayer({
             type="button"
             onClick={togglePlay}
             disabled={!playable}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-glow transition-transform hover:scale-105 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform active:translate-y-px disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             aria-label={playing ? "Pause" : "Play"}
           >
             {playing ? <PauseIcon width={20} aria-hidden="true" /> : <PlayIcon width={20} aria-hidden="true" />}
@@ -278,9 +278,7 @@ function VideoStagePlayer({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="group" aria-label="Playback speed" className="flex items-center gap-1.5">
-            <span className="text-[0.6875rem] uppercase tracking-wider text-slate-400">
-              Speed
-            </span>
+            <span className="text-xs text-slate-400">Speed</span>
             {SPEEDS.map((s) => (
               <button
                 key={s}
@@ -346,7 +344,7 @@ function ProcessingLayer({ clip }: { clip: Clip }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-ink-950/80 backdrop-blur-sm"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-ink-950/85"
         >
           <div
             role="progressbar"
@@ -426,7 +424,7 @@ function ErrorLayer({ clip }: { clip: Clip }) {
   return (
     <div
       role="alert"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink-950/85 px-6 text-center backdrop-blur-sm"
+      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink-950/90 px-6 text-center"
     >
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger/15 text-danger">
         <AlertIcon width={24} aria-hidden="true" />

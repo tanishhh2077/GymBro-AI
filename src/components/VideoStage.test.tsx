@@ -383,6 +383,18 @@ describe("VideoStage", () => {
     const rings = container.querySelectorAll('[role="progressbar"] circle');
     expect(rings[1]?.getAttribute("stroke")).toBe("rgb(var(--pink-rgb))");
   });
+
+  // DESIGN.md: no glass blur, glows or all-caps labels; panels use the panel radius.
+  it.each([
+    ["ready", clip()],
+    ["processing", { ...clip("processing", "p"), pose: undefined, progress: { fraction: .3, processedFrames: 9, estimatedTotalFrames: 30, currentTime: 1, duration: 5 } }],
+    ["error", { ...clip("error", "e"), pose: undefined, errorKind: "detect", error: "Synthetic failure." }],
+  ] as const)("draws the %s player without blur, glow or all-caps text", (_name, value) => {
+    render(value as Clip);
+    expect(container.querySelector('[class*="backdrop-blur"], [class*="shadow-glow"], .uppercase')).toBeNull();
+    expect(find('[role="region"][aria-label="Video player"]').className).toMatch(/(^|\s)rounded-xl(\s|$)/);
+    expect(find('[role="group"][aria-label="Playback speed"]').textContent).toMatch(/^Speed/);
+  });
 });
 
 it("seeks the actual video and updates both position controls from the chart", () => {
