@@ -4,6 +4,7 @@ import {
   listVegaActivities, signInToVega, signOutOfVega, VegaSessionExpired,
 } from '@/core/vegaClient';
 import type { VegaActivity, VegaImportResult, VegaInsightResult, VegaSession, VegaWeek } from '@/types/vega';
+import { LiveStatus } from './LiveStatus';
 import { VegaInsight } from './VegaInsight';
 import { VegaTrainingLog } from './VegaTrainingLog';
 
@@ -162,7 +163,9 @@ export function EnduranceScreen() {
 
   return <section aria-labelledby="endurance-title" className="max-w-md space-y-4">
     <h1 id="endurance-title" className="text-3xl font-bold tracking-tight text-white">Endurance</h1>
-    {pending && <p role="status" className="text-sm text-slate-400">{pending}</p>}
+    {/* Progress and the import result stay in regions already on the screen: a screen reader announces a region's
+        changes, not a region inserted with its content. A failed import is an alert instead. */}
+    <LiveStatus message={pending ?? ''} className="text-sm text-slate-400" />
     {error && <p role="alert" className="text-sm text-warn">{error}</p>}
     {athlete ? <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -184,15 +187,10 @@ export function EnduranceScreen() {
           className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5" />
         {watchFile && <p className="break-words text-sm">Selected file: {watchFile.name}</p>}
         <button type="button" className="btn-ghost" disabled={busy || !watchFile} onClick={confirmImport}>Import to Vega</button>
-        {result && <div role={result.status === 'failed' ? 'alert' : 'status'}
-          className={`break-words text-sm ${result.status === 'failed' ? 'text-warn' : 'text-slate-300'}`}>
-          {result.status === 'imported' && <p>Imported: {result.file}</p>}
-          {result.status === 'duplicate' && <p>Already imported: {result.file}</p>}
-          {result.status === 'failed' && <p>Could not import {result.file}. {result.message ?? 'Vega rejected this file.'}</p>}
-          {result.warnings.length > 0 && <ul role="list" className="list-disc pl-5">
-            {result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
-          </ul>}
-        </div>}
+        <div role="status" aria-live="polite" className={result && result.status !== 'failed' ? 'break-words text-sm text-slate-300' : 'sr-only'}>
+          {result && result.status !== 'failed' && importDetails(result)}
+        </div>
+        {result?.status === 'failed' && <div role="alert" className="break-words text-sm text-warn">{importDetails(result)}</div>}
       </div>
 
       <section aria-labelledby="vega-activities-title" className="space-y-2 border-t border-white/10 pt-4">
@@ -240,4 +238,15 @@ export function EnduranceScreen() {
 
 function activityUtcDate(activity: VegaActivity): string {
   return new Date(activity.started_at).toISOString().slice(0, 10);
+}
+
+function importDetails(result: VegaImportResult) {
+  return <>
+    {result.status === 'imported' && <p>Imported: {result.file}</p>}
+    {result.status === 'duplicate' && <p>Already imported: {result.file}</p>}
+    {result.status === 'failed' && <p>Could not import {result.file}. {result.message ?? 'Vega rejected this file.'}</p>}
+    {result.warnings.length > 0 && <ul role="list" className="list-disc pl-5">
+      {result.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+    </ul>}
+  </>;
 }

@@ -103,3 +103,27 @@ it('ends the replayed sign-in check and then signs in, imports and refreshes', a
   expect(paths.filter(path => path === '/vega-api/activities')).toHaveLength(3);
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
+
+// A screen reader announces a status region when its content changes, not when the region is inserted with it.
+it('says progress and an import result in regions that were already on the screen', async () => {
+  await act(async () => root.render(<EnduranceScreen />));
+  const progress = container.querySelector('p[role="status"]')!;
+  expect(progress.textContent).toBe('Checking Vega sign-in…');
+  await act(async () => checks[0].reply(new Response(null, { status: 401 })));
+  expect(container.querySelector('p[role="status"]')).toBe(progress);
+  expect(progress.textContent).toBe('');
+  expect(progress.className).toBe('sr-only');
+  await act(async () => submitSignIn());
+  expect(container.querySelector('p[role="status"]')).toBe(progress);
+  const result = container.querySelector('div[role="status"]')!;
+  expect(result.textContent).toBe('');
+  expect(result.className).toBe('sr-only');
+  const picker = container.querySelector<HTMLInputElement>('#vega-watch-file')!;
+  Object.defineProperty(picker, 'files', { configurable: true, value: [new File(['<gpx/>'], imported.source_filename)] });
+  await act(async () => picker.dispatchEvent(new Event('change', { bubbles: true })));
+  await act(async () => button('Import to Vega').click());
+  expect(container.querySelector('div[role="status"]')).toBe(result);
+  expect(result.textContent).toBe('Imported: ' + imported.source_filename);
+  expect(result.className).toBe('break-words text-sm text-slate-300');
+  expect(container.querySelector('p[role="status"]')).toBe(progress);
+});
