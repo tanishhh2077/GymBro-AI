@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import { readProfiles, saveProfiles, type EquipmentProfile } from '@/core/localUtilities';
 import type { WeightUnit } from '@/types/workout';
 import { calculatePlates, type PlateInventory, type PlateResult } from '@/core/plateCalculator';
+import { LiveStatus } from './LiveStatus';
+import { useRepeatGap } from './useRepeatGap';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 
@@ -23,6 +25,9 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
   // Every Workout screen carries this calculator, usually closed. Its body (profiles, inventory
   // rows and form) is built only while open; the entries above live here, so they survive closing.
   const [open, setOpen] = useState(false);
+  // Each Calculate press makes a new result, so the same answer empties its region briefly and is said again.
+  const exact = result?.status === 'exact' ? result : null;
+  const exactBlank = useRepeatGap(exact ? JSON.stringify(exact) : '', result);
   function changeInventory(index: number, field: keyof PlateInventory, value: string) {
     setInventory(previous => previous.map((entry, i) => i === index ? { ...entry, [field]: value } : entry));
     setResult(null);
@@ -58,7 +63,8 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
         }}>Delete {profile.name}</button>
       </div>)}
       <p className="text-xs text-slate-500">Showing {unit} profiles only. Other units remain saved separately.</p>
-      {profiles.notice && <p role="status" className="text-sm text-warn">{profiles.notice}</p>}
+      {/* Every save or delete returns a new preference, so a notice standing from the last unsaved change is said again. */}
+      <LiveStatus message={profiles.notice} repeat={profiles} className="text-sm text-warn" />
       {profileError && <p role="alert" className="text-sm text-warn">{profileError}</p>}
     </section>
     <form aria-label="Plate calculator" noValidate className="mt-4 space-y-4" onSubmit={event => {
@@ -90,13 +96,16 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
       <p className="text-xs text-slate-500">Up to 12 denominations, 100 pairs each, weights 0–10000 with up to 3 decimals; plate weights must be positive. Very fine-grained weight ranges may exceed the calculation limit.</p>
       <button type="submit" className="btn-ghost">Calculate plates</button>
     </form>
-    {result?.status === 'exact' && <output className="mt-4 block space-y-2 text-sm text-slate-300" aria-live="polite">
-      <p className="font-semibold text-white">Resulting total: {result.total} {unit}</p>
-      {result.plates.length ? <><p>Plates per side (fewest plates for an exact total):</p>
-        <ul role="list" className="list-inside list-disc">{result.plates.map(plate => <li key={plate.weight}>{plate.count} × {plate.weight} {unit}</li>)}</ul>
-        <p>Load the same plates on both sides.</p></> : <p>Bar only — no plates needed.</p>}
-    </output>}
-    {result && result.status !== 'exact' && <p role={result.status === 'invalid' ? 'alert' : 'status'} className="mt-4 text-sm text-slate-300">{result.message}</p>}
+    {/* Both answer regions stay in the open panel, empty and out of the layout until an answer: a screen reader
+        announces a region's changes, not a region inserted with its content. A refused input is an alert instead. */}
+    <output className={exact && !exactBlank ? 'mt-4 block space-y-2 text-sm text-slate-300' : 'sr-only'} aria-live="polite">
+      {exact && !exactBlank && <><p className="font-semibold text-white">Resulting total: {exact.total} {unit}</p>
+      {exact.plates.length ? <><p>Plates per side (fewest plates for an exact total):</p>
+        <ul role="list" className="list-inside list-disc">{exact.plates.map(plate => <li key={plate.weight}>{plate.count} × {plate.weight} {unit}</li>)}</ul>
+        <p>Load the same plates on both sides.</p></> : <p>Bar only — no plates needed.</p>}</>}
+    </output>
+    <LiveStatus message={result?.status === 'unattainable' ? result.message : ''} repeat={result} className="mt-4 text-sm text-slate-300" />
+    {result?.status === 'invalid' && <p role="alert" className="mt-4 text-sm text-slate-300">{result.message}</p>}
     </>}
   </details>;
 }

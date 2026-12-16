@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRepeatGap } from './useRepeatGap';
 
-/** How long a repeated message stays away, so a screen reader sees the region empty before the text returns. */
-export const REPEAT_GAP_MS = 150;
+export { REPEAT_GAP_MS } from './useRepeatGap';
 
 /**
  * A polite status region that stays on the page and only swaps its text. Screen readers announce
@@ -20,17 +19,6 @@ export const REPEAT_GAP_MS = 150;
 export function LiveStatus({ message, repeat, className, quiet = false }: {
   message: string; repeat?: unknown; className?: string; quiet?: boolean;
 }) {
-  const [blank, setBlank] = useState(false);
-  const said = useRef({ message, repeat });
-  // A layout effect, so the region is emptied before the browser paints the repeated text.
-  useLayoutEffect(() => {
-    const before = said.current;
-    said.current = { message, repeat };
-    if (!message || before.message !== message || Object.is(before.repeat, repeat)) return;
-    setBlank(true);
-    const timer = window.setTimeout(() => setBlank(false), REPEAT_GAP_MS);
-    return () => { window.clearTimeout(timer); setBlank(false); };
-  }, [message, repeat]);
-  const text = blank ? '' : message;
+  const text = useRepeatGap(message, repeat) ? '' : message;
   return <p role="status" aria-live={quiet ? 'off' : 'polite'} className={text ? className : 'sr-only'}>{text}</p>;
 }

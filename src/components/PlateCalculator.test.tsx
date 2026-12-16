@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PROFILE_KEY, saveProfiles } from '@/core/localUtilities';
 import { PlateCalculator } from './PlateCalculator';
+import { REPEAT_GAP_MS } from './LiveStatus';
 import { WorkoutEditor } from './WorkoutEditor';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
 import { IDBFactory } from 'fake-indexeddb';
@@ -48,10 +49,10 @@ it('clears stale results on edits and explains invalid and impossible targets', 
   await render(); await input('Total target weight (lb)', '45'); await calculate();
   expect(container.querySelector('output')?.textContent).toContain('Bar only');
   await input('Bar weight (lb)', '46');
-  expect(container.querySelector('output')).toBeNull();
+  expect(container.querySelector('output')?.textContent).toBe('');
   await calculate(); expect(container.querySelector('[role=alert]')?.textContent).toContain('below');
   await input('Total target weight (lb)', '47'); await calculate();
-  expect(container.querySelector('[role=status]')?.textContent).toContain('No exact balanced loading');
+  expect(container.querySelector('details > p[role=status]')?.textContent).toContain('No exact balanced loading');
   await input('Available pairs 1', '-1'); await calculate();
   expect(container.querySelector('[role=alert]')?.textContent).toContain('whole numbers');
 });
@@ -65,7 +66,7 @@ it('edits denominations and pair counts, supports adding/removing rows and reset
   await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove plate denomination 7"]')!.click());
   expect(container.querySelectorAll('input')).toHaveLength(count);
   await act(async () => root.render(null)); await render('kg');
-  expect(container.querySelector('output')).toBeNull();
+  expect(container.querySelector('output')?.textContent).toBe('');
   expect(container.querySelector<HTMLInputElement>('input')?.value).toBe('');
 });
 it('is integrated without modifying workout records or logging a set', async () => {
@@ -114,6 +115,8 @@ it.each(['save', 'delete'])('never resumes profile writes after fallback on %s',
   }
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.getItem(PROFILE_KEY)).toBe(persisted);
+  // The notice is said again for this second unsaved change, after a short empty gap.
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, REPEAT_GAP_MS)); });
   expect(container.textContent).toContain('Changes last only while this screen is open');
 });
 it('builds no hidden controls while closed and keeps entries and results across closing', async () => {
@@ -135,4 +138,55 @@ it('follows openings the browser makes without a summary click', async () => {
   const details = container.querySelector('details')!;
   await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
   expect(container.querySelector('form[aria-label="Plate calculator"]')).not.toBeNull();
+});
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says an unsaved profile notice in a region already in the panel, and again for the next unsaved change', async () => {
+  vi.useFakeTimers();
+  try {
+    await render();
+    const region = container.querySelector('section[aria-label="Equipment profiles"] [role="status"]')!;
+    expect(region.textContent).toBe('');
+    expect(region.className).toBe('sr-only');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const save = () => act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === 'Save equipment profile')!.click());
+    await input('Equipment profile name', 'First'); await save();
+    expect(container.querySelector('section[aria-label="Equipment profiles"] [role="status"]')).toBe(region);
+    expect(region.textContent).toContain('Changes last only while this screen is open');
+    expect(region.className).toBe('text-sm text-warn');
+    await input('Equipment profile name', 'Second'); await save();
+    expect(region.textContent).toBe('');
+    await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
+    expect(container.querySelector('section[aria-label="Equipment profiles"] [role="status"]')).toBe(region);
+    expect(region.textContent).toContain('Changes last only while this screen is open');
+  } finally { vi.useRealTimers(); }
+});
+it('says each calculation in regions already in the panel, including the same answer again', async () => {
+  vi.useFakeTimers();
+  try {
+    await render('kg');
+    const output = container.querySelector('output')!;
+    const impossible = container.querySelector('details > p[role="status"]')!;
+    expect(output.textContent).toBe('');
+    expect(output.className).toBe('sr-only');
+    expect(output.getAttribute('aria-live')).toBe('polite');
+    expect(impossible.textContent).toBe('');
+    await input('Total target weight (kg)', '25'); await calculate();
+    expect(container.querySelector('output')).toBe(output);
+    expect(output.textContent).toContain('Resulting total: 25 kg');
+    expect(output.className).toBe('mt-4 block space-y-2 text-sm text-slate-300');
+    await calculate();
+    expect(output.textContent).toBe('');
+    await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
+    expect(container.querySelector('output')).toBe(output);
+    expect(output.textContent).toContain('Resulting total: 25 kg');
+    await input('Total target weight (kg)', '21'); await calculate();
+    expect(output.textContent).toBe('');
+    expect(container.querySelector('details > p[role="status"]')).toBe(impossible);
+    expect(impossible.textContent).toContain('No exact balanced loading');
+    await calculate();
+    expect(impossible.textContent).toBe('');
+    await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
+    expect(impossible.textContent).toContain('No exact balanced loading');
+  } finally { vi.useRealTimers(); }
 });
