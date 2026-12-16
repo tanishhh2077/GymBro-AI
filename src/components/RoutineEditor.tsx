@@ -161,7 +161,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
         </div>
         {rows.length > 1 && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
           <button type="button" className="btn-ghost" disabled={choosable.length < 2} onClick={group}>Group as superset</button>
-          <p className="min-w-0 flex-1 text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
+          <p className="min-w-0 flex-1 basis-48 text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
         </div>}
         <div className="space-y-4">{exerciseBlocks(rows).map(block => {
           if (block.group === undefined) return rowFields(block.items[0], block.start);
