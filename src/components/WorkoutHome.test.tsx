@@ -60,3 +60,20 @@ it('stops following the clock when Home closes', async () => {
   expect(added).not.toHaveBeenCalled();
   vi.restoreAllMocks();
 });
+
+// A workout from last December read "Tue, Dec 16", the same as one from this December.
+// History always shows the year, so the last-workout row does as well.
+it('shows the year of the last workout', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date(2026, 11, 15, 9, 0));
+    const workout = (finishedAt: number) => ({ id: 'w', name: 'Synthetic upper day', unit: 'kg' as const, startedAt: finishedAt - 60_000,
+      finishedAt, exercises: [] });
+    const row = () => host.querySelector('.last-session__row')!.textContent;
+    await render({ ...emptyWorkoutData(), history: [workout(new Date(2025, 11, 16, 18, 0).getTime())] });
+    expect(row()).toContain('2025');
+    expect(row()).toContain('16');
+    await render({ ...emptyWorkoutData(), history: [workout(new Date(2026, 11, 14, 18, 0).getTime())] });
+    expect(row()).toContain('2026');
+  } finally { vi.useRealTimers(); }
+});

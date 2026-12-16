@@ -57,7 +57,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
     </section>
     {available && history.length > 0 && <section aria-label="Last workout" className="last-session">
       <div className="section-title"><h2>Last workout</h2><Button variant="ghost" size="sm" onClick={() => onHistory()}>View workout history<ChevronRightIcon aria-hidden="true" /></Button></div>
-      <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon aria-hidden="true" /></button>
+      <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon aria-hidden="true" /></button>
       {onRepeatLast && !data.active && <Button variant="outline" className="w-full" disabled={busy} onClick={() => onRepeatLast(history[0].id)}><ReloadIcon aria-hidden="true" />Repeat last workout</Button>}
     </section>}
     <BackupReminder showSettings={false} blocked={!available || busy} onBackup={async () => { onBackup(); return false; }}
