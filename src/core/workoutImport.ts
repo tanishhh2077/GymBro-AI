@@ -12,6 +12,8 @@ import { MAX_BACKUP_BYTES, type WorkoutBackup } from './workoutBackup';
 export interface ImportOptions { unit?: WeightUnit; utcOffsetMinutes: number }
 export interface WorkoutImport { format: 'Strong' | 'Hevy' | 'FitNotes Android'; backup: WorkoutBackup; warnings: string[]; sets: number }
 function invalid(message: string): never { throw new WorkoutError('validation', message); }
+// The workout log checks these values too, but without a row; checking each row first says which one to correct.
+const correct = 'Correct it in the source app and export again.';
 
 function csv(text: string): string[][] {
   if (text.length > MAX_BACKUP_BYTES || new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) invalid('Choose a CSV of at most 4 MiB.');
@@ -96,6 +98,7 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     const name = format === 'FitNotes Android' ? `FitNotes ${date}` : get(format === 'Hevy' ? 'title' : 'Workout Name');
     const exerciseName = get(format === 'Hevy' ? 'exercise_title' : format === 'Strong' ? 'Exercise Name' : 'Exercise');
     if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(name) || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(exerciseName)) invalid(`Row ${i + 2}: workout and exercise names cannot contain control or hidden formatting characters.`);
+    if (!name || name.length > 80 || !exerciseName || exerciseName.length > 80) invalid(`Row ${i + 2}: workout and exercise names need 1 to 80 characters. ${correct}`);
     let unit: WeightUnit, weightText: string;
     if (format === 'FitNotes Android') {
       const sourceUnit = get('Weight Unit');
@@ -106,6 +109,8 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     } else { unit = format === 'Strong' ? options.unit! : 'lb'; weightText = get(format === 'Strong' ? 'Weight' : unit === 'kg' ? 'weight_kg' : 'weight_lbs'); }
     const weight = number(weightText, 'weight', i + 2), reps = number(get('Reps') || get('reps'), 'rep count', i + 2);
     if (weight <= 0 || /body\s*weight|assisted|weighted\s*(?:pull|chin|dip)|(?:pull|chin)[ -]?up|chest dip/i.test(exerciseName)) invalid(`Row ${i + 2}: bodyweight, assisted, zero or negative loads need manual logging and are not imported.`);
+    if (!Number.isInteger(reps) || reps < 1 || reps > 1000) invalid(`Row ${i + 2}: reps must be a whole number from 1 to 1000. ${correct}`);
+    if (weight > 10000) invalid(`Row ${i + 2}: the weight must be at most 10000. ${correct}`);
     for (const key of ['Distance', 'Seconds', 'distance_km', 'distance_miles', 'duration_seconds', 'Time']) {
       if (get(key) && !/^0+(?:\.0+)?$/.test(get(key))) invalid(`Row ${i + 2}: timed or distance sets are unsupported; no rows have been saved.`);
     }
@@ -115,6 +120,7 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     if (['Notes', 'Workout Notes', 'exercise_notes', 'description', 'Category', 'superset_id'].some(key => get(key))) warnings.add('Notes, categories and superset labels are not imported. Keep your original CSV for that information.');
     const startedAt = time(date, options.utcOffsetMinutes);
     const finishedAt = format === 'Hevy' ? time(get('end_time'), options.utcOffsetMinutes) : startedAt + (format === 'Strong' ? duration(get('Duration')) : 0);
+    if (finishedAt < startedAt) invalid(`Row ${i + 2}: the workout ends before it starts. ${correct}`);
     const key = JSON.stringify([format, date, name, unit]), workoutId = id(key);
     let workout = workouts.get(key);
     if (!workout) { workout = { id: workoutId, name, unit, startedAt, finishedAt, exercises: [] }; workouts.set(key, workout); }
@@ -126,8 +132,9 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     const indexKey = `${workoutId}/${exercise.id}`, seen = indices.get(indexKey) ?? new Set<string>();
     if (seen.has(String(Number(order)))) invalid(`Row ${i + 2}: repeated set index; workouts or exercise blocks cannot be distinguished safely.`);
     seen.add(String(Number(order))); indices.set(indexKey, seen);
-    const rpe = get('RPE') || get('rpe');
-    (exercise.sets as WorkoutSet[]).push({ id: id(`${indexKey}/${order}`), reps, weight, kind: kindText === 'warmup' ? 'warmup' : 'regular', ...(rpe ? { rpe: number(rpe, 'RPE', i + 2) } : {}) });
+    const rpeText = get('RPE') || get('rpe'), rpe = rpeText ? number(rpeText, 'RPE', i + 2) : undefined;
+    if (rpe !== undefined && (!Number.isInteger(rpe * 2) || rpe < 1 || rpe > 10)) invalid(`Row ${i + 2}: the RPE must be from 1 to 10 in steps of 0.5. ${correct}`);
+    (exercise.sets as WorkoutSet[]).push({ id: id(`${indexKey}/${order}`), reps, weight, kind: kindText === 'warmup' ? 'warmup' : 'regular', ...(rpe !== undefined ? { rpe } : {}) });
     sets++;
   }
   const data = validateFileLibrary({ ...emptyWorkoutData(), history: [...workouts.values()] });

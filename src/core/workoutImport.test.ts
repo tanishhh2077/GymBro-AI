@@ -88,3 +88,14 @@ it('names the row and the reason when a weight or rep count is not a plain numbe
   expect(() => parseWorkoutImport(strong.replace(',,,8', ',,,high'), options)).toThrow(
     'Row 2: the RPE is not a plain number. Use the original export; decimal commas such as 62,5 are not supported.');
 });
+it.each([
+  ['zero reps', strong.replace(',60,8,', ',60,0,'), 'Row 2: reps must be a whole number from 1 to 1000. Correct it in the source app and export again.'],
+  ['fractional reps', strong.replace(',60,8,', ',60,1.5,'), 'Row 2: reps must be a whole number from 1 to 1000. Correct it in the source app and export again.'],
+  ['a weight over 10000', strong.replace(',60,8,', ',10001,8,'), 'Row 2: the weight must be at most 10000. Correct it in the source app and export again.'],
+  ['an RPE off the half steps', strong.replace(',,,8', ',,,7.3'), 'Row 2: the RPE must be from 1 to 10 in steps of 0.5. Correct it in the source app and export again.'],
+  ['an empty workout name', strong.replace('Upper', ''), 'Row 2: workout and exercise names need 1 to 80 characters. Correct it in the source app and export again.'],
+  ['a long exercise name', strong.replace('Bench Press', 'B'.repeat(81)), 'Row 2: workout and exercise names need 1 to 80 characters. Correct it in the source app and export again.'],
+  ['an end before the start', hevy.replace('"25 Aug 2025, 10:54"', '"25 Aug 2025, 09:00"'), 'Row 2: the workout ends before it starts. Correct it in the source app and export again.'],
+])('names the row of %s that the workout log would refuse', (_name, text, message) => {
+  expect(() => parseWorkoutImport(text, options)).toThrow(message);
+});
