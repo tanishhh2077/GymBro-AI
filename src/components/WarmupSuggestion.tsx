@@ -78,17 +78,17 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
       onSubmit={event => { event.preventDefault(); build(working); }}>
       <p className="text-xs text-slate-400">A starting point you can change. Rows climb toward your working weight; edit or remove any of them.</p>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1"><label htmlFor={`${id}-working`} className="text-sm text-slate-300">Working weight ({unit})</label>
+        <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-working`} className="text-sm text-slate-300">Working weight ({unit})</label>
           <input id={`${id}-working`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
             value={working} onChange={event => setWorking(event.target.value)} /></div>
         <button type="submit" className="btn-ghost">{rows.length ? 'Rebuild suggestion' : 'Build suggestion'}</button>
       </div>
       {rows.length > 0 && <ol role="list" className="space-y-2">{rows.map((row, index) => <li key={row.key} className="flex flex-wrap items-end gap-2">
         <span className="w-6 pb-2 text-sm text-slate-300">{index + 1}.</span>
-        <div className="min-w-0 flex-1"><label htmlFor={`${id}-reps-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} reps</label>
+        <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-reps-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} reps</label>
           <input id={`${id}-reps-${row.key}`} type="number" inputMode="numeric" min={1} max={1000} step={1} className={inputClass}
             value={row.reps} onChange={event => change(row.key, 'reps', event.target.value)} /></div>
-        <div className="min-w-0 flex-1"><label htmlFor={`${id}-weight-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} weight ({unit})</label>
+        <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-weight-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} weight ({unit})</label>
           <input id={`${id}-weight-${row.key}`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
             value={row.weight} onChange={event => change(row.key, 'weight', event.target.value)} /></div>
         <button type="button" className="px-2 py-2 text-slate-400" aria-label={`Remove warm-up row ${index + 1} for ${name}`}
