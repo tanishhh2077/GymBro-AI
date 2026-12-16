@@ -159,7 +159,10 @@ in the app. Videos are never uploaded.
   heading when they arrive. Chromium drops focus from a control the save
   disables; an App-level hook returns it after the save, and Workout,
   Routines, Body log and Backup place focus where the pressed control
-  disappears. Back buttons say "Back to Workout".
+  disappears. Back buttons say "Back to Workout". A file read that a
+  screen's development-only effect replay aborted now ends instead of
+  staying on "Reading...", and starting a workout switches view without
+  a frame of the old screen.
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
 - **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
@@ -262,6 +265,9 @@ in the app. Videos are never uploaded.
   semantics, multi-file share targets, camera, speed, heat, battery.
   Playwright's WebKit on Windows found no iPhone-relevant defect, but it
   cannot decode H.264 or play Web Audio, so it says nothing about media.
+  `npm run test:browser:webkit` runs the suite there without `@h264` tests.
+- The first browser spec (accounts) can time out on a cold dev server
+  when other work loads the PC; it passes when run again.
 - Sync treats a cloud library at a lower revision, or at the same revision
   with other contents, as reset: preview adds and deletes nothing, so this
   device's deletions since its last sync can return. A replacement at a

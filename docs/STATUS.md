@@ -10,6 +10,51 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-15 - Stuck file reads, workout start flash, goal focus, sync titles, Analyze announcements, opt-in WebKit run
+
+Claude Code (Opus 5.5) coordinated six Opus 5.5 agents in separate
+worktrees and fresh Opus 5.5 reviewers for the read, sync-title and
+Analyze branches (all: ready to merge), then integrated one linear
+stack. Each behaviour change has a test that failed first.
+
+- Backup, CSV import and routine import: the screen's effect cleanup
+  aborted a pending file read and cleared it, so the screen stayed on
+  "Reading backup..." (or CSV/routine file) with no error; the routine
+  screen also disabled its file input. A read stopped this way now
+  reads the same file again when the store is unchanged, or asks the
+  person to choose it again when the store changed. Checks on accepted
+  data are unchanged. The review found the reachable trigger is React's
+  development-only effect replay, so this matters for development
+  builds and the dev-server browser suite.
+- Starting a routine, repeating the last workout from Home, or repeating
+  one from History painted the old screen with an undocked rest timer
+  for a frame; App now switches view in the same task as the save
+  (`flushSync`). Seen in WebKit and Chromium; gone in a frame-by-frame
+  probe.
+- Goals: Save and Cancel return focus to the goal's Edit button, a delete
+  to the next goal, the previous one or the Goals heading. The Body log
+  status region stays mounted so "entry saved" is announced.
+- Sync preview: same-name workout and routine conflicts get the fewest
+  details that tell them apart (date, start time, exercise count, first
+  exercise); body conflict values keep their units on one line. Display
+  only.
+- Analyze: the processing announcement speaks at start, 25/50/75% and
+  end (5 changes for a 120-update clip, was 122), with the same words
+  whether or not poses were found; a model start failure advises choosing
+  the same video again; a removed clip's marks leave the unsaved-changes
+  guard at once instead of after its 0.3 s exit animation.
+- Browser tests: nine test-only commits fix WebKit timing and focus
+  assumptions and add `npm run test:browser:webkit`, an opt-in WebKit
+  project that skips `@h264` tests (this WebKit build cannot decode
+  H.264). `npm run test:browser` is unchanged.
+- Checks on the stack tip (8b7621f), Node 22.23.2: `npm test` 221 files,
+  3245 passed, 3 skipped; lint and build pass;
+  `npm run test:browser:webkit` 74 passed, 2 skipped. `npm run
+  test:browser` 84 passed, 2 skipped, 1 failed: the accounts spec, which
+  runs first and pays the dev server's first compile, timed out at 33 s
+  while three agents loaded the PC; batch 3 does not touch it or its
+  helpers, and it then passed 3 of 3 alone. Not phone-checked.
+
 ### 2026-12-15 - Focus on Body log and Backup, sync preview names, Analyze fixes, timer label, WebKit run
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
