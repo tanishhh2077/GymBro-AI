@@ -403,7 +403,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     {exercise.sets.length > 0 && <div className="mb-4 overflow-x-auto"><table role="table" className="set-table w-full text-left text-sm">
       <caption className="sr-only">Logged sets for {exercise.name}</caption><thead role="rowgroup" className="text-slate-400"><tr role="row"><th role="columnheader" scope="col">Set</th><th role="columnheader" scope="col">Reps</th><th role="columnheader" scope="col">{bodyweight ? 'Added weight' : 'Weight'}</th><th role="columnheader" scope="col">RPE</th><th role="columnheader" scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody role="rowgroup" className="divide-y divide-white/10">{exercise.sets.map((set, index) => <tr role="row" key={set.id} id={`set-row-${set.id}`} tabIndex={-1}>
-        <td role="cell">{index + 1}<span className="block text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td role="cell">{set.reps}</td>
+        <td role="cell">{index + 1}<span className="block whitespace-nowrap text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td role="cell">{set.reps}</td>
         <td role="cell"><WeightText weight={set.weight} unit={unit} bodyweight={bodyweight} /></td><td role="cell"><RpeText rpe={set.rpe} /></td>
         <td role="cell"><div className="set-row-actions"><SetAnalysisButton link={{ workoutId, exerciseId: exercise.id, setId: set.id }} exerciseName={exercise.name}
           setNumber={index + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} />

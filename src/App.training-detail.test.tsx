@@ -82,7 +82,7 @@ it('logs optional RPE, shows it with both units and clears it when an edit leave
   const [rated, plain] = store.getState().data.active!.exercises[0].sets;
   expect(rated.rpe).toBe(8.5); expect(plain).not.toHaveProperty('rpe');
   const rows = [...section('Bench press').querySelectorAll('tbody tr')].map(row => row.textContent);
-  expect(rows[0]).toContain('60 kg'); expect(rows[0]).toContain('≈ 132.5 lb'); expect(rows[0]).toContain('8.5');
+  expect(rows[0]).toContain('60\u00a0kg'); expect(rows[0]).toContain('≈\u00a0132.5\u00a0lb'); expect(rows[0]).toContain('8.5');
   expect(rows[1]).toContain('None');
   await click('Edit set 1 for Bench press');
   expect((field('RPE') as HTMLInputElement).value).toBe('8.5');
@@ -105,7 +105,7 @@ it('logs added and assisted bodyweight loads and keeps bodyweight on while an as
   await log('Pull-up', '6', '-20', '9'); expect(saved()).toBe('Set 2 saved: 6 reps at −20 kg assist.');
   await log('Pull-up', '1', '10'); expect(saved()).toBe('Set 3 saved: 1 rep at +10 kg.');
   const text = section('Pull-up').querySelector('tbody')!.textContent;
-  expect(text).toContain('Bodyweight'); expect(text).toContain('−20 kg assist'); expect(text).toContain('+10 kg');
+  expect(text).toContain('Bodyweight'); expect(text).toContain('−20\u00a0kg assist'); expect(text).toContain('+10\u00a0kg');
   await check('Bodyweight exercise');
   expect(store.getState().data.active!.exercises[0].bodyweight).toBe(true);
   expect(container.textContent).toContain('Change assisted (negative weight) sets to 0 or more');
@@ -146,7 +146,7 @@ it('shows RPE, bodyweight, supersets and alternate units in the summary, history
   expect(container.textContent).toContain('−20 kg assist');
   await click('View saved workout');
   const detail = container.textContent!;
-  expect(detail).toContain('Superset A'); expect(detail).toContain('≈ 132.5 lb'); expect(detail).toContain('−20 kg assist');
+  expect(detail).toContain('Superset A'); expect(detail).toContain('≈\u00a0132.5\u00a0lb'); expect(detail).toContain('−20\u00a0kg assist');
   await click('Edit completed workout');
   expect((field('Exercise 1 set 1 RPE') as HTMLInputElement).value).toBe('8');
   expect(field('Exercise 2 set 1 added weight (kg)')).toMatchObject({ min: '-1000' });

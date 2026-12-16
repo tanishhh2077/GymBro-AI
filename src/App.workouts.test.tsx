@@ -78,7 +78,7 @@ async function autoRest() {
 }
 it('shows both Home actions and an actual saved workout after logging and finish', async () => {
   await draft(); await fill('Reps', '8'); await fill('Weight (kg)', '60.5'); await submit('Log a set for Bench press');
-  expect(container.querySelector('tbody')?.textContent).toContain('60.5 kg');
+  expect(container.querySelector('tbody')?.textContent).toContain('60.5\u00a0kg');
   await click('Finish workout');
   expect(container.textContent).toContain('Workout saved.');
   await click('Back to Workout');

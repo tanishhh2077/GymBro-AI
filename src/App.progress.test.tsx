@@ -108,7 +108,7 @@ it('shows separate units, opens the actual record workout and recomputes after d
   await selectGroup('Bench press (kg)');
   await click('View workout for heaviest set');
   expect(container.querySelector('h1')?.textContent).toBe('Workout heavy');
-  expect(container.querySelector('tbody')?.textContent).toContain('50 kg');
+  expect(container.querySelector('tbody')?.textContent).toContain('50\u00a0kg');
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   await click('Delete workout'); await click('Home'); await click('View progress');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('30 kg × 12 reps');
