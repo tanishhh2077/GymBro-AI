@@ -5,6 +5,7 @@ import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { ExercisePicker } from './ExercisePicker';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { exerciseBlocks, supersetNames } from './trainingDetailText';
+import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 interface Row { key: string; name: string; sets: string; reps: string; weight: string; superset?: string; bodyweight: boolean }
@@ -43,6 +44,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   const dirty = JSON.stringify({ name, unit, rows }) !== opened;
   useUnsavedChanges(dirty);
   const [error, setError] = useState('');
+  const dropped = useDroppedInput();
   const disabled = !state.loaded || state.busy || state.needsReload;
   const groups = supersetNames(rows);
   const choosable = selected.filter(key => rows.some(row => row.key === key && row.superset === undefined));
@@ -100,6 +102,13 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   }
   async function save(event: FormEvent) {
     event.preventDefault(); setError('');
+    // Only exercises still in the routine count; a removed one takes its flagged weight with it.
+    const flagged = rows.find(row => dropped.blocked(row.key));
+    if (flagged) {
+      setError('Routine not saved. Retype the flagged weight first.');
+      document.getElementById(`${id}-${flagged.key}-weight`)?.focus();
+      return;
+    }
     const input: RoutineInput = { name, unit, exercises: rows.map(row => ({ name: row.name,
       ...(row.sets.trim() ? { targetSets: Number(row.sets) } : {}), ...(row.reps.trim() ? { targetReps: Number(row.reps) } : {}),
       // Blank stays absent: the store rejects an explicit undefined target.
@@ -112,6 +121,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   }
   function rowFields(row: Row, index: number) {
     const [start, end] = blockAt(rows, index);
+    const flagged = dropped.flagged(row.key);
     return <fieldset key={row.key} id={`${id}-${row.key}-exercise`} tabIndex={-1} className="min-w-0 rounded-xl border border-white/10 p-4 outline-none">
       <legend className="px-1 text-sm font-semibold text-slate-300">Exercise {index + 1}</legend>
       <ExercisePicker id={`${id}-${row.key}-name`} label={`Exercise ${index + 1} name`} value={row.name}
@@ -135,7 +145,10 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
             className={inputClass} value={row.reps} onChange={e => change(row.key, 'reps', e.target.value)} /></div>
         <div className="col-span-2"><label htmlFor={`${id}-${row.key}-weight`} className="text-xs text-slate-400">Target {row.bodyweight ? 'added weight' : 'weight'} for exercise {index + 1} ({unit})</label>
           <input id={`${id}-${row.key}-weight`} type="number" inputMode="decimal" min={row.bodyweight ? -1000 : 0} max={10000} step="any" placeholder="Optional"
-            className={inputClass} value={row.weight} onChange={e => change(row.key, 'weight', e.target.value)} /></div>
+            className={inputClass} ref={dropped.watch(row.key)} aria-invalid={flagged || undefined}
+            aria-describedby={flagged ? `${id}-${row.key}-weight-dropped` : undefined}
+            value={row.weight} onChange={e => change(row.key, 'weight', e.target.value)} />
+          {flagged && <p id={`${id}-${row.key}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}</div>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" id={`${id}-${row.key}-up`} className="btn-ghost" disabled={start === 0} aria-label={`Move up exercise ${index + 1}`} onClick={() => move(row.key, -1)}>Move up</button>
