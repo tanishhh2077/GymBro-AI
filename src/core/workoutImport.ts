@@ -42,7 +42,7 @@ function csv(text: string): string[][] {
 }
 // Hevy leaves weight_lbs empty on bodyweight and timed sets, so an empty weight is the common case to explain.
 function number(text: string, label: 'weight' | 'rep count' | 'RPE', row: number): number {
-  if (!text) invalid(`Row ${row}: the ${label} is empty. Bodyweight, timed and distance sets need manual logging and are not imported.`);
+  if (!text) invalid(`Row ${row}: the ${label} is empty. Log bodyweight sets by hand; timed and distance sets are not supported. Nothing was imported.`);
   if (!/^-?\d+(?:\.\d+)?$/.test(text)) invalid(`Row ${row}: the ${label} is not a plain number. Use the original export; decimal commas such as 62,5 are not supported.`);
   return Number(text);
 }
