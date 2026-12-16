@@ -3,6 +3,7 @@ import { createRescueFile } from '@/core/libraryRescue';
 import { WorkoutError } from '@/core/workouts';
 import { isShareCancel, saveRescueFile } from '@/mobile/workoutBackupExport';
 import type { WorkoutState } from '@/store/useWorkoutStore';
+import { LiveStatus } from './LiveStatus';
 
 type Save = (text: string, exportedAt: number) => Promise<'download' | 'share'>;
 
@@ -31,6 +32,7 @@ export function LibraryRescue({ read, save = saveRescueFile, now = Date.now }:
     <p>If reloading keeps failing, save the stored data as a file. The app cannot restore that file, but it keeps everything that was saved so it can be repaired.</p>
     <button type="button" disabled={saving} className="underline underline-offset-4" onClick={() => { void rescue(); }}>
       {saving ? 'Saving unreadable data…' : 'Save unreadable data as a file'}</button>
-    {message && <p role="status">{message}</p>}
+    {/* Emptied at the start of each save, so the next outcome is a change even when its words are the same. */}
+    <LiveStatus message={message} />
   </div>;
 }

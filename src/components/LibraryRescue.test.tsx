@@ -59,4 +59,23 @@ describe('LibraryRescue', () => {
     expect(host.textContent).not.toContain('Keep the saved file');
     expect(host.querySelector('button')!.disabled).toBe(false);
   });
+
+  // A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+  it('says each outcome in a region already on the page, emptied while the next save runs', async () => {
+    let finish!: () => void;
+    const save = vi.fn(() => new Promise<'download'>(resolve => { finish = () => resolve('download'); }));
+    await act(async () => root.render(<LibraryRescue read={async () => ({ revision: 'bad' })} save={save} />));
+    const region = host.querySelector('[role="status"]')!;
+    expect(region.textContent).toBe('');
+    await click();
+    expect(region.textContent).toBe('');
+    await act(async () => finish());
+    expect(host.querySelector('[role="status"]')).toBe(region);
+    expect(region.textContent).toContain('Download requested.');
+    await click();
+    expect(region.textContent).toBe('');
+    await act(async () => finish());
+    expect(host.querySelector('[role="status"]')).toBe(region);
+    expect(region.textContent).toContain('Download requested.');
+  });
 });
