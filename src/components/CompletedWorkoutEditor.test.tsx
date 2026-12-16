@@ -5,6 +5,8 @@ import { expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
+import { emulateChromiumDisabledBlur } from '@/testFocus';
+import { waitUntil } from '@/testWait';
 import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
 import { WorkoutHistory } from './WorkoutHistory';
 
@@ -101,4 +103,33 @@ it('keeps a refusal beside the form when the store sets no page alert for it', a
     expect(store.getState().error).toBeNull();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
   } finally { await act(async () => root.unmount()); container.remove(); }
+});
+
+// The page alert sits above the editor while Save sits below every set, so a refusal changed nothing on screen,
+// and a save that disabled the form left focus on the page body.
+it.each([['a blank name', false], ['an unconfirmed save', true]])('returns to the top of the editor after %s', async (_, storage) => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
+  await repository.save(0, { ...emptyWorkoutData(), history: [workout] });
+  const store = createWorkoutStore(repository); await store.getState().load();
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={1} onClose={vi.fn()} />));
+    emulateChromiumDisabledBlur();
+    if (storage) vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+    else await act(async () => {
+      const name = container.querySelector<HTMLInputElement>('input')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, '   ');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    document.documentElement.scrollTop = 900;
+    const save = [...container.querySelectorAll('button')].find(b => b.textContent === 'Save corrections')!;
+    await act(async () => { save.focus(); save.click(); });
+    await waitUntil(() => !store.getState().busy && !!store.getState().error, 'the store refuses the save');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(store.getState().error).toBeTruthy();
+    expect(document.activeElement).toBe(container.querySelector('h1'));
+    expect(document.documentElement.scrollTop).toBe(0);
+  } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });

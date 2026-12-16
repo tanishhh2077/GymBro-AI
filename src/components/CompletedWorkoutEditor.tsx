@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { SetKind, Workout } from '@/types/workout';
@@ -42,11 +42,19 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
         // Blank clears a saved rating; the store rejects anything outside 1-10 in 0.5 steps.
         rpe: set.rpe.trim() ? Number(set.rpe) : null })) })) });
     // App's page alert already shows a store failure; keep only refusals it does not show (busy or not loaded).
-    if (!result.ok) { setError(result.message === store.getState().error ? '' : result.message); return; }
+    if (!result.ok) {
+      setError(result.message === store.getState().error ? '' : result.message);
+      // Both messages sit above the form, far above Save on a long workout, and an unconfirmed save keeps the form
+      // disabled, which drops focus to the page. Return to the top so the message is on screen and focus is kept.
+      heading.current?.focus({ preventScroll: true });
+      (document.scrollingElement ?? document.documentElement).scrollTop = 0;
+      return;
+    }
     onClose();
   }
+  const heading = useRef<HTMLHeadingElement>(null);
   return <div className="space-y-5">
-    <h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Edit completed workout</h1>
+    <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold text-white outline-none">Edit completed workout</h1>
     <p className="text-sm text-slate-400">Correct the name, note and logged set values. Weights in {workout.unit}. Progress and summaries use the saved corrections.</p>
     {duration && <p className="text-sm text-slate-400">{duration} <span className="text-xs text-slate-500">(includes rests and time away)</span></p>}
     {stale && <p role="alert" className="text-sm text-warn">Saved workouts changed. Cancel and reopen this workout before saving your edits.</p>}
