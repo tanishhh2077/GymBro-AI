@@ -203,6 +203,18 @@ describe("VideoStage", () => {
     expect(container.textContent).toContain(`Processing took ${shown} seconds on this device`);
   });
 
+  // DESIGN.md: rows of facts are text, not a cluster of badges.
+  it("lists the pose coverage facts as plain text rather than chips", () => {
+    render({ ...clip(), processingMs: 2_000 });
+    const summary = find('[aria-label="Pose coverage summary"]');
+    expect(summary.tagName).toBe("UL");
+    expect(summary.getAttribute("role")).toBe("list");
+    expect([...summary.querySelectorAll("li")].map(item => item.textContent?.trim())).toEqual([
+      "GPU", "Sampling target: 30 samples/s", "0% of sampled positions with a pose", "Processing took 2.0 seconds on this device",
+    ]);
+    expect(summary.querySelector(".chip")).toBeNull();
+  });
+
   it("shows no processing-time badge or placeholder when no time was observed", () => {
     render(clip("no-pose"));
     expect(container.textContent).not.toMatch(/processing took/i);

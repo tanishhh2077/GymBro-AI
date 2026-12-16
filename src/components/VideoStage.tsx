@@ -297,23 +297,21 @@ function VideoStagePlayer({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {clip.pose && showModel && <CoverageBadges clip={clip} />}
-            {/* Offered during processing too, so an annotator can choose labeling
-                before any model output appears and stay blind to it. */}
-            {(playable || clip.status === "processing") && (
-              <button
-                type="button"
-                aria-expanded={labeling}
-                onClick={() => { setLabeling((v) => !v); setLabelingStarted(true); setModelShownWhileLabeling(false); }}
-                className="min-h-11 whitespace-nowrap rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                {labeling ? "Close rep labeling" : "Label reps"}
-              </button>
-            )}
-          </div>
+          {/* Offered during processing too, so an annotator can choose labeling
+              before any model output appears and stay blind to it. */}
+          {(playable || clip.status === "processing") && (
+            <button
+              type="button"
+              aria-expanded={labeling}
+              onClick={() => { setLabeling((v) => !v); setLabelingStarted(true); setModelShownWhileLabeling(false); }}
+              className="min-h-11 whitespace-nowrap rounded-md bg-white/5 px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {labeling ? "Close rep labeling" : "Label reps"}
+            </button>
+          )}
         </div>
       </div>
+      {clip.pose && showModel && <CoverageSummary clip={clip} />}
       {playable && clip.pose && showModel && (exercise
         ? <JointTimeline pose={clip.pose} joint={exercise.primaryJoint} time={time} onSeek={scrub} />
         : <p className="px-4 py-3 text-sm text-slate-400">Choose an exercise to see its main joint angle.</p>)}
@@ -465,26 +463,21 @@ function NoPoseNotice({ visible }: { visible: boolean }) {
   );
 }
 
-function CoverageBadges({ clip }: { clip: Clip }) {
+/** Facts about the run, listed as text: none of them is a quality rating. */
+function CoverageSummary({ clip }: { clip: Clip }) {
   const pose = clip.pose!;
   const rate = Math.round(pose.coverage.detectionRate * 100);
   return (
-    <div role="group" aria-label="Pose coverage summary" className="flex flex-wrap items-center gap-2 text-[0.6875rem]">
-      <span className="chip bg-white/5 text-slate-300">
+    <ul role="list" aria-label="Pose coverage summary" className="space-y-0.5 px-4 pb-3 text-xs leading-relaxed text-slate-400">
+      <li className="flex items-center gap-1.5">
         <CpuIcon width={13} aria-hidden="true" /> {pose.delegate}
-      </span>
-      <span className="chip bg-white/5 text-slate-300">
-        Sampling target: {pose.fps} samples/s
-      </span>
-      <span className="chip bg-white/5 text-slate-300">
-        {rate}% of sampled positions with a pose
-      </span>
+      </li>
+      <li>Sampling target: {pose.fps} samples/s</li>
+      <li>{rate}% of sampled positions with a pose</li>
       {clip.processingMs !== undefined && (
-        <span className="chip bg-white/5 text-slate-300">
-          Processing took {(clip.processingMs / 1000).toFixed(1)} seconds on this device
-        </span>
+        <li>Processing took {(clip.processingMs / 1000).toFixed(1)} seconds on this device</li>
       )}
-    </div>
+    </ul>
   );
 }
 
