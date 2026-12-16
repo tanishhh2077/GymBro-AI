@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode 
 import { buildExerciseLibrary, EXERCISE_EQUIPMENT, searchExerciseLibrary } from '@/core/exerciseCatalog';
 import { getExerciseFavorites } from '@/core/exerciseFavorites';
 import type { WorkoutData } from '@/types/workout';
+import { LiveStatus } from './LiveStatus';
 
 interface Props {
   id: string;
@@ -56,7 +57,8 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
             {EXERCISE_EQUIPMENT.map(item => <option key={item} value={item}>{item}</option>)}
           </select></div>
         <p className="text-xs text-slate-400">Custom exercises stay searchable with any filter. Favorites appear first among matches and stay on this device, outside backups and sync.</p>
-        {favoriteState.notice && <p role="status" className="text-xs text-warn">{favoriteState.notice}</p>}
+        {/* Every favorite tap publishes a new snapshot, so a notice still standing from the last tap is said again. */}
+        <LiveStatus message={favoriteState.notice} repeat={favoriteState} className="text-xs text-warn" />
         <p role="status" className="text-xs text-slate-400">Showing {Math.min(limit, matches.length)} of {matches.length} matching exercises.</p>
         <ul role="list" className="divide-y divide-white/10">{matches.slice(0, limit).map(exercise => <li key={exercise.name} className="flex items-center gap-2">
           <button type="button" aria-label={`Use ${exercise.name}`} onClick={() => choose(exercise.name)}
