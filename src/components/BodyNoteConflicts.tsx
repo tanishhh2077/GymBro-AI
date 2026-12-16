@@ -34,7 +34,7 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
   const measurementEntries = value.measurements
     ? BODY_MEASUREMENT_NAMES
         .filter(name => value.measurements?.[name] !== undefined)
-        .map(name => `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${unbroken(`${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)}`)
+        .map(name => ({ name, text: `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${unbroken(`${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)}` }))
     : [];
 
   return (
@@ -46,8 +46,13 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
           Weight: {unbroken(`${value.weight}${value.unit ? ` ${value.unit}` : ''}`)}
         </p>
       )}
+      {/* One line each and no group label, as on the Body log screen: at 360 px with Larger text a version is narrower
+          than the word "Measurements", which broke mid-word. Tailwind removes list markers, and iOS VoiceOver then stops
+          announcing a list without this role. */}
       {measurementEntries.length > 0 && (
-        <p>Measurements: {measurementEntries.join(', ')}</p>
+        <ul role="list" className="space-y-1">
+          {measurementEntries.map(entry => <li key={entry.name}>{entry.text}</li>)}
+        </ul>
       )}
       {value.note && (
         <p className="whitespace-pre-wrap">Note: {value.note}</p>

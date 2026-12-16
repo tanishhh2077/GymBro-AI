@@ -78,7 +78,19 @@ describe('BodyVersion', () => {
     const text = container.textContent ?? '';
     // Larger text at 360 px otherwise left "kg" or "cm" alone at the start of the next line.
     expect(text).toContain('Weight: 80.2 kg');
-    expect(text).toContain('Measurements: Waist: 82 cm, Left arm: 35.5 cm');
+    expect([...container.querySelectorAll('li')].map(item => item.textContent)).toEqual(['Waist: 82 cm', 'Left arm: 35.5 cm']);
+  });
+
+  it('gives each measurement its own line without a group label wider than half a conflict', async () => {
+    await act(async () => {
+      root.render(<BodyVersion value={sampleBodyEntry} />);
+    });
+    // At 360 px with Larger text each version is narrower than "Measurements", which then broke mid-word. The Body log
+    // screen names measurements the same way, without a group label.
+    expect(container.textContent).not.toContain('Measurements');
+    const list = container.querySelector('ul[role="list"]')!;
+    expect([...list.children].map(item => [item.tagName, item.textContent]))
+      .toEqual([['LI', 'Waist: 82\u00a0cm'], ['LI', 'Left arm: 35.5\u00a0cm']]);
   });
 
   it('handles entry without weight or without unit', async () => {
