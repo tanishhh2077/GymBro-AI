@@ -127,3 +127,10 @@ it('says a backup file itself is over a limit rather than that the log is full',
   expect(() => parseWorkoutBackup(wrap({ ...large, revision: 10 })))
     .toThrow("This file is larger than the workout log's storage limit. Nothing was changed.");
 });
+it('names the date of a conflicting workout, since repeated routine workouts share a name', () => {
+  const startedAt = new Date(2025, 0, 2, 12).getTime();
+  const saved = { ...workout('w'), name: 'Push', startedAt, finishedAt: startedAt + 3_600_000 };
+  const changed = { ...saved, exercises: [{ ...saved.exercises[0], sets: [{ id: 'set', reps: 9, weight: 22.125 }] }] };
+  expect(() => mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] })))).toThrow(
+    'Backup conflict for workout "Push" dated 2025-01-02. Choose another backup. Saved records were kept.');
+});

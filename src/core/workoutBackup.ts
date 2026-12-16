@@ -70,7 +70,9 @@ function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEnt
   for (const item of incoming) {
     const existing = records.get(item.id);
     if (existing && JSON.stringify(existing, recordFields) !== JSON.stringify(item, recordFields)) {
-      const what = 'name' in item ? `${label} "${item.name}"` : `a ${label} dated ${localDay(item.date)}`;
+      // Workouts started from one routine share its name, so the saved workout's date tells them apart.
+      const what = 'startedAt' in existing ? `${label} "${existing.name}" dated ${localDay(existing.startedAt)}`
+        : 'name' in item ? `${label} "${item.name}"` : `a ${label} dated ${localDay(item.date)}`;
       throw new WorkoutError('validation', `Backup conflict for ${what}. Choose another backup. Saved records were kept.`);
     }
     if (!existing) records.set(item.id, item);
