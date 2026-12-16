@@ -194,3 +194,13 @@ describe("ClipDropzone", () => {
     expect(pageEvent("drop", ["Files"]).defaultPrevented).toBe(false);
   });
 });
+
+// DESIGN.md: one primary action in the action colour, panel corners, no tinted icon tile.
+it("draws Choose video as the primary action inside a plain drop panel", () => {
+  render(() => null);
+  const area = find<HTMLElement>('[role="group"][aria-label="Video drop area"]');
+  expect(area.className).toMatch(/(^|\s)rounded-xl(\s|$)/);
+  expect(area.querySelector('[class*="rounded-2xl"], [class*="bg-accent"]')).toBeNull();
+  const choose = [...area.querySelectorAll("button")].find(button => button.textContent === "Choose video")!;
+  expect(choose.className).toMatch(/(^|\s)btn-primary(\s|$)/);
+});
