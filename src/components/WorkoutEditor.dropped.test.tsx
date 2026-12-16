@@ -1,0 +1,106 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { emptyWorkoutData } from '@/core/workouts';
+import { createWorkoutRepository } from '@/store/workoutRepository';
+import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { WorkoutEditor } from './WorkoutEditor';
+
+// A number field silently drops a character its locale cannot read. In Chromium with a point locale, a typed ","
+// raises beforeinput and then no input event, so "22,5" becomes 225 kg; WebKit reports the dropped text as empty.
+// jsdom cannot drop characters, so these tests replay those event sequences on the real component.
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+const DROPPED = 'A typed character was dropped. Delete and retype the weight, using a point for decimals.';
+let root: Root; let container: HTMLDivElement; let store: WorkoutStore;
+const field = (text: string) => {
+  const label = [...container.querySelectorAll('label')].find(l => l.textContent === text)!;
+  return document.getElementById(label.htmlFor) as HTMLInputElement;
+};
+async function type(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+/** Replays a keystroke: beforeinput, then the input event only when the field keeps the character. */
+async function key(input: HTMLInputElement, data: string, kept: string | null, inputType = 'insertText', wait = true) {
+  await act(async () => {
+    input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data }));
+    if (kept !== null) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, kept);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (wait) await new Promise(resolve => setTimeout(resolve, 5));
+  });
+}
+async function settle() { while (store.getState().busy) await act(async () => { await new Promise(resolve => setTimeout(resolve, 1)); }); }
+async function submit(name: string) {
+  await act(async () => { container.querySelector<HTMLFormElement>(`form[aria-label="${name}"]`)!.requestSubmit(); });
+  await settle();
+}
+const sets = () => store.getState().data.active!.exercises[0].sets;
+const alerts = () => [...container.querySelectorAll('[role=alert]')].map(alert => alert.textContent);
+beforeEach(async () => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  await repository.save(0, { ...emptyWorkoutData(), active: { id: 'w', name: 'Synthetic', unit: 'kg', startedAt: 1000, finishedAt: null,
+    exercises: [{ id: 'e', name: 'Bench', sets: [] }] } });
+  store = createWorkoutStore(repository); await store.getState().load();
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+  await act(async () => root.render(<WorkoutEditor store={store} onFinished={() => {}} />));
+});
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
+
+it('flags a comma the weight field dropped and refuses to log the changed number', async () => {
+  const weight = field('Weight (kg)');
+  await type(field('Reps'), '5');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, ',', null); await key(weight, '5', '225');
+  expect(alerts()).toContain(DROPPED);
+  expect(weight.getAttribute('aria-invalid')).toBe('true');
+  await submit('Log a set for Bench');
+  expect(sets()).toEqual([]);
+  expect(alerts()).toContain('Set not saved. Retype the weight first.');
+  // Deleting is how the lifter corrects it; the retyped weight then logs.
+  await key(weight, '', '22', 'deleteContentBackward');
+  expect(alerts()).not.toContain(DROPPED);
+  await key(weight, '.', '22'); await key(weight, '5', '22.5');
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
+});
+
+it('flags a dropped comma even when the next key arrives before any timer runs', async () => {
+  const weight = field('Weight (kg)');
+  await key(weight, '2', '2', 'insertText', false); await key(weight, ',', null, 'insertText', false); await key(weight, '5', '25', 'insertText', false);
+  expect(alerts()).toContain(DROPPED);
+});
+
+it('flags the empty insertion WebKit reports for a dropped comma', async () => {
+  const weight = field('Weight (kg)');
+  await key(weight, '2', '2'); await key(weight, '', '2');
+  expect(alerts()).toContain(DROPPED);
+});
+
+it('leaves a comma alone where the field accepts it', async () => {
+  const weight = field('Weight (kg)');
+  await type(field('Reps'), '5');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, ',', '22'); await key(weight, '5', '22.5');
+  expect(alerts()).not.toContain(DROPPED);
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
+});
+
+it('flags a dropped comma in the warm-up suggestion and adds nothing until it is retyped', async () => {
+  await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Suggest warm-up sets for Bench"]')!.click(); });
+  await type(field('Working weight (kg)'), '100');
+  await submit('Warm-up suggestion for Bench');
+  const row = field('Warm-up 2 weight (kg)');
+  await key(row, '6', '6'); await key(row, '0', '60'); await key(row, ',', null); await key(row, '5', '605');
+  expect(alerts()).toContain(DROPPED);
+  await act(async () => { [...container.querySelectorAll('button')].find(b => b.textContent === 'Add these warm-up sets')!.click(); });
+  await settle();
+  expect(sets()).toEqual([]);
+  const working = field('Working weight (kg)');
+  await key(working, '1', '1001'); await key(working, ',', null);
+  await submit('Warm-up suggestion for Bench');
+  expect(field('Warm-up 2 weight (kg)').value).toBe('605');
+});

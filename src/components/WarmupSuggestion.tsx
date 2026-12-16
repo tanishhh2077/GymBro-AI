@@ -4,6 +4,7 @@ import type { WorkoutResult } from '@/types/workout';
 import { suggestWarmupRamp } from '@/core/warmupRamp';
 import { WorkoutError } from '@/core/workouts';
 import { useUnsavedChanges } from './unsavedChanges';
+import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 interface Row { readonly key: number; readonly reps: string; readonly weight: string }
@@ -24,6 +25,8 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
   const [status, setStatus] = useState('');
   const [adding, setAdding] = useState(false);
   const [counter, setCounter] = useState(0);
+  const dropped = useDroppedInput();
+  const droppedAny = dropped.flagged('working') || rows.some(row => dropped.flagged(`weight-${row.key}`));
   useUnsavedChanges(open && rows.length > 0);
   // Adding disables its button, which drops focus to the page, and success closes the panel with it. Focus the
   // toggle beside the result, or Add these warm-up sets again when rows are left after a failure.
@@ -37,8 +40,9 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     (addButton.current ?? toggleButton.current)?.focus();
   }, [adding]);
 
-  function build(text: string) {
+  function build(text: string, typed = true) {
     setStatus(''); setMessage('');
+    if (typed && dropped.flagged('working')) return;
     try {
       const steps = suggestWarmupRamp(text.trim() ? Number(text) : NaN, unit);
       setRows(steps.map((step, index) => ({ key: counter + index, reps: String(step.reps), weight: String(step.weight) })));
@@ -51,12 +55,14 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
   function toggle() {
     if (open) { setOpen(false); return; }
     setOpen(true); setStatus('');
-    if (prefill !== undefined) { setWorking(String(prefill)); build(String(prefill)); }
+    if (prefill !== undefined) { setWorking(String(prefill)); dropped.clear('working'); build(String(prefill), false); }
   }
   function change(key: number, field: 'reps' | 'weight', value: string) {
     setRows(current => current.map(row => row.key === key ? { ...row, [field]: value } : row));
   }
   async function add() {
+    // The alert beside the fields already says what to fix.
+    if (droppedAny) return;
     added.current = true; setAdding(true); setMessage(''); setStatus('');
     let done = 0;
     for (const row of rows) {
@@ -80,7 +86,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-working`} className="text-sm text-slate-300">Working weight ({unit})</label>
           <input id={`${id}-working`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
-            value={working} onChange={event => setWorking(event.target.value)} /></div>
+            ref={dropped.watch('working')} aria-invalid={dropped.flagged('working') || undefined} value={working} onChange={event => setWorking(event.target.value)} /></div>
         <button type="submit" className="btn-ghost">{rows.length ? 'Rebuild suggestion' : 'Build suggestion'}</button>
       </div>
       {rows.length > 0 && <ol role="list" className="space-y-2">{rows.map((row, index) => <li key={row.key} className="flex flex-wrap items-end gap-2">
@@ -90,10 +96,11 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
             value={row.reps} onChange={event => change(row.key, 'reps', event.target.value)} /></div>
         <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-weight-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} weight ({unit})</label>
           <input id={`${id}-weight-${row.key}`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
-            value={row.weight} onChange={event => change(row.key, 'weight', event.target.value)} /></div>
+            ref={dropped.watch(`weight-${row.key}`)} aria-invalid={dropped.flagged(`weight-${row.key}`) || undefined} value={row.weight} onChange={event => change(row.key, 'weight', event.target.value)} /></div>
         <button type="button" className="px-2 py-2 text-slate-400" aria-label={`Remove warm-up row ${index + 1} for ${name}`}
           onClick={() => setRows(current => current.filter(item => item.key !== row.key))}>Remove</button>
       </li>)}</ol>}
+      {droppedAny && <p role="alert" className="text-sm text-warn">{DROPPED_TEXT}</p>}
       {message && <p role="alert" className="text-sm text-warn">{message}</p>}
       {rows.length > 0 && <button type="button" ref={addButton} className="btn-primary" disabled={adding} onClick={add}>Add these warm-up sets</button>}
     </form>}

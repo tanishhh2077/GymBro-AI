@@ -17,6 +17,7 @@ import { confirmDiscard, useConfirmLeave, useUnsavedChanges } from './unsavedCha
 import { plannedTarget } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
 import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames } from './trainingDetailText';
+import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 function numeric(value: string) { return value.trim() ? Number(value) : NaN; }
@@ -278,7 +279,10 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const id = useId();
   const confirmLeave = useConfirmLeave();
   const [reps, setReps] = useState('');
-  const [weight, setWeight] = useState('');
+  const [weight, setTypedWeight] = useState('');
+  const dropped = useDroppedInput();
+  // Values the app fills in replace whatever the field dropped.
+  function setWeight(value: string) { setTypedWeight(value); dropped.clear('weight'); }
   const [rpe, setRpe] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [kind, setKind] = useState<SetKind>('regular');
@@ -344,6 +348,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     </p>}
     <form aria-label={`Log a set for ${exercise.name}`} aria-busy={feedback?.kind === 'saving'} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
+      if (dropped.flagged('weight')) { setFeedback({ kind: 'error', text: 'Set not saved. Retype the weight first.' }); return; }
       setFeedback({ kind: 'saving', text: 'Saving set…' });
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
       const rating = rpe.trim() ? Number(rpe) : undefined;
@@ -359,7 +364,10 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Reps</label><input ref={repsInput} id={`${id}-reps`} type="number" inputMode="numeric" required min={1} max={1000} step={1} className={inputClass} value={reps} onChange={e => { setReps(e.target.value); setFeedback(null); }} /></div>
         <div><label htmlFor={`${id}-weight`} className="text-sm text-slate-300">{bodyweight ? `Added weight (${unit})` : `Weight (${unit})`}</label>
           <input id={`${id}-weight`} type="number" inputMode="decimal" required min={bodyweight ? -1000 : 0} max={10000} step="any" className={inputClass}
-            aria-describedby={`${id}-weight-help`} value={weight} onChange={e => { setWeight(e.target.value); setFeedback(null); }} />
+            ref={dropped.watch('weight')} aria-invalid={dropped.flagged('weight') || undefined}
+            aria-describedby={dropped.flagged('weight') ? `${id}-weight-dropped ${id}-weight-help` : `${id}-weight-help`}
+            value={weight} onChange={e => { setTypedWeight(e.target.value); setFeedback(null); }} />
+          {dropped.flagged('weight') && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
           <AlternateWeightHint value={weight} unit={unit} bodyweight={bodyweight} /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
