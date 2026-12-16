@@ -396,6 +396,14 @@ describe("VideoStage", () => {
     expect(rings[1]?.getAttribute("stroke")).toBe("rgb(var(--pink-rgb))");
   });
 
+  // At 360 px with Larger text the buttons and time left the slider a few pixels wide.
+  it("lets the time readout wrap below so the position slider keeps a usable width", () => {
+    render();
+    const row = range().parentElement!;
+    expect(row.className).toMatch(/(^|\s)flex-wrap(\s|$)/);
+    expect(range().className).toMatch(/(^|\s)min-w-\[6rem\](\s|$)/);
+  });
+
   // DESIGN.md: no glass blur, glows or all-caps labels; panels use the panel radius.
   it.each([
     ["ready", clip()],

@@ -196,7 +196,8 @@ function VideoStagePlayer({
 
       {/* Controls */}
       <div role="toolbar" aria-label="Video controls" className="flex flex-col gap-3 px-4 py-3">
-        <div className="flex items-center gap-3">
+        {/* Wraps the time below when Larger text leaves the slider too narrow to drag. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <button
             type="button"
             onClick={togglePlay}
@@ -219,7 +220,7 @@ function VideoStagePlayer({
           <input
             type="range"
             aria-label="Video position"
-            className="scrubber min-w-0 flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="scrubber min-w-[6rem] flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             min={0}
             max={displayDuration}
             step={0.01}
@@ -255,7 +256,7 @@ function VideoStagePlayer({
             }}
           />
 
-          <span className="shrink-0 font-mono text-xs tabular-nums text-slate-400">
+          <span className="ml-auto shrink-0 font-mono text-xs tabular-nums text-slate-400">
             {fmt(time)} / {fmt(displayDuration)}
           </span>
         </div>
