@@ -121,8 +121,13 @@ describe("VideoStage", () => {
   });
 
   it("advises retrying the same video when the pose model could not start", () => {
-    render({ ...clip("error", "init"), pose: undefined, errorKind: "init", error: "Failed to create PoseLandmarker." });
+    // The engine reports every init failure at the initialization stage.
+    render({
+      ...clip("error", "init"), pose: undefined, errorKind: "init", errorStage: "initialization",
+      error: "Failed to create PoseLandmarker.",
+    });
     expect(alert()?.textContent).toContain("The pose model could not start");
+    expect(alert()?.textContent).not.toContain("did not start in time");
     expect(alert()?.textContent).toContain("Remove the clip, then choose the same video again to retry.");
     expect(alert()?.textContent).not.toContain("try another");
     // A problem with the video itself still points to another clip.
