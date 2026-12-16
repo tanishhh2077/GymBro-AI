@@ -9,6 +9,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutData } from '@/types/workout';
 import { SafetyCopyOffer } from './SafetyCopyOffer';
+import { REPEAT_GAP_MS } from './LiveStatus';
 import { waitUntil } from '@/testWait';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Library: 'LIBRARY' }, Encoding: { UTF8: 'utf8' }, Filesystem: {} }));
@@ -140,5 +141,36 @@ describe('SafetyCopyOffer', () => {
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
     await waitUntil(() => vi.mocked(fs.writeFile).mock.calls.length > 0, 'the pending change is written');
     expect(fs.writeFile).toHaveBeenCalledTimes(1);
+  });
+
+  // A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+  it('says a copy problem in a region already on the page when there is nothing to restore', async () => {
+    await mount();
+    const region = host.querySelector('[role="status"]')!;
+    expect(region.textContent).toBe('');
+    expect(region.className).toBe('sr-only');
+    vi.mocked(fs.writeFile).mockRejectedValue(new Error('full'));
+    await act(async () => { await store.getState().startWorkout('Push', 'kg'); });
+    await waitUntil(() => region.textContent !== '', 'the failed write is reported');
+    expect(host.querySelector('[role="status"]')).toBe(region);
+    expect(region.textContent).toContain('could not be updated');
+    expect(region.className).toBe('text-warn');
+    expect(region.parentElement!.className).toBe('mb-4 text-sm');
+  });
+
+  it('says a refused restore in the offer\'s region, and again when the next try is refused the same way', async () => {
+    files.set(slotA, createSafetyCopy(library(40, 3), 1));
+    await mount();
+    const region = host.querySelector('section [role="status"]')!;
+    expect(region.textContent).toBe('');
+    store.setState({ restoreBackup: async () => ({ ok: false as const, message: 'The copy could not be added.' }) } as never);
+    await act(async () => { button('Restore from safety copy')!.click(); });
+    expect(host.querySelector('section [role="status"]')).toBe(region);
+    expect(region.textContent).toBe('The copy could not be added.');
+    await act(async () => { button('Restore from safety copy')!.click(); });
+    expect(region.textContent).toBe('');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, REPEAT_GAP_MS)); });
+    expect(host.querySelector('section [role="status"]')).toBe(region);
+    expect(region.textContent).toBe('The copy could not be added.');
   });
 });

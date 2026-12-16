@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import { mergeWorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import { createSafetyCopyKeeper, type SafetyCopyKeeper, type SafetyCopyStart } from '@/mobile/safetyCopyKeeper';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { LiveStatus } from './LiveStatus';
 
 type KeeperFactory = (libraryName: string, onProblem: (message: string | null) => void) => SafetyCopyKeeper;
 const nativeKeeper: KeeperFactory = (libraryName, onProblem) => createSafetyCopyKeeper({ fs: Filesystem, libraryName, onProblem });
@@ -22,13 +23,14 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
   const state = useStore(store);
   const [held, setHeld] = useState<Held | null>(null);
   const [open, setOpen] = useState(true);
-  const [message, setMessage] = useState('');
+  // Each message is a new object, so a restore refused twice in the same words is said twice (LiveStatus's repeat key).
+  const [message, setMessage] = useState({ text: '' });
   const keeper = useRef<SafetyCopyKeeper | null>(null);
 
   useEffect(() => {
     if (!isNative) return;
     let live = true, started = false;
-    const current = createKeeper(libraryName, problem => { if (live) setMessage(problem ?? ''); });
+    const current = createKeeper(libraryName, problem => { if (live) setMessage({ text: problem ?? '' }); });
     keeper.current = current;
     const begin = () => {
       const now = store.getState();
@@ -38,7 +40,7 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
         if (!live) return;
         if (result.kind === 'none') current.schedule(store.getState().data);
         else { setHeld(result); setOpen(true); }
-      }, () => { if (live) setMessage('The safety copy on this phone could not be checked. Keep a backup file.'); });
+      }, () => { if (live) setMessage({ text: 'The safety copy on this phone could not be checked. Keep a backup file.' }); });
     };
     const unsubscribe = store.subscribe((next, previous) => {
       if (!started) { begin(); return; }
@@ -55,9 +57,11 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
     };
   }, [store, libraryName, isNative, createKeeper]);
 
-  if (!isNative || (!held && !message)) return null;
-  const status = message && <p role="status" className="text-warn">{message}</p>;
-  if (!held) return <div className="mb-4 text-sm">{status}</div>;
+  if (!isNative) return null;
+  // The region stays on the page, empty and out of the layout, so a problem arrives as a change a screen reader
+  // announces; a region inserted with its text often is not.
+  const status = <LiveStatus message={message.text} repeat={message} className="text-warn" />;
+  if (!held) return <div className={message.text ? 'mb-4 text-sm' : 'text-sm'}>{status}</div>;
 
   const blocked = state.busy || !state.loaded || state.needsReload;
   function resolved() {
@@ -67,12 +71,12 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
   async function restore() {
     if (held?.kind !== 'offer') return;
     const result = await store.getState().restoreBackup(held.copy.backup, store.getState().data.revision);
-    if (!result.ok) { setMessage(result.message); return; }
-    setMessage(''); resolved();
+    if (!result.ok) { setMessage({ text: result.message }); return; }
+    setMessage({ text: '' }); resolved();
   }
   function replace() {
     if (!window.confirm('Replace the safety copy with the workouts currently on this phone? Records only in the older copy will be lost unless you have a backup file.')) return;
-    setMessage(''); resolved();
+    setMessage({ text: '' }); resolved();
   }
   const replaceButton = <button type="button" className="btn-ghost" disabled={blocked} onClick={replace}>Replace safety copy</button>;
 
