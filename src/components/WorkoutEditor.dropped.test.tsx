@@ -29,9 +29,9 @@ async function key(input: HTMLInputElement, data: string, kept: string | null, i
     input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data }));
     if (kept !== null) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, kept);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data }));
     }
-    if (wait) await new Promise(resolve => setTimeout(resolve, 5));
+    if (wait) await new Promise(resolve => setTimeout(resolve, 20));
   });
 }
 async function settle() { while (store.getState().busy) await act(async () => { await new Promise(resolve => setTimeout(resolve, 1)); }); }
@@ -68,9 +68,36 @@ it('flags a comma the weight field dropped and refuses to log the changed number
   expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
 });
 
+it('withdraws the flag when the lifter selects the whole weight and types over it', async () => {
+  const weight = field('Weight (kg)');
+  await type(field('Reps'), '5');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, ',', null); await key(weight, '5', '225');
+  expect(alerts()).toContain(DROPPED);
+  // A number field reports no selection, so the replacement shows only in the new value: "2" no longer starts with "22".
+  await key(weight, '2', '2');
+  expect(alerts()).not.toContain(DROPPED);
+  await key(weight, '2', '22'); await key(weight, '.', '22'); await key(weight, '5', '22.5');
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
+});
+
+it('withdraws the flag on undo', async () => {
+  const weight = field('Weight (kg)');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, ',', null); await key(weight, '5', '225');
+  expect(alerts()).toContain(DROPPED);
+  await key(weight, '', '22', 'historyUndo');
+  expect(alerts()).not.toContain(DROPPED);
+});
+
+it('keeps the flag while the lifter only types more digits after the drop', async () => {
+  const weight = field('Weight (kg)');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, ',', null); await key(weight, '5', '225'); await key(weight, '0', '2250');
+  expect(alerts()).toContain(DROPPED);
+});
+
 it('flags a dropped comma even when the next key arrives before any timer runs', async () => {
   const weight = field('Weight (kg)');
-  await key(weight, '2', '2', 'insertText', false); await key(weight, ',', null, 'insertText', false); await key(weight, '5', '25', 'insertText', false);
+  await key(weight, '2', '2', 'insertText', false); await key(weight, ',', null, 'insertText', false); await key(weight, '5', '25');
   expect(alerts()).toContain(DROPPED);
 });
 
