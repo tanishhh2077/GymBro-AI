@@ -225,3 +225,24 @@ it('handles SecurityError and blocked window.localStorage property access gracef
     spy.mockRestore();
   }
 });
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('keeps the page copy of the appearance notice in one region, hidden while Settings shows its own copy', async () => {
+  await render();
+  const main = container.querySelector('main')!;
+  const regions = [...main.querySelectorAll(':scope > [role="status"]')];
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  await choose('dark');
+  const notice = 'Appearance applies for this session. Device settings storage is unavailable.';
+  const page = [...main.querySelectorAll('[role="status"]')].find(region => region.textContent === notice);
+  expect(regions).toContain(page);
+  // The sheet's own region says it while the sheet is open; this copy stays out of sight and quiet.
+  expect(page!.className).toBe('sr-only');
+  expect(page!.getAttribute('aria-live')).toBe('off');
+  await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  // Closing the sheet only shows the text that was already there, so nothing is announced twice.
+  expect(page!.textContent).toBe(notice);
+  expect(page!.className).toBe('mb-4 text-sm text-warn');
+  expect(page!.getAttribute('aria-live')).toBe('polite');
+});

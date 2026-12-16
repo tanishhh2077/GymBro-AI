@@ -10,6 +10,7 @@ import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { createSessionStore, type SessionEngine, type SessionStore } from '@/store/useSessionStore';
+import { REPEAT_GAP_MS } from './components/LiveStatus';
 import App from './App';
 import { waitUntil } from './testWait';
 
@@ -332,4 +333,30 @@ it('rejects a pending name change instead of applying the earlier choice to it',
   await chooseVideo();
   expect(session.getState().clips).toHaveLength(0);
   expect(container.textContent).toContain('video was not opened');
+});
+
+// A screen reader announces a status region when its text changes, so a second refusal must change the text again.
+it('says that a set is no longer available in the page status region each time it happens', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await benchWorkout();
+    await logSet('Bench press', '5', '100');
+    const said = 'That set is no longer available. Choose a set again.';
+    const regions = [...container.querySelector('main')!.querySelectorAll(':scope > [role="status"]')];
+    // The set disappears after its button was shown, as when another save removes it first.
+    const removeFirstSetThenAnalyzeIt = () => act(async () => {
+      const target = button('Analyze video for set 1 of Bench press');
+      const data = store.getState().data;
+      const active = data.active!;
+      store.setState({ data: { ...data, active: { ...active, exercises: active.exercises.map(e => ({ ...e, sets: e.sets.slice(1) })) } } });
+      target.click();
+    });
+    await removeFirstSetThenAnalyzeIt();
+    const page = regions.find(region => region.textContent === said);
+    expect(page, 'the refusal lands in a region that was already on the page').toBeDefined();
+    await removeFirstSetThenAnalyzeIt();
+    expect(page!.textContent).toBe('');
+    await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
+    expect(page!.textContent).toBe(said);
+  } finally { vi.useRealTimers(); }
 });

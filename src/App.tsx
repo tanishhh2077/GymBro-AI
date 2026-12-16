@@ -11,6 +11,7 @@ import { useAppearance } from '@/store/useAppearance';
 import { useExerciseRest } from '@/store/useExerciseRest';
 import { AppearanceControl } from '@/components/AppearanceControl';
 import { LibraryRescue } from '@/components/LibraryRescue';
+import { LiveStatus } from '@/components/LiveStatus';
 import { connectNativeLifecycle } from '@/mobile/nativeLifecycle';
 import { ensureSharedFolderNote } from '@/mobile/iosSharedFolder';
 import { Filesystem } from '@capacitor/filesystem';
@@ -90,7 +91,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const [view, setView] = useState<View>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string | undefined>();
-  const [notice, setNotice] = useState('');
+  // A new object for every message, so the status region can tell the same text said twice from no change.
+  const [notice, setNotice] = useState({ text: '' });
   const [pendingAnalysis, setPendingAnalysis] = useState<SetAnalysisRequest | undefined>();
   // The session holds at most one clip. Selecting its ID/link/name keeps App
   // from re-rendering on every processing progress update.
@@ -166,7 +168,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   }, [available, openClipId, openLink, openExerciseName, detachLink, state.data]);
   function navigate(next: View, confirmed = false) {
     if (!confirmed && next !== view && !leave()) return false;
-    setView(next); setNotice('');
+    setView(next); setNotice({ text: '' });
     // A pending link only applies while its Analyze screen is showing.
     if (next !== 'analysis') setPendingAnalysis(undefined);
     return true;
@@ -197,9 +199,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       const current = workouts.getState();
       if (!current.loaded || current.needsReload || current.busy) return;
       const found = resolveSetLink(current.data, link);
-      if (!found) { setNotice('That set is no longer available. Choose a set again.'); return; }
+      if (!found) { setNotice({ text: 'That set is no longer available. Choose a set again.' }); return; }
       setPendingAnalysis({ link: { ...link }, exerciseName: found.exercise.name });
-      setView('analysis'); setNotice('');
+      setView('analysis'); setNotice({ text: '' });
     },
     onView: () => navigate('analysis'),
   };
@@ -227,10 +229,16 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
       </div>}
       {safetyCopy}
-      <div role="status" aria-live="polite" className={notice ? 'mb-4 text-sm text-accent' : undefined}>{notice}</div>
-      {restSettings.notice && <p role="status" className="mb-4 text-sm text-warn">{restSettings.notice}</p>}
-      {!settingsOpen && appearance.notice && <p role="status" className="mb-4 text-sm text-warn">{appearance.notice}</p>}
-      {!settingsOpen && intro.notice && <p role="status" className="mb-4 text-xs text-warn">{intro.notice}</p>}
+      {/* Status regions stay mounted: screen readers announce their text changes, not a region inserted with its text. */}
+      <LiveStatus message={notice.text} repeat={notice} className="mb-4 text-sm text-accent" />
+      <LiveStatus message={restSettings.notice} className="mb-4 text-sm text-warn" />
+      {/* Settings says these two in its own regions while open, and the sheet leaves live regions behind it readable.
+          This copy keeps its text then, out of sight and quiet, so the notice is said once and closing the sheet says
+          nothing again. */}
+      <LiveStatus message={appearance.notice} quiet={settingsOpen} className={settingsOpen ? 'sr-only' : 'mb-4 text-sm text-warn'} />
+      {/* Empty while the intro is open, so the notice from closing it again is a change. */}
+      <LiveStatus message={intro.open ? '' : intro.notice} quiet={settingsOpen}
+        className={settingsOpen ? 'sr-only' : 'mb-4 text-xs text-warn'} />
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
       {view === 'home' && <WorkoutHome data={state.data} available={available} busy={state.busy}
@@ -247,7 +255,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'workout' && <WorkoutEditor store={workouts} analysis={analysis} restSettings={restSettings}
         onRest={(name, seconds) => restTimer.current?.startForExercise(seconds, name)} onSetLogged={(workoutId, name, seconds) => {
         if (workouts.getState().data.active?.id === workoutId) restTimer.current?.afterSetLogged(seconds, name);
-      }} onFinished={id => { setSelected(id); setView('summary'); setNotice('Workout saved.'); }} />}
+      }} onFinished={id => { setSelected(id); setView('summary'); setNotice({ text: 'Workout saved.' }); }} />}
       {view === 'history' && <AnalysisBoundary screen="History"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening history…</p>}>
         <WorkoutHistory store={workouts} initialId={selected} analysis={analysis}
           onSummary={id => { setSelected(id); navigate('summary'); }} onWorkout={openStartedWorkout} />

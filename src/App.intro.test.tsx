@@ -138,3 +138,23 @@ it('shows the intro when the device setting cannot be read', async () => {
   await render();
   expect(dialog()).not.toBeNull();
 });
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says the session-only intro notice in a region already on the page, and again after the next close', async () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  await render();
+  const notice = 'The intro may show again next time you open the app.';
+  const main = container.querySelector('main')!;
+  const regions = [...main.querySelectorAll(':scope > [role="status"]')];
+  expect(regions.map(region => region.textContent)).not.toContain(notice);
+  await click(button('Skip intro', dialog()!));
+  const page = [...main.querySelectorAll('[role="status"]')].find(region => region.textContent === notice);
+  expect(regions).toContain(page);
+  expect(page!.className).toBe('mb-4 text-xs text-warn');
+  await click(button('Settings'));
+  await click(button('Show intro again'));
+  // Emptied while the intro is open, so closing it again is a change the region announces.
+  expect(page!.textContent).toBe('');
+  await click(button('Skip intro', dialog()!));
+  expect(page!.textContent).toBe(notice);
+});
