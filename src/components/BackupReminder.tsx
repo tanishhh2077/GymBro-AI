@@ -19,19 +19,26 @@ export function BackupReminder({ blocked, onBackup, showSettings = true, onHidde
     document.addEventListener('visibilitychange', refresh);
     return () => { alive.current = false; window.clearInterval(interval); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, []);
-  function update(value: ReminderPreference) { setPreference(saveReminder(value, Boolean(preference.notice))); setNow(Date.now()); }
+  function update(value: ReminderPreference) {
+    const saved = saveReminder(value, Boolean(preference.notice));
+    setPreference(saved); setNow(Date.now());
+    return saved;
+  }
   // Mark as done, Snooze and Dismiss end the due reminder, which removes their buttons and leaves focus on the page.
   // Focus the next reminder time, or let the screen place focus when the whole section goes.
   const settled = useRef(false);
   const nextText = useRef<HTMLParagraphElement>(null);
-  function settle(value: ReminderPreference) { settled.current = true; update(value); }
+  // An action the device did not save must stay visible with its notice; hiding the section
+  // would look saved, and the reminder would return the next time Home opens.
+  const [unsavedAction, setUnsavedAction] = useState(false);
+  function settle(value: ReminderPreference) { settled.current = true; setUnsavedAction(Boolean(update(value).notice)); }
   useLayoutEffect(() => {
     if (!settled.current) return;
     settled.current = false;
     if (nextText.current) nextText.current.focus(); else onHidden?.();
   }, [preference, onHidden]);
   const due = preference.value.enabled && preference.value.nextDue !== null && now >= preference.value.nextDue;
-  if (!showSettings && !due) return null;
+  if (!showSettings && !due && !unsavedAction) return null;
   return <section aria-label="Backup reminder" className="card space-y-3 p-4 sm:p-5">
     <h2 className="text-lg font-semibold text-white">Weekly backup reminder</h2>
     {showSettings && <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={preference.value.enabled} disabled={pending}

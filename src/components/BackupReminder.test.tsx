@@ -61,3 +61,14 @@ it('keeps reminder writes screen-only after a failed write and another tab saves
   expect(localStorage.getItem(REMINDER_KEY)).toBe(persisted);
   expect(host.textContent).toContain('screen is open');
 });
+it.each(['Mark as done', 'Snooze 1 day', 'Dismiss for 1 week'])('keeps Home\'s reminder and its notice when %s cannot be saved', async action => {
+  saveReminder({ enabled: true, nextDue: 0 });
+  await act(async () => root.render(<BackupReminder showSettings={false} blocked={false} onBackup={async () => true} />));
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+  await act(async () => button(action).click());
+  // Without the notice the reminder would vanish as if saved, then return on the next visit to Home.
+  expect(host.querySelector('section[aria-label="Backup reminder"]')).not.toBeNull();
+  expect(host.textContent).toContain('screen is open');
+  expect(document.activeElement?.textContent).toMatch(/^Next reminder: /);
+  expect(button('Back up now')).toBeUndefined();
+});
