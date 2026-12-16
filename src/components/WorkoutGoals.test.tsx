@@ -133,6 +133,22 @@ it('describes rep and weight shortfalls together', async () => {
   expect(goalCard('Bench press (lb)')!.textContent).toContain('25 lb and 3 more reps to go');
 });
 
+it('says an assisted shortfall is assistance to remove, not weight to add', async () => {
+  await render([
+    workout('chin', [{ reps: 6, weight: -20 }], { bodyweight: true, name: 'Chin-up' }),
+    workout('dip', [{ reps: 5, weight: -20 }], { bodyweight: true, name: 'Dip' }),
+    workout('pull', [{ reps: 5, weight: -15 }], { bodyweight: true, name: 'Pull-up' }),
+  ], [
+    goal({ id: 'chin-goal', name: 'Chin-up', bodyweight: true, weight: -10, reps: 6 }),
+    goal({ id: 'dip-goal', name: 'Dip', bodyweight: true, weight: 10, reps: 8 }),
+    goal({ id: 'pull-goal', name: 'Pull-up', bodyweight: true, weight: 0, reps: 5 }),
+  ]);
+  // "10 lb to go" read as 10 lb more load, the opposite of what an assisted lifter must change.
+  expect(goalCard('Chin-up (lb, bodyweight)')!.textContent).toContain('— 10 lb less assist to go.');
+  expect(goalCard('Pull-up (lb, bodyweight)')!.textContent).toContain('— 15 lb less assist to go.');
+  expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20 lb less assist, 10 lb added and 3 more reps to go.');
+});
+
 it('edits a goal with its opening revision and keeps the draft when saved goals changed', async () => {
   await render([], [goal()]);
   await click('Edit goal for Bench press (lb)');

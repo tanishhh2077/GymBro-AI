@@ -35,6 +35,18 @@ const round = (value: number) => Math.round(value * 100) / 100;
 // Every use continues a sentence ("Goal: 10 reps × bodyweight"), so plain bodyweight stays lower case.
 const sets = (reps: number, weight: number, unit: WeightUnit, bodyweight: boolean) =>
   `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${weightParts(weight, unit, bodyweight, { inSentence: true }).text}`;
+/** What the lifter must still change, e.g. "10 lb less assist and 2 more reps". An assisted set gets lighter by losing assistance. */
+function shortfallText(goal: WorkoutGoal, best: number, progress: { weightShortfall: number; repsShortfall: number }): string {
+  const parts: string[] = [];
+  if (progress.weightShortfall > 0) {
+    if (goal.bodyweight === true && best < 0) {
+      parts.push(`${round(Math.min(progress.weightShortfall, -best))} ${goal.unit} less assist`);
+      if (goal.weight > 0) parts.push(`${round(goal.weight)} ${goal.unit} added`);
+    } else parts.push(`${round(progress.weightShortfall)} ${goal.unit}`);
+  }
+  if (progress.repsShortfall > 0) parts.push(`${progress.repsShortfall} more ${progress.repsShortfall === 1 ? 'rep' : 'reps'}`);
+  return parts.length > 2 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join(' and ');
+}
 
 export function WorkoutGoals({ data, store, scope, onHistory }: {
   data: WorkoutData;
@@ -122,9 +134,7 @@ function GoalCard({ goal, spelling, progress, otherSetting, onHistory, onEdit, o
         {' '}in {progress.set.workoutName} on {new Date(progress.set.finishedAt).toLocaleDateString()}.</p> :
         <p>Best so far: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}
           <AlternateWeight weight={progress.set.weight} unit={goal.unit} bodyweight={bodyweight} />
-          {' — '}{[progress.weightShortfall > 0 ? `${round(progress.weightShortfall)} ${goal.unit}` : '',
-            progress.repsShortfall > 0 ? `${progress.repsShortfall} more ${progress.repsShortfall === 1 ? 'rep' : 'reps'}` : '']
-            .filter(Boolean).join(' and ')} to go.</p>}
+          {' — '}{shortfallText(goal, progress.set.weight, progress)} to go.</p>}
       <button type="button" className="mt-1 text-accent underline underline-offset-4"
         aria-label={`View ${progress.status === 'achieved' ? 'achieving' : 'best'} workout for ${label}`}
         onClick={() => onHistory(progress.set.workoutId)}>View workout</button>
