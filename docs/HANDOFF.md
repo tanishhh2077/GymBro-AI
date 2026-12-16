@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-12-15, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-16, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -202,6 +202,8 @@ in the app. Videos are never uploaded.
   The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
   backup. Android smoke (`npm run test:android`) passed cases 1-4 and 6 on
   2026-12-12; case 5 is partial because the synthetic video has no person.
+  Android back closes the Settings sheet and the intro (jsdom-tested
+  only); with nothing open it does nothing.
   Checked radios and checkboxes draw in the accent colour in the emulator's
   WebView (at least 6.9:1 resting, 2026-12-12 STATUS).
 
@@ -267,6 +269,16 @@ in the app. Videos are never uploaded.
    the list; whether a second-tab conflict should offer to keep typed
    edits; and the Summary's "Back to Workout" label when opened from
    History.
+11. From the 2026-12-16 STATUS entry: read a comma as a decimal point
+   or only flag it (flagging now); the start form's unit default (always
+   lb); what Android back does with nothing open (nothing now); whether
+   Hevy bodyweight, timed, failure and dropset rows are skipped with a
+   warning instead of refusing the file; replacing changed imported
+   workouts on re-export; the import preview's UTC times; whether an
+   unchanged routine save should write; import of duplicate routine
+   names; the Analyze skeleton and chart colours and which control is
+   loud once a clip is loaded; the installable app description; and
+   wording: "spelling N", "less assist", "Mark as done" vs "Dismiss".
 
 ## Known limits and backlog (details in STATUS)
 
@@ -291,10 +303,11 @@ in the app. Videos are never uploaded.
   limit. Accessibility audit
   leftover: History calendar days are 37-43 px at Larger text or 360 px
   (a layout call).
-- Weight fields: Chromium reads "72,5" as 725 and it saves silently;
-  the iPhone decimal keypad may have no minus key for assisted loads
-  (unchecked on a phone). App's page alert keeps an old store error on
-  later screens.
+- Weight fields: the Workout and warm-up weights flag a comma the
+  field dropped; History corrections, routine targets, goals and Body
+  log still save "72,5" as 725 (a follow-up is running). The iPhone
+  decimal keypad may have no minus key for assisted loads, and phone
+  keypads may send the comma differently (unchecked on a phone).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

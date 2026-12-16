@@ -10,6 +10,58 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-16 - Dropped-comma guard, Workout, Routines, Home, Settings, import messages, Analyze design, status regions
+
+Claude Code (Opus 5.5) coordinated eleven Opus 5.5 agents in separate
+worktrees and fresh Opus 5.5 reviewers for the comma guard (three
+rounds) and the backup/import branch, then integrated one linear stack.
+Each behaviour change has a test that failed first. Agents stopped
+twice at the usage limit and resumed with their saved work.
+
+- Workout weight entry: in a number field Chromium and WebKit with a
+  point-decimal locale drop a typed comma, so "22,5" saved as 225. The
+  Workout set weight and warm-up fields now flag a dropped or unkept
+  character (`useDroppedInput`), refuse Log set, Build and Add until the
+  person selects and retypes or deletes the weight, and keep every typed
+  value. The check reads the flag synchronously, so an instant Enter is
+  refused too. Commas are not read as decimals (open decision). Review,
+  third round: ready; checked against what IndexedDB stored in real
+  Chromium. Over-flagging of pastes such as "22.5 kg" is left as is.
+  Cancel edit no longer leaves the discarded values in the form, and
+  warm-up fields keep their width at Larger text.
+- Routines: focus after grouping a superset and after routine file
+  reads, imports and cancel; the editor no longer repeats a reload
+  request after the reload; the superset hint wraps.
+- Home and Settings: a refused reminder action stays visible with its
+  session-only notice; Home's date updates after midnight and shows the
+  year on the last workout; Android back closes Settings and the intro
+  (jsdom only; no emulator run); "1 help topic"; the intro has a real
+  title instead of an all-caps label and blur; Back up now is secondary.
+- Backup and CSV import: refusals name the row and reason, date a
+  conflicting workout by the day History lists it, explain a changed
+  CSV re-export, and point GymBro CSV, routine and rescue files to the
+  right screen. Review: acceptance unchanged on 440 boundary cases
+  (old and new parser side by side); its one Medium is fixed.
+- Goals and charts: "less assist to go" for assisted goals, converted
+  weight on achieved goals, an explanation when sets are in the other
+  unit; both chart label columns size to their widest exact label.
+- App: a refused action's page alert clears on a screen change; a
+  reload-needed alert stays until reload or a later save.
+- Accessibility: Appearance and Text size are separate groups;
+  decorative icons are hidden; App, Settings, intro and reminder
+  status messages stay mounted (`LiveStatus`) so they are announced.
+  Screen readers were not used.
+- Analyze design: no blur, glow, chips, step circles or nested boxes;
+  Choose video uses the primary style; the position slider keeps its
+  width at Larger text. Behaviour and blind labeling are unchanged.
+- Endurance: the dev-only double setup cannot drop a person's action
+  (controls stay disabled); a StrictMode test now pins that.
+- Checks on the stack tip (d28c5dc), Node 22.23.2: `npm test` 232
+  files, 3370 passed, 3 skipped; lint and build pass;
+  `npm run test:browser` 88 passed, 2 skipped;
+  `npm run test:browser:webkit` 77 passed, 2 skipped. Not
+  phone-checked; phone keypads and Android back need a device.
+
 ### 2026-12-15 - History, Progress and sync preview fixes, model start timeout advice, time-zone test helper
 
 Claude Code (Opus 5.5) coordinated six Opus 5.5 agents in separate
