@@ -104,6 +104,20 @@ describe('WorkoutProgressChart converted axis tick labels', () => {
     expect(ticks()).toEqual(['142.5', '71.25', '0']);
   });
 
+  it('sizes the label column to its widest exact tick instead of a fixed width', async () => {
+    const set = (id: string, weight: number): RecordedSet =>
+      ({ workoutId: id, workoutName: id, finishedAt: Number(id.slice(1)), exerciseId: 'e', setId: id, reps: 1, weight });
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', 9999.875), set('w2', 9999.5)]} unit="kg" bodyweight />); });
+    const column = container.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+    // jsdom has no layout, so this checks the structure the browser sizes from: a fixed width let "+4,999.9375" spill
+    // past the column's left edge at Larger text, while in-flow copies of every label make the column at least that wide.
+    expect(column.className).not.toMatch(/(^|\s)w-/);
+    const sizer = column.querySelector<HTMLElement>(':scope > div')!;
+    expect(sizer.className).toContain('invisible');
+    expect([...sizer.children].map(line => line.textContent)).toEqual(
+      ['+9,999.875', '≈ +22046 lb', '+4,999.9375', '≈ +11023 lb', '0', '≈ 0 lb']);
+  });
+
   it('ends an all-assisted scale at bodyweight instead of an added load nobody logged', async () => {
     const set = (id: string, weight: number): RecordedSet =>
       ({ workoutId: id, workoutName: id, finishedAt: Number(id.slice(1)), exerciseId: 'e', setId: id, reps: 8, weight });

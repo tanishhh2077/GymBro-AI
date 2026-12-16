@@ -44,21 +44,29 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
   // The midpoint of two values with d decimals needs at most d + 1, so the middle tick is exact too.
   const decimals = Math.max(decimalsOf(scaleMinimum), decimalsOf(scaleMaximum));
   const axisNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: decimals + 1 });
+  const labels = ticks.map(tick => ({
+    position: tick.position,
+    primary: bodyweight && tick.value !== 0 ? `${tick.value > 0 ? '+' : '−'}${axisNumber.format(Math.abs(tick.value))}` : axisNumber.format(tick.value),
+    alternate: tickAlternate(tick.value, unit, bodyweight),
+  }));
 
   return <section aria-labelledby={`${id}-heading`} className="border-y border-white/10 py-5">
     <h3 id={`${id}-heading`} className="font-semibold text-white">Heaviest {measure} per workout</h3>
     <p className="mt-1 text-sm text-slate-400">Each point is one completed workout, evenly spaced in finish order.</p>
     <p className="mb-3 mt-3 text-xs text-slate-400">{bodyweight ? `Added weight (${unit}); negative values are assistance` : `Logged weight (${unit})`}</p>
     <div className="flex items-start gap-3">
-      <div aria-hidden="true" className="relative h-44 w-16 shrink-0 text-right text-xs tabular-nums text-slate-400">
-        {ticks.map(tick => {
-          const primary = bodyweight && tick.value !== 0 ? `${tick.value > 0 ? '+' : '−'}${axisNumber.format(Math.abs(tick.value))}` : axisNumber.format(tick.value);
-          const alternate = tickAlternate(tick.value, unit, bodyweight);
-          return <span key={tick.position} className="absolute right-0 -translate-y-1/2 leading-tight" style={{ top: `${tick.position}%` }}>
-            <span className="block">{primary}</span>
-            <span className="block text-[0.6875rem] text-slate-400 whitespace-nowrap">≈ {alternate}</span>
-          </span>;
-        })}
+      <div aria-hidden="true" className="relative h-44 min-w-[4rem] shrink-0 text-right text-xs tabular-nums text-slate-400">
+        {/* Exact ticks can be long ("+4,999.9375"), so invisible in-flow copies give the column its widest label's width. */}
+        <div className="invisible h-0 overflow-hidden leading-tight">
+          {labels.map(label => [
+            <span key={`${label.position}-primary`} className="block whitespace-nowrap">{label.primary}</span>,
+            <span key={`${label.position}-alternate`} className="block whitespace-nowrap text-[0.6875rem]">≈ {label.alternate}</span>,
+          ])}
+        </div>
+        {labels.map(label => <span key={label.position} className="absolute right-0 -translate-y-1/2 leading-tight" style={{ top: `${label.position}%` }}>
+          <span className="block whitespace-nowrap">{label.primary}</span>
+          <span className="block text-[0.6875rem] text-slate-400 whitespace-nowrap">≈ {label.alternate}</span>
+        </span>)}
       </div>
       <div className="min-w-0 flex-1">
         <svg role="img" tabIndex={0} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
