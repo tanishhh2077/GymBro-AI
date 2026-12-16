@@ -1,6 +1,8 @@
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { REST_DURATIONS } from '@/store/useExerciseRest';
 import { LiveStatus } from './LiveStatus';
+import { DURATION_DROPPED_TEXT } from './restDurationText';
+import { useDroppedInput } from './useDroppedInput';
 
 type Rest = { phase: 'idle' } | { phase: 'running'; endsAt: number; maximumMs: number } | { phase: 'paused'; remainingMs: number };
 const MAX_REST_SECONDS = 3600;
@@ -21,7 +23,14 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
   const customSeconds = Number(minutes) * 60 + Number(seconds);
   const validCustom = /^\d+$/.test(minutes) && /^\d+$/.test(seconds)
     && Number(seconds) < 60 && customSeconds >= 1 && customSeconds <= MAX_REST_SECONDS;
-  const selectedDuration = custom && validCustom ? customSeconds : duration;
+  // A dropped comma turns 1,5 minutes into 15, which passes every limit above, so a flagged field also blocks Start.
+  const dropped = useDroppedInput();
+  const droppedMinutes = custom && dropped.flagged('minutes');
+  const droppedSeconds = custom && dropped.flagged('seconds');
+  const droppedText = droppedMinutes && droppedSeconds ? DURATION_DROPPED_TEXT.both
+    : droppedMinutes ? DURATION_DROPPED_TEXT.minutes : droppedSeconds ? DURATION_DROPPED_TEXT.seconds : '';
+  const usableCustom = validCustom && !droppedText;
+  const selectedDuration = custom && usableCustom ? customSeconds : duration;
   const [rest, setRest] = useState<Rest>({ phase: 'idle' });
   const [now, setNow] = useState(0);
   const [autoStart, setAutoStart] = useState(false);
@@ -41,15 +50,18 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
   const counting = rest.phase === 'running' && !complete;
   const paused = rest.phase === 'paused' && !complete;
 
+  const clearDropped = dropped.clear;
   const begin = useCallback((seconds: number, name: string) => {
     if (!Number.isInteger(seconds) || seconds < 1 || seconds > MAX_REST_SECONDS) return;
     armed.current = true;
+    // The app writes these values itself, so no earlier keystroke can have changed them.
+    clearDropped('minutes'); clearDropped('seconds');
     const current = Date.now();
     setDuration(seconds); setExerciseName(name); setNow(current);
     setCustom(!REST_DURATIONS.includes(seconds));
     setMinutes(String(Math.floor(seconds / 60))); setSeconds(String(seconds % 60));
     setRest({ phase: 'running', endsAt: current + seconds * 1000, maximumMs: seconds * 1000 });
-  }, []);
+  }, [clearDropped]);
   useImperativeHandle(ref, () => ({
     afterSetLogged(seconds = duration, name = '') { if (autoStart) begin(seconds, name); },
     startForExercise: begin,
@@ -132,7 +144,8 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
   }
 
   function start() {
-    if (custom && !validCustom && !paused) return;
+    // `blocked` also settles a keystroke whose input event has not arrived, as when a tap lands right after a key.
+    if (custom && !paused && (!usableCustom || dropped.blocked('minutes') || dropped.blocked('seconds'))) return;
     armed.current = true;
     const current = Date.now();
     const remaining = paused && rest.phase === 'paused' ? rest.remainingMs : selectedDuration * 1000;
@@ -167,11 +180,11 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
         {docked && <p className="text-xs text-slate-500">Resets on reload</p>}
       </div>
       <output aria-label="Rest time remaining" aria-live="off" className="font-mono text-3xl font-semibold tabular-nums text-white">
-        {rest.phase === 'idle' && custom && !validCustom ? '--:--' : clock(Math.ceil(remainingMs / 1000))}
+        {rest.phase === 'idle' && custom && !usableCustom ? '--:--' : clock(Math.ceil(remainingMs / 1000))}
       </output>
       {/* One label span: as separate flex items, the word and its detail took the button's gap instead of a space. */}
       <div className="rest-panel__action">{counting ? <button type="button" className="btn-ghost" onClick={pause}><span>Pause<span className="rest-action-detail"> timer</span></span></button>
-        : <button type="button" className="btn-ghost" disabled={!paused && custom && !validCustom} onClick={start}><span>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></span></button>}</div>
+        : <button type="button" className="btn-ghost" disabled={!paused && custom && !usableCustom} onClick={start}><span>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></span></button>}</div>
     </div>
     <details className="timer-controls" open={!docked || controlsOpen} onToggle={event => {
       if (docked) setControlsOpen(event.currentTarget.open);
@@ -196,19 +209,22 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
         <legend className="text-xs text-slate-400">Custom duration</legend>
         <label className="text-xs text-slate-400">Minutes
           <input aria-label="Custom minutes" type="number" inputMode="numeric" min="0" max="60" step="1" value={minutes}
-            aria-invalid={!validCustom} aria-describedby={`${id}-custom-help`}
+            ref={dropped.watch('minutes')} aria-invalid={!validCustom || droppedMinutes}
+            aria-describedby={droppedMinutes ? `${id}-dropped ${id}-custom-help` : `${id}-custom-help`}
             onChange={event => { setMinutes(event.target.value); setRest({ phase: 'idle' }); }}
             className="mt-1 block w-20 rounded-lg border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white" />
         </label>
         <label className="text-xs text-slate-400">Seconds
           <input aria-label="Custom seconds" type="number" inputMode="numeric" min="0" max="59" step="1" value={seconds}
-            aria-invalid={!validCustom} aria-describedby={`${id}-custom-help`}
+            ref={dropped.watch('seconds')} aria-invalid={!validCustom || droppedSeconds}
+            aria-describedby={droppedSeconds ? `${id}-dropped ${id}-custom-help` : `${id}-custom-help`}
             onChange={event => { setSeconds(event.target.value); setRest({ phase: 'idle' }); }}
             className="mt-1 block w-20 rounded-lg border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white" />
         </label>
       </fieldset>}
       {rest.phase !== 'idle' && <button type="button" className="btn-ghost" onClick={() => { armed.current = false; setRest({ phase: 'idle' }); }}>Reset timer</button>}
     </div>
+    {droppedText && <p id={`${id}-dropped`} role="alert" className="mt-2 text-xs text-warn">{droppedText}</p>}
     {custom && <p id={`${id}-custom-help`} role={validCustom ? undefined : 'alert'} className="mt-2 text-xs text-slate-400">
       Enter whole minutes and seconds (0–59), totaling 1 second to 60 minutes. Select Start to begin.
     </p>}
