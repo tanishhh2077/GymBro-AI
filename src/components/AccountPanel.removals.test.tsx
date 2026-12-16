@@ -269,3 +269,32 @@ it('tells apart removed body entries from one day and removed goals for one exer
     `Body entry · ${bodyDay(bodyDate)} · 80 kg · Note: Weighed after the long Sunday run…`,
     `Body entry · ${bodyDay(bodyDate)} · Chest: 40 in`]);
 });
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says that a sync preview went stale in a region that was already on the page', async () => {
+  await syncedLibrary([push]);
+  const preview = await openPreview();
+  const region = preview.previousElementSibling!;
+  expect(region.getAttribute('role')).toBe('status');
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  await act(async () => { await store.getState().startWorkout('Legs', 'kg'); });
+  expect(container.querySelector('[aria-label="Sync preview"]')).toBeNull();
+  expect(region.isConnected).toBe(true);
+  expect(region.textContent).toBe('Workouts changed after the preview. Preview sync again.');
+  expect(region.className).toBe('text-sm text-warn');
+});
+
+it('says that a guest copy preview went stale in a region that was already in the preview', async () => {
+  await syncedLibrary([push]);
+  const guest = createWorkoutRepository(new IDBFactory(), 'guest');
+  await guest.save(0, { ...emptyWorkoutData(), history: [finished('g1', 'Guest day', Date.UTC(2026, 11, 4, 18))] });
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
+  await act(async () => button('Preview guest copy').click());
+  await settle();
+  const region = button('Copy guest records').parentElement!.querySelector('[role="status"]')!;
+  expect(region.textContent).toBe('');
+  await act(async () => { await store.getState().startWorkout('Legs', 'kg'); });
+  expect(button('Copy guest records').parentElement!.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toBe('Workouts changed. Preview the guest copy again.');
+});

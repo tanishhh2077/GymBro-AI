@@ -13,6 +13,7 @@ import { plannedTarget } from './plannedTarget';
 import { distinctTitles, reuseLastTitles } from './distinctTitles';
 import { countOf, unbroken } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
+import { LiveStatus } from './LiveStatus';
 
 interface Props { service: AccountService | null; account: Account | null; store: WorkoutStore; guest: WorkoutRepository }
 const inputClass = 'mt-2 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white disabled:opacity-60';
@@ -282,7 +283,8 @@ export function AccountPanel({ service, account, store, guest }: Props) {
             void run(async () => { await service.signOut(); return 'Signed out.'; });
           }}>Sign out</button>
         </section>
-        {preview && !current && <p role="status" aria-live="polite" className="text-sm text-warn">Workouts changed after the preview. Preview sync again.</p>}
+        {/* Both stale-preview notices stay on the page, empty and out of the layout, so a change is announced. */}
+        <LiveStatus message={preview && !current ? 'Workouts changed after the preview. Preview sync again.' : ''} className="text-sm text-warn" />
         {current && <section aria-label="Sync preview" className="space-y-4 rounded-xl border border-white/10 p-4">
           <h2 className="font-semibold text-white">Sync preview</h2>
           <p className="text-sm text-slate-400">This device has {counts(state.data)}.
@@ -388,7 +390,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               if (operation.current === token) pendingFocus.current = { token, target: 'guest' };
               if (!result.ok) throw new Error(result.message); return 'Guest records copied into this account’s local library.';
             }); }}>Copy guest records</button>
-            {copy.revision !== state.data.revision && <p role="status" aria-live="polite" className="text-sm text-warn">Workouts changed. Preview the guest copy again.</p>}
+            <LiveStatus message={copy.revision !== state.data.revision ? 'Workouts changed. Preview the guest copy again.' : ''} className="text-sm text-warn" />
           </div>}
         </section>
       </>}
