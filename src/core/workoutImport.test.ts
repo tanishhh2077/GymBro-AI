@@ -106,3 +106,11 @@ it('points a GymBro AI CSV export to backup and restore instead of calling it un
   expect(() => parseWorkoutImport(own, options)).toThrow('This is a GymBro AI workout CSV, made for spreadsheets, and it cannot be ' +
     'imported. To move or recover your records, use Export backup and Restore from a file.');
 });
+it.each([
+  ['a Strong distance row', strong.replace(',60,8,0,0,', ',40,0,50,0,')],
+  ['a Strong timed row', strong.replace(',60,8,0,0,', ',20,0,0,60,')],
+  ['a Hevy timed row', hevy.replace(',45,8,,0,', ',20,0,,60,')],
+])('calls %s with no reps timed or distance rather than asking for reps', (_name, text) => {
+  // Reps of 0 are expected on these rows, so asking the person to correct them would invent a value.
+  expect(() => parseWorkoutImport(text, options)).toThrow('Row 2: timed or distance sets are unsupported; no rows have been saved.');
+});

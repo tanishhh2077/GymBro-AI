@@ -112,11 +112,12 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     } else { unit = format === 'Strong' ? options.unit! : 'lb'; weightText = get(format === 'Strong' ? 'Weight' : unit === 'kg' ? 'weight_kg' : 'weight_lbs'); }
     const weight = number(weightText, 'weight', i + 2), reps = number(get('Reps') || get('reps'), 'rep count', i + 2);
     if (weight <= 0 || /body\s*weight|assisted|weighted\s*(?:pull|chin|dip)|(?:pull|chin)[ -]?up|chest dip/i.test(exerciseName)) invalid(`Row ${i + 2}: bodyweight, assisted, zero or negative loads need manual logging and are not imported.`);
-    if (!Number.isInteger(reps) || reps < 1 || reps > 1000) invalid(`Row ${i + 2}: reps must be a whole number from 1 to 1000. ${correct}`);
-    if (weight > 10000) invalid(`Row ${i + 2}: the weight must be at most 10000. ${correct}`);
     for (const key of ['Distance', 'Seconds', 'distance_km', 'distance_miles', 'duration_seconds', 'Time']) {
       if (get(key) && !/^0+(?:\.0+)?$/.test(get(key))) invalid(`Row ${i + 2}: timed or distance sets are unsupported; no rows have been saved.`);
     }
+    // After the timed check: a timed or distance row often has 0 reps, and asking to correct them would invent a value.
+    if (!Number.isInteger(reps) || reps < 1 || reps > 1000) invalid(`Row ${i + 2}: reps must be a whole number from 1 to 1000. ${correct}`);
+    if (weight > 10000) invalid(`Row ${i + 2}: the weight must be at most 10000. ${correct}`);
     const kindText = get('set_type');
     if (format === 'Hevy' && kindText !== 'normal' && kindText !== 'warmup') invalid(`Row ${i + 2}: unsupported Hevy set type. Only normal and warmup are supported.`);
     if (format === 'Strong') warnings.add('This Strong export does not encode set kinds; imported sets are Regular.');
