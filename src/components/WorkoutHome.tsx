@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { WorkoutData } from '@/types/workout';
 import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReloadIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
@@ -14,13 +14,30 @@ interface Props {
   onRepeatLast?: (id: string) => void;
 }
 
+const todayText = () => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** Today's date, kept current while Home stays open past midnight or returns from the background. */
+function useTodayText() {
+  const [text, setText] = useState(todayText);
+  useEffect(() => {
+    // An unchanged string does not re-render Home.
+    const refresh = () => setText(todayText());
+    const interval = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(interval); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
+  return text;
+}
+
 export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onStartRoutine, onHistory, onBackup, onRepeatLast }: Props) {
   const history = [...data.history].sort((a, b) => b.finishedAt! - a.finishedAt!);
   const routines = data.routines ?? [];
   const startDetail = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const today = useTodayText();
   return <div className="workout-landing">
-    <header className="page-heading"><h1 ref={heading} tabIndex={-1}>Workout</h1><p>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p></header>
+    <header className="page-heading"><h1 ref={heading} tabIndex={-1}>Workout</h1><p>{today}</p></header>
     <section aria-label="Quick start" className="quick-start">
       <button type="button" aria-label={data.active ? 'Resume workout' : 'Start workout'} aria-describedby={startDetail} className="training-start" disabled={!available || busy} onClick={onWorkout}>
         <span className="training-start__content">

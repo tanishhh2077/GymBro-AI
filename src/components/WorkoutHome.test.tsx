@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WorkoutData } from '@/types/workout';
 import { emptyWorkoutData } from '@/core/workouts';
 import { WorkoutHome } from './WorkoutHome';
@@ -29,4 +29,34 @@ it('describes the resume slab with the active workout name', async () => {
   const resume = host.querySelector('.training-start')!;
   expect(resume.getAttribute('aria-label')).toBe('Resume workout');
   expect(description(resume)).toBe('Synthetic leg day');
+});
+
+// A phone app resumed the next morning keeps its old render, so the date under the heading
+// must follow the clock rather than the moment Home first appeared.
+it('moves the date under the heading to the new day after midnight', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  try {
+    vi.setSystemTime(new Date(2026, 11, 14, 23, 59, 30));
+    await render(emptyWorkoutData());
+    const date = () => host.querySelector('.page-heading p')!.textContent;
+    expect(date()).toContain('14');
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(date()).toContain('15');
+    vi.setSystemTime(new Date(2026, 11, 16, 7, 0));
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    expect(date()).toContain('16');
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops following the clock when Home closes', async () => {
+  await render(emptyWorkoutData());
+  const added = vi.spyOn(document, 'addEventListener');
+  const removed = vi.spyOn(document, 'removeEventListener');
+  const cleared = vi.spyOn(window, 'clearInterval');
+  await act(async () => root.render(<></>));
+  // Home and its backup reminder each listen for the app returning from the background.
+  expect(removed.mock.calls.filter(([type]) => type === 'visibilitychange')).toHaveLength(2);
+  expect(cleared).toHaveBeenCalled();
+  expect(added).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
 });
