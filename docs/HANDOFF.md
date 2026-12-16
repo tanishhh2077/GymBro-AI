@@ -258,6 +258,15 @@ in the app. Videos are never uploaded.
    save controls always show while labeling blind; whether the sync
    preview's replaced list also shows the cloud's new name and uses one
    date style; where focus goes after Mark as done on Home.
+10. From the History, Progress and sync fixes (fourth 2026-12-15 STATUS
+   entry): how a weight typed with a decimal comma ("72,5") should be
+   read, since Chromium turns it into 725 today; whether Progress lists
+   exercises alphabetically regardless of letter case (now capitals
+   first); whether "spelling N" is the right marker for look-alike
+   names; whether tapping History while viewing a workout returns to
+   the list; whether a second-tab conflict should offer to keep typed
+   edits; and the Summary's "Back to Workout" label when opened from
+   History.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -282,6 +291,10 @@ in the app. Videos are never uploaded.
   limit. Accessibility audit
   leftover: History calendar days are 37-43 px at Larger text or 360 px
   (a layout call).
+- Weight fields: Chromium reads "72,5" as 725 and it saves silently;
+  the iPhone decimal keypad may have no minus key for assisted loads
+  (unchecked on a phone). App's page alert keeps an old store error on
+  later screens.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

@@ -10,6 +10,55 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-15 - History, Progress and sync preview fixes, model start timeout advice, time-zone test helper
+
+Claude Code (Opus 5.5) coordinated six Opus 5.5 agents in separate
+worktrees and fresh Opus 5.5 reviewers for the sync preview and model
+start branches (both: ready to merge), then integrated one linear stack.
+Each behaviour change has a test that failed first. Four agents stopped
+once at the usage limit and resumed with their saved work.
+
+- History: Clear search and the last Show more keep focus (search box,
+  first new row); workouts that share a day show their finish time; set
+  tables keep a weight with its unit and "Warm-up" on one line at 360 px
+  with Larger text (also the active Workout ledger, which shares the
+  component); a refused workout correction scrolls to its message and
+  focuses the editor heading, keeping the typed edits.
+- Progress: chart axis labels use the logged precision (102.5, not 103);
+  an all-assisted chart ends at bodyweight (0, not +1); the body trend
+  chart falls back to the unit that has entries in a shorter period
+  instead of showing an empty chart with no unit buttons; exact names
+  that render alike ("Bench  press", a decomposed accent) get a
+  "spelling N" marker and a note, without merging anything; an empty
+  goal held back by the bodyweight setting says so.
+- Sync preview (display only): conflict titles are reused while a
+  choice is made (title building at 1101 conflicts fell from 110-410 ms
+  to 9-23 ms per preview, none per tap); "bodyweight" is lower case
+  inside set lines; an overnight workout names its start day; each body
+  measurement has its own line. Review: ready; the reuse rebuilds on any
+  change of list length, order, key or record object.
+- Analyze: a timeout while the pose model starts says "The pose model did
+  not start in time" and advises choosing the same video again (each
+  clip gets a fresh engine). Review: ready; its one test gap is closed.
+- Set lines in Summary and exercise history read "× bodyweight"; a failed
+  Body log delete uses the warning colour.
+- Tests: `src/testTimeZone.ts` simulates the device time zone, so four
+  test files that changed `process.env.TZ` now also pass when Vitest
+  shares one process between files (`--pool=threads`); it is checked
+  against real Node processes in six zones. Codex's
+  `tests/coach/report.test.ts` still sets TZ at runtime.
+- Checks on the stack tip (6152675), Node 22.23.2: `npm test` 225 files,
+  3282 passed, 3 skipped; lint and build pass; `npm run test:browser` 85
+  passed, 2 skipped; `npm run test:browser:webkit` 74 passed, 2 skipped.
+  Not phone-checked.
+- Found and left open: in Chromium a weight typed as "72,5" in a number
+  field becomes 725 and saves silently (every weight field; a batch 5
+  agent is checking the Workout editor); the iPhone decimal keypad may
+  lack a minus key for assisted loads; App's page alert keeps an old
+  store error on later screens; History detail overflows 16 px at
+  320 px with Larger text; saving unchanged corrections writes a new
+  revision.
+
 ### 2026-12-15 - Stuck file reads, workout start flash, goal focus, sync titles, Analyze announcements, opt-in WebKit run
 
 Claude Code (Opus 5.5) coordinated six Opus 5.5 agents in separate
