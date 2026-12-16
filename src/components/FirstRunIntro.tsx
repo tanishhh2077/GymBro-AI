@@ -47,14 +47,15 @@ export function FirstRunIntro({ onClose }: { onClose: () => void }) {
       event.preventDefault(); first.focus();
     }
   }
-  return <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-950/80 p-4 backdrop-blur-sm sm:items-center">
+  // The welcome is the dialog's title and each step a heading under it (DESIGN.md: no eyebrow labels).
+  return <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-950/80 p-4 sm:items-center">
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`}
       onKeyDown={keyDown} className="card w-full max-w-md space-y-4 p-5">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <p id={`${id}-title`} className="font-semibold uppercase tracking-wide text-accent">Welcome to GymBro AI</p>
-        <p className="text-slate-400">Step {step + 1} of {STEPS.length}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id={`${id}-title`} className="font-display text-2xl text-white">Welcome to GymBro AI</h2>
+        <p className="text-xs text-slate-400">Step {step + 1} of {STEPS.length}</p>
       </div>
-      <h2 ref={heading} tabIndex={-1} className="text-xl font-bold text-white outline-none">{current.title}</h2>
+      <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold text-white outline-none">{current.title}</h3>
       <div id={`${id}-body`} className="space-y-2 text-sm leading-relaxed text-slate-300">
         {current.body.map(text => <p key={text}>{text}</p>)}
       </div>
