@@ -29,7 +29,9 @@ function pick(input: HTMLInputElement, name = 'synthetic-backup.json') {
   Object.defineProperty(input, 'files', { configurable: true, value: [new File([backup], name)] });
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
-const status = () => container.querySelector('[role="status"]')?.textContent ?? '';
+// The backup reminder above keeps its own status region on the page; this is the backup screen's.
+const status = () => [...container.querySelectorAll('[role="status"]')]
+  .find(region => !region.closest('section[aria-label="Backup reminder"]'))?.textContent ?? '';
 const exportButton = () => [...container.querySelectorAll('button')].find(item => item.textContent === 'Export backup')!;
 
 // Chooses the file during the commit that first shows the screen, before React runs its effects. Browsers can deliver

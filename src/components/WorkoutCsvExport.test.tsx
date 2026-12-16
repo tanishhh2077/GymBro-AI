@@ -61,7 +61,9 @@ it('waits for the native share sheet before reporting completion and blocks over
   await act(async () => root.render(<WorkoutBackup store={store} onHome={() => {}} />));
   await act(async () => exportButton().click());
   expect(exportButton().disabled).toBe(true);
-  expect(container.querySelector('[role="status"]')?.textContent).toBe('');
+  // The backup reminder keeps its own empty status region above; this checks the backup screen's.
+  const screenStatus = [...container.querySelectorAll('[role="status"]')].find(region => !region.closest('section[aria-label="Backup reminder"]'));
+  expect(screenStatus?.textContent).toBe('');
   expect(Share.share).toHaveBeenCalledOnce();
   await act(async () => finish());
   expect(container.textContent).toContain('CSV share sheet closed. Check your chosen destination for the file.');

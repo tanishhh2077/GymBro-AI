@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BackupReminder } from './BackupReminder';
+import { REPEAT_GAP_MS } from './LiveStatus';
 import { readReminder, saveReminder, WEEK, DAY, REMINDER_KEY } from '@/core/localUtilities';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -59,6 +60,8 @@ it('keeps reminder writes screen-only after a failed write and another tab saves
   await act(async () => host.querySelector('input')!.click());
   expect(write).not.toHaveBeenCalled();
   expect(localStorage.getItem(REMINDER_KEY)).toBe(persisted);
+  // The notice is said again for this second unsaved change, after a short empty gap.
+  await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
   expect(host.textContent).toContain('screen is open');
 });
 it.each(['Mark as done', 'Snooze 1 day', 'Dismiss for 1 week'])('keeps Home\'s reminder and its notice when %s cannot be saved', async action => {
@@ -79,4 +82,21 @@ it.each([true, false])('keeps Back up now out of the primary-action style (showS
   saveReminder({ enabled: true, nextDue: 0 });
   await act(async () => root.render(<BackupReminder showSettings={showSettings} blocked={false} onBackup={async () => true} />));
   expect(button('Back up now').className).not.toContain('btn-primary');
+});
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('says an unsaved reminder change in a region already on the page, and again for the next unsaved change', async () => {
+  await act(async () => root.render(<BackupReminder blocked={false} onBackup={async () => true} />));
+  const region = host.querySelector('[role="status"]')!;
+  expect(region.textContent).toBe('');
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+  await act(async () => host.querySelector('input')!.click());
+  expect(host.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toContain('screen is open');
+  expect(region.className).toBe('text-sm text-warn');
+  await act(async () => host.querySelector('input')!.click());
+  expect(region.textContent).toBe('');
+  await act(async () => { vi.advanceTimersByTime(REPEAT_GAP_MS); });
+  expect(host.querySelector('[role="status"]')).toBe(region);
+  expect(region.textContent).toContain('screen is open');
 });
