@@ -185,3 +185,22 @@ it('stops guarding discarded rep marks as soon as Remove is confirmed, not after
   expect(container.querySelector('ol[aria-label="Marks in time order"]')).not.toBeNull();
   expect(registry.forms.size).toBe(0);
 });
+
+// DESIGN.md: no tinted badges, no circled step numbers and no card around the filming advice.
+it('names the exercise and its unvalidated status in plain text, without badges or boxes', () => {
+  const session = createSessionStore();
+  session.getState().setAnalysisExercise('bench-press');
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  expect(container.querySelector('.chip, .rounded-full, [style*="background"]')).toBeNull();
+  expect([...container.querySelectorAll('p')].some(p => p.textContent === 'Bench press · Unvalidated')).toBe(true);
+  const advice = [...container.querySelectorAll('h3')].find(h => h.textContent === 'For the clearest overlay');
+  expect(advice, 'filming advice heading').toBeDefined();
+  expect(advice!.parentElement!.className).not.toMatch(/(^|\s)(rounded-\S+|bg-\S+)/);
+
+  session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing' }] });
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  // The player's round Play and Restart buttons are genuinely circular controls.
+  expect(container.querySelector('.chip, [style*="background"]')).toBeNull();
+  const name = [...container.querySelectorAll('span')].find(span => span.textContent === 'synthetic.mp4')!;
+  expect([...name.parentElement!.children].map(child => child.textContent)).toContain('Bench press · Unvalidated');
+});

@@ -116,25 +116,11 @@ export function AnalysisWorkspace({
         <Hero />
 
         <Section
-          step={1}
           title="Add your exercise video"
           subtitle="Choose an exercise for filming advice and its main joint angle, then add one MP4."
           headingRef={addHeadingRef}
         >
-          <div className="mb-3 flex flex-wrap gap-2">
-            <span
-              className="chip text-xs font-semibold"
-              style={{ background: `${accent}1f`, color: 'rgb(var(--pink-text-rgb))' }}
-            >
-              {exerciseName}
-            </span>
-            <span
-              className="chip text-xs font-semibold"
-              style={{ background: `${accent}1f`, color: 'rgb(var(--pink-text-rgb))' }}
-            >
-              Unvalidated
-            </span>
-          </div>
+          <p className="mb-3 text-sm font-semibold text-pink-300">{exerciseName} &middot; Unvalidated</p>
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-sm text-slate-300">
               <span className="mb-1 block">Search exercises</span>
@@ -192,7 +178,7 @@ export function AnalysisWorkspace({
               exit={{ opacity: 0 }}
             >
               <Section
-                step={2}
+                ruled
                 title="Pose overlay"
                 subtitle="Estimated landmarks drawn over your video during playback. Remove the clip to cancel or start over."
               >
@@ -207,13 +193,7 @@ export function AnalysisWorkspace({
                     >
                       <div className="mb-2 flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span
-                            className="chip text-xs font-semibold"
-                            style={{
-                              background: `${accent}1f`,
-                              color: 'rgb(var(--pink-text-rgb))',
-                            }}
-                          >
+                          <span className="text-xs font-semibold text-pink-300">
                             {exerciseName} &middot; Unvalidated
                           </span>
                           <span className="max-w-[40vw] truncate text-xs text-slate-500">
@@ -307,7 +287,7 @@ function Hero() {
       <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
         See your exercise pose,
         <br />
-        <span className="text-gradient">sample by sample.</span>
+        sample by sample.
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
         Choose a video of one exercise set. GymBro AI
@@ -321,8 +301,9 @@ function Hero() {
 
 function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
   return (
-    <div className="mb-4 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 text-sm text-slate-300">
-      <div className="mb-1.5 font-semibold text-white">For the clearest overlay</div>
+    // Advice belongs to this section, so it is a heading and text rather than a box (DESIGN.md).
+    <div className="mb-5 text-sm text-slate-300">
+      <h3 className="mb-1.5 font-semibold text-white">For the clearest overlay</h3>
       <p className="mb-2">{exercise ? `Recommended camera: ${exercise.view} view. This is unvalidated filming advice; the app does not verify the view.` : 'Choose an exercise to see its recommended camera view.'}</p>
       {exercise?.note && <p className="mb-2">{exercise.note}</p>}
       <ul role="list" className="list-disc space-y-1 pl-5 text-slate-400">
@@ -347,37 +328,33 @@ function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
 }
 
 function Section({
-  step,
   title,
   subtitle,
   headingRef,
+  ruled = false,
   children,
 }: {
-  step: number;
   title: string;
   subtitle: string;
   /** Lets the page move keyboard focus to this heading. */
   headingRef?: React.Ref<HTMLHeadingElement>;
+  /** A hairline above, separating it from the section before (DESIGN.md: rules, not cards). */
+  ruled?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mb-10">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 font-mono text-xs font-bold text-accent">
-          {step}
-        </span>
-        <div>
-          <h2
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-            className="text-lg font-bold text-white focus:outline-none"
-          >
-            {title}
-          </h2>
-          <p className="text-sm text-slate-400">{subtitle}</p>
-        </div>
+    <section className={`mb-10 ${ruled ? "border-t border-white/10 pt-6" : ""}`}>
+      <div className="mb-4">
+        <h2
+          ref={headingRef}
+          tabIndex={headingRef ? -1 : undefined}
+          className="text-lg font-bold text-white focus:outline-none"
+        >
+          {title}
+        </h2>
+        <p className="text-sm text-slate-400">{subtitle}</p>
       </div>
-      <div className="pl-0 sm:pl-10">{children}</div>
+      {children}
     </section>
   );
 }
