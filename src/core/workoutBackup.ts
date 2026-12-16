@@ -83,8 +83,9 @@ function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEnt
   for (const item of incoming) {
     const existing = records.get(item.id);
     if (existing && JSON.stringify(existing, recordFields) !== JSON.stringify(item, recordFields)) {
-      // Workouts started from one routine share its name, so the saved workout's date tells them apart.
-      const what = 'startedAt' in existing ? `${label} "${existing.name}" dated ${localDay(existing.startedAt)}`
+      // Workouts started from one routine share its name, so the saved workout's date tells them apart. History
+      // lists a workout by its finish day; an active workout has no finish yet.
+      const what = 'startedAt' in existing ? `${label} "${existing.name}" dated ${localDay(existing.finishedAt ?? existing.startedAt)}`
         : 'name' in item ? `${label} "${item.name}"` : `a ${label} dated ${localDay(item.date)}`;
       // A CSV import holds only workouts, keyed by source date, title and unit: an edited set or another UTC offset differs.
       throw new WorkoutError('validation', source === 'csv' ? `This CSV has a different version of ${what}, which was imported earlier. ` +

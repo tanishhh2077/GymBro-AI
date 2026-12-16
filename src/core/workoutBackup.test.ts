@@ -151,3 +151,14 @@ it('says a backup from a newer app or with damaged data is the file\'s problem, 
   expect(() => parseWorkoutBackup(envelope(library({ history: [{ ...workout('w'), name: '' }] })))).toThrow(
     'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
 });
+it('dates a conflicting overnight workout by its finish, the day History lists it under', () => {
+  const startedAt = new Date(2025, 0, 2, 23, 30).getTime(), finishedAt = new Date(2025, 0, 3, 0, 40).getTime();
+  const saved = { ...workout('w'), name: 'Late push', startedAt, finishedAt };
+  const changed = { ...saved, exercises: [{ ...saved.exercises[0], sets: [{ id: 'set', reps: 9, weight: 22.125 }] }] };
+  expect(() => mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] })))).toThrow(
+    'Backup conflict for workout "Late push" dated 2025-01-03. Choose another backup. Saved records were kept.');
+  // An active workout has no finish yet, so its start date names it.
+  const active = { ...saved, finishedAt: null };
+  expect(() => mergeWorkoutBackup(library({ active }), backup(library({ active: { ...active, name: 'Late pull' } })))).toThrow(
+    'Backup conflict for workout "Late push" dated 2025-01-02. Choose another backup. Saved records were kept.');
+});
