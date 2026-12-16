@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseWorkoutImport } from './workoutImport';
 import { emptyWorkoutData } from './workouts';
 import { mergeWorkoutBackup } from './workoutBackup';
+import { createWorkoutCsv } from './workoutCsv';
 const options = { unit: 'kg' as const, utcOffsetMinutes: 0 };
 const strong = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n2025-01-02 18:00:00,Upper,45m,Bench Press,1,60,8,0,0,,,8';
 const hevy = 'title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_lbs,reps,distance_miles,duration_seconds,rpe\nUpper,"25 Aug 2025, 09:38","25 Aug 2025, 10:54",,Bench Press,,,0,warmup,45,8,,0,6';
@@ -98,4 +99,10 @@ it.each([
   ['an end before the start', hevy.replace('"25 Aug 2025, 10:54"', '"25 Aug 2025, 09:00"'), 'Row 2: the workout ends before it starts. Correct it in the source app and export again.'],
 ])('names the row of %s that the workout log would refuse', (_name, text, message) => {
   expect(() => parseWorkoutImport(text, options)).toThrow(message);
+});
+it('points a GymBro AI CSV export to backup and restore instead of calling it unsupported', () => {
+  // Export workout CSV sits beside Import workout CSV, so moving phones with it is a natural mistake.
+  const own = createWorkoutCsv(mergeWorkoutBackup(emptyWorkoutData(), parseWorkoutImport(strong, options).backup).data);
+  expect(() => parseWorkoutImport(own, options)).toThrow('This is a GymBro AI workout CSV, made for spreadsheets, and it cannot be ' +
+    'imported. To move or recover your records, use Export backup and Restore from a file.');
 });
