@@ -31,7 +31,8 @@ async function key(input: HTMLInputElement, data: string, kept: string | null, i
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, kept);
       input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data }));
     }
-    if (wait) await new Promise(resolve => setTimeout(resolve, 20));
+    // The hook settles a keystroke in one timer and reports it in the next; each wait is queued behind both.
+    if (wait) for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve, 0));
   });
 }
 async function settle() { while (store.getState().busy) await act(async () => { await new Promise(resolve => setTimeout(resolve, 1)); }); }
@@ -105,6 +106,20 @@ it('flags a doubled point with wording that fits any dropped character', async (
   const weight = field('Weight (kg)');
   await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, '.', '22'); await key(weight, '.', null); await key(weight, '5', '22.5');
   expect(alerts()).toContain(DROPPED);
+});
+
+it('flags a pasted weight the field did not keep as pasted', async () => {
+  const weight = field('Weight (kg)');
+  await key(weight, '22,5', '225', 'insertFromPaste');
+  expect(alerts()).toContain(DROPPED);
+  await key(weight, '', '', 'deleteContentBackward');
+  await key(weight, '102.5', '102.5', 'insertFromPaste');
+  expect(alerts()).not.toContain(DROPPED);
+});
+
+it('leaves a pasted comma alone where the field reads it', async () => {
+  await key(field('Weight (kg)'), '22,5', '22.5', 'insertFromPaste');
+  expect(alerts()).not.toContain(DROPPED);
 });
 
 it('flags the empty insertion WebKit reports for a dropped comma', async () => {

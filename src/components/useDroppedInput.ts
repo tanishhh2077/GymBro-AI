@@ -39,9 +39,9 @@ function listen(element: HTMLInputElement, notify: (dropped: boolean) => void) {
     const timer = window.setTimeout(() => { reports.delete(timer); notify(dropped); });
     reports.add(timer);
   }
-  // The last insertion still waiting for its input event. The next keystroke can arrive before any timer runs,
-  // so its beforeinput also settles the previous one.
-  let pending: { data: string | null; timer: number } | null = null;
+  // The last insertion still waiting for its input event; `lost` then says whether the field failed to keep it.
+  // The next keystroke can arrive before any timer runs, so its beforeinput also settles the previous one.
+  let pending: { lost: () => boolean; timer: number } | null = null;
   // The value the character was dropped from. Typing on after it keeps the flag; an edit that replaces or removes
   // that text (select all and retype, undo, delete) withdraws it. Number fields report no selection to read.
   let droppedFrom: string | null = null;
@@ -50,15 +50,22 @@ function listen(element: HTMLInputElement, notify: (dropped: boolean) => void) {
   function settle(kept: boolean) {
     if (!pending) return;
     window.clearTimeout(pending.timer);
-    const { data } = pending; pending = null;
-    if (!kept || !data) flag();
+    const { lost } = pending; pending = null;
+    if (!kept || lost()) flag();
   }
   function rewrites(inputType: string) { return inputType.startsWith('delete') || inputType.startsWith('history'); }
   function before(event: Event) {
-    const { inputType, data } = event as InputEvent;
+    const { inputType, data, dataTransfer } = event as InputEvent;
     settle(false);
-    if (rewrites(inputType)) withdraw();
-    else if (inputType === 'insertText') pending = { data, timer: window.setTimeout(() => settle(false)) };
+    if (rewrites(inputType)) { withdraw(); return; }
+    let lost: (() => boolean) | undefined;
+    if (inputType === 'insertText') lost = () => !data;
+    else if (inputType === 'insertFromPaste') {
+      // A paste arrives whole, so it was kept when the field now holds it; a comma the field read shows as a point.
+      const text = (data ?? dataTransfer?.getData('text/plain') ?? '').trim().replace(/,/g, '.');
+      if (text) lost = () => !element.value.includes(text);
+    }
+    if (lost) pending = { lost, timer: window.setTimeout(() => settle(false)) };
   }
   function input(event: Event) {
     settle(true);
