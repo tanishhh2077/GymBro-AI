@@ -7,6 +7,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { emulateChromiumDisabledBlur } from '@/testFocus';
 import { WorkoutRoutines } from './WorkoutRoutines';
+import { REPEAT_GAP_MS } from './LiveStatus';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -77,7 +78,7 @@ it('waits for confirmation before showing a copy and prevents overlapping duplic
   await act(async () => { button('Duplicate routine Upper day').click(); button('Duplicate routine Upper day').click(); });
   expect(button('Duplicate routine Upper day').disabled).toBe(true);
   expect(store.getState().data.routines).toHaveLength(1);
-  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('');
   await act(async () => { release(); await idle(); });
   expect(store.getState().data.routines).toHaveLength(2);
   expect(container.querySelector('[role="status"]')?.textContent).toContain('Routine duplicated');
@@ -89,7 +90,7 @@ it('clears an earlier success notice when a duplicate fails and disables further
   vi.spyOn(repository, 'save').mockRejectedValueOnce(new WorkoutError('storage', 'Reload required'));
   await click('Duplicate routine Upper day');
   expect(store.getState().data).toBe(before);
-  expect(container.querySelector('[role="status"]')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe('');
   expect(button('Duplicate routine Upper day').disabled).toBe(true);
 });
 
@@ -304,4 +305,31 @@ it('keeps each target count with its unit so a narrow line cannot strand "reps p
   const items = [...container.querySelectorAll('section[aria-labelledby] ol li')].map(item => item.textContent);
   // Larger text at 360 px wrapped "10" at the end of one line and "reps per set" onto the next.
   expect(items).toEqual(expect.arrayContaining(['Romanian deadlift · 1\u00a0set · 10\u00a0reps per set', 'Back squat · 5\u00a0sets · 1\u00a0rep per set · 315\u00a0lb']));
+});
+
+// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
+it('keeps one notice region through the editor, so saving and each deletion are text changes in it', async () => {
+  await render();
+  const notice = () => container.querySelector(':scope > div > p[role="status"]');
+  const region = notice()!;
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  await click('Edit routine Upper day');
+  expect(container.querySelector('form[aria-label="Save routine"]')).not.toBeNull();
+  expect(notice()).toBe(region);
+  await act(async () => { container.querySelector<HTMLFormElement>('form[aria-label="Save routine"]')!.requestSubmit(); await idle(); });
+  expect(container.querySelector('form[aria-label="Save routine"]')).toBeNull();
+  expect(notice()).toBe(region);
+  expect(region.textContent).toBe('Routine saved.');
+  expect(region.className).toBe('text-sm text-accent');
+  await click('Duplicate routine Upper day');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await click('Delete routine Upper day (copy)');
+  expect(region.textContent).toBe('Routine deleted.');
+  // A second deletion says the same words, so the region empties for a moment first.
+  await click('Delete routine Upper day');
+  expect(region.textContent).toBe('');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, REPEAT_GAP_MS)); });
+  expect(notice()).toBe(region);
+  expect(region.textContent).toBe('Routine deleted.');
 });
