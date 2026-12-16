@@ -134,3 +134,28 @@ it('shows an unconfirmed exercise note once and does not bring it back after Rel
   await submit('Exercise note for Bench press');
   expect(store.getState().data.exerciseNotes?.['Bench press']).toBe('Drive through midfoot.');
 });
+
+it('withdraws a refused action\'s message when the person moves to another screen', async () => {
+  await act(async () => { await store.getState().startWorkout('Today', 'kg'); });
+  await click('View workout history');
+  const row = [...container.querySelectorAll('ul button')].find(el => el.querySelector('span')?.textContent === 'Upper') as HTMLButtonElement;
+  await act(async () => { row.click(); await idle(); });
+  await click('Repeat workout');
+  expect(banner()?.textContent).toContain('Finish or discard the active workout');
+  await click('View summary');
+  expect(container.querySelector('h1')?.textContent).toBe('Workout complete');
+  expect(banner()).toBeNull();
+  expect(store.getState().error).toBeNull();
+});
+
+it('keeps an unconfirmed save\'s Reload offer on every screen until the person reloads', async () => {
+  await openActiveWorkout();
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+  await act(async () => { await store.getState().setExerciseNote('Bench press', 'Drive through midfoot.'); });
+  expect(banner()?.textContent).toContain('could not be confirmed');
+  await click('View progress');
+  await click('View workout history');
+  expect(banner()?.textContent).toContain('could not be confirmed');
+  await click('Reload saved workouts');
+  expect(banner()).toBeNull();
+});

@@ -20,6 +20,11 @@ export interface WorkoutState {
   /** The stored record exactly as read, unvalidated, for that rescue file. Never writes. */
   readStoredRecord: () => Promise<unknown>;
   load: () => Promise<WorkoutResult>;
+  /**
+   * Withdraws the message about a refused action. A save that could not be confirmed, or a failed load,
+   * keeps its message until a reload or a later save succeeds, because editing on would risk lost workouts.
+   */
+  dismissError: () => void;
   startWorkout: (name: string, unit: WeightUnit) => Promise<WorkoutResult>;
   addExercise: (name: string) => Promise<WorkoutResult>;
   removeExercise: (id: string) => Promise<WorkoutResult>;
@@ -220,6 +225,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
     }
     return {
       data: emptyWorkoutData(), loaded: false, busy: false, needsReload: false, loadFailed: false, error: null, load,
+      dismissError: () => { if (get().error !== null && !get().needsReload) set({ error: null }); },
       readStoredRecord: () => repository.readStored ? repository.readStored()
         : Promise.reject(new WorkoutError('storage', 'Saved data cannot be read directly on this device.')),
       previewSync: async cloud => {

@@ -102,6 +102,21 @@ describe('saved workout lifecycle', () => {
     expect(spy).toHaveBeenCalledOnce(); resolveLoad(emptyWorkoutData()); await pending; await duplicate;
     expect(store.getState().loaded).toBe(true);
   });
+  it('withdraws a refused action\'s message but keeps a reload-needed message', async () => {
+    const store = makeStore(); const a = store.getState(); await a.load(); await a.startWorkout('Workout', 'kg');
+    expect((await a.startWorkout('Other', 'kg')).ok).toBe(false);
+    expect(store.getState().error).not.toBeNull();
+    a.dismissError();
+    expect(store.getState().error).toBeNull();
+    vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+    expect((await a.addExercise('Bench')).ok).toBe(false);
+    a.dismissError();
+    expect(store.getState()).toMatchObject({ needsReload: true, error: expect.stringContaining('could not be confirmed') });
+    vi.spyOn(repository, 'load').mockRejectedValueOnce(new Error('corrupt'));
+    expect((await a.load()).ok).toBe(false);
+    a.dismissError();
+    expect(store.getState()).toMatchObject({ loadFailed: true, error: expect.stringContaining('could not be opened') });
+  });
 });
 
 async function cleanupFixture() {

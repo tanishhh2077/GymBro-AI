@@ -120,6 +120,14 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     target?.focus();
     if (!row && document.scrollingElement) document.scrollingElement.scrollTop = 0;
   }
+  // A refused action's message belongs to the screen it happened on; a reload-needed message stays.
+  // This runs for every way of changing screens, before paint, so the old message never shows on the new one.
+  const dismissedFor = useRef(view);
+  useLayoutEffect(() => {
+    if (dismissedFor.current === view) return;
+    dismissedFor.current = view;
+    workouts.getState().dismissError();
+  }, [view, workouts]);
   // Set navigation focus before paint so a later effect cannot steal a user's focus.
   useLayoutEffect(() => {
     if (previousView.current !== view) focusScreen();
