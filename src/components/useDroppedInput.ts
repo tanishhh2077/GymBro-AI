@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const DROPPED_TEXT = 'A typed character was not accepted, so this weight may be wrong. Retype it, with a point for decimals.';
 
@@ -10,35 +10,50 @@ export const DROPPED_TEXT = 'A typed character was not accepted, so this weight 
  * withdraws the flag, as the lifter is correcting it.
  */
 export function useDroppedInput() {
-  const [flagged, setFlagged] = useState<ReadonlySet<string>>(() => new Set());
-  const refs = useRef(new Map<string, (element: HTMLInputElement | null) => void>());
-  const update = useCallback((key: string, on: boolean) => setFlagged(current => {
-    if (current.has(key) === on) return current;
-    const next = new Set(current);
-    if (on) next.add(key); else next.delete(key);
-    return next;
-  }), []);
+  // Save checks read `marked`, which the listeners update at once: Chromium can run queued keystrokes and Enter ahead
+  // of any timer, so a refusal must not wait for a re-render. `shown` only drives the alert and aria-invalid.
+  const marked = useRef(new Set<string>());
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set());
+  const fields = useRef(new Map<string, { ref: (element: HTMLInputElement | null) => void; flush?: () => void }>());
+  const renders = useRef(new Set<number>());
+  useEffect(() => () => { renders.current.forEach(timer => window.clearTimeout(timer)); }, []);
+  const mark = useCallback((key: string, on: boolean, later: boolean) => {
+    if (marked.current.has(key) === on) return;
+    if (on) marked.current.add(key); else marked.current.delete(key);
+    const show = () => setShown(new Set(marked.current));
+    if (!later) { show(); return; }
+    // A state change flushed between a listener and React's own input handler re-renders the controlled field with
+    // its old value, which swallowed the first key typed over a selected weight; render after the event instead.
+    const timer = window.setTimeout(() => { renders.current.delete(timer); show(); });
+    renders.current.add(timer);
+  }, []);
   /** A stable ref callback per field, so re-renders do not detach and reattach its listeners. */
   const watch = useCallback((key: string) => {
-    let ref = refs.current.get(key);
-    if (!ref) {
+    let field = fields.current.get(key);
+    if (!field) {
       let release: (() => void) | undefined;
-      ref = element => { release?.(); release = element ? listen(element, on => update(key, on)) : undefined; };
-      refs.current.set(key, ref);
+      const entry: { ref: (element: HTMLInputElement | null) => void; flush?: () => void } = { ref: element => {
+        release?.(); release = undefined; entry.flush = undefined;
+        if (!element) return;
+        const listener = listen(element, on => mark(key, on, true));
+        release = listener.release; entry.flush = listener.flush;
+      } };
+      field = entry;
+      fields.current.set(key, field);
     }
-    return ref;
-  }, [update]);
-  return { watch, flagged: (key: string) => flagged.has(key), clear: (key: string) => update(key, false) };
+    return field.ref;
+  }, [mark]);
+  return {
+    watch,
+    /** For rendering the alert; it can trail a keystroke by one timer turn. */
+    flagged: (key: string) => shown.has(key),
+    /** For save checks: settles a keystroke still waiting for its input event, then reads the current flag. */
+    blocked: (key: string) => { fields.current.get(key)?.flush?.(); return marked.current.has(key); },
+    clear: (key: string) => mark(key, false, false),
+  };
 }
 
-function listen(element: HTMLInputElement, notify: (dropped: boolean) => void) {
-  // Report after the event: a state change flushed between this listener and React's own input handler re-renders
-  // the controlled field with its old value, which swallowed the first key typed over a selected weight.
-  const reports = new Set<number>();
-  function report(dropped: boolean) {
-    const timer = window.setTimeout(() => { reports.delete(timer); notify(dropped); });
-    reports.add(timer);
-  }
+function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
   // The last insertion still waiting for its input event; `lost` then says whether the field failed to keep it.
   // The next keystroke can arrive before any timer runs, so its beforeinput also settles the previous one.
   let pending: { lost: () => boolean; timer: number } | null = null;
@@ -73,11 +88,14 @@ function listen(element: HTMLInputElement, notify: (dropped: boolean) => void) {
   }
   element.addEventListener('beforeinput', before);
   element.addEventListener('input', input);
-  return () => {
-    if (pending) window.clearTimeout(pending.timer);
-    pending = null;
-    reports.forEach(timer => window.clearTimeout(timer));
-    element.removeEventListener('beforeinput', before);
-    element.removeEventListener('input', input);
+  return {
+    // By the time a save runs, an insertion with no input event yet was dropped.
+    flush: () => settle(false),
+    release: () => {
+      if (pending) window.clearTimeout(pending.timer);
+      pending = null;
+      element.removeEventListener('beforeinput', before);
+      element.removeEventListener('input', input);
+    },
   };
 }

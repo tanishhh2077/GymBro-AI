@@ -69,6 +69,41 @@ it('flags a comma the weight field dropped and refuses to log the changed number
   expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
 });
 
+/** Types keys and submits in one task, as Chromium does when queued keystrokes and Enter run ahead of timers. */
+async function typeAndSubmit(input: HTMLInputElement, keys: readonly (readonly [string, string | null])[], form: string) {
+  await act(async () => {
+    for (const [data, kept] of keys) {
+      input.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data }));
+      if (kept === null) continue;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, kept);
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data }));
+    }
+    container.querySelector<HTMLFormElement>(`form[aria-label="${form}"]`)!.requestSubmit();
+  });
+  await settle();
+}
+
+it('refuses a dropped comma when Log set follows the last key with no timer turn in between', async () => {
+  await type(field('Reps'), '5');
+  await typeAndSubmit(field('Weight (kg)'), [['2', '2'], ['2', '22'], [',', null], ['5', '225']], 'Log a set for Bench');
+  expect(sets()).toEqual([]);
+});
+
+it('refuses a trailing dropped comma when Log set is the next thing that happens', async () => {
+  await type(field('Reps'), '5');
+  await typeAndSubmit(field('Weight (kg)'), [['2', '2'], ['2', '22'], [',', null]], 'Log a set for Bench');
+  expect(sets()).toEqual([]);
+});
+
+it('refuses to rebuild the warm-up ramp from a dropped comma with no timer turn in between', async () => {
+  await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Suggest warm-up sets for Bench"]')!.click(); });
+  await type(field('Working weight (kg)'), '100');
+  await submit('Warm-up suggestion for Bench');
+  expect(field('Warm-up 2 weight (kg)').value).toBe('60');
+  await typeAndSubmit(field('Working weight (kg)'), [['1', '1001'], [',', null]], 'Warm-up suggestion for Bench');
+  expect(field('Warm-up 2 weight (kg)').value).toBe('60');
+});
+
 it('withdraws the flag when the lifter selects the whole weight and types over it', async () => {
   const weight = field('Weight (kg)');
   await type(field('Reps'), '5');

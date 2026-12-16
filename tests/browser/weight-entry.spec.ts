@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
 import { test, expect } from './app';
 
@@ -9,7 +10,7 @@ function data(): WorkoutData {
       exercises: [{ id: 'ae', name: 'Bench press', sets: [] }] } };
 }
 
-test('a weight retyped over a dropped comma logs the retyped number', async ({ page }) => {
+async function open(page: Page) {
   await page.goto('/');
   await page.evaluate(async incoming => {
     const path = '/src/store/workoutRepository.ts';
@@ -20,7 +21,11 @@ test('a weight retyped over a dropped comma logs the retyped number', async ({ p
   }, data());
   await page.reload();
   await page.getByRole('button', { name: /Resume workout/ }).click();
-  const form = page.getByRole('form', { name: 'Log a set for Bench press' });
+  return page.getByRole('form', { name: 'Log a set for Bench press' });
+}
+
+test('a weight retyped over a dropped comma logs the retyped number', async ({ page }) => {
+  const form = await open(page);
   await form.getByLabel('Reps', { exact: true }).fill('5');
   const weight = form.getByLabel('Weight (kg)', { exact: true });
   await weight.click();
@@ -33,4 +38,15 @@ test('a weight retyped over a dropped comma logs the retyped number', async ({ p
   await expect(form.getByRole('alert')).toHaveCount(0);
   await form.getByRole('button', { name: 'Log set' }).click();
   await expect(form.getByRole('status')).toHaveText('Set 1 saved: 5 reps at 22.5 kg.');
+});
+
+test('Enter straight after a dropped comma logs nothing', async ({ page }) => {
+  // Chromium runs queued keystrokes and Enter ahead of timers, so the refusal cannot wait for a re-render.
+  const form = await open(page);
+  await form.getByLabel('Reps', { exact: true }).fill('5');
+  await form.getByLabel('Weight (kg)', { exact: true }).click();
+  await page.keyboard.type('22,5');
+  await page.keyboard.press('Enter');
+  await expect(form.getByText('Set not saved. Retype the weight first.')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Logged sets for Bench press' })).toHaveCount(0);
 });

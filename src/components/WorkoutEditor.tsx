@@ -348,7 +348,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     </p>}
     <form aria-label={`Log a set for ${exercise.name}`} aria-busy={feedback?.kind === 'saving'} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
-      if (dropped.flagged('weight')) { setFeedback({ kind: 'error', text: 'Set not saved. Retype the weight first.' }); return; }
+      if (dropped.blocked('weight')) { setFeedback({ kind: 'error', text: 'Set not saved. Retype the weight first.' }); return; }
       setFeedback({ kind: 'saving', text: 'Saving set…' });
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
       const rating = rpe.trim() ? Number(rpe) : undefined;

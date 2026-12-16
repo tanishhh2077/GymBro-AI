@@ -42,7 +42,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
 
   function build(text: string, typed = true) {
     setStatus(''); setMessage('');
-    if (typed && dropped.flagged('working')) return;
+    if (typed && dropped.blocked('working')) return;
     try {
       const steps = suggestWarmupRamp(text.trim() ? Number(text) : NaN, unit);
       setRows(steps.map((step, index) => ({ key: counter + index, reps: String(step.reps), weight: String(step.weight) })));
@@ -62,7 +62,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
   }
   async function add() {
     // The alert beside the fields already says what to fix.
-    if (droppedAny) return;
+    if (dropped.blocked('working') || rows.some(row => dropped.blocked(`weight-${row.key}`))) return;
     added.current = true; setAdding(true); setMessage(''); setStatus('');
     let done = 0;
     for (const row of rows) {
