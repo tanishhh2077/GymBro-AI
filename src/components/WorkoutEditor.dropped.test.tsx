@@ -11,7 +11,7 @@ import { WorkoutEditor } from './WorkoutEditor';
 // raises beforeinput and then no input event, so "22,5" becomes 225 kg; WebKit reports the dropped text as empty.
 // jsdom cannot drop characters, so these tests replay those event sequences on the real component.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const DROPPED = 'A typed character was dropped. Delete and retype the weight, using a point for decimals.';
+const DROPPED = 'A typed character was not accepted, so this weight may be wrong. Retype it, with a point for decimals.';
 let root: Root; let container: HTMLDivElement; let store: WorkoutStore;
 const field = (text: string) => {
   const label = [...container.querySelectorAll('label')].find(l => l.textContent === text)!;
@@ -98,6 +98,12 @@ it('keeps the flag while the lifter only types more digits after the drop', asyn
 it('flags a dropped comma even when the next key arrives before any timer runs', async () => {
   const weight = field('Weight (kg)');
   await key(weight, '2', '2', 'insertText', false); await key(weight, ',', null, 'insertText', false); await key(weight, '5', '25');
+  expect(alerts()).toContain(DROPPED);
+});
+
+it('flags a doubled point with wording that fits any dropped character', async () => {
+  const weight = field('Weight (kg)');
+  await key(weight, '2', '2'); await key(weight, '2', '22'); await key(weight, '.', '22'); await key(weight, '.', null); await key(weight, '5', '22.5');
   expect(alerts()).toContain(DROPPED);
 });
 

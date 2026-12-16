@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
-export const DROPPED_TEXT = 'A typed character was dropped. Delete and retype the weight, using a point for decimals.';
+export const DROPPED_TEXT = 'A typed character was not accepted, so this weight may be wrong. Retype it, with a point for decimals.';
 
 /**
  * Number fields silently drop a character their locale cannot read, so a keypad's "22,5" becomes 225 in Chromium
