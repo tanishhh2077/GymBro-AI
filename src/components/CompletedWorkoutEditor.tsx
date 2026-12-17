@@ -75,7 +75,8 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
         <WorkoutNoteField id={`${id}-note`} value={note} onChange={setNote} />
         <p id={`${id}-rpe-help`} className="text-xs text-slate-500">RPE: {RPE_HELP}</p>
         {exercises.map((exercise, exerciseIndex) => <fieldset key={exercise.id} className="min-w-0 space-y-4 border-t border-white/10 pt-4">
-          <legend className="break-words text-lg font-semibold text-white">{exercise.name}</legend>
+          {/* A legend is as wide as its longest word; anywhere (unlike break-words) lets that word break to fit. */}
+          <legend className="text-lg font-semibold text-white [overflow-wrap:anywhere]">{exercise.name}</legend>
           {exercise.bodyweight && <p id={`${id}-${exercise.id}-bodyweight`} className="text-xs text-slate-400">Bodyweight exercise: weight is added load. {BODYWEIGHT_HELP}</p>}
           {exercise.sets.map((set, index) => {
             const prefix = `${id}-${exercise.id}-${set.id}`;

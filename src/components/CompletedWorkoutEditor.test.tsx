@@ -133,3 +133,17 @@ it.each([['a blank name', false], ['an unconfirmed save', true]])('returns to th
     expect(document.documentElement.scrollTop).toBe(0);
   } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });
+
+it('lets an exercise name with no spaces wrap inside its set group instead of widening the page', async () => {
+  // jsdom has no layout: in Chromium a legend sizes to its longest word, and break-words does not shrink that, so a
+  // 57-letter name pushed the editor 131 px past a 360 px screen. overflow-wrap:anywhere lets the legend shrink.
+  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Supercalifragilisticexpialidociouspulldownwithneutralgrip', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={0} onClose={() => {}} />));
+    const legend = [...container.querySelectorAll('legend')].find(el => el.textContent === workout.exercises[0].name)!;
+    expect(legend.className).toContain('[overflow-wrap:anywhere]');
+  } finally { await act(async () => root.unmount()); container.remove(); }
+});
