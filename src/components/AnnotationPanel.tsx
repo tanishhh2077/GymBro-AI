@@ -325,7 +325,7 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
                   aria-label={`Remove ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Remove</button>
                 <button type="button" className="inline-flex min-h-11 min-w-11 items-center px-1 text-xs text-slate-300 underline underline-offset-4" disabled={busy || edit !== null}
                   onClick={e => { editReturn.current = e.currentTarget; startEdit(m.id, m.time); }}
-                  aria-label={`Edit ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Edit time</button>
+                  aria-label={`Edit time of ${MARK_EVENTS[m.event].label} at ${fmt(m.time)}`}>Edit time</button>
                 {edit?.id === m.id && <form noValidate aria-label={`Edit ${MARK_EVENTS[m.event].label} time`}
                   className="flex w-full flex-wrap items-end gap-2 rounded-lg border border-white/15 p-3"
                   onSubmit={e => { e.preventDefault(); saveTime(); }}>

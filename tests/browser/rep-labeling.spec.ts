@@ -48,7 +48,7 @@ test('labels reps blind on a real processed clip and saves study files locally',
   const marks = page.getByRole('list', { name: 'Marks in time order' }).getByRole('listitem');
   await expect(marks).toHaveCount(3);
 
-  await page.getByRole('button', { name: /^Edit Bottom at/ }).click();
+  await page.getByRole('button', { name: /^Edit time of Bottom at/ }).click();
   const timeEdit = page.getByRole('spinbutton', { name: 'Mark time (seconds)' });
   await expect(timeEdit).toBeFocused();
   await timeEdit.fill('-1');
@@ -56,8 +56,8 @@ test('labels reps blind on a real processed clip and saves study files locally',
   await expect(page.getByRole('alert')).toContainText('Enter a time');
   await expect(page.getByRole('button', { name: 'Save labels (JSON)' })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel edit' }).click();
-  await expect(page.getByRole('button', { name: /^Edit Bottom at/ })).toBeFocused();
-  await page.getByRole('button', { name: /^Edit Bottom at/ }).click();
+  await expect(page.getByRole('button', { name: /^Edit time of Bottom at/ })).toBeFocused();
+  await page.getByRole('button', { name: /^Edit time of Bottom at/ }).click();
   await timeEdit.fill('1.65');
   await timeEdit.press('Enter');
   await expect(marks).toHaveCount(3);
@@ -144,7 +144,7 @@ test.describe('on a phone-width screen', () => {
     expect(fits.videoTop).toBeGreaterThanOrEqual(fits.header - 1);
     expect(fits.markBottom).toBeLessThanOrEqual(fits.height);
 
-    for (const name of [/^Go to Rep start/, /^Remove Rep start/, /^Edit Rep start/, /^Show them/, '0.25×', '0.5×', '1×', 'Close rep labeling']) {
+    for (const name of [/^Go to Rep start/, /^Remove Rep start/, /^Edit time of Rep start/, /^Show them/, '0.25×', '0.5×', '1×', 'Close rep labeling']) {
       const box = (await page.getByRole('button', { name }).boundingBox())!;
       expect.soft(box.height, `${name} height`).toBeGreaterThanOrEqual(44);
       expect.soft(box.width, `${name} width`).toBeGreaterThanOrEqual(44);
@@ -185,7 +185,7 @@ test.describe('on the narrowest common phone screen', () => {
       await fingerSized(`${answer} answer`, page.locator('label', { has: page.getByRole('radio', { name: answer, exact: true }) }));
     }
 
-    await page.getByRole('button', { name: /^Edit Rep start/ }).tap();
+    await page.getByRole('button', { name: /^Edit time of Rep start/ }).tap();
     await fingerSized('mark time', page.getByRole('spinbutton', { name: 'Mark time (seconds)' }));
     await fingerSized('Save time', page.getByRole('button', { name: 'Save time', exact: true }));
     await fingerSized('Cancel edit', page.getByRole('button', { name: 'Cancel edit', exact: true }));

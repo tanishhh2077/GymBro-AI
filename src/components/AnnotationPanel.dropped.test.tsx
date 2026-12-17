@@ -37,7 +37,7 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 
 it("flags a mark time that dropped a comma and moves nothing until it is retyped", async () => {
-  await click('button[aria-label="Edit Bottom at 3.00 s"]');
+  await click('button[aria-label="Edit time of Bottom at 3.00 s"]');
   const field = timeField();
   await keys(field, COMMA);
   expect(field.value).toBe("15");
@@ -58,7 +58,7 @@ it("flags a mark time that dropped a comma and moves nothing until it is retyped
 });
 
 it("refuses a dropped comma when Save follows the last key with no timer turn in between", async () => {
-  await click('button[aria-label="Edit Bottom at 3.00 s"]');
+  await click('button[aria-label="Edit time of Bottom at 3.00 s"]');
   await keysThenSubmit(timeField(), COMMA);
   expect(markAt("Bottom", "3.00 s")).not.toBeNull();
   expect(timeField().value).toBe("15");
@@ -68,7 +68,7 @@ it.each([
   ["0.25", [["0", "0"], [".", "0"], ["2", "0.2"], ["5", "0.25"]], "0.25 s"],
   ["12", [["1", "1"], ["2", "12"]], "12.00 s"],
 ] as const)("moves a mark to an ordinary typed time %s with no flag", async (_, typed, shown) => {
-  await click('button[aria-label="Edit Rep start at 1.00 s"]');
+  await click('button[aria-label="Edit time of Rep start at 1.00 s"]');
   await keys(timeField(), typed);
   expect(alerts()).toEqual([]);
   await press("Save time");
@@ -76,11 +76,11 @@ it.each([
 });
 
 it("drops the flag when Edit fills the field in with another mark's time", async () => {
-  await click('button[aria-label="Edit Bottom at 3.00 s"]');
+  await click('button[aria-label="Edit time of Bottom at 3.00 s"]');
   await keys(timeField(), COMMA);
   expect(alerts()).toEqual([DROPPED_TIME]);
   await press("Cancel edit");
-  await click('button[aria-label="Edit Rep end at 4.00 s"]');
+  await click('button[aria-label="Edit time of Rep end at 4.00 s"]');
   expect(timeField().value).toBe("4");
   expect(alerts()).toEqual([]);
   expect(timeField().getAttribute("aria-invalid")).not.toBe("true");

@@ -2,6 +2,7 @@ import { StrictMode, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PoseResult } from "@/types";
+import { labelInNameMismatches } from "@/testNames";
 import { AnnotationPanel } from "./AnnotationPanel";
 import { createUnsavedChanges, UnsavedChangesContext, type UnsavedChanges } from "./unsavedChanges";
 
@@ -225,7 +226,7 @@ it('keeps marks across exercise changes and saves the chosen id in CSV comments'
 });
 
 const editButton = (event: string) => {
-  const found = container.querySelector<HTMLButtonElement>(`button[aria-label^="Edit ${event} at"]`);
+  const found = container.querySelector<HTMLButtonElement>(`button[aria-label^="Edit time of ${event} at"]`);
   expect(found, `Edit action for ${event}`).not.toBeNull();
   return found!;
 };
@@ -488,4 +489,13 @@ it.each([true, false])("states the overlay visibility (shown: %s) as text, not a
   const notice = [...container.querySelectorAll("p")].find(p => /^The pose overlay and angle chart are (visible|hidden)/.test(p.textContent ?? ""))!;
   expect(notice).toBeDefined();
   expect(notice.parentElement!.className).not.toMatch(/(^|\s)(border|rounded-\S+|bg-\S+)(\s|$)/);
+});
+
+// Voice control finds a button by the words on it, so each name starts from the words the button shows.
+it("names every mark control with its visible words, including Edit time and its form", async () => {
+  markOneRep();
+  expect(labelInNameMismatches(container)).toEqual([]);
+  await click(button("Edit time"));
+  expect(container.querySelector('form[aria-label="Edit Rep start time"]')).not.toBeNull();
+  expect(labelInNameMismatches(container)).toEqual([]);
 });
