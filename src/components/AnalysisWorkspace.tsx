@@ -150,7 +150,8 @@ export function AnalysisWorkspace({
           {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
           {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
           {pendingAnalysis && (pending ? (
-            <div role="status" className="mb-4 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-slate-200">
+            // Hairlines set the pending set apart like a ledger row; accent is kept for interactive text (DESIGN.md).
+            <div role="status" className="mb-4 border-y border-white/10 py-3 text-sm text-slate-200">
               <p>{describeSet("For your logged", pending)}</p>
               {clips.length > 0 && <p className="mt-2 text-warn">Remove the open video to analyze set {pending.setNumber} of {pending.exercise.name}.</p>}
               <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>

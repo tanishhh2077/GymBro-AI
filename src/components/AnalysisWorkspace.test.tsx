@@ -232,3 +232,14 @@ it('names the exercise and its unvalidated status in plain text, without badges 
   const name = [...container.querySelectorAll('span')].find(span => span.textContent === 'synthetic.mp4')!;
   expect([...name.parentElement!.children].map(child => child.textContent)).toContain('Bench press · Unvalidated');
 });
+
+// DESIGN.md: the accent colour is for interactive text and focus rings, and a box is only for a distinct object.
+it('shows the pending set between hairlines rather than in an accent-tinted box', () => {
+  const data: WorkoutData = { ...emptyWorkoutData(), active: { id: 'w', name: 'Upper body', unit: 'kg', startedAt: 0, finishedAt: null,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 5, weight: 100 }] }] } };
+  act(() => root.render(<AnalysisWorkspace session={createSessionStore()} data={data} available pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
+  const notice = [...container.querySelectorAll('[role="status"]')].find(region => region.textContent?.startsWith('For your logged set 1'));
+  expect(notice, 'pending set notice').toBeDefined();
+  expect(notice!.className).not.toMatch(/accent|(^|\s)(rounded-\S+|bg-\S+)/);
+  expect(notice!.className).toMatch(/(^|\s)border-y(\s|$)/);
+});
