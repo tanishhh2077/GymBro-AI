@@ -139,11 +139,11 @@ it('shows RPE, bodyweight, supersets and alternate units in the summary, history
   await click('Group as superset');
   await click('Finish workout');
   expect(container.textContent).toContain('Workout complete');
-  expect(container.textContent).toContain('480 kg');
+  expect(container.textContent).toContain('480\u00a0kg');
   expect(container.textContent).toContain('Bodyweight exercises are left out');
   expect(container.textContent).toContain('Superset A');
-  expect(container.textContent).toContain('≈ 132.5 lb'); expect(container.textContent).toContain('RPE 8');
-  expect(container.textContent).toContain('−20 kg assist');
+  expect(container.textContent).toContain('≈\u00a0132.5\u00a0lb'); expect(container.textContent).toContain('RPE\u00a08');
+  expect(container.textContent).toContain('−20\u00a0kg\u00a0assist');
   await click('View saved workout');
   const detail = container.textContent!;
   expect(detail).toContain('Superset A'); expect(detail).toContain('≈\u00a0132.5\u00a0lb'); expect(detail).toContain('−20\u00a0kg assist');

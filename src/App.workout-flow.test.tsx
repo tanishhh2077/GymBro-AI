@@ -60,7 +60,7 @@ it('opens a saved-workout summary only after a successful finish and reopens it 
   await enter('Reps', '8'); await enter('Weight (kg)', '60.5'); await click('Log set'); now = 181000;
   await click('Finish workout');
   expect(container.querySelector('h1')?.textContent).toBe('Workout complete');
-  expect(container.textContent).toContain('484 kg'); expect(container.textContent).toContain('3m 0s');
+  expect(container.textContent).toContain('484\u00a0kg'); expect(container.textContent).toContain('3m\u00a00s');
   await click('View saved workout'); expect(container.querySelector('h1')?.textContent).toBe('Upper');
   await click('View summary'); expect(container.querySelector('h1')?.textContent).toBe('Workout complete');
 });
@@ -76,7 +76,7 @@ it('logs, edits and repeats warm-ups with visible types and a correct completion
   await click('Edit set 1 for Bench press'); await enter('Set type', 'regular'); await click('Save set');
   expect(store.getState().data.active!.exercises[0].sets[0].kind).toBeUndefined();
   now = 181000; await click('Finish workout'); expect(container.textContent).toContain('Warm-up sets');
-  expect(container.textContent).toContain('Regular sets'); expect(container.textContent).toContain('400 kg');
+  expect(container.textContent).toContain('Regular sets'); expect(container.textContent).toContain('400\u00a0kg');
 });
 it('uses the exercise default for manual and opt-in automatic rest after a saved set', async () => {
   await enter('Default rest', '180'); await click('Start rest for Bench press');
@@ -116,7 +116,7 @@ it('counts a single rep, set, exercise and workout in the singular from logging 
   await enter('Reps', '1'); await enter('Weight (kg)', '100'); await click('Log set');
   expect(container.textContent).toContain('Set 1 saved: 1 rep at 100 kg.');
   now = 181000; await click('Finish workout');
-  expect(container.textContent).toContain('1. 1 rep × 100 kg');
+  expect(container.textContent).toContain('1. 1\u00a0rep × 100\u00a0kg');
   await click('Back to Workout');
   expect(container.textContent).toMatch(/· 1 exercise(?!s)/);
   await click('View progress');
