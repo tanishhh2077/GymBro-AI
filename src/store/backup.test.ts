@@ -145,3 +145,15 @@ it('checks a competing save made after restore preparation before committing add
   expect(await store.getState().restoreBackup(backup(), competingData.revision)).toEqual({ ok: true });
   expect(await repository.load()).toMatchObject({ revision: 2, active: { name: 'Saved in another tab' }, history: [{ id: 'imported' }] });
 });
+it('names the safety copy or the guest records when the restore itself meets a different active workout', async () => {
+  // The safety copy offer restores onto the workouts open at the tap, so this merge, not its preview, can refuse.
+  const store = await opened();
+  await store.getState().startWorkout('Local', 'kg');
+  const revision = store.getState().data.revision;
+  expect(await store.getState().restoreBackup(backup(true), revision, 'safety-copy')).toEqual({ ok: false,
+    message: 'The safety copy holds a different active workout from the one open now, so it cannot be restored. ' +
+      'Nothing was changed. Finish or discard the open workout, then restore the safety copy.' });
+  expect((await store.getState().restoreBackup(backup(true), revision, 'guest')).ok).toBe(false);
+  expect(store.getState().error).toMatch(/^This account and the guest records each have a different active workout\./);
+  expect(store.getState().data.revision).toBe(revision);
+});

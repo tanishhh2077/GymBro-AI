@@ -385,7 +385,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               {copy.merge.skippedExerciseNotes > 0 && ` Skip ${countOf(copy.merge.skippedExerciseNotes, 'guest exercise note')}`
                 + ' because this account already has a different note for that exercise.'}</p>
             <button type="button" className="btn-primary" disabled={disabled || copy.revision !== state.data.revision} onClick={() => { void run(async token => {
-              const result = await store.getState().restoreBackup(copy.backup, copy.revision);
+              const result = await store.getState().restoreBackup(copy.backup, copy.revision, 'guest');
               setCopy(null);
               if (operation.current === token) pendingFocus.current = { token, target: 'guest' };
               if (!result.ok) throw new Error(result.message); return 'Guest records copied into this account’s local library.';

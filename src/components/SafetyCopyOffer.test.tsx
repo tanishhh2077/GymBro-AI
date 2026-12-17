@@ -172,6 +172,22 @@ describe('SafetyCopyOffer', () => {
     expect(button('Restore from safety copy')).toBeUndefined();
   });
 
+  it('names the safety copy and the workouts open now when they hold different versions of a workout', async () => {
+    files.set(slotA, createSafetyCopy(library(40, 3), 1));
+    // The open library is older than the copy and holds its own edit of the copy's first workout.
+    const open = library(0, 1), first = open.history[0];
+    const repository = createWorkoutRepository(new IDBFactory());
+    await repository.save(0, { ...open, history: [{ ...first, exercises: [{ ...first.exercises[0], sets: [{ id: 's0', reps: 6, weight: 100 }] }] }] });
+    store = createWorkoutStore(repository);
+    await mount();
+    const finish = new Date(first.finishedAt!);
+    const date = `${finish.getFullYear()}-${String(finish.getMonth() + 1).padStart(2, '0')}-${String(finish.getDate()).padStart(2, '0')}`;
+    expect(host.textContent).toContain('Restore from this phone’s safety copy?');
+    expect(host.textContent).toContain(`The safety copy holds a different version of workout "Legs" dated ${date} than the workouts open now, ` +
+      "so it cannot be restored. Nothing was changed. To restore the safety copy's version, first delete the version open now.");
+    expect(button('Restore from safety copy')).toBeUndefined();
+  });
+
   it('says a refused restore in the offer\'s region, and again when the next try is refused the same way', async () => {
     files.set(slotA, createSafetyCopy(library(40, 3), 1));
     await mount();

@@ -70,7 +70,7 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
   }
   async function restore() {
     if (held?.kind !== 'offer') return;
-    const result = await store.getState().restoreBackup(held.copy.backup, store.getState().data.revision);
+    const result = await store.getState().restoreBackup(held.copy.backup, store.getState().data.revision, 'safety-copy');
     if (!result.ok) { setMessage({ text: result.message }); return; }
     setMessage({ text: '' }); resolved();
   }

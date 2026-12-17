@@ -77,10 +77,30 @@ function localDay(date: number) {
   const day = new Date(date);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
-/** Where the incoming records came from, so a refusal names them. Only a CSV has its own conflict wording. */
+/** Where the incoming records came from, so a refusal names them and says what the person can do there. */
 export type MergeSource = Exclude<LibrarySource, 'device'>;
+// Only a backup can be swapped for another file; guest records and the safety copy are the only ones of their kind.
+const conflictMessages: Record<MergeSource, { record: (what: string) => string; active: string }> = {
+  backup: { record: what => `Backup conflict for ${what}. Choose another backup. Saved records were kept.`,
+    active: 'The backup contains a different active workout. Finish or discard the current workout before restoring it.' },
+  // A CSV import holds only workouts, keyed by source date, title and unit: an edited set or another UTC offset differs.
+  csv: { record: what => `This CSV has a different version of ${what}, which was imported earlier. ` +
+      'Nothing was saved. Use the UTC offset from that import, or delete that workout in History to import this version.',
+    // parseWorkoutImport gives every workout a finish, so only a hand-made merge reaches this.
+    active: 'This CSV has an unfinished workout, and a different workout is active here. Nothing was saved. ' +
+      'Finish or discard the active workout, then import the CSV again.' },
+  // Records copied in once share their IDs with the guest originals, so a later guest edit meets its earlier copy.
+  guest: { record: what => `This account and the guest records hold different versions of ${what}. Nothing was copied, ` +
+      "and this account's records were kept. Delete one of the two versions, then preview the guest copy again.",
+    active: 'This account and the guest records each have a different active workout. Nothing was copied. ' +
+      'Finish or discard one of them, then preview the guest copy again.' },
+  'safety-copy': { record: what => `The safety copy holds a different version of ${what} than the workouts open now, so it ` +
+      "cannot be restored. Nothing was changed. To restore the safety copy's version, first delete the version open now.",
+    active: 'The safety copy holds a different active workout from the one open now, so it cannot be restored. ' +
+      'Nothing was changed. Finish or discard the open workout, then restore the safety copy.' },
+};
 function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(current: readonly T[], incoming: readonly T[], label: string,
-  source: MergeSource = 'backup'): T[] {
+  source: MergeSource): T[] {
   const records = new Map(current.map(item => [item.id, item]));
   for (const item of incoming) {
     const existing = records.get(item.id);
@@ -89,10 +109,7 @@ function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEnt
       // lists a workout by its finish day; an active workout has no finish yet.
       const what = 'startedAt' in existing ? `${label} "${existing.name}" dated ${localDay(existing.finishedAt ?? existing.startedAt)}`
         : 'name' in item ? `${label} "${item.name}"` : `a ${label} dated ${localDay(item.date)}`;
-      // A CSV import holds only workouts, keyed by source date, title and unit: an edited set or another UTC offset differs.
-      throw new WorkoutError('validation', source === 'csv' ? `This CSV has a different version of ${what}, which was imported earlier. ` +
-        'Nothing was saved. Use the UTC offset from that import, or delete that workout in History to import this version.'
-        : `Backup conflict for ${what}. Choose another backup. Saved records were kept.`);
+      throw new WorkoutError('validation', conflictMessages[source].record(what));
     }
     if (!existing) records.set(item.id, item);
   }
@@ -103,19 +120,19 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   const destination = validateWorkoutData(current);
   const incoming = validateBackup(backup, source).data;
   if (destination.active && incoming.active && destination.active.id !== incoming.active.id) {
-    throw new WorkoutError('validation', 'The backup contains a different active workout. Finish or discard the current workout before restoring it.');
+    throw new WorkoutError('validation', conflictMessages[source].active);
   }
   const workouts = mergeRecords(
     [...destination.history, ...(destination.active ? [destination.active] : [])],
     [...incoming.history, ...(incoming.active ? [incoming.active] : [])], 'workout', source);
-  const routines = mergeRecords(destination.routines ?? [], incoming.routines ?? [], 'routine');
+  const routines = mergeRecords(destination.routines ?? [], incoming.routines ?? [], 'routine', source);
   // One goal per exercise: keep the destination's goal and report skipped incoming ones.
   const goalKey = (goal: WorkoutGoal) => JSON.stringify([goal.name, goal.unit, goal.bodyweight === true]);
   const ownKeys = new Map((destination.goals ?? []).map(goal => [goalKey(goal), goal.id]));
   const incomingGoals = (incoming.goals ?? []).filter(goal => (ownKeys.get(goalKey(goal)) ?? goal.id) === goal.id);
   const skippedGoals = (incoming.goals?.length ?? 0) - incomingGoals.length;
-  const goals = mergeRecords(destination.goals ?? [], incomingGoals, 'goal');
-  const bodyLog = mergeRecords(destination.bodyLog ?? [], incoming.bodyLog ?? [], 'body log entry');
+  const goals = mergeRecords(destination.goals ?? [], incomingGoals, 'goal', source);
+  const bodyLog = mergeRecords(destination.bodyLog ?? [], incoming.bodyLog ?? [], 'body log entry', source);
   // Exact-name notes: an identical note is a duplicate; a different one keeps the saved note and is reported.
   const ownNotes = destination.exerciseNotes ?? {}, has = (notes: object, name: string) => Object.prototype.hasOwnProperty.call(notes, name);
   const incomingNotes = Object.entries(incoming.exerciseNotes ?? {});

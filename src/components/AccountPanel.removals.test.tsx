@@ -311,3 +311,19 @@ it('names the guest records, not a chosen file, when they do not pass the checks
     "The guest records on this device did not pass the workout log's checks, so they cannot be copied into this account. Nothing was changed.");
   expect(container.textContent).not.toContain('Copy guest records');
 });
+
+it('names the guest records and this account when a guest edit meets its earlier copy', async () => {
+  // Copied into the account once, then edited as a guest: the guest version keeps the same ID.
+  await syncedLibrary([push]);
+  const guest = createWorkoutRepository(new IDBFactory(), 'guest');
+  await guest.save(0, { ...emptyWorkoutData(), history: [{ ...push, exercises: [{ ...push.exercises[0], sets: [{ id: 'w1-s', reps: 6, weight: 100 }] }] }] });
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
+  await act(async () => button('Preview guest copy').click());
+  await settle();
+  const finish = new Date(push.finishedAt!);
+  const date = `${finish.getFullYear()}-${String(finish.getMonth() + 1).padStart(2, '0')}-${String(finish.getDate()).padStart(2, '0')}`;
+  expect(container.textContent).toContain(`This account and the guest records hold different versions of workout "Push day" dated ${date}. ` +
+    "Nothing was copied, and this account's records were kept. Delete one of the two versions, then preview the guest copy again.");
+  expect(container.textContent).not.toContain('Backup conflict');
+  expect(container.textContent).not.toContain('Copy guest records');
+});

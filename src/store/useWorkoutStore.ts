@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { RoutineExerciseInput, RoutineInput, SetKind, WeightUnit, Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutGoalInput, WorkoutResult, WorkoutRoutine, WorkoutSet } from '@/types/workout';
 import { createWorkoutRepository, type WorkoutRepository, type SyncedWorkoutRepository } from './workoutRepository';
-import { mergeWorkoutBackup, type WorkoutBackup } from '@/core/workoutBackup';
+import { mergeWorkoutBackup, type MergeSource, type WorkoutBackup } from '@/core/workoutBackup';
 import type { BodyEntry, BodyEntryInput } from '@/types/body';
 import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validateSharedSnapshot, type SyncChoice, type SyncPreview, type WorkoutCloud } from '@/core/workoutSync';
 interface WorkoutDeps { id: () => string; now: () => number }
@@ -67,7 +67,8 @@ export interface WorkoutState {
   deleteBodyEntry: (id: string) => Promise<WorkoutResult>;
   /** Note for one exact (trimmed) exercise name; blank removes it, same text is a no-op. */
   setExerciseNote: (name: string, note: string, expectedRevision?: number) => Promise<WorkoutResult>;
-  restoreBackup: (backup: WorkoutBackup, expectedRevision: number) => Promise<WorkoutResult>;
+  /** `source` names where the records came from in a refusal; a chosen backup file by default. */
+  restoreBackup: (backup: WorkoutBackup, expectedRevision: number, source?: MergeSource) => Promise<WorkoutResult>;
   previewSync: (cloud: WorkoutCloud) => Promise<SyncPreview>;
   confirmSync: (preview: SyncPreview, choices: Readonly<Record<string, SyncChoice>>, cloud: WorkoutCloud) => Promise<WorkoutResult>;
 }
@@ -264,9 +265,9 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         }
         return syncRepository.saveSync(revision, next, shared);
       }),
-      restoreBackup: (backup, expectedRevision) => commit(data => {
+      restoreBackup: (backup, expectedRevision, source) => commit(data => {
         if (data.revision !== expectedRevision) invalid('The library changed after the preview. Choose the backup file again.');
-        return mergeWorkoutBackup(data, backup).data;
+        return mergeWorkoutBackup(data, backup, source).data;
       }),
       startWorkout: (name, unit) => commit(data => {
         if (data.active) invalid('Finish or discard the active workout before starting another.');
