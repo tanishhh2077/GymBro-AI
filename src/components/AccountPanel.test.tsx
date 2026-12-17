@@ -25,6 +25,14 @@ it('shows workout notes and target weights so conflict versions that differ only
   expect(await text({ ...routine, exercises: [{ id: 'x', name: 'Row', targetReps: 8 }] })).toContain('— sets / 8 reps planned');
 });
 
+it('writes routine target weights in a conflict as the routine list writes them', async () => {
+  const routine: WorkoutRoutine = { id: 'r', name: 'Light', unit: 'kg', exercises: [{ id: 'x', name: 'Row', targetReps: 8, targetWeight: 0.0000001 }] };
+  expect(await text(routine)).toContain('8 reps / 0.0000001 kg planned');
+  // An assisted target is negative added load, which reads as assistance rather than a hyphenated number.
+  const assisted: WorkoutRoutine = { ...routine, exercises: [{ id: 'x', name: 'Pull-up', bodyweight: true, targetReps: 8, targetWeight: -20 }] };
+  expect(await text(assisted)).toContain('8 reps / −20 kg assist planned');
+});
+
 it('labels sign-in form and moves focus to code input when email code is sent', async () => {
   const container = document.createElement('div');
   document.body.append(container);

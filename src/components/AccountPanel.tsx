@@ -29,7 +29,7 @@ export function RecordVersion({ value }: { value: Workout | WorkoutRoutine | nul
       {exercise.superset && <span> · Superset {exercise.superset}</span>}
       {'sets' in exercise && <span> · {exercise.sets.length ? exercise.sets.map(set => `${set.kind === 'warmup' ? 'Warm-up' : 'Regular'} ${set.reps} reps × ${weightParts(set.weight, value.unit, exercise.bodyweight === true, { inSentence: true }).text}${set.rpe !== undefined ? ` RPE ${set.rpe}` : ''}`).join(', ') : 'No logged sets'}</span>}
       {'sets' in exercise && plannedTarget(exercise, value.unit) && <span> · Planned: {plannedTarget(exercise, value.unit)}</span>}
-      {!('sets' in exercise) && <span> · {exercise.targetSets ?? '—'} sets / {exercise.targetReps ?? '—'} reps{exercise.targetWeight !== undefined ? ` / ${exercise.targetWeight} ${value.unit}` : ''} planned</span>}
+      {!('sets' in exercise) && <span> · {exercise.targetSets ?? '—'} sets / {exercise.targetReps ?? '—'} reps{exercise.targetWeight !== undefined ? ` / ${weightParts(exercise.targetWeight, value.unit, exercise.bodyweight === true).text}` : ''} planned</span>}
     </li>)}</ul>
   </div>;
 }
