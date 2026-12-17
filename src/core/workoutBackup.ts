@@ -2,7 +2,8 @@ import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import { RESCUE_FORMAT } from './libraryRescue';
 import { ROUTINE_SHARE_FORMAT } from './routineShare';
-import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
+import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError,
+  type LibrarySource } from './workouts';
 
 export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 
@@ -27,7 +28,7 @@ export interface BackupMerge {
   /** Incoming records, goals, body entries and notes identical to saved ones. */
   readonly duplicates: number;
 }
-function validateBackup(value: unknown): WorkoutBackup {
+function validateBackup(value: unknown, source: LibrarySource = 'backup'): WorkoutBackup {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new WorkoutError('validation', 'Choose a GymBro AI workout backup JSON file.');
   }
@@ -48,7 +49,7 @@ function validateBackup(value: unknown): WorkoutBackup {
     throw new WorkoutError('validation', 'This backup format or version is unsupported. Choose a valid GymBro AI backup.');
   }
   return { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: item.exportedAt,
-    data: validateFileLibrary(item.data) };
+    data: validateFileLibrary(item.data, source) };
 }
 
 export function createWorkoutBackup(data: WorkoutData, exportedAt: number): string {
@@ -76,7 +77,7 @@ function localDay(date: number) {
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
 /** Where the incoming records came from, so a conflict says what to choose or change next. */
-export type MergeSource = 'backup' | 'csv';
+export type MergeSource = LibrarySource;
 function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(current: readonly T[], incoming: readonly T[], label: string,
   source: MergeSource = 'backup'): T[] {
   const records = new Map(current.map(item => [item.id, item]));
@@ -99,7 +100,7 @@ function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEnt
 
 export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, source: MergeSource = 'backup'): BackupMerge {
   const destination = validateWorkoutData(current);
-  const incoming = validateBackup(backup).data;
+  const incoming = validateBackup(backup, source).data;
   if (destination.active && incoming.active && destination.active.id !== incoming.active.id) {
     throw new WorkoutError('validation', 'The backup contains a different active workout. Finish or discard the current workout before restoring it.');
   }

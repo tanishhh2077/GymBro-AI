@@ -114,3 +114,24 @@ it.each([
   // Reps of 0 are expected on these rows, so asking the person to correct them would invent a value.
   expect(() => parseWorkoutImport(text, options)).toThrow('Row 2: timed or distance sets are unsupported; no rows have been saved.');
 });
+describe('a CSV whose rows pass but whose workout the log cannot hold', () => {
+  const header = strong.split('\n')[0];
+  const sets = (count: number) => [header, ...Array.from({ length: count }, (_, i) => `2025-01-02 18:00:00,Upper,45m,Bench Press,${i + 1},60,8,0,0,,,`)].join('\n');
+  const refusal = 'This CSV has a workout the workout log cannot hold, for example more than 100 sets of one exercise, more than 100 ' +
+    'exercises, or a start before 1970 in UTC. Nothing was saved. Correct it in the source app and export again, or check the UTC offset.';
+  it('names the CSV, not a backup, and still accepts the same files', () => {
+    expect(parseWorkoutImport(sets(100), options).sets).toBe(100);
+    expect(() => parseWorkoutImport(sets(101), options)).toThrow(refusal);
+    // Midnight on 1 January 1970 at a positive offset is still 1969 in UTC.
+    const epoch = strong.replace('2025-01-02 18:00:00', '1970-01-01 00:00');
+    expect(parseWorkoutImport(epoch, options).backup.data.history[0].startedAt).toBe(0);
+    expect(() => parseWorkoutImport(epoch, { ...options, utcOffsetMinutes: 60 })).toThrow(refusal);
+  });
+  it('keeps that wording when the import preview checks the parsed records again', () => {
+    const parsed = parseWorkoutImport(strong, options).backup;
+    const workout = parsed.data.history[0], exercise = workout.exercises[0];
+    const oversized = { ...parsed, data: { ...parsed.data, history: [{ ...workout, exercises: [{ ...exercise,
+      sets: Array.from({ length: 101 }, (_, i) => ({ ...exercise.sets[0], id: `s${i}` })) }] }] } };
+    expect(() => mergeWorkoutBackup(emptyWorkoutData(), oversized, 'csv')).toThrow(refusal);
+  });
+});

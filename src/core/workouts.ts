@@ -324,8 +324,10 @@ export function validateMergedLibrary(value: unknown): WorkoutData {
     `Merging these would exceed the limit of ${MAX_COMPLETED_WORKOUTS} finished workouts. Nothing was changed. Delete old workouts first, then try again.`,
     "Merging these would exceed the workout log's storage limit. Nothing was changed. Delete old workouts or body log entries first, then try again.");
 }
+/** Where a library that is not the saved log came from, so a refusal names what the person chose. */
+export type LibrarySource = 'backup' | 'csv';
 /** A backup or import file that is over a limit by itself says so, whatever the saved log holds. */
-export function validateFileLibrary(value: unknown): WorkoutData {
+export function validateFileLibrary(value: unknown, source: LibrarySource = 'backup'): WorkoutData {
   // Two devices can run different app versions; a newer schema is not damage, and updating fixes it.
   const version = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).version : undefined;
   if (Number.isSafeInteger(version) && (version as number) > WORKOUT_SCHEMA_VERSION) {
@@ -334,5 +336,9 @@ export function validateFileLibrary(value: unknown): WorkoutData {
   return validateWithLimitMessages(value,
     `This file has more than ${MAX_COMPLETED_WORKOUTS} finished workouts, the most a workout log holds. Nothing was changed.`,
     "This file is larger than the workout log's storage limit. Nothing was changed.",
-    'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
+    // The CSV parser checks each row; what is left is a workout too large or too early for the log, not a damaged backup.
+    source === 'csv' ? 'This CSV has a workout the workout log cannot hold, for example more than 100 sets of one exercise, ' +
+      'more than 100 exercises, or a start before 1970 in UTC. Nothing was saved. Correct it in the source app and export again, ' +
+      'or check the UTC offset.'
+      : 'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
 }

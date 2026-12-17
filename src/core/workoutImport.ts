@@ -141,6 +141,6 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
     (exercise.sets as WorkoutSet[]).push({ id: id(`${indexKey}/${order}`), reps, weight, kind: kindText === 'warmup' ? 'warmup' : 'regular', ...(rpe !== undefined ? { rpe } : {}) });
     sets++;
   }
-  const data = validateFileLibrary({ ...emptyWorkoutData(), history: [...workouts.values()] });
+  const data = validateFileLibrary({ ...emptyWorkoutData(), history: [...workouts.values()] }, 'csv');
   return { format, backup: { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 0, data }, warnings: [...warnings], sets };
 }
