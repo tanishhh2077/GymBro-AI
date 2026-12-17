@@ -95,6 +95,13 @@ it('shows a refused save the store did not report', async () => {
   expect(store.getState().error).toBeNull();
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
 });
+it('restores as a CSV, so a refusal from the store is worded for the CSV rather than a backup', async () => {
+  // The screen checks the revision itself first, so the store's own stale and conflict refusals are a fallback.
+  await choose();
+  const restore = vi.spyOn(store.getState(), 'restoreBackup');
+  await acknowledgeAndSave();
+  expect(restore).toHaveBeenCalledWith(expect.objectContaining({ format: 'gymbro-ai-workout-backup' }), expect.any(Number), 'csv');
+});
 it('asks for the CSV again when a new store interrupts a pending read, and the next choice previews', async () => {
   const second = createWorkoutStore(createWorkoutRepository(new IDBFactory())); await second.getState().load();
   // Hold the first read open so the store change lands while it is pending; later reads use jsdom's FileReader.

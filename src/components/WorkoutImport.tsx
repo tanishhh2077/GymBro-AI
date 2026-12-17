@@ -68,7 +68,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     if (current.data !== preview.source || current.busy || current.needsReload) {
       clear(); setError('Saved records changed. Choose the CSV again.'); setFocusTo({ target: 'heading' }); return;
     }
-    const result = await current.restoreBackup(preview.result.backup, preview.source.revision);
+    const result = await current.restoreBackup(preview.result.backup, preview.source.revision, 'csv');
     if (!mounted.current) return;
     if (result.ok) { clear(); setNotice('Imported workout additions saved on this device.'); }
     // A store failure already shows in the page alert; repeat only a refusal the store did not report.
