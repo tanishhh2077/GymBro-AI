@@ -131,6 +131,22 @@ describe('WorkoutProgressChart converted axis tick labels', () => {
     expect(ticks()).toEqual(['+1', '+0.5', '0']);
   });
 
+  it('labels a tiny assisted load exactly instead of rounding it to 0, as the workout table writes it', async () => {
+    const set = (id: string, weight: number): RecordedSet =>
+      ({ workoutId: id, workoutName: id, finishedAt: Number(id.slice(1)), exerciseId: 'e', setId: id, reps: 8, weight });
+    const ticks = () => [...container.querySelectorAll('[aria-hidden="true"] > span > span:first-child')].map(span => span.textContent);
+
+    // 20 decimals still fit a phone in ordinary notation; past that the label keeps scientific notation, as formatWeight does.
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', -1e-20), set('w2', -1e-20)]} unit="kg" bodyweight />); });
+    expect(ticks()).toEqual(['+1', '+0.5', '−0.00000000000000000001']);
+
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', -1e-25), set('w2', -1.5e-20)]} unit="kg" bodyweight />); });
+    expect(ticks()).toEqual(['+1', '+0.5', '−1.5E-20']);
+
+    await act(async () => { root.render(<WorkoutProgressChart workouts={[set('w1', -3e-25), set('w2', -3e-25)]} unit="lb" bodyweight />); });
+    expect(ticks()).toEqual(['+1', '+0.5', '−3E-25']);
+  });
+
   it('makes SVG chart focusable for keyboard users with tabIndex={0} and accessible role and label', async () => {
     const workouts: RecordedSet[] = [
       { workoutId: 'w1', workoutName: 'Leg Day', finishedAt: 1000, exerciseId: 'e1', setId: 's1', reps: 5, weight: 100 },

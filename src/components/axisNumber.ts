@@ -30,11 +30,12 @@ export function exactNumber(value: number): string {
 
 /**
  * The midpoint of two values with at most d decimals has at most d + 1, so its label differs from both ends. A double
- * holds no more than 17 significant digits, so a longer label would only add floating-point noise.
+ * holds no more than 17 significant digits, so a longer label would only add floating-point noise. `unsigned` writes
+ * the midpoint's size without its sign, for a chart that writes its own signs.
  */
-export function middleNumber(min: number, max: number): string {
+export function middleNumber(min: number, max: number, { unsigned = false }: { unsigned?: boolean } = {}): string {
   const middle = (max + min) / 2;
   const exponent = Number(middle.toExponential().split('e')[1]);
   const digits = Math.min(17, exponent + 1 + Math.max(decimalsOf(min), decimalsOf(max)) + 1);
-  return formatDigits(middle, digits, digits - 1 - exponent);
+  return formatDigits(unsigned ? Math.abs(middle) : middle, digits, digits - 1 - exponent);
 }
