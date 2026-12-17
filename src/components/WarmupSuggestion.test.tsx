@@ -67,6 +67,26 @@ it('prefills the heaviest Regular set, edits rows and logs them in order as Warm
   expect(container.textContent).toContain('Added 2 warm-up sets.');
 });
 
+it('keeps edited rows and the working weight when the panel is closed and opened again, until the ramp is added', async () => {
+  const store = await open(bench(), [past]);
+  const weights = () => [...container.querySelectorAll<HTMLInputElement>('ol input[id*="-weight-"]')].map(el => el.value);
+  await click('Suggest warm-up sets for Bench press');
+  await type(input('Warm-up 1 weight (lb)'), '95');
+  await click('Remove warm-up row 2 for Bench press');
+  await type(input('Working weight (lb)'), '230');
+  await click('Suggest warm-up sets for Bench press');
+  expect(container.querySelector('form[aria-label="Warm-up suggestion for Bench press"]')).toBeNull();
+  await click('Suggest warm-up sets for Bench press');
+  expect(input('Working weight (lb)').value).toBe('230');
+  expect(weights()).toEqual(['95', '180']);
+  expect(['Warm-up 1 reps', 'Warm-up 2 reps'].map(l => input(l).value)).toEqual(['5', '2']);
+  // A logged ramp is finished, so the next opening starts from the previous workout again.
+  await click('Add these warm-up sets'); await settle(store);
+  await click('Suggest warm-up sets for Bench press');
+  expect(input('Working weight (lb)').value).toBe('225');
+  expect(weights()).toEqual(['90', '135', '180']);
+});
+
 it('builds from a typed working weight and explains a weight too light for a ramp', async () => {
   await open(bench());
   await click('Suggest warm-up sets for Bench press');

@@ -55,7 +55,9 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
   function toggle() {
     if (open) { setOpen(false); return; }
     setOpen(true); setStatus('');
-    if (prefill !== undefined) { setWorking(String(prefill)); dropped.clear('working'); build(String(prefill), false); }
+    // Closing only hides the panel, as it does when Exercise settings collapses; the previous workout fills it only
+    // while nothing typed or built is waiting there. Rebuild suggestion is the explicit way to start again.
+    if (prefill !== undefined && !rows.length && !working.trim()) { setWorking(String(prefill)); dropped.clear('working'); build(String(prefill), false); }
   }
   function change(key: number, field: 'reps' | 'weight', value: string) {
     setRows(current => current.map(row => row.key === key ? { ...row, [field]: value } : row));
@@ -74,7 +76,8 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
       }
       done++;
     }
-    setRows([]); setOpen(false); setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'}.`); setAdding(false);
+    // A logged ramp is finished: the next opening starts afresh, from the previous workout when there is one.
+    setRows([]); setWorking(''); setOpen(false); setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'}.`); setAdding(false);
   }
   return <div className="mb-4">
     <button type="button" ref={toggleButton} className="btn-ghost" aria-expanded={open} aria-label={`Suggest warm-up sets for ${name}`}
