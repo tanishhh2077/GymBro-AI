@@ -425,9 +425,7 @@ function ErrorLayer({ clip }: { clip: Clip }) {
       role="alert"
       className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink-950/90 px-6 text-center"
     >
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger/15 text-danger">
-        <AlertIcon width={24} aria-hidden="true" />
-      </span>
+      <AlertIcon width={24} className="shrink-0 text-danger" aria-hidden="true" />
       <div className="max-w-sm text-sm">
         <div className="font-semibold text-white">{title}</div>
         <div className="mt-1 text-slate-300">{clip.error}</div>

@@ -387,6 +387,14 @@ describe("VideoStage", () => {
     expect(live).not.toContain("21 frames");
   });
 
+  // DESIGN.md: no decorative shapes; the warning icon and the title carry the failure.
+  it("draws the failure's warning icon without a tinted disc behind it", () => {
+    render({ ...clip("error", "e"), pose: undefined, errorKind: "detect", error: "Synthetic failure." });
+    const alert = find('[role="alert"]');
+    expect(alert.querySelector("svg")!.parentElement).toBe(alert);
+    expect(alert.querySelector(".rounded-full, [class*='bg-danger']")).toBeNull();
+  });
+
   it("draws the progress ring in the theme's pink so it stays visible on the light overlay", () => {
     // The fixed dark-theme pink is about 2.5:1 on the light overlay; a progress graphic needs 3:1.
     const c = clip("processing", "ring");
