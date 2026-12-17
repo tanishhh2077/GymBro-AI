@@ -8,6 +8,7 @@ import { formatWeight } from '@/core/weightDisplay';
 import { SetAnalysisButton, type SetAnalysisActions } from './SetAnalysisButton';
 import { ExerciseNoteField } from './ExerciseNoteField';
 import { ExercisePicker } from './ExercisePicker';
+import { LiveStatus } from './LiveStatus';
 import { ExerciseHistory } from './ExerciseHistory';
 import { PlateCalculator } from './PlateCalculator';
 import { WarmupSuggestion } from './WarmupSuggestion';
@@ -395,7 +396,10 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         }}>Cancel edit</button>}
         <span id={`${id}-weight-help`} className="text-xs text-slate-500">{bodyweight ? BODYWEIGHT_HELP : 'Use 0 for no added load.'}</span></div>
       <div className={`set-save-feedback${feedback ? ` set-save-feedback--${feedback.kind}` : ''}`}>
-        {feedback && <p role={feedback.kind === 'error' ? 'alert' : feedback.kind === 'saved' ? 'status' : undefined}>{feedback.text}</p>}
+        {/* Each feedback is a new object, so saving the same set twice says its words again. */}
+        <LiveStatus message={feedback?.kind === 'saved' ? feedback.text : ''} repeat={feedback} />
+        {feedback?.kind === 'saving' && <p>{feedback.text}</p>}
+        {feedback?.kind === 'error' && <p role="alert">{feedback.text}</p>}
       </div>
     </form>
     {previous && <details className="previous-values">
