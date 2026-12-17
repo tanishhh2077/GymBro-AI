@@ -237,9 +237,6 @@
 }
 
 @layer utilities {
-  .text-gradient {
-    @apply text-white;
-  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
