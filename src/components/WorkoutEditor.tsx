@@ -381,7 +381,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
             aria-describedby={`${id}-rpe-help`} value={rpe} onChange={e => { setRpe(e.target.value); setFeedback(null); }} /></div>
       </div>
       <p id={`${id}-rpe-help`} className="text-xs text-slate-500">Optional effort rating: 1–10, in 0.5 steps.</p>
-      <div className="set-entry-actions flex flex-wrap items-center gap-3"><button type="submit" className="btn-primary" aria-label={editing ? 'Save set' : 'Log set'}>{feedback?.kind === 'saving' ? 'Saving…' : editing ? 'Save set' : 'Log set'}</button>
+      <div className="set-entry-actions flex flex-wrap items-center gap-3"><button type="submit" className="btn-primary">{feedback?.kind === 'saving' ? 'Saving…' : editing ? 'Save set' : 'Log set'}</button>
         {!editing && lastSet && <button type="button" className="btn-ghost" aria-label={`Repeat last set for ${exercise.name}`} onClick={async () => {
           // Repeats reps, load and type; effort is rated fresh for each set, so RPE is not copied.
           setFeedback({ kind: 'saving', text: 'Saving set…' });
