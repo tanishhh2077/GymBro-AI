@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useStore } from 'zustand';
 import type { RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { plainNumber } from '@/core/weightDisplay';
 import { ExercisePicker } from './ExercisePicker';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { exerciseBlocks, supersetNames } from './trainingDetailText';
@@ -36,7 +37,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   // Every saved plan field is loaded into the draft so an edit never drops superset, bodyweight or target weight.
   const [rows, setRows] = useState<Row[]>(() => routine ? routine.exercises.map(e => ({ key: e.id, name: e.name,
     sets: e.targetSets === undefined ? '' : String(e.targetSets), reps: e.targetReps === undefined ? '' : String(e.targetReps),
-    weight: e.targetWeight === undefined ? '' : String(e.targetWeight),
+    weight: e.targetWeight === undefined ? '' : plainNumber(e.targetWeight),
     ...(e.superset !== undefined ? { superset: e.superset } : {}), bodyweight: e.bodyweight === true }))
     : [blankRow('draft:0')]);
   const [selected, setSelected] = useState<readonly string[]>([]);

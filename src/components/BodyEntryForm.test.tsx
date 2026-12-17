@@ -253,6 +253,28 @@ describe('BodyEntryForm', () => {
     expect(updated?.weight).toBe(182);
   });
 
+  it('fills a tiny saved weight and measurement in ordinary decimals and saves them back unchanged', async () => {
+    const entry: BodyEntry = { id: 'entry-1', date: new Date(2026, 10, 5).getTime(), weight: 1e-7, unit: 'kg',
+      measurements: { waist: 2.5e-8 }, lengthUnit: 'cm' };
+    await repository.save(0, { ...emptyWorkoutData(), revision: 0, bodyLog: [entry] });
+    await store.getState().load();
+    const onClose = vi.fn();
+    await act(async () => {
+      root.render(<BodyEntryForm store={store} editing={{ id: entry.id, revision: store.getState().data.revision, entry }}
+        onReopen={() => {}} onClose={onClose} />);
+    });
+
+    // String() writes "1e-7" and "2.5e-8", which read as codes and invite a "correction".
+    expect(inputByLabel('Body weight').value).toBe('0.0000001');
+    expect(inputByLabel('Waist').value).toBe('0.000000025');
+    await submitForm();
+
+    expect(onClose).toHaveBeenCalledWith(true);
+    const saved = (await repository.load()).bodyLog![0];
+    expect(saved.weight).toBe(1e-7);
+    expect(saved.measurements).toEqual({ waist: 2.5e-8 });
+  });
+
   it('keeps typed draft and shows Reopen/Reload button on revision conflict', async () => {
     const entry: BodyEntry = {
       id: 'entry-1',

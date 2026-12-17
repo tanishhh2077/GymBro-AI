@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { SetKind, Workout } from '@/types/workout';
 import { formatDurationLine } from '@/core/workoutClock';
+import { plainNumber } from '@/core/weightDisplay';
 import { WorkoutNoteField } from './WorkoutEditor';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeightHint } from './trainingDetail';
@@ -18,7 +19,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   const duration = formatDurationLine(workout.startedAt, workout.finishedAt);
   const [name, setName] = useState(workout.name);
   const [exercises, setExercises] = useState(() => workout.exercises.map(exercise => ({ ...exercise,
-    sets: exercise.sets.map(set => ({ id: set.id, reps: String(set.reps), weight: String(set.weight), kind: set.kind ?? 'regular',
+    sets: exercise.sets.map(set => ({ id: set.id, reps: String(set.reps), weight: plainNumber(set.weight), kind: set.kind ?? 'regular',
       rpe: set.rpe === undefined ? '' : String(set.rpe) })) })));
   const [note, setNote] = useState(workout.note ?? '');
   // Opening values; the draft is unsaved while it differs from them.

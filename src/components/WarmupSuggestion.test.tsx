@@ -99,6 +99,14 @@ it('builds from a typed working weight and explains a weight too light for a ram
   expect(container.querySelector('[role="alert"]')!.textContent).toContain('working weight above 0');
 });
 
+it('prefills a tiny previous working weight in ordinary decimals', async () => {
+  await open(bench(), [{ ...past, exercises: [{ id: 'o1', name: 'Bench press', sets: [{ id: 'b', reps: 5, weight: 1e-7 }] }] }]);
+  await click('Suggest warm-up sets for Bench press');
+  // String(1e-7) is "1e-7", which reads as a code and invites a "correction".
+  expect(input('Working weight (lb)').value).toBe('0.0000001');
+  expect(container.textContent).toContain('too light for a ramp');
+});
+
 it('stops at the first store failure, keeping logged sets and the remaining rows', async () => {
   const store = await open(bench());
   await click('Suggest warm-up sets for Bench press');

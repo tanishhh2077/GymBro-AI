@@ -178,6 +178,16 @@ it('edits a goal with its opening revision and keeps the draft when saved goals 
   expect(store.getState().data.goals?.find(item => item.id === 'g1')).toMatchObject({ reps: 4, createdAt: 1 });
 });
 
+it('fills a tiny saved goal weight in ordinary decimals and saves it back unchanged', async () => {
+  await render([], [goal({ weight: 1e-7 })]);
+  await click('Edit goal for Bench press (lb)');
+  // String(1e-7) is "1e-7", which reads as a code and invites a "correction".
+  expect((field('Goal weight (lb)') as HTMLInputElement).value).toBe('0.0000001');
+  await submit();
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect((await repository.load()).goals![0]).toMatchObject({ id: 'g1', weight: 1e-7, reps: 5 });
+});
+
 it('rejects blank values instead of saving zero', async () => {
   await render([]);
   await click('Add goal');

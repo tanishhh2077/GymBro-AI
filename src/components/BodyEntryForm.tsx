@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
+import { plainNumber } from '@/core/weightDisplay';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
@@ -90,13 +91,13 @@ function initialDraftFrom(entry?: BodyEntry): BodyEntryDraft {
   if (entry.measurements) {
     for (const key of BODY_MEASUREMENT_KEYS) {
       const val = entry.measurements[key];
-      if (val !== undefined) measurements[key] = String(val);
+      if (val !== undefined) measurements[key] = plainNumber(val);
     }
   }
 
   return {
     date: toDateInputValue(entry.date),
-    weight: entry.weight !== undefined ? String(entry.weight) : '',
+    weight: entry.weight !== undefined ? plainNumber(entry.weight) : '',
     unit: entry.unit ?? 'lb',
     measurements,
     lengthUnit: entry.lengthUnit ?? 'in',

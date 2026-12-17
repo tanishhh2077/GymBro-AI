@@ -113,3 +113,28 @@ it('keeps failed exercise entry dirty and clears it only after a successful add'
   expect(container.querySelector<HTMLInputElement>('#exercise-name')!.value).toBe('');
   expect(unsaved.forms.size).toBe(0);
 });
+
+it('fills tiny saved weights in ordinary decimals for Edit set and Use values, and saves an edit back unchanged', async () => {
+  await act(async () => root.unmount());
+  const data = await repository.load();
+  await repository.save(data.revision, { ...data,
+    active: { ...data.active!, exercises: [{ id: 'e', name: 'Bench', sets: [{ id: 's1', reps: 5, weight: 1e-7 }] }] },
+    history: [{ id: 'old', name: 'Earlier', unit: 'kg', startedAt: 100, finishedAt: 500,
+      exercises: [{ id: 'old-e', name: 'Bench', sets: [{ id: 'p1', reps: 8, weight: 2.5e-8 }] }] }] });
+  await store.getState().load();
+  root = createRoot(container);
+  await act(async () => root.render(<WorkoutEditor store={store} onFinished={() => {}} />));
+  const weight = () => [...container.querySelectorAll('label')].find(l => l.textContent === 'Weight (kg)')!.control as HTMLInputElement;
+
+  // String() writes "1e-7" and "2.5e-8", which read as codes and invite a "correction".
+  await click(container.querySelector<HTMLButtonElement>('button[aria-label="Edit set 1 for Bench"]')!);
+  expect(weight().value).toBe('0.0000001');
+  await act(async () => {
+    container.querySelector<HTMLFormElement>('form[aria-label="Log a set for Bench"]')!.requestSubmit();
+    while (store.getState().busy) await new Promise(resolve => setTimeout(resolve, 1));
+  });
+  expect((await repository.load()).active!.exercises[0].sets[0].weight).toBe(1e-7);
+
+  await click(container.querySelector<HTMLButtonElement>('details.previous-values button')!);
+  expect(weight().value).toBe('0.000000025');
+});

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Form
 import { useStore } from 'zustand';
 import { buildExerciseLibrary } from '@/core/exerciseCatalog';
 import { goalProgress, type GoalProgress } from '@/core/goalProgress';
+import { plainNumber } from '@/core/weightDisplay';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, WorkoutData, WorkoutGoal, WorkoutGoalInput } from '@/types/workout';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
@@ -20,7 +21,7 @@ interface Draft { name: string; unit: WeightUnit; bodyweight: boolean; weight: s
 interface Editing { id: string | null; revision: number; draft: Draft }
 
 function draftOf(goal: WorkoutGoal): Draft {
-  return { name: goal.name, unit: goal.unit, bodyweight: goal.bodyweight === true, weight: String(goal.weight), reps: String(goal.reps) };
+  return { name: goal.name, unit: goal.unit, bodyweight: goal.bodyweight === true, weight: plainNumber(goal.weight), reps: String(goal.reps) };
 }
 function exerciseSuggestions(data: WorkoutData): readonly string[] {
   const library = buildExerciseLibrary(data);

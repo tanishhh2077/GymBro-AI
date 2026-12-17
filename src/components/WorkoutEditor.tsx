@@ -4,7 +4,7 @@ import type { SetKind, WeightUnit, Workout, WorkoutExercise } from '@/types/work
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { findPreviousExercise } from '@/core/previousWorkout';
 import { heaviestWeight } from '@/core/warmupRamp';
-import { formatWeight } from '@/core/weightDisplay';
+import { formatWeight, plainNumber } from '@/core/weightDisplay';
 import { SetAnalysisButton, type SetAnalysisActions } from './SetAnalysisButton';
 import { ExerciseNoteField } from './ExerciseNoteField';
 import { ExercisePicker } from './ExercisePicker';
@@ -408,7 +408,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       <ul role="list" className="mt-2 space-y-1">{previous.sets.map((set, index) => <li key={set.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-slate-300">{index + 1}. {countOf(set.reps, 'rep')} × {formatWeight(set.weight, unit, { bodyweight, inSentence: true })}</span>
         <button type="button" className="px-2 py-2 text-accent" aria-label={`Use values from previous set ${index + 1} for ${exercise.name}`}
-          onClick={() => { setFeedback(null); setReps(String(set.reps)); setWeight(String(set.weight)); focusReps(); }}>Use values</button>
+          onClick={() => { setFeedback(null); setReps(String(set.reps)); setWeight(plainNumber(set.weight)); focusReps(); }}>Use values</button>
       </li>)}</ul>
       <p className="mt-2 text-xs text-slate-500">Same exercise name, unit and bodyweight setting. Review copied values before logging.</p>
     </details>}
@@ -422,7 +422,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           setNumber={index + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} />
           <button type="button" className="px-2 py-2 text-accent" aria-label={`Edit set ${index + 1} for ${exercise.name}`} onClick={() => {
             if (!confirmDiscard(entryDirty)) return;
-            const values = { reps: String(set.reps), weight: String(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe), kind: set.kind ?? 'regular' };
+            const values = { reps: String(set.reps), weight: plainNumber(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe), kind: set.kind ?? 'regular' };
             setFeedback(null); setEditing(set.id); setReps(values.reps); setWeight(values.weight); setRpe(values.rpe); setBase(values); setKind(values.kind);
             focusReps();
           }}>Edit</button>

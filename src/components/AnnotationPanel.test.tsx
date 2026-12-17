@@ -300,6 +300,16 @@ it.each([["Rep start", "0"], ["Rep end", "5"]])("accepts a %s edit at the clip b
   expect(event === "Rep start" ? rep.start : rep.end).toBe(Number(value));
 });
 
+it("refills a tiny edited time in ordinary decimals and counts it as unchanged", async () => {
+  markOneRep(); fillDetails();
+  await click(editButton("Rep start")); type("Mark time (seconds)", "0.0000001"); await click(button("Save time"));
+  await click(button("Save labels"));
+  // String(1e-7) is "1e-7", which reads as a code and made the untouched draft look changed.
+  await click(editButton("Rep start"));
+  expect(input("Mark time (seconds)").value).toBe("0.0000001");
+  expect(registry.forms.size).toBe(0);
+});
+
 it("rejects a non-finite number and leaves the existing mark unchanged", async () => {
   markOneRep();
   await click(editButton("Bottom")); type("Mark time (seconds)", "1e309"); await click(button("Save time"));

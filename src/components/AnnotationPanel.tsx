@@ -12,6 +12,7 @@ import {
 } from "@/core/annotationMarks";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
 import { fingerprintVideo } from "@/core/videoFingerprint";
+import { plainNumber } from "@/core/weightDisplay";
 import { isShareCancel, saveStudyFile, saveStudyFiles, type StudyFile } from "@/mobile/workoutBackupExport";
 import { useUnsavedChanges } from "./unsavedChanges";
 import { useDroppedInput } from "./useDroppedInput";
@@ -115,7 +116,7 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   const startEdit = (id: string, time: number) => {
     // The app fills the field in, which replaces whatever an earlier edit dropped.
     dropped.clear("time");
-    setEdit({ id, time: String(time) });
+    setEdit({ id, time: plainNumber(time) });
     setEditError("");
   };
   const editingId = edit?.id;
@@ -144,7 +145,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
   const markCheck = useMemo(() => (duration > 0 ? checkMarks(sorted, duration, DRAFT_META) : null), [sorted, duration]);
   const markIssues = markCheck && !markCheck.ok ? markCheck.issues : [];
   const signature = useMemo(() => JSON.stringify(sorted.map((m) => [m.time, m.event, m.note ?? null])), [sorted]);
-  const draftChanged = edit !== null && edit.time !== String(marks.find(m => m.id === edit.id)?.time);
+  const editedMark = edit && marks.find(m => m.id === edit.id);
+  const draftChanged = edit !== null && (!editedMark || edit.time !== plainNumber(editedMark.time));
   // A removed clip's player stays on screen for its exit animation, but its marks
   // were discarded with the clip (Remove asks first), so they stop counting at
   // once; otherwise a quick tab change would ask about them a second time.

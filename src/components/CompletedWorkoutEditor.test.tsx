@@ -85,6 +85,26 @@ it.each([true, false])('saves all correction fields together or keeps the whole 
   } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });
 
+it('fills a tiny saved set weight in ordinary decimals and saves it back unchanged', async () => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 1e-7 }] }] };
+  await repository.save(0, { ...emptyWorkoutData(), history: [workout] });
+  const store = createWorkoutStore(repository); await store.getState().load();
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container); const close = vi.fn();
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={1} onClose={close} />));
+    // String(1e-7) is "1e-7", which reads as a code and invites a "correction".
+    expect(container.querySelector<HTMLInputElement>('input[id$="-weight"]')!.value).toBe('0.0000001');
+    await act(async () => {
+      container.querySelector<HTMLFormElement>('form')!.requestSubmit();
+      await waitUntil(() => !store.getState().busy, 'the correction is saved');
+    });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect((await repository.load()).history[0].exercises[0].sets[0].weight).toBe(1e-7);
+  } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
 it('keeps a refusal beside the form when the store sets no page alert for it', async () => {
   const repository = createWorkoutRepository(new IDBFactory());
   const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,

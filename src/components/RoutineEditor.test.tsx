@@ -174,6 +174,23 @@ describe('RoutineEditor', () => {
       expect(updated.exercises[1].name).toBe('Romanian Deadlift');
     });
 
+    it('fills a tiny saved target weight in ordinary decimals and saves it back unchanged', async () => {
+      await store.getState().createRoutine({ name: 'Rehab', unit: 'kg', exercises: [{ name: 'Curl', targetWeight: 1e-7 }] });
+      const onClose = vi.fn();
+      await act(async () => {
+        root.render(<RoutineEditor store={store} routine={store.getState().data.routines![0]}
+          expectedRevision={store.getState().data.revision} onClose={onClose} />);
+      });
+
+      // String(1e-7) is "1e-7", which reads as a code and invites a "correction".
+      expect((field('Target weight for exercise 1 (kg)') as HTMLInputElement).value).toBe('0.0000001');
+      await submit();
+
+      expect(onClose).toHaveBeenCalledWith(true);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect((await repository.load()).routines![0].exercises[0].targetWeight).toBe(1e-7);
+    });
+
     it('cancels edit without prompt when clean, but prompts when dirty', async () => {
       const onClose = vi.fn();
       const unsaved = createUnsavedChanges();

@@ -3,6 +3,7 @@ import type { WeightUnit } from '@/types/workout';
 import type { WorkoutResult } from '@/types/workout';
 import { suggestWarmupRamp } from '@/core/warmupRamp';
 import { WorkoutError } from '@/core/workouts';
+import { plainNumber } from '@/core/weightDisplay';
 import { useUnsavedChanges } from './unsavedChanges';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
@@ -45,7 +46,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     if (typed && dropped.blocked('working')) return;
     try {
       const steps = suggestWarmupRamp(text.trim() ? Number(text) : NaN, unit);
-      setRows(steps.map((step, index) => ({ key: counter + index, reps: String(step.reps), weight: String(step.weight) })));
+      setRows(steps.map((step, index) => ({ key: counter + index, reps: String(step.reps), weight: plainNumber(step.weight) })));
       setCounter(counter + steps.length);
       if (!steps.length) setMessage('This working weight is too light for a ramp. Log the set directly.');
     } catch (error) {
@@ -57,7 +58,10 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     setOpen(true); setStatus('');
     // Closing only hides the panel, as it does when Exercise settings collapses; the previous workout fills it only
     // while nothing typed or built is waiting there. Rebuild suggestion is the explicit way to start again.
-    if (prefill !== undefined && !rows.length && !working.trim()) { setWorking(String(prefill)); dropped.clear('working'); build(String(prefill), false); }
+    if (prefill !== undefined && !rows.length && !working.trim()) {
+      const text = plainNumber(prefill);
+      setWorking(text); dropped.clear('working'); build(text, false);
+    }
   }
   function change(key: number, field: 'reps' | 'weight', value: string) {
     setRows(current => current.map(row => row.key === key ? { ...row, [field]: value } : row));
