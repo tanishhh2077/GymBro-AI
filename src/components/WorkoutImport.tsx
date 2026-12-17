@@ -19,6 +19,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const reader = useRef<AbortController | null>(null), mounted = useRef(false), watched = useRef(store);
   const available = state.loaded && !state.needsReload;
+  const noticeMessage = reading ? 'Reading CSV…' : notice;
   const blocked = !available || state.busy || reading;
   function clear() { reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false); }
   // Opening this screen, Cancel import preview and Import additions take away the pressed button (an import disables
@@ -98,7 +99,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
         if (!files.length) return;
         if (files.length !== 1) { clear(); setError('Choose one CSV file at a time.'); return; } void choose(files[0]); }} />
     <p className="text-xs text-slate-400">One UTF-8 CSV, up to 4 MiB and 10000 set rows. Saved-library limits also apply. Re-importing the same source sessions skips identical records; changed sessions conflict. Imports from different apps can duplicate the same real workout.</p>
-    <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className="outline-none">{reading ? 'Reading CSV…' : notice}</p>
+    {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
+    <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="text-warn">{error}</p>}
     {preview && <div className="card space-y-3 p-4">
       <h3 className="font-semibold">Import preview</h3>

@@ -135,3 +135,15 @@ it('says that saved workouts need a reload in a region that was already on the s
   await act(async () => store.setState({ needsReload: false }));
   expect(region.textContent).toBe('');
 });
+// Empty and on screen, the import's own notice still took a gap of the screen's spacing below the last paragraph.
+it('keeps its empty notice out of the layout and says the saved message in the same region', async () => {
+  const region = container.querySelector('[role="status"][tabindex]')!;
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  await choose();
+  await acknowledgeAndSave();
+  expect(container.querySelector('[role="status"][tabindex]')).toBe(region);
+  expect(region.textContent).toBe('Imported workout additions saved on this device.');
+  expect(region.className).toBe('outline-none');
+  expect(document.activeElement).toBe(region);
+});
