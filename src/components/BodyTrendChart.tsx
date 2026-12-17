@@ -286,13 +286,14 @@ export function BodyTrendChart({
 
               <div
                 aria-hidden="true"
-                className={`mt-2 flex gap-3 px-[4%] text-xs text-slate-400 ${
+                className={`mt-2 flex flex-wrap gap-x-3 px-[4%] text-xs text-slate-400 ${
                   single ? 'justify-center' : 'justify-between'
                 }`}
               >
                 <span>{new Date(trend.points[0].date).toLocaleDateString()}</span>
+                {/* A wide value axis can leave the plot narrower than both dates; wrapped, the newest stays on the right. */}
                 {!single && (
-                  <span>
+                  <span className="ml-auto">
                     {new Date(trend.points[trend.points.length - 1].date).toLocaleDateString()}
                   </span>
                 )}

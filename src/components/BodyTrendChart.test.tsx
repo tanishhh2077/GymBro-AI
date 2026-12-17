@@ -174,6 +174,23 @@ describe('BodyTrendChart', () => {
     expect(axisLabels()).toEqual(['987.654321', '555.555555', '123.456789']);
   });
 
+  it('lets the two dates wrap when a wide value axis leaves the plot narrow', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 1000, unit: 'kg' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 1e-20, unit: 'kg' },
+    ];
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+
+    // jsdom has no layout: at 360 px with Larger text the "0.00000000000000000001" axis left the plot narrower than its
+    // two dates, and the newest date ran 13 px past the screen. It now wraps to its own line and stays on the right.
+    const dates = [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].find(row => row.className.includes('mt-2'))!;
+    expect(dates.className).toContain('flex-wrap');
+    expect(dates.lastElementChild!.className).toContain('ml-auto');
+  });
+
   it('spans a varied series from its lowest to its highest logged value', async () => {
     const entries: BodyEntry[] = [
       { id: 'b1', date: 1_700_000_000_000, weight: 180, unit: 'lb' },
