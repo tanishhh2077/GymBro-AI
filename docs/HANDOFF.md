@@ -279,6 +279,14 @@ in the app. Videos are never uploaded.
    names; the Analyze skeleton and chart colours and which control is
    loud once a clip is loaded; the installable app description; and
    wording: "spelling N", "less assist", "Mark as done" vs "Dismiss".
+12. From the import wording, body number and editor fixes (second
+   2026-12-16 STATUS entry): whether the new refusal wording for CSV,
+   device, safety-copy and guest data reads well; whether body values
+   past 20 decimals should keep "1E-25" style; how a tiny converted
+   weight shows ("≈ 0 lb" now; "under 0.5 lb", hidden, or a rounding
+   note); whether closing Workout warns about edited warm-up rows left
+   in a closed panel (no warning now); whether the Analyze overlay fade,
+   processing layer fade and progress ring motion stay.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -308,6 +316,11 @@ in the app. Videos are never uploaded.
   excepted). The iPhone decimal keypad may have no minus key for
   assisted loads, and phone keypads may send the comma differently
   (unchecked on a phone).
+- Small leftovers (second 2026-12-16 STATUS entry): guest-copy and
+  safety-copy conflicts say "Choose another backup"; the previous-set
+  "Use values" button's name lacks its visible words; the CSV preview
+  writes raw set weights and Workout Progress's axis shows 0 below
+  about 1e-20; three wording paths lack tests.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

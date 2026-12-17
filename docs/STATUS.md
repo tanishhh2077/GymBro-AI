@@ -10,6 +10,48 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-16 - Import refusal wording, body number format, Workout editor status, Analyze motion, layout polish
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and a fresh Opus 5.5 reviewer for the import wording branch,
+then integrated one linear stack. Each behaviour change has a test that
+failed first.
+
+- Import and backup refusals name their source: a CSV the workout log
+  refuses (101 sets of one exercise, 101 exercises, a start before 1970
+  in UTC) gets CSV wording, and export, safety copy and guest copy name
+  this device's workouts, the safety copy or the guest records instead
+  of "This file". Which data is accepted or refused is unchanged (old
+  and new code compared on boundary inputs). Review: no defects; Lows
+  kept as backlog: guest-copy and safety-copy conflicts still say
+  "Choose another backup", the safety-copy parse messages never reach
+  the screen (the keeper shows its own text), and schema 7, 101
+  exercises and absurd-duration CSV wording paths have no test.
+- Body numbers: a new `plainNumber` writes logged weights (every screen
+  using `formatWeight`) and body measurements, sync conflict text and
+  the trend chart's hidden table without exponent notation; the chart
+  labels values below 1e-19 instead of rounding to 0, writes up to 20
+  decimals in full and "1E-25" style beyond, and wraps its dates beside
+  a wide axis. Display only; nothing saved or parsed changes.
+- Workout editor: "Set N saved" goes through a mounted `LiveStatus`
+  (a repeat save is announced again); the Log set button's name is its
+  visible text, including "Saving..."; warm-up rows edited in the panel
+  survive closing and reopening it (memory only).
+- Analyze: no tinted disc behind the failure icon, the pending-set
+  notice sits between hairlines instead of an accent box, and the title
+  no longer animates on its own. Unused `.text-gradient`, looping
+  shimmer and pulse animations and a grid backdrop are removed; an
+  app-wide search found nothing else that moves without an action.
+- Layout: wrapped preview Cancel buttons line up (backup and CSV), empty
+  notices on those screens add no space, Settings spaces "Show intro
+  again" and centres its close icon, Home's routines region is named by
+  its heading and its section links align with the page edges.
+- Checks on the stack tip, Node 22.23.2: `npm test` 242 files, 3453
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 88
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 2
+  skipped. Screens were rendered at 390 and 360 px (Larger text) in
+  Dark and Light. Not phone-checked; no screen reader was used.
+
 ### 2026-12-16 - Dropped-comma guard on every typed value, status regions on every screen
 
 Claude Code (Opus 5.5) coordinated four Opus 5.5 agents in separate
