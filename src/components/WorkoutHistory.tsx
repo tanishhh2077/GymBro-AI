@@ -86,11 +86,12 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
       {(e.superset !== undefined || e.bodyweight) && <p className="text-xs text-accent">
         {[e.superset !== undefined ? supersetNames(selected.exercises).get(e.superset) : '', e.bodyweight ? 'Bodyweight exercise' : ''].filter(Boolean).join(' · ')}</p>}
       <table className="mt-3 w-full text-left text-sm"><caption className="sr-only">Saved sets for {e.name}</caption>
-        <thead className="text-slate-400"><tr><th className="py-2">Set</th><th>Reps</th><th>{e.bodyweight ? 'Added weight' : 'Weight'}</th><th>RPE</th>{analysis && <th><span className="sr-only">Actions</span></th>}</tr></thead>
-        <tbody>{e.sets.map((set, i) => <tr key={set.id} id={`set-row-${set.id}`} tabIndex={-1}><td className="py-2">{i + 1}<span className="block whitespace-nowrap text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td>{set.reps}</td>
-          <td><WeightText weight={set.weight} unit={selected.unit} bodyweight={e.bodyweight} /></td><td><RpeText rpe={set.rpe} /></td>
-          {analysis && <td className="text-right"><SetAnalysisButton link={{ workoutId: selected.id, exerciseId: e.id, setId: set.id }}
-            exerciseName={e.name} setNumber={i + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} /></td>}</tr>)}</tbody>
+        <thead className="text-slate-400"><tr><th className="py-2">Set</th><th>Reps</th><th>{e.bodyweight ? 'Added weight' : 'Weight'}</th><th>RPE</th></tr></thead>
+        {/* The analysis button sits under the set number: as a fifth column it pushed the table past a 320 px screen at Larger text. */}
+        <tbody>{e.sets.map((set, i) => <tr key={set.id} id={`set-row-${set.id}`} tabIndex={-1} className="align-top"><td className="py-2">{i + 1}<span className="block whitespace-nowrap text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span>
+          {analysis && <span className="-ml-2 block [&>button]:text-left"><SetAnalysisButton link={{ workoutId: selected.id, exerciseId: e.id, setId: set.id }}
+            exerciseName={e.name} setNumber={i + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} /></span>}</td>
+          <td className="py-2">{set.reps}</td><td className="py-2"><WeightText weight={set.weight} unit={selected.unit} bodyweight={e.bodyweight} /></td><td className="py-2"><RpeText rpe={set.rpe} /></td></tr>)}</tbody>
       </table></section>)}
     <button type="button" disabled={state.busy || state.needsReload} className="btn-ghost text-danger" onClick={async () => {
       if (window.confirm(`Delete the saved workout ${selected.name}?`) && (await state.deleteWorkout(selected.id)).ok) {

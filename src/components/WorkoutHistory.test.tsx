@@ -103,6 +103,16 @@ it('keeps focus on the list when Clear search or the last Show more removes the 
   expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
 });
 
+it('stacks each set\'s analysis button in its set cell so the table needs no fifth column on a narrow phone', async () => {
+  // A separate action column needs about 300 px at 320 px with Larger text, where the table has 280 px.
+  await seed(1); await openFirst();
+  const table = container.querySelector('table')!;
+  expect([...table.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['Set', 'Reps', 'Weight', 'RPE']);
+  const button = [...table.querySelectorAll('button')].find(el => el.getAttribute('aria-label') === 'Analyze video for set 1 of Squat')!;
+  expect(button.closest('td')).toBe(button.closest('tr')!.querySelector('td'));
+  expect(button.closest('tr')!.children).toHaveLength(4);
+});
+
 it('leaves focus alone when History opens directly on a workout', async () => {
   await repository.save(0, { ...emptyWorkoutData(), history: [workout(0)] });
   await act(async () => { await store.getState().load(); });
