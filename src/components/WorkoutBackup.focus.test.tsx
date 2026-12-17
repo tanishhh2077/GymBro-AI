@@ -120,3 +120,15 @@ it('focuses the importer heading after Cancel import preview, and the saved mess
   expect(store.getState().data.history).toHaveLength(1);
   expect(focused()).toBe('P[status] Imported workout additions saved on this device.');
 });
+
+// Empty and on screen, the notice still took the screen's 24 px gap below the restore section.
+it('keeps the empty notice out of the layout and says the saved message in the same region', async () => {
+  const region = container.querySelector('[role="status"][tabindex]')!;
+  expect(region.textContent).toBe('');
+  expect(region.className).toBe('sr-only');
+  await choose(backup('restored'), 'synthetic-backup.json');
+  await press('Restore additions');
+  expect(container.querySelector('[role="status"][tabindex]')).toBe(region);
+  expect(region.textContent).toBe('Backup additions saved on this device.');
+  expect(region.className).toBe('text-sm text-accent outline-none');
+});

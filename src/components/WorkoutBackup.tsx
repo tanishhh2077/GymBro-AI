@@ -29,6 +29,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   const exportPending = useRef(false);
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || exporting;
+  const noticeMessage = reading ? 'Reading backup…' : notice;
   // Cancel preview, Restore additions and the importer's Back take away the pressed button (a restore disables it
   // first), which leaves focus on the page. Focus the saved message after a restore, the restore heading after Cancel
   // or a failed restore, and Import workout CSV after Back. Each request is a new object, so a repeat still runs.
@@ -168,7 +169,8 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         }} />
       <p className="text-xs text-slate-500">One UTF-8 .json file, up to 4 MiB. You can choose another file while a read is pending.</p>
     </section>
-    <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className="text-sm text-accent outline-none">{reading ? 'Reading backup…' : notice}</p>
+    {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
+    <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'text-sm text-accent outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="break-words text-sm text-warn">{error}</p>}
     {preview && <section aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
       <div>
