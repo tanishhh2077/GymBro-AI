@@ -8,6 +8,7 @@ import { syncSnapshot, type SharedWorkoutSnapshot, type WorkoutCloud } from '@/c
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutData, WorkoutRoutine } from '@/types/workout';
+import { labelInNameMismatches } from '@/testNames';
 import { AccountPanel } from './AccountPanel';
 import { distinctTitles } from './distinctTitles';
 
@@ -131,4 +132,12 @@ it('keeps the conflict titles through a choice instead of rebuilding them', asyn
   expect(vi.mocked(distinctTitles).mock.calls.length).toBe(built);
   expect([...container.querySelectorAll('[aria-label="Sync preview"] fieldset[role="radiogroup"] > legend')].map(legend => legend.textContent))
     .toEqual(before);
+});
+
+// Voice control finds a control by the words a person sees, so every choice and button in the preview holds them.
+it('names every sync preview button and conflict choice with its visible words', async () => {
+  await conflicting([finished('w1', 'Push day', new Date(2026, 11, 3, 18))], [routine('r1', 'Upper', ['Bench press'])]);
+  expect(await titles()).toHaveLength(2);
+  expect(container.querySelectorAll('fieldset[role="radiogroup"] input[type="radio"]').length).toBeGreaterThan(0);
+  expect(labelInNameMismatches(container)).toEqual([]);
 });

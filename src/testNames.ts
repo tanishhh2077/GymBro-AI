@@ -75,8 +75,8 @@ export function nameHoldsLabel(name: string, label: string): boolean {
 }
 
 export interface NameMismatch { visible: string; name: string; html: string }
-/** A control left alone on purpose, matched by its visible words and its name. */
-export interface NameExemption { visible: RegExp; name: RegExp; reason: string }
+/** A control left alone on purpose, matched by its visible words and its name, and by `when` if given. */
+export interface NameExemption { visible: RegExp; name: RegExp; reason: string; when?: (visible: string, name: string) => boolean }
 
 const tidy = (text: string) => text.replace(/\s+/g, ' ').trim();
 
@@ -85,7 +85,8 @@ export function labelInNameMismatches(root: ParentNode, exemptions: readonly Nam
   return [...root.querySelectorAll(CONTROLS)].flatMap(element => {
     const visible = tidy(visibleLabel(element)); const name = tidy(accessibleName(element));
     if (nameHoldsLabel(name, visible)) return [];
-    if (exemptions.some(exemption => exemption.visible.test(visible) && exemption.name.test(name))) return [];
+    if (exemptions.some(exemption => exemption.visible.test(visible) && exemption.name.test(name)
+      && (exemption.when?.(visible, name) ?? true))) return [];
     return [{ visible, name, html: element.outerHTML.slice(0, 160) }];
   });
 }

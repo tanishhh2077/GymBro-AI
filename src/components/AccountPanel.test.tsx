@@ -6,6 +6,7 @@ import type { AccountService } from '@/core/accountService';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import type { Workout, WorkoutRoutine } from '@/types/workout';
+import { labelInNameMismatches } from '@/testNames';
 import { AccountPanel, RecordVersion } from './AccountPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -85,6 +86,8 @@ it('labels sign-in form and moves focus to code input when email code is sent', 
   const codeLabel = container.querySelector(`label[for="${codeInput.id}"]`);
   expect(codeLabel?.textContent).toContain('Email code');
   expect(document.activeElement).toBe(codeInput);
+  // Voice control finds a field or button by the words a person sees.
+  expect(labelInNameMismatches(container)).toEqual([]);
 
   await act(async () => root.unmount());
   container.remove();
