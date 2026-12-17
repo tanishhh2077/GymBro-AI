@@ -85,22 +85,6 @@ export default {
         "2xl": ".625rem",
         "3xl": ".75rem",
       },
-      backgroundImage: {
-        grid: "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
-      },
-      keyframes: {
-        shimmer: {
-          "100%": { transform: "translateX(100%)" },
-        },
-        "pulse-ring": {
-          "0%": { transform: "scale(0.8)", opacity: "0.6" },
-          "100%": { transform: "scale(2.2)", opacity: "0" },
-        },
-      },
-      animation: {
-        shimmer: "shimmer 1.6s infinite",
-        "pulse-ring": "pulse-ring 1.8s cubic-bezier(0.4,0,0.6,1) infinite",
-      },
     },
   },
   plugins: [animate],
