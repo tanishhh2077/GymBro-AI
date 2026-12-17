@@ -178,6 +178,35 @@ describe('BodyLog', () => {
     expect(articles[1].textContent).toContain('Waist: 34 in');
   });
 
+  it('writes tiny logged values in ordinary decimal notation instead of exponent notation', async () => {
+    const entry: BodyEntry = {
+      id: 'b1',
+      date: new Date(2026, 10, 1).getTime(),
+      weight: 1e-10,
+      unit: 'kg',
+      measurements: { waist: 2.5e-8 },
+      lengthUnit: 'cm',
+    };
+    await repository.save(0, { ...emptyWorkoutData(), revision: 0, bodyLog: [entry] });
+    await store.getState().load();
+
+    await act(async () => {
+      root.render(<BodyLog store={store} onHome={() => {}} />);
+    });
+
+    const article = container.querySelector('article')!;
+    expect(article.textContent).toContain('0.0000000001 kg');
+    expect(article.textContent).toContain('Waist: 0.000000025 cm');
+    expect(article.textContent).not.toMatch(/\de-\d/);
+    // jsdom has no layout: at 360 px with Larger text a 20-decimal weight overflowed the row while the date
+    // wrapped to three lines, so the figure may wrap and the date keeps its width.
+    const figure = article.querySelector('.figure')!.parentElement!;
+    expect(figure.className).toContain('min-w-0');
+    expect(figure.className).toContain('[overflow-wrap:anywhere]');
+    expect(figure.className).not.toContain('shrink-0');
+    expect(article.querySelector('h3')!.className).toContain('shrink-0');
+  });
+
   it('deletes an entry after confirmation dialog', async () => {
     const entry: BodyEntry = {
       id: 'b1',

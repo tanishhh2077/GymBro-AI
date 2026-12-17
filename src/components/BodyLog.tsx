@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { bodyLogNewestFirst } from '@/core/bodyLog';
+import { plainNumber } from '@/core/weightDisplay';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyMeasurementName } from '@/types/body';
@@ -206,7 +207,7 @@ function BodyEntryRow({
     ? BODY_MEASUREMENT_KEYS.filter(k => entry.measurements?.[k] !== undefined).map(k => ({
         key: k,
         label: BODY_MEASUREMENT_LABELS[k],
-        value: entry.measurements![k],
+        value: entry.measurements![k]!,
         unit: entry.lengthUnit,
       }))
     : [];
@@ -215,9 +216,10 @@ function BodyEntryRow({
     <article aria-label={`Body log entry for ${dateStr}`} data-entry-id={entry.id} tabIndex={-1}
       className="min-w-0 space-y-2 rounded-lg py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="pt-1 font-semibold text-white">{formattedDate}</h3>
+        <h3 className="shrink-0 pt-1 font-semibold text-white">{formattedDate}</h3>
         {weightInfo && (
-          <p className="shrink-0 text-right">
+          // A logged weight can run to 20 decimals, which at 360 px with Larger text is wider than the row beside its date.
+          <p className="min-w-0 text-right [overflow-wrap:anywhere]">
             <span className="sr-only">Weight: </span>
             <span className="figure block text-2xl leading-tight text-white">{weightInfo.text}</span>
             {weightInfo.alternate && (
@@ -232,7 +234,7 @@ function BodyEntryRow({
           {measurementsList.map(m => (
             <span key={m.key}>
               <span className="text-slate-400">{m.label}: </span>
-              {m.value} {m.unit}
+              {plainNumber(m.value)} {m.unit}
             </span>
           ))}
         </p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatWeight } from './weightDisplay';
+import { formatWeight, plainNumber } from './weightDisplay';
 import { WorkoutError } from './workouts';
 
 const MINUS = '−';
@@ -230,5 +230,34 @@ describe('formatWeight - very large values', () => {
     expect(formatWeight(-100000, 'kg', { bodyweight: true, alternate: true })).toBe(
       `${MINUS}100000 kg · ${MINUS}220462.5 lb assist`,
     );
+  });
+});
+
+describe('formatWeight - very small values', () => {
+  // String() writes numbers below 1e-6 in exponent notation ("1e-10"), which no screen should show for a logged value.
+  it('writes tiny loads in ordinary decimal notation with every logged digit', () => {
+    expect(formatWeight(1e-10, 'kg')).toBe('0.0000000001 kg');
+    expect(formatWeight(1.25e-7, 'lb', { alternate: true })).toBe('0.000000125 lb · 0 kg');
+    expect(formatWeight(1e-7, 'kg', { bodyweight: true })).toBe('+0.0000001 kg');
+    expect(formatWeight(-3.5e-9, 'lb', { bodyweight: true })).toBe(`${MINUS}0.0000000035 lb assist`);
+  });
+});
+
+describe('plainNumber', () => {
+  it('keeps ordinary text and expands exponent notation in both directions', () => {
+    expect(plainNumber(80.25)).toBe('80.25');
+    expect(plainNumber(1e-7)).toBe('0.0000001');
+    expect(plainNumber(-1.5e-12)).toBe('-0.0000000000015');
+    expect(plainNumber(1e-20)).toBe('0.00000000000000000001');
+    expect(plainNumber(1.25e21)).toBe('1250000000000000000000');
+    for (const value of [1e-7, 1e-20, 1.375e-300, 5e-324, 1.25e21]) expect(Number(plainNumber(value))).toBe(value);
+  });
+
+  // A 1e-100 kg entry written out in full pushed the Body log 1196 px past a 360 px screen.
+  it('keeps scientific notation past 20 decimals, where the zeros alone outrun a phone screen', () => {
+    expect(plainNumber(1.5e-20)).toBe('1.5E-20');
+    expect(plainNumber(1e-21)).toBe('1E-21');
+    expect(plainNumber(5e-324)).toBe('5E-324');
+    expect(formatWeight(1e-100, 'kg')).toBe('1E-100 kg');
   });
 });
