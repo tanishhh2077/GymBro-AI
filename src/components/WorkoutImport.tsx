@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { mergeWorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import { readWorkoutImport } from '@/core/workoutImportFile';
+import { formatWeight } from '@/core/weightDisplay';
 import type { WorkoutImport as ImportResult } from '@/core/workoutImport';
 import type { WeightUnit, WorkoutData } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -109,7 +110,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       <ul role="list" className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
       <details><summary>Review all imported workouts and sets</summary>
         {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — {new Date(workout.startedAt).toISOString()} ({workout.unit})</p>
-          {workout.exercises.map(exercise => <p key={exercise.id}>{exercise.name}: {exercise.sets.map(set => `${set.weight} ${workout.unit} × ${set.reps}${set.kind === 'warmup' ? ' (warm-up)' : ''}${set.rpe ? ` RPE ${set.rpe}` : ''}`).join('; ')}</p>)}
+          {workout.exercises.map(exercise => <p key={exercise.id}>{exercise.name}: {exercise.sets.map(set => `${formatWeight(set.weight, workout.unit)} × ${set.reps}${set.kind === 'warmup' ? ' (warm-up)' : ''}${set.rpe ? ` RPE ${set.rpe}` : ''}`).join('; ')}</p>)}
         </div>)}
       </details>
       {preview.merge.addedWorkouts === 0 ? <p>These imported records are already on this device.</p> :

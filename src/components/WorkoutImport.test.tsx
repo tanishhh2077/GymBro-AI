@@ -53,6 +53,10 @@ it('previews all imported records without writing, then saves once after acknowl
   expect(container.textContent).toContain('Imported workout additions saved');
   await choose(); expect(container.textContent).toContain('already on this device'); expect(save).toHaveBeenCalledTimes(1);
 });
+it('writes a tiny imported weight in the preview as History writes it, not in exponent notation', async () => {
+  await choose(text.replace(',60,8', ',0.0000001,8'));
+  expect(container.textContent).toContain('0.0000001 kg × 8'); expect(container.textContent).not.toContain('1e-7');
+});
 it('names counts of one in the singular in the preview summary', async () => {
   const summary = () => [...container.querySelectorAll('p')].map(item => item.textContent).find(line => line?.includes(' to add; '));
   await choose();
