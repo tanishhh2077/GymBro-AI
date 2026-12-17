@@ -38,7 +38,7 @@ export function parseSafetyCopy(text: string): SafetyCopy {
       !Number.isSafeInteger(item.revision) || (item.revision as number) < 0) {
     throw new WorkoutError('validation', 'The safety copy format is not supported.');
   }
-  const backup = parseWorkoutBackup(JSON.stringify(item.backup));
+  const backup = parseWorkoutBackup(JSON.stringify(item.backup), 'safety-copy');
   if (backup.data.revision !== item.revision) throw new WorkoutError('validation', 'The safety copy revision does not match its records.');
   return { savedAt: item.savedAt as number, revision: item.revision as number, backup };
 }

@@ -94,7 +94,7 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
   </section>;
 
   let preview: BackupMerge | null = null, conflict = '';
-  try { preview = mergeWorkoutBackup(state.data, held.copy.backup); }
+  try { preview = mergeWorkoutBackup(state.data, held.copy.backup, 'safety-copy'); }
   catch (error) { conflict = error instanceof Error ? error.message : 'This copy cannot be added to the current workouts.'; }
   const saved = new Date(held.copy.savedAt).toLocaleString();
   const workouts = held.copy.backup.data.history.length;

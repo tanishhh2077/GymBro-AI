@@ -298,3 +298,16 @@ it('says that a guest copy preview went stale in a region that was already in th
   expect(button('Copy guest records').parentElement!.querySelector('[role="status"]')).toBe(region);
   expect(region.textContent).toBe('Workouts changed. Preview the guest copy again.');
 });
+
+it('names the guest records, not a chosen file, when they do not pass the checks', async () => {
+  await syncedLibrary([push]);
+  // Saved guest records passed these checks when they were saved, so only a defect in the app reaches this.
+  const guest = { ...createWorkoutRepository(new IDBFactory(), 'guest'),
+    load: async () => ({ ...emptyWorkoutData(), history: [{ ...finished('w2', 'Leg day', Date.UTC(2026, 11, 5, 18)), name: '' }] }) };
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
+  await act(async () => button('Preview guest copy').click());
+  await settle();
+  expect(container.textContent).toContain(
+    "The guest records on this device did not pass the workout log's checks, so they cannot be copied into this account. Nothing was changed.");
+  expect(container.textContent).not.toContain('Copy guest records');
+});

@@ -324,21 +324,39 @@ export function validateMergedLibrary(value: unknown): WorkoutData {
     `Merging these would exceed the limit of ${MAX_COMPLETED_WORKOUTS} finished workouts. Nothing was changed. Delete old workouts first, then try again.`,
     "Merging these would exceed the workout log's storage limit. Nothing was changed. Delete old workouts or body log entries first, then try again.");
 }
-/** Where a library that is not the saved log came from, so a refusal names what the person chose. */
-export type LibrarySource = 'backup' | 'csv';
+/**
+ * Where a library that is not the saved log came from, so a refusal names it: a backup or CSV the person chose, this
+ * device's saved workouts being exported or copied to the safety copy, the safety copy itself, or the guest records.
+ */
+export type LibrarySource = 'backup' | 'csv' | 'device' | 'safety-copy' | 'guest';
+const fileCount = `This file has more than ${MAX_COMPLETED_WORKOUTS} finished workouts, the most a workout log holds. Nothing was changed.`;
+const fileStorage = "This file is larger than the workout log's storage limit. Nothing was changed.";
+// Device, safety-copy and guest records passed these checks when they were saved, so only a defect in the app reaches
+// their messages, and one message per source names what was refused. Only a backup or the safety copy can come from a
+// newer app; for the other sources validateWorkoutData refuses an unknown version with the invalid-data message.
+const libraryMessages: Record<LibrarySource, { newer?: string; count: string; storage: string; invalid: string }> = {
+  backup: { newer: 'This backup comes from a newer version of GymBro AI. Update the app on this device, then restore it. Nothing was changed.',
+    count: fileCount, storage: fileStorage,
+    invalid: 'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.' },
+  // The CSV parser checks each row; what is left is a workout too large or too early for the log, not a damaged backup.
+  csv: { count: fileCount, storage: fileStorage,
+    invalid: 'This CSV has a workout the workout log cannot hold, for example more than 100 sets of one exercise, ' +
+      'more than 100 exercises, or a start before 1970 in UTC. Nothing was saved. Correct it in the source app and export again, ' +
+      'or check the UTC offset.' },
+  device: sameMessage('The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.'),
+  'safety-copy': { newer: 'The safety copy on this phone was saved by a newer version of GymBro AI. Update the app on this phone, then restore it. ' +
+    'Nothing was changed.', ...sameMessage("The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.") },
+  guest: sameMessage("The guest records on this device did not pass the workout log's checks, so they cannot be copied into this account. " +
+    'Nothing was changed.'),
+};
+function sameMessage(message: string) { return { count: message, storage: message, invalid: message }; }
 /** A backup or import file that is over a limit by itself says so, whatever the saved log holds. */
 export function validateFileLibrary(value: unknown, source: LibrarySource = 'backup'): WorkoutData {
+  const messages = libraryMessages[source];
   // Two devices can run different app versions; a newer schema is not damage, and updating fixes it.
   const version = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).version : undefined;
-  if (Number.isSafeInteger(version) && (version as number) > WORKOUT_SCHEMA_VERSION) {
-    throw new WorkoutError('validation', 'This backup comes from a newer version of GymBro AI. Update the app on this device, then restore it. Nothing was changed.');
+  if (messages.newer && Number.isSafeInteger(version) && (version as number) > WORKOUT_SCHEMA_VERSION) {
+    throw new WorkoutError('validation', messages.newer);
   }
-  return validateWithLimitMessages(value,
-    `This file has more than ${MAX_COMPLETED_WORKOUTS} finished workouts, the most a workout log holds. Nothing was changed.`,
-    "This file is larger than the workout log's storage limit. Nothing was changed.",
-    // The CSV parser checks each row; what is left is a workout too large or too early for the log, not a damaged backup.
-    source === 'csv' ? 'This CSV has a workout the workout log cannot hold, for example more than 100 sets of one exercise, ' +
-      'more than 100 exercises, or a start before 1970 in UTC. Nothing was saved. Correct it in the source app and export again, ' +
-      'or check the UTC offset.'
-      : 'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
+  return validateWithLimitMessages(value, messages.count, messages.storage, messages.invalid);
 }

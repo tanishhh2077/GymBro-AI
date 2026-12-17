@@ -409,3 +409,11 @@ it('preserves iOS share handoffs without an activity identifier', async () => {
   expect(await saveStudyFile('{}', 'synthetic.annotation.json', 'json')).toBe('share');
   expect(Filesystem.deleteFile).not.toHaveBeenCalled();
 });
+it('blames this device\'s saved workouts, not a chosen file, when the backup to save does not pass the checks', async () => {
+  const workout = { id: 'w', name: '', unit: 'kg', startedAt: 1, finishedAt: 2, exercises: [{ id: 'e', name: 'Row', sets: [{ id: 's', reps: 5, weight: 50 }] }] };
+  const bad = JSON.stringify({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 1000, data: { ...emptyWorkoutData(), history: [workout] } });
+  await expect(saveWorkoutBackup(bad)).rejects.toThrow(
+    'The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.');
+  expect(URL.createObjectURL).not.toHaveBeenCalled();
+  expect(await saveWorkoutBackup(bad.replace('"name":""', '"name":"Pull"'))).toBe('download');
+});

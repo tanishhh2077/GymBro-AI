@@ -10,7 +10,8 @@ import type { WorkoutData } from '@/types/workout';
 let exporting = false;
 
 export async function saveWorkoutBackup(text: string): Promise<'download' | 'share'> {
-  const backup = parseWorkoutBackup(text);
+  // The text is createWorkoutBackup's export of this device's saved workouts.
+  const backup = parseWorkoutBackup(text, 'device');
   return saveWorkoutFile(text, backup.exportedAt, 'json');
 }
 

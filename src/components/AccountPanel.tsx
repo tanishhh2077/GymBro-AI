@@ -372,7 +372,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
             setCopy(null); setPreview(null);
             const revision = state.data.revision;
             const backup: WorkoutBackup = { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: Date.now(), data: await guest.load() };
-            const merge = mergeWorkoutBackup(state.data, backup); setCopy({ backup, revision, merge });
+            const merge = mergeWorkoutBackup(state.data, backup, 'guest'); setCopy({ backup, revision, merge });
             return 'Guest copy preview ready.';
           }); }}>Preview guest copy</button>
           {copy && <div className="space-y-3 rounded-xl border border-white/10 p-4">

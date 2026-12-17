@@ -67,3 +67,21 @@ describe('safetyCopyPaths', () => {
     expect(safetyCopyPaths('gymbro-workouts')[0]).not.toBe(a);
   });
 });
+
+describe('safety copy refusals', () => {
+  const bad = (): WorkoutData => ({ ...library(3), history: [{ ...library(3).history[0], name: '' }] });
+  const wrap = (data: unknown) => JSON.stringify({ format: SAFETY_COPY_FORMAT, version: 1, savedAt: 1, revision: 3,
+    backup: { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 1, data } });
+  it('blames this device\'s saved workouts when writing a copy, not a chosen file', () => {
+    expect(() => createSafetyCopy(bad(), 1)).toThrow(
+      'The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.');
+    expect(parseSafetyCopy(createSafetyCopy(library(3), 1)).revision).toBe(3);
+  });
+  it('names the safety copy when reading one, not a chosen file', () => {
+    expect(() => parseSafetyCopy(wrap(bad()))).toThrow(
+      "The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.");
+    expect(() => parseSafetyCopy(wrap({ ...library(3), version: 7 }))).toThrow('The safety copy on this phone was saved by a newer ' +
+      'version of GymBro AI. Update the app on this phone, then restore it. Nothing was changed.');
+    expect(parseSafetyCopy(wrap(library(3))).backup.data.history).toHaveLength(1);
+  });
+});

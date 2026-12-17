@@ -158,6 +158,20 @@ describe('SafetyCopyOffer', () => {
     expect(region.parentElement!.className).toBe('mb-4 text-sm');
   });
 
+  it('names the safety copy, not a chosen file, when its records do not pass the checks', async () => {
+    // A copy is read through these checks before it is offered, so only a defect in the app reaches this.
+    const copy = parseSafetyCopy(createSafetyCopy(library(40, 3), 1));
+    const data = { ...copy.backup.data, history: [{ ...copy.backup.data.history[0], name: '' }, ...copy.backup.data.history.slice(1)] };
+    const offering = (libraryName: string, onProblem: (m: string | null) => void) => ({
+      ...createSafetyCopyKeeper({ fs, libraryName, delayMs: 5, onProblem }),
+      start: async () => (started = Promise.resolve(), { kind: 'offer' as const, unreadable: false, copy: { ...copy, backup: { ...copy.backup, data } } }) });
+    await act(async () => root.render(<SafetyCopyOffer store={store} libraryName={name} isNative createKeeper={offering} />));
+    await act(async () => { await store.getState().load(); });
+    await waitUntil(() => host.textContent!.includes('Restore from this phone’s safety copy?'), 'the copy is offered');
+    expect(host.textContent).toContain("The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.");
+    expect(button('Restore from safety copy')).toBeUndefined();
+  });
+
   it('says a refused restore in the offer\'s region, and again when the next try is refused the same way', async () => {
     files.set(slotA, createSafetyCopy(library(40, 3), 1));
     await mount();

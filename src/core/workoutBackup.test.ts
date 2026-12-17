@@ -162,3 +162,12 @@ it('dates a conflicting overnight workout by its finish, the day History lists i
   expect(() => mergeWorkoutBackup(library({ active }), backup(library({ active: { ...active, name: 'Late pull' } })))).toThrow(
     'Backup conflict for workout "Late push" dated 2025-01-02. Choose another backup. Saved records were kept.');
 });
+it('blames this device\'s saved workouts, not a chosen file, when an export does not pass the backup checks', () => {
+  // Saved workouts passed these checks when they were saved, so only a defect in the app reaches this.
+  const device = 'The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.';
+  expect(() => createWorkoutBackup(library({ history: [{ ...workout('w'), name: '' }] }), 1000)).toThrow(device);
+  expect(() => createWorkoutBackup(library({ history: Array.from({ length: 1001 }, (_, index) => workout(`w-${index}`)) }), 1000)).toThrow(device);
+  expect(() => createWorkoutBackup({ ...fillToLibraryLimit(worstCaseLibrary(9), worstCaseWorkout), revision: 10 }, 1000)).toThrow(device);
+  // The same records still make a backup.
+  expect(parseWorkoutBackup(createWorkoutBackup(library({ history: [workout('w')] }), 1000)).data.history).toHaveLength(1);
+});

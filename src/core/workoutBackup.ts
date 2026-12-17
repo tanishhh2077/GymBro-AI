@@ -53,17 +53,18 @@ function validateBackup(value: unknown, source: LibrarySource = 'backup'): Worko
 }
 
 export function createWorkoutBackup(data: WorkoutData, exportedAt: number): string {
-  return JSON.stringify(validateBackup({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt, data }));
+  // Export and the safety copy pass this device's saved workouts, not a file the person chose.
+  return JSON.stringify(validateBackup({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt, data }, 'device'));
 }
 
-export function parseWorkoutBackup(text: string): WorkoutBackup {
+export function parseWorkoutBackup(text: string, source: LibrarySource = 'backup'): WorkoutBackup {
   if (text.length > MAX_BACKUP_BYTES || new TextEncoder().encode(text).byteLength > MAX_BACKUP_BYTES) {
     throw new WorkoutError('validation', 'Choose a backup file of at most 4 MiB.');
   }
   let parsed: unknown;
   try { parsed = JSON.parse(text); }
   catch { throw new WorkoutError('validation', 'The backup is not valid JSON. Choose another backup file.'); }
-  return validateBackup(parsed);
+  return validateBackup(parsed, source);
 }
 
 // Known fields fix object-key order while retaining the meaningful order of arrays.
@@ -76,8 +77,8 @@ function localDay(date: number) {
   const day = new Date(date);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 }
-/** Where the incoming records came from, so a conflict says what to choose or change next. */
-export type MergeSource = LibrarySource;
+/** Where the incoming records came from, so a refusal names them. Only a CSV has its own conflict wording. */
+export type MergeSource = Exclude<LibrarySource, 'device'>;
 function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(current: readonly T[], incoming: readonly T[], label: string,
   source: MergeSource = 'backup'): T[] {
   const records = new Map(current.map(item => [item.id, item]));
