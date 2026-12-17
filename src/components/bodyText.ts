@@ -1,3 +1,4 @@
+import { plainNumber } from '@/core/weightDisplay';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { BodyEntry, BodyMeasurementName } from '@/types/body';
 import { weightParts } from './weightText';
@@ -26,7 +27,7 @@ export function bodyEntryDate(date: number): string {
 export function bodyEntryValues(entry: BodyEntry): string[] {
   return [...(entry.weight !== undefined && entry.unit ? [weightParts(entry.weight, entry.unit).text] : []),
     ...BODY_MEASUREMENT_NAMES.filter(name => entry.measurements?.[name] !== undefined)
-      .map(name => `${BODY_MEASUREMENT_LABELS[name]}: ${entry.measurements![name]} ${entry.lengthUnit}`)];
+      .map(name => `${BODY_MEASUREMENT_LABELS[name]}: ${plainNumber(entry.measurements![name]!)} ${entry.lengthUnit}`)];
 }
 
 /** Enough of a body note to tell two same-day entries apart without one note filling a list. */

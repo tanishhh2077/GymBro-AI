@@ -93,6 +93,16 @@ describe('BodyVersion', () => {
       .toEqual([['LI', 'Waist: 82\u00a0cm'], ['LI', 'Left arm: 35.5\u00a0cm']]);
   });
 
+  it('writes tiny values in ordinary decimal notation instead of exponent notation', async () => {
+    await act(async () => {
+      root.render(<BodyVersion value={{ ...sampleBodyEntry, weight: 1e-10, measurements: { waist: 2.5e-8 } }} />);
+    });
+    const text = container.textContent ?? '';
+    expect(text).toContain('Weight: 0.0000000001\u00a0kg');
+    expect(text).toContain('Waist: 0.000000025\u00a0cm');
+    expect(text).not.toMatch(/\de-\d/);
+  });
+
   it('handles entry without weight or without unit', async () => {
     const entryWithoutWeight: BodyEntry = {
       id: 'b2',
@@ -218,6 +228,26 @@ describe('BodyNoteConflicts', () => {
     const legends = [...container.querySelectorAll('legend')].map(legend => legend.textContent);
     expect(legends).toEqual([`Body conflict · ${bodyDay(morning.date)} · 80 kg`, `Body conflict · ${bodyDay(morning.date)} · 81 kg`,
       `Body conflict · ${bodyDay(nextDay.date)}`]);
+  });
+
+  it('titles same-day conflicts by tiny measurements in ordinary decimal notation', async () => {
+    const first: BodyEntry = { id: 'b1', date: sampleBodyEntry.date, measurements: { waist: 1e-8 }, lengthUnit: 'cm' };
+    const second: BodyEntry = { id: 'b2', date: sampleBodyEntry.date, measurements: { waist: 2e-8 }, lengthUnit: 'cm' };
+    await act(async () => {
+      root.render(
+        <BodyNoteConflicts
+          bodyConflicts={[
+            { key: 'body/b1', date: first.date, device: first, cloud: null },
+            { key: 'body/b2', date: second.date, device: second, cloud: null },
+          ]}
+          noteConflicts={[]}
+          choices={{}}
+          onChoose={vi.fn()}
+        />
+      );
+    });
+    expect([...container.querySelectorAll('legend')].map(legend => legend.textContent)).toEqual([
+      `Body conflict · ${bodyDay(first.date)} · Waist: 0.00000001 cm`, `Body conflict · ${bodyDay(first.date)} · Waist: 0.00000002 cm`]);
   });
 
   it('keeps the titles through a choice that lists the same entries again', async () => {

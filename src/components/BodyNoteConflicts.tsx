@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { BackupMerge } from '@/core/workoutBackup';
+import { plainNumber } from '@/core/weightDisplay';
 import type { BodySyncConflict, ExerciseNoteSyncConflict } from '@/core/workoutSync';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { BodyEntry } from '@/types/body';
@@ -34,7 +35,7 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
   const measurementEntries = value.measurements
     ? BODY_MEASUREMENT_NAMES
         .filter(name => value.measurements?.[name] !== undefined)
-        .map(name => ({ name, text: `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${unbroken(`${value.measurements![name]}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)}` }))
+        .map(name => ({ name, text: `${BODY_MEASUREMENT_LABELS[name] ?? name}: ${unbroken(`${plainNumber(value.measurements![name]!)}${value.lengthUnit ? ` ${value.lengthUnit}` : ''}`)}` }))
     : [];
 
   return (
@@ -43,7 +44,7 @@ export function BodyVersion({ value }: { value: BodyEntry | null }) {
       {value.weight !== undefined && (
         <p>
           {/* A value keeps its unit on its line; the label and separate values can still wrap. */}
-          Weight: {unbroken(`${value.weight}${value.unit ? ` ${value.unit}` : ''}`)}
+          Weight: {unbroken(`${plainNumber(value.weight)}${value.unit ? ` ${value.unit}` : ''}`)}
         </p>
       )}
       {/* One line each and no group label, as on the Body log screen: at 360 px with Larger text a version is narrower
