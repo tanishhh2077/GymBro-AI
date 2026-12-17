@@ -5,16 +5,20 @@ import { createSessionStore } from '@/store/useSessionStore';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
 import type { PoseProgress, PoseResult } from '@/types';
+import { labelInNameMismatches } from '@/testNames';
 import { AnalysisWorkspace } from './AnalysisWorkspace';
 import { createUnsavedChanges, UnsavedChangesContext } from './unsavedChanges';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root; let container: HTMLDivElement;
 beforeEach(() => { vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {}); vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {}); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); });
+/** The field inside the label that starts with `text`, as a person finds it. */
+const labelled = <T extends Element>(text: string) =>
+  [...container.querySelectorAll('label')].find(label => label.textContent?.startsWith(text))?.querySelector<T>('input, select') ?? null;
 it('starts without an assumption and offers all groups with matching filming advice', () => {
   const session = createSessionStore();
   act(() => root.render(<AnalysisWorkspace session={session} />));
-  const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!;
+  const picker = labelled<HTMLSelectElement>('Exercise for this analysis')!;
   expect(picker.value).toBe('');
   expect([...picker.querySelectorAll('optgroup')].map(g => g.label)).toEqual(['Chest','Back','Shoulders','Arms','Legs','Core']);
   expect(picker.options).toHaveLength(32);
@@ -30,7 +34,7 @@ it('does not relabel an open clip when a different set is pending for the next c
   session.getState().setAnalysisExercise('calf-raise');
   session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing' }] });
   act(() => root.render(<AnalysisWorkspace session={session} pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
-  expect(container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!.value).toBe('calf-raise');
+  expect(labelled<HTMLSelectElement>('Exercise for this analysis')!.value).toBe('calf-raise');
 });
 
 it('describes a pending one-rep set in the singular', () => {
@@ -52,14 +56,14 @@ it.each([
 });
 
 function search(value: string) {
-  const field = container.querySelector<HTMLInputElement>('input[aria-label="Search analysis exercises"]');
+  const field = labelled<HTMLInputElement>('Search exercises');
   expect(field, 'exercise search').not.toBeNull();
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
     field!.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
-const options = () => [...container.querySelectorAll<HTMLOptionElement>('select[aria-label="Analysis exercise"] option')].filter(o => o.value).map(o => o.value);
+const options = () => [...labelled<HTMLSelectElement>('Exercise for this analysis')!.querySelectorAll('option')].filter(o => o.value).map(o => o.value);
 
 it('filters names and groups without making a selection and can clear the search', () => {
   const session = createSessionStore();
@@ -118,7 +122,7 @@ it('does not let search change or hide a linked exercise', () => {
   const session = createSessionStore(); session.getState().setAnalysisExercise('back-squat');
   session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing', link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, linkedExerciseName: 'Back squat' }] });
   act(() => root.render(<AnalysisWorkspace session={session} />));
-  expect(container.querySelector<HTMLInputElement>('input[aria-label="Search analysis exercises"]')?.disabled).toBe(true);
+  expect(labelled<HTMLInputElement>('Search exercises')?.disabled).toBe(true);
   expect(container.querySelector<HTMLSelectElement>('select')!.value).toBe('back-squat');
 });
 
@@ -252,4 +256,24 @@ it('shows the title in place without an entrance of its own', () => {
   for (let element: Element | null = title; element && element !== container; element = element.parentElement) {
     expect(element.getAttribute('style') ?? '').not.toMatch(/opacity|transform/);
   }
+});
+
+// Voice control finds a control by the words a person sees, so every name on the Analyze screen holds them.
+it('names the exercise search, picker, clip, player and labeling controls with their visible words', () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const landmarks = Array.from({ length: 33 }, () => ({ x: .5, y: .5, z: 0, visibility: .9 }));
+  const session = createSessionStore();
+  session.getState().setAnalysisExercise('back-squat');
+  session.setState({ clips: [{ id: 'synthetic', name: 'synthetic.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'ready',
+    pose: { frames: [{ index: 0, time: 0, landmarks, worldLandmarks: null }], fps: 30, duration: 5, width: 640, height: 360, delegate: 'CPU',
+      coverage: { totalFrames: 1, framesWithPose: 1, detectionRate: 1, meanVisibility: .9 } } }] });
+  act(() => root.render(<UnsavedChangesContext.Provider value={createUnsavedChanges()}><AnalysisWorkspace session={session} /></UnsavedChangesContext.Provider>));
+  const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'squat'); search.dispatchEvent(new Event('input', { bubbles: true })); });
+  act(() => [...container.querySelectorAll('button')].find(b => b.textContent === 'Label reps')!.click());
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' })); });
+  act(() => [...container.querySelectorAll('button')].find(b => b.textContent === 'Edit time')!.click());
+  // The labeling steps show signed amounts such as "−1s"; their names spell the step out ("Back 1 second").
+  const steps = { visible: /^[−+]\d+(\.\d+)?s$/, name: /^(Back|Forward) [\d.]+ seconds?$/, reason: 'signed step amounts' };
+  expect(labelInNameMismatches(container, [steps])).toEqual([]);
 });

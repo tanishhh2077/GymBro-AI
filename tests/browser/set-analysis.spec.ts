@@ -32,7 +32,7 @@ for (const scenario of [
     await page.getByRole('button', { name: /Synthetic linked workout/ }).click();
   }
   await page.getByRole('button', { name: `Analyze video for set 1 of ${scenario.name}`, exact: true }).click();
-  const picker = page.getByRole('combobox', { name: 'Analysis exercise' });
+  const picker = page.getByRole('combobox', { name: 'Exercise for this analysis' });
   if (scenario.custom) {
     await expect(picker).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Choose video', exact: true })).toBeDisabled();

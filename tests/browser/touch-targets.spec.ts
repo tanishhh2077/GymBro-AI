@@ -76,7 +76,7 @@ test.describe('touch targets on the narrowest common phone screen', () => {
     await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
     found.ExerciseSettings = await undersized(page);
     await nav('Analyze');
-    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);
     await expectNoPose(page);
     found.Analyze = await undersized(page);

@@ -4,14 +4,14 @@ const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.
 
 test('switches exercises with an open synthetic clip without rerunning inference or losing labels', needsH264, async ({ page }) => {
   await openAnalysis(page);
-  const picker = page.getByRole('combobox', { name: 'Analysis exercise' });
+  const picker = page.getByRole('combobox', { name: 'Exercise for this analysis' });
   await expect(picker).toHaveValue('');
   await expect(picker.getByRole('option')).toHaveCount(32);
   await picker.focus();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(picker).toHaveValue('hanging-leg-raise');
-  const search = page.getByRole('searchbox', { name: 'Search analysis exercises' });
+  const search = page.getByRole('searchbox', { name: 'Search exercises' });
   await search.fill(' CURL ');
   // The current selection stays available alongside the three search matches.
   await expect(picker.getByRole('option')).toHaveCount(5);

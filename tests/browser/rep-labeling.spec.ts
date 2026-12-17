@@ -29,7 +29,7 @@ test('labels reps blind on a real processed clip and saves study files locally',
   const origin = new URL(baseURL!).origin;
   page.on('request', (r) => { if (!r.url().startsWith(`${origin}/`) && !r.url().startsWith('blob:')) requests.push(r.url()); });
   await openAnalysis(page);
-  await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+  await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('back-squat');
   await page.locator('input[type=file]').setInputFiles(noPerson);
   await expectNoPose(page);
 
@@ -125,7 +125,7 @@ test.describe('on a phone-width screen', () => {
 
   test('keeps the video and the mark buttons on screen together with finger-sized controls', needsH264, async ({ page }) => {
     await openAnalysis(page);
-    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);
     await page.getByRole('button', { name: 'Label reps', exact: true }).tap();
     await expectBlindNoPose(page);
@@ -159,7 +159,7 @@ test.describe('on the narrowest common phone screen', () => {
 
   test('makes every labeling control finger-sized without wrapping or sideways scrolling', needsH264, async ({ page }) => {
     await openAnalysis(page);
-    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('back-squat');
     await page.locator('input[type=file]').setInputFiles(noPerson);
     await page.getByRole('button', { name: 'Label reps', exact: true }).tap();
     await expectBlindNoPose(page);

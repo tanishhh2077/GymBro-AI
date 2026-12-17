@@ -125,7 +125,7 @@ export function AnalysisWorkspace({
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-sm text-slate-300">
               <span className="mb-1 block">Search exercises</span>
-              <input ref={searchRef} type="search" aria-label="Search analysis exercises" value={search} disabled={pickerLocked}
+              <input ref={searchRef} type="search" value={search} disabled={pickerLocked}
                 onChange={e => setSearch(e.target.value)} placeholder="Name or muscle group" maxLength={100}
                 className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
             </label>
@@ -138,7 +138,7 @@ export function AnalysisWorkspace({
             + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
           <label className="mb-4 block text-sm text-slate-300">
             <span className="mb-1 block">Exercise for this analysis</span>
-            <select aria-label="Analysis exercise" value={selected?.id ?? ''} disabled={pickerLocked}
+            <select value={selected?.id ?? ''} disabled={pickerLocked}
               onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
               className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
               <option value="">Choose an exercise</option>

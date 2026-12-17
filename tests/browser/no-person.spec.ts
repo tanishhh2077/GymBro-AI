@@ -12,7 +12,7 @@ test('real no-person inference stays replayable, releases URLs, and permits a fr
   });
   await page.emulateMedia({ colorScheme: 'light' });
   await openAnalysis(page);
-  await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('bench-press');
+  await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('bench-press');
   await page.locator('input[type=file]').setInputFiles(noPerson);
   await expect(page.getByRole('button', { name: 'Choose video' })).toBeDisabled();
   await expectReadable(page.getByText('no-person.mp4', { exact: true }).locator('..').getByText(/Unvalidated$/));

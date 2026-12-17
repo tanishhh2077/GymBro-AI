@@ -428,7 +428,7 @@ try {
   await scenario(2, 'local pose model and WASM initialize', async () => {
     await home();
     await page.getByRole('button', { name: 'Analyze', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Analysis exercise' }).selectOption('back-squat');
+    await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('back-squat');
     await page.locator('input[type=file]').evaluate(input => {
       // React clears input.files in its handler. Observe the actual native File
       // in capture phase, before that cleanup; never substitute a synthetic File.

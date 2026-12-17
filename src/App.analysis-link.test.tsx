@@ -283,7 +283,9 @@ async function customWorkout(name: string) {
   await submit('Start a workout'); await fill('Exercise name', name); await submit('Add an exercise');
   await logSet(name, '5', '100');
 }
-function picker() { return container.querySelector<HTMLSelectElement>('select[aria-label="Analysis exercise"]')!; }
+function picker() {
+  return [...container.querySelectorAll('label')].find(label => label.textContent?.startsWith('Exercise for this analysis'))!.querySelector('select')!;
+}
 async function chooseExercise(id: string) {
   await act(async () => { picker().value = id; picker().dispatchEvent(new Event('change', { bubbles: true })); });
 }
