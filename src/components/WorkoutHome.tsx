@@ -14,7 +14,11 @@ interface Props {
   onRepeatLast?: (id: string) => void;
 }
 
-const todayText = () => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+// A section's text link has no visible box, so its padding is pulled back into the gutter: its text starts under the
+// heading when it wraps, and its chevron ends at the content edge like the rows below it.
+const sectionLink = '-mx-3';
+
+const todayText =() => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
 /** Today's date, kept current while Home stays open past midnight or returns from the background. */
 function useTodayText() {
@@ -48,7 +52,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
       </button>
     </section>
     <section aria-labelledby={routinesHeading} className="routine-section">
-      <div className="section-title"><h2 id={routinesHeading}>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon aria-hidden="true" /></Button></div>
+      <div className="section-title"><h2 id={routinesHeading}>Routines</h2><Button variant="ghost" size="sm" className={sectionLink} onClick={onRoutines}>Manage routines<ChevronRightIcon aria-hidden="true" /></Button></div>
       {routines.length ? <ul role="list" className="routine-list">{routines.map(routine => <li key={routine.id}>
         <div className="routine-list__body"><h3>{routine.name}</h3><p>{routine.exercises.map(exercise => exercise.name).join(', ') || 'No exercises yet'}</p></div>
         <Button type="button" variant="secondary" size="sm" disabled={!available || busy || !!data.active} onClick={() => onStartRoutine(routine.id)}>Start routine<span className="sr-only"> {routine.name}</span></Button>
@@ -56,7 +60,7 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
       {data.active && routines.length > 0 && <p className="mt-3 text-xs text-slate-400">Finish your active workout before starting a routine.</p>}
     </section>
     {available && history.length > 0 && <section aria-label="Last workout" className="last-session">
-      <div className="section-title"><h2>Last workout</h2><Button variant="ghost" size="sm" onClick={() => onHistory()}>View workout history<ChevronRightIcon aria-hidden="true" /></Button></div>
+      <div className="section-title"><h2>Last workout</h2><Button variant="ghost" size="sm" className={sectionLink} onClick={() => onHistory()}>View workout history<ChevronRightIcon aria-hidden="true" /></Button></div>
       <button className="last-session__row" type="button" onClick={() => onHistory(history[0].id)}><span><strong>{history[0].name}</strong><span>{new Date(history[0].finishedAt!).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })} · {countOf(history[0].exercises.length, 'exercise')}</span></span><ChevronRightIcon aria-hidden="true" /></button>
       {onRepeatLast && !data.active && <Button variant="outline" className="w-full" disabled={busy} onClick={() => onRepeatLast(history[0].id)}><ReloadIcon aria-hidden="true" />Repeat last workout</Button>}
     </section>}
