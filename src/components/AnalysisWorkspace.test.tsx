@@ -243,3 +243,13 @@ it('shows the pending set between hairlines rather than in an accent-tinted box'
   expect(notice!.className).not.toMatch(/accent|(^|\s)(rounded-\S+|bg-\S+)/);
   expect(notice!.className).toMatch(/(^|\s)border-y(\s|$)/);
 });
+
+// DESIGN.md: motion answers an action. The screen's shared fade already answers opening Analyze.
+it('shows the title in place without an entrance of its own', () => {
+  act(() => root.render(<AnalysisWorkspace session={createSessionStore()} />));
+  const title = container.querySelector('h1');
+  expect(title, 'Analyze title').not.toBeNull();
+  for (let element: Element | null = title; element && element !== container; element = element.parentElement) {
+    expect(element.getAttribute('style') ?? '').not.toMatch(/opacity|transform/);
+  }
+});

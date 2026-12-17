@@ -280,12 +280,8 @@ function ClipLink({ clip, data, available, onBackToSet }: {
 
 function Hero() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="mb-8 mt-2"
-    >
+    // No entrance of its own: the shared screen fade already answers opening Analyze (DESIGN.md).
+    <div className="mb-8 mt-2">
       <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
         See your exercise pose,
         <br />
@@ -297,7 +293,7 @@ function Hero() {
         It does not count reps, track the bar, or judge your technique. The video
         is processed on this device and is not uploaded.
       </p>
-    </motion.div>
+    </div>
   );
 }
 
