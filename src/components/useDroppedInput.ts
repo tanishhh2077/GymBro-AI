@@ -59,9 +59,9 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
   let pending: { lost: () => boolean; timer: number } | null = null;
   // Number fields report no selection, so a retype shows only as an insertion that replaces a whole, non-empty value
   // with the inserted text. Typing elsewhere, as after Home or an arrow key, keeps the flag, and so does typing into
-  // a field that was already empty when a character dropped (",5" gives 5). `inserted` is the current keystroke's
-  // text when it can withdraw the flag; the keystroke that raised the flag cannot.
-  let inserted: string | null = null;
+  // a field that was already empty when a character dropped (",5" gives 5). `retyped` says whether the current
+  // insertion replaced the whole value when it can withdraw the flag; the keystroke that raised the flag cannot.
+  let retyped: (() => boolean) | null = null;
   /** Settles the waiting insertion; true when it was lost and the field is now flagged. */
   function settle(kept: boolean) {
     if (!pending) return false;
@@ -75,22 +75,25 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
   function before(event: Event) {
     const { inputType, data, dataTransfer } = event as InputEvent;
     const flagged = settle(false);
-    inserted = null;
+    retyped = null;
     const replacing = !flagged && element.value !== '';
     if (rewrites(inputType)) { report(false); return; }
     let lost: (() => boolean) | undefined;
-    if (inputType === 'insertText') { lost = () => !data; inserted = replacing ? data : null; }
+    if (inputType === 'insertText') { lost = () => !data; retyped = replacing && data ? () => element.value === data : null; }
     else if (inputType === 'insertFromPaste') {
       // A paste arrives whole, so it was kept when the field now holds it; a comma the field read shows as a point.
-      const text = (data ?? dataTransfer?.getData('text/plain') ?? '').trim().replace(/,/g, '.');
-      if (text) { lost = () => !element.value.includes(text); inserted = replacing ? text : null; }
+      const pasted = (data ?? dataTransfer?.getData('text/plain') ?? '').trim();
+      const text = pasted.replace(/,/g, '.');
+      const number = tidied(pasted);
+      const whole = () => element.value === text || element.value === number;
+      if (text) { lost = () => !element.value.includes(text) && !whole(); retyped = replacing ? whole : null; }
     }
     if (lost) pending = { lost, timer: window.setTimeout(() => settle(false)) };
   }
   function input(event: Event) {
     const flagged = settle(true);
-    if (!flagged && (rewrites((event as InputEvent).inputType ?? '') || (inserted && element.value === inserted))) report(false);
-    inserted = null;
+    if (!flagged && (rewrites((event as InputEvent).inputType ?? '') || retyped?.())) report(false);
+    retyped = null;
   }
   element.addEventListener('beforeinput', before);
   element.addEventListener('input', input);
@@ -104,4 +107,15 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
       element.removeEventListener('input', input);
     },
   };
+}
+
+/**
+ * The value a number field holds for a pasted number it tidied, or null for any other text. Chromium and WebKit keep
+ * "+5" and "5." as 5, and WebKit reads a typographic minus as "-", so the number survives; letters, commas and
+ * anything else the field drops may carry meaning ("50 lb" in a kg field, "1,000"), so those pastes stay flagged.
+ */
+function tidied(text: string) {
+  const match = /^([+\u2212-]?)(\d+(?:\.\d+|\.)?)$/.exec(text);
+  if (!match) return null;
+  return (match[1] === '+' || match[1] === '' ? '' : '-') + match[2].replace(/\.$/, '');
 }
