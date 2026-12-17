@@ -25,6 +25,46 @@ Size, duration, dimension and decode checks are unchanged.
 - The pilot guide's iPhone processing check now asks for a clip under the
   app's 60-second limit instead of about 2 minutes.
 
+### 2026-12-17 - Restore conflict wording, label-in-name, exact weights, History at 320 px, sync title tests
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and a fresh Opus 5.5 reviewer for the restore wording branch,
+then integrated one linear stack. Agents stopped once at the usage
+limit and resumed with their saved work. Each behaviour change has a
+test that failed first.
+
+- Restore conflicts name their source: a guest copy or safety-copy
+  conflict over a workout, routine, goal or body entry (routines, goals
+  and body entries had always said "Backup conflict") now names the
+  guest records or the safety copy and gives workable advice (discard
+  an active workout on the Workout tab, delete a finished one in
+  History; signing out opens the guest library). `restoreBackup` takes
+  the source, so a stale preview is also worded per source. Old and new
+  code compared on 101 merge, parse and export cases: same acceptance,
+  error kind and merged data. Review: no High/Medium; its four Lows and
+  the stale-preview wording are fixed in a separate commit. New tests
+  pin the schema 7, 101-exercise and largest-date CSV refusals.
+- Accessible names contain the visible words: previous-set buttons are
+  "Use values from previous set N for <exercise>", and the picker's
+  custom choice is named by its text. Two browser specs updated.
+- Exact weights: the CSV preview writes weights as History does, and
+  Workout Progress shares the Body chart's exact axis formatter
+  (`axisNumber.ts`), so a tiny assisted load is labelled as logged;
+  routine targets in the sync conflict view use the shared weight text.
+- History at 320 px with Larger text: "Analyze video" moves under each
+  set number (the table had needed 300 of 280 px), long unspaced names
+  wrap in the correction form, and set table columns keep a gap. 40
+  Chromium measurements (list, calendar, detail, editor, Summary at 320
+  and 360 px, both text sizes and themes) show no overflow.
+- Integration tests drive the real conflict screens through choices
+  and new previews (workouts, goals, body entries); titles stay stable
+  and a new preview recomputes them. No defect found.
+- Checks on the stack tip, Node 22.23.2: `npm test` 243 files, 3479
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 88
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 2
+  skipped. Not phone-checked; no screen reader or voice control used;
+  the guest copy and safety-copy offer were checked in jsdom only.
+
 ### 2026-12-16 - Import refusal wording, body number format, Workout editor status, Analyze motion, layout polish
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate

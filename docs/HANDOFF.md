@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-12-16, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-17, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -287,6 +287,11 @@ in the app. Videos are never uploaded.
    note); whether closing Workout warns about edited warm-up rows left
    in a closed panel (no warning now); whether the Analyze overlay fade,
    processing layer fade and progress ring motion stay.
+13. From the 2026-12-17 STATUS entry: the guest-copy and safety-copy
+   conflict wording (delete or discard one version; "Signing out opens
+   the guest library"); "Analyze video" under each set in History
+   detail (taller rows) or an icon-only button; History calendar days
+   are 31-40 px at 320-360 px (below 44 px).
 
 ## Known limits and backlog (details in STATUS)
 
@@ -316,11 +321,13 @@ in the app. Videos are never uploaded.
   excepted). The iPhone decimal keypad may have no minus key for
   assisted loads, and phone keypads may send the comma differently
   (unchecked on a phone).
-- Small leftovers (second 2026-12-16 STATUS entry): guest-copy and
-  safety-copy conflicts say "Choose another backup"; the previous-set
-  "Use values" button's name lacks its visible words; the CSV preview
-  writes raw set weights and Workout Progress's axis shows 0 below
-  about 1e-20; three wording paths lack tests.
+- Small leftovers (2026-12-16 and 2026-12-17 STATUS entries): edit
+  fields fill a tiny saved value as "1e-7" (reads back exactly); a goal
+  shortfall under 0.005 reads "0 kg"; at 320 px Summary splits "1h 30m
+  / 0s" and "(≈ / …)"; workout conflicts are named by the open version
+  and routines by the incoming one; Import this routine keeps its name
+  while showing "Importing..."; the CSV restore call passes no source
+  (unreachable wording only).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
