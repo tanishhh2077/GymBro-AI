@@ -127,6 +127,19 @@ describe('a CSV whose rows pass but whose workout the log cannot hold', () => {
     expect(parseWorkoutImport(epoch, options).backup.data.history[0].startedAt).toBe(0);
     expect(() => parseWorkoutImport(epoch, { ...options, utcOffsetMinutes: 60 })).toThrow(refusal);
   });
+  it('names the CSV when one workout has more than 100 exercises', () => {
+    const exercises = (count: number) => [header, ...Array.from({ length: count }, (_, i) => `2025-01-02 18:00:00,Upper,45m,Lift ${i + 1},1,60,8,0,0,,,`)].join('\n');
+    expect(parseWorkoutImport(exercises(100), options).backup.data.history[0].exercises).toHaveLength(100);
+    expect(() => parseWorkoutImport(exercises(101), options)).toThrow(refusal);
+  });
+  it('names the CSV when a Strong duration puts the finish past the largest supported date', () => {
+    // 8.64e15 ms is the largest time a JavaScript date holds; the duration column is whole seconds.
+    const start = Date.UTC(2025, 0, 2, 18), latest = (8.64e15 - start) / 1000;
+    const lasting = (seconds: number) => strong.replace(',45m,', `,${seconds},`);
+    expect(parseWorkoutImport(lasting(latest), options).backup.data.history[0].finishedAt).toBe(8.64e15);
+    expect(() => parseWorkoutImport(lasting(latest + 1), options)).toThrow(refusal);
+    expect(() => parseWorkoutImport(lasting(9_000_000_000_000), options)).toThrow(refusal);
+  });
   it('keeps that wording when the import preview checks the parsed records again', () => {
     const parsed = parseWorkoutImport(strong, options).backup;
     const workout = parsed.data.history[0], exercise = workout.exercises[0];

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Workout, WorkoutData, WorkoutRoutine } from '@/types/workout';
-import { emptyWorkoutData } from './workouts';
+import { emptyWorkoutData, validateFileLibrary } from './workouts';
 import { createWorkoutBackup, MAX_BACKUP_BYTES, mergeWorkoutBackup, parseWorkoutBackup } from './workoutBackup';
 import { measureLibraryJson } from './librarySize';
 import { createRescueFile } from './libraryRescue';
@@ -150,6 +150,18 @@ it('says a backup from a newer app or with damaged data is the file\'s problem, 
     'This backup comes from a newer version of GymBro AI. Update the app on this device, then restore it. Nothing was changed.');
   expect(() => parseWorkoutBackup(envelope(library({ history: [{ ...workout('w'), name: '' }] })))).toThrow(
     'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
+});
+it('refuses a newer data format from a CSV, this device or the guest records with that source\'s own wording', () => {
+  // Only a backup or the safety copy can come from a newer app, so these sources keep their invalid-data wording.
+  const newer = { ...library(), version: 7 } as unknown as WorkoutData;
+  expect(() => validateFileLibrary(newer, 'csv')).toThrow('This CSV has a workout the workout log cannot hold, for example more than ' +
+    '100 sets of one exercise, more than 100 exercises, or a start before 1970 in UTC. Nothing was saved. ' +
+    'Correct it in the source app and export again, or check the UTC offset.');
+  expect(() => createWorkoutBackup(newer, 1000)).toThrow(
+    'The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.');
+  const guest = { format: 'gymbro-ai-workout-backup' as const, version: 1 as const, exportedAt: 1000, data: newer };
+  expect(() => mergeWorkoutBackup(library(), guest, 'guest')).toThrow("The guest records on this device did not pass the workout log's " +
+    'checks, so they cannot be copied into this account. Nothing was changed.');
 });
 it('dates a conflicting overnight workout by its finish, the day History lists it under', () => {
   const startedAt = new Date(2025, 0, 2, 23, 30).getTime(), finishedAt = new Date(2025, 0, 3, 0, 40).getTime();
