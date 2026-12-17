@@ -77,3 +77,14 @@ it('shows the year of the last workout', async () => {
     expect(row()).toContain('2026');
   } finally { vi.useRealTimers(); }
 });
+
+// A screen reader names the region when moving into it; "Saved routines" did not match the visible heading.
+it('names the routines region by its visible Routines heading', async () => {
+  await render(emptyWorkoutData());
+  const region = host.querySelector('section.routine-section')!;
+  expect(region.hasAttribute('aria-label')).toBe(false);
+  const heading = document.getElementById(region.getAttribute('aria-labelledby') ?? '');
+  expect(heading?.tagName).toBe('H2');
+  expect(heading?.textContent).toBe('Routines');
+  expect(region.contains(heading)).toBe(true);
+});

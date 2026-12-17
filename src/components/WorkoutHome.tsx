@@ -33,7 +33,7 @@ function useTodayText() {
 export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onStartRoutine, onHistory, onBackup, onRepeatLast }: Props) {
   const history = [...data.history].sort((a, b) => b.finishedAt! - a.finishedAt!);
   const routines = data.routines ?? [];
-  const startDetail = useId();
+  const startDetail = useId(), routinesHeading = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const today = useTodayText();
   return <div className="workout-landing">
@@ -47,8 +47,8 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
         <span className="training-start__icon" aria-hidden="true">{data.active ? <ArrowRightIcon /> : <PlusIcon />}</span>
       </button>
     </section>
-    <section aria-label="Saved routines" className="routine-section">
-      <div className="section-title"><h2>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon aria-hidden="true" /></Button></div>
+    <section aria-labelledby={routinesHeading} className="routine-section">
+      <div className="section-title"><h2 id={routinesHeading}>Routines</h2><Button variant="ghost" size="sm" onClick={onRoutines}>Manage routines<ChevronRightIcon aria-hidden="true" /></Button></div>
       {routines.length ? <ul role="list" className="routine-list">{routines.map(routine => <li key={routine.id}>
         <div className="routine-list__body"><h3>{routine.name}</h3><p>{routine.exercises.map(exercise => exercise.name).join(', ') || 'No exercises yet'}</p></div>
         <Button type="button" variant="secondary" size="sm" disabled={!available || busy || !!data.active} onClick={() => onStartRoutine(routine.id)}>Start routine<span className="sr-only"> {routine.name}</span></Button>
