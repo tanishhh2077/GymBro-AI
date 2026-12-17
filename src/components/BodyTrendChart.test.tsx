@@ -120,6 +120,40 @@ describe('BodyTrendChart', () => {
     expect(plotted()).toEqual([{ x: 4, y: 96 }, { x: 96, y: 4 }]);
   });
 
+  it('labels values with more than 19 decimals exactly instead of rounding them to 0', async () => {
+    await act(async () => {
+      root.render(<BodyTrendChart entries={[{ id: 'b1', date: 1_700_000_000_000, weight: 1e-20, unit: 'kg' }]} />);
+    });
+    expect(axisLabels()).toEqual(['0.00000000000000000001']);
+    expect(container.querySelector('desc')?.textContent).toContain('1 entry of 0.00000000000000000001 kg.');
+
+    // Not only tiny values: 20 decimals starting at the fifth place were rounded to 19.
+    await act(async () => {
+      root.render(<BodyTrendChart entries={[{ id: 'b1', date: 1_700_000_000_000, weight: 0.00001234567890123456, unit: 'kg' }]} />);
+    });
+    expect(axisLabels()).toEqual(['0.00001234567890123456']);
+  });
+
+  // Written out in full, a 1e-100 kg label pushed the Body log 1196 px past a 360 px screen and left no room for the plot.
+  it('keeps scientific notation past 20 decimals, as the entry list writes such a value', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 1e-25, unit: 'kg' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 3e-25, unit: 'kg' },
+    ];
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+    expect(axisLabels()).toEqual(['3E-25', '2E-25', '1E-25']);
+    expect(container.querySelector('desc')?.textContent).toContain('2 entries in date order, from 1E-25 to 3E-25 kg.');
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={[...entries.slice(0, 1), { id: 'b2', date: 1_700_100_000_000, weight: 1000, unit: 'kg' }]} />);
+    });
+    // The middle needs no more decimals than 1,000 does, so it stays in ordinary notation.
+    expect(axisLabels()).toEqual(['1,000', '500', '1E-25']);
+    expect([...container.querySelectorAll('tbody td:last-child')].map(cell => cell.textContent)).toEqual(['1E-25 kg', '1,000 kg']);
+  });
+
   it('sizes the label column to its widest exact tick instead of a fixed width', async () => {
     const entries: BodyEntry[] = [
       { id: 'b1', date: 1_700_000_000_000, weight: 123.456789, unit: 'kg' },

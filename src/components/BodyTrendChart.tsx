@@ -3,6 +3,7 @@ import { bodyTrend } from '@/core/bodyLog';
 import { PROGRESS_PERIODS, progressRangeStart, type ProgressPeriod } from '@/core/progressRange';
 import type { BodyEntry, BodyTrendKey, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
+import { MOST_PLAIN_DECIMALS } from '@/core/weightDisplay';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import { countOf } from './trainingDetailText';
 
@@ -23,20 +24,43 @@ const ALL_BODY_TREND_KEYS: readonly BodyTrendKey[] = [
   ...BODY_MEASUREMENT_NAMES,
 ];
 
-/** Fewest decimals that write `value` back exactly, so a label never rounds a logged number. */
-function decimalsOf(value: number): number {
-  for (let digits = 0; digits < 19; digits++) if (Number(value.toFixed(digits)) === value) return digits;
-  return 19;
-}
-
 /** Digits in the shortest text that reads back as `value` ("80.25" has 4); a double never needs more than 17. */
 function significantDigits(value: number): number {
   return value.toExponential().split('e')[0].replace(/\D/g, '').length;
 }
 
-/** `value` with every logged digit in the reader's number format, as the axis writes it ("1,000", "0.0000000001"). */
+/** Decimals in the shortest text that reads back as `value` (0 for "80", 10 for "0.0000000001"). */
+function decimalsOf(value: number): number {
+  return Math.max(0, significantDigits(value) - 1 - Number(value.toExponential().split('e')[1]));
+}
+
+/**
+ * `value` rounded to `digits` significant digits in the reader's number format. Counted as significant digits rather
+ * than decimals: engines older than ES2023, which iOS 15 may run, reject more than 20 decimals. A value that needs
+ * more than MOST_PLAIN_DECIMALS keeps scientific notation ("1E-25"), as the entry list writes it, because its zeros
+ * alone would push the plot off a phone screen.
+ */
+function formatDigits(value: number, digits: number, decimals: number): string {
+  return new Intl.NumberFormat(undefined, {
+    maximumSignificantDigits: digits,
+    ...(decimals > MOST_PLAIN_DECIMALS ? { notation: 'scientific' as const } : {}),
+  }).format(value);
+}
+
+/** `value` with every logged digit ("1,000", "0.0000000001"), so a label never rounds a logged number. */
 function exactNumber(value: number): string {
-  return new Intl.NumberFormat(undefined, { maximumSignificantDigits: significantDigits(value) }).format(value);
+  return formatDigits(value, significantDigits(value), decimalsOf(value));
+}
+
+/**
+ * The midpoint of two values with at most d decimals has at most d + 1, so its label differs from both ends. A double
+ * holds no more than 17 significant digits, so a longer label would only add floating-point noise.
+ */
+function middleNumber(min: number, max: number): string {
+  const middle = (max + min) / 2;
+  const exponent = Number(middle.toExponential().split('e')[1]);
+  const digits = Math.min(17, exponent + 1 + Math.max(decimalsOf(min), decimalsOf(max)) + 1);
+  return formatDigits(middle, digits, digits - 1 - exponent);
 }
 
 /**
@@ -47,20 +71,15 @@ function exactNumber(value: number): string {
 function valueScale(values: readonly number[]) {
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const decimals = Math.max(decimalsOf(min), decimalsOf(max));
-  const exact = new Intl.NumberFormat(undefined, { maximumFractionDigits: decimals });
-  if (min === max) return { min, max, format: exact.format, y: () => 50, ticks: [{ position: 50, label: exact.format(min) }] };
-  // The midpoint of two values with d decimals has at most d + 1, so all three labels differ.
-  const middle = new Intl.NumberFormat(undefined, { maximumFractionDigits: decimals + 1 });
+  if (min === max) return { min, max, y: () => 50, ticks: [{ position: 50, label: exactNumber(min) }] };
   return {
     min,
     max,
-    format: exact.format,
     y: (value: number) => 96 - 92 * ((value - min) / (max - min)),
     ticks: [
-      { position: 4, label: exact.format(max) },
-      { position: 50, label: middle.format((max + min) / 2) },
-      { position: 96, label: exact.format(min) },
+      { position: 4, label: exactNumber(max) },
+      { position: 50, label: middleNumber(min, max) },
+      { position: 96, label: exactNumber(min) },
     ],
   };
 }
@@ -115,10 +134,10 @@ export function BodyTrendChart({
   const firstPoint = coordinates[0];
 
   const summary = !scale ? '' : single
-    ? `1 entry of ${scale.format(scale.min)} ${unit}.`
+    ? `1 entry of ${exactNumber(scale.min)} ${unit}.`
     : `${trend.points.length} entries in date order, ${scale.min === scale.max
-      ? `all ${scale.format(scale.min)} ${unit}`
-      : `from ${scale.format(scale.min)} to ${scale.format(scale.max)} ${unit}`}.`;
+      ? `all ${exactNumber(scale.min)} ${unit}`
+      : `from ${exactNumber(scale.min)} to ${exactNumber(scale.max)} ${unit}`}.`;
 
   return (
     <section aria-labelledby={`${id}-heading`} className="min-w-0 space-y-4 border-y border-white/10 py-5">
