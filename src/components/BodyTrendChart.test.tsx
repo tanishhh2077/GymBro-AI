@@ -200,6 +200,23 @@ describe('BodyTrendChart', () => {
     expect(table?.textContent).toContain('179 lb');
   });
 
+  it('reads each value in the hidden table as the axis writes it, with every logged digit', async () => {
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 1000, unit: 'kg' },
+      { id: 'b2', date: 1_700_100_000_000, weight: 2.000000000005, unit: 'kg' },
+      { id: 'b3', date: 1_700_200_000_000, weight: 1e-10, unit: 'kg' },
+    ];
+
+    await act(async () => {
+      root.render(<BodyTrendChart entries={entries} />);
+    });
+
+    expect(axisLabels()).toEqual(['1,000', '500.00000000005', '0.0000000001']);
+    // The middle entry has more decimals than either end of the axis, so it needs its own exact text.
+    expect([...container.querySelectorAll('tbody td:last-child')].map(cell => cell.textContent))
+      .toEqual(['1,000 kg', '2.000000000005 kg', '0.0000000001 kg']);
+  });
+
   it('shows excluded notice when entries exist in a different unit and allows unit switching', async () => {
     const entries: BodyEntry[] = [
       { id: 'b1', date: 1_700_000_000_000, weight: 180, unit: 'lb' },

@@ -29,6 +29,16 @@ function decimalsOf(value: number): number {
   return 19;
 }
 
+/** Digits in the shortest text that reads back as `value` ("80.25" has 4); a double never needs more than 17. */
+function significantDigits(value: number): number {
+  return value.toExponential().split('e')[0].replace(/\D/g, '').length;
+}
+
+/** `value` with every logged digit in the reader's number format, as the axis writes it ("1,000", "0.0000000001"). */
+function exactNumber(value: number): string {
+  return new Intl.NumberFormat(undefined, { maximumSignificantDigits: significantDigits(value) }).format(value);
+}
+
 /**
  * The value axis runs from the lowest to the highest logged value. A flat series (one entry, or all
  * entries equal) has no span to scale, so it sits on the middle line under its one value; padding
@@ -285,7 +295,7 @@ export function BodyTrendChart({
                   <tr key={pt.id}>
                     <td>{new Date(pt.date).toLocaleDateString()}</td>
                     <td>
-                      {pt.value} {unit}
+                      {exactNumber(pt.value)} {unit}
                     </td>
                   </tr>
                 ))}
