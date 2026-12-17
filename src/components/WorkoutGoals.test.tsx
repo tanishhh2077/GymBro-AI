@@ -162,6 +162,25 @@ it('says an assisted shortfall is assistance to remove, not weight to add', asyn
   expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20 lb less assist, 10 lb added and 3 more reps to go.');
 });
 
+it('states a small remaining gap exactly instead of rounding it to 0 or showing subtraction noise', async () => {
+  await render([
+    workout('bench', [{ reps: 5, weight: 100 }]),
+    workout('row', [{ reps: 5, weight: 100 }], { name: 'Row' }),
+    workout('chin', [{ reps: 5, weight: -20 }], { bodyweight: true, name: 'Chin-up' }),
+    workout('dip', [{ reps: 5, weight: -20.1 }], { bodyweight: true, name: 'Dip' }),
+  ], [
+    goal({ id: 'bench-goal', weight: 100.1 }),
+    goal({ id: 'row-goal', name: 'Row', weight: 100.001 }),
+    goal({ id: 'chin-goal', name: 'Chin-up', bodyweight: true, weight: -10.001, reps: 5 }),
+    goal({ id: 'dip-goal', name: 'Dip', bodyweight: true, weight: 0.001, reps: 5 }),
+  ]);
+  // 100.1 - 100 is 0.09999999999999432 in binary; rounding to 2 decimals hid that but also turned 0.001 into "0 lb".
+  expect(goalCard('Bench press (lb)')!.textContent).toContain('— 0.1 lb to go.');
+  expect(goalCard('Row (lb)')!.textContent).toContain('— 0.001 lb to go.');
+  expect(goalCard('Chin-up (lb, bodyweight)')!.textContent).toContain('— 9.999 lb less assist to go.');
+  expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20.1 lb less assist and 0.001 lb added to go.');
+});
+
 it('edits a goal with its opening revision and keeps the draft when saved goals changed', async () => {
   await render([], [goal()]);
   await click('Edit goal for Bench press (lb)');

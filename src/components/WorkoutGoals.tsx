@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { buildExerciseLibrary } from '@/core/exerciseCatalog';
+import { decimalDifference } from '@/core/decimalDifference';
 import { goalProgress, type GoalProgress } from '@/core/goalProgress';
 import { plainNumber } from '@/core/weightDisplay';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -33,19 +34,22 @@ function exerciseSuggestions(data: WorkoutData): readonly string[] {
 }
 // Blank fields become NaN so the store rejects them with its own message instead of saving zero.
 const numeric = (value: string) => value.trim() === '' ? Number.NaN : Number(value);
-const round = (value: number) => Math.round(value * 100) / 100;
 const otherUnit = (unit: WeightUnit): WeightUnit => unit === 'kg' ? 'lb' : 'kg';
 // Every use continues a sentence ("Goal: 10 reps × bodyweight"), so plain bodyweight stays lower case.
 const sets = (reps: number, weight: number, unit: WeightUnit, bodyweight: boolean) =>
   `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${weightParts(weight, unit, bodyweight, { inSentence: true }).text}`;
-/** What the lifter must still change, e.g. "10 lb less assist and 2 more reps". An assisted set gets lighter by losing assistance. */
+/**
+ * What the lifter must still change, e.g. "10 lb less assist and 2 more reps". An assisted set gets lighter by losing
+ * assistance. Gaps are worked on the written decimals, so a real 0.001 lb gap never reads "0 lb" while the goal is unmet.
+ */
 function shortfallText(goal: WorkoutGoal, best: number, progress: { weightShortfall: number; repsShortfall: number }): string {
   const parts: string[] = [];
   if (progress.weightShortfall > 0) {
     if (goal.bodyweight === true && best < 0) {
-      parts.push(`${round(Math.min(progress.weightShortfall, -best))} ${goal.unit} less assist`);
-      if (goal.weight > 0) parts.push(`${round(goal.weight)} ${goal.unit} added`);
-    } else parts.push(`${round(progress.weightShortfall)} ${goal.unit}`);
+      // All the assistance goes unless the goal itself is assisted; then only the part beyond the goal's.
+      parts.push(`${goal.weight >= 0 ? plainNumber(-best) : decimalDifference(goal.weight, best)} ${goal.unit} less assist`);
+      if (goal.weight > 0) parts.push(`${plainNumber(goal.weight)} ${goal.unit} added`);
+    } else parts.push(`${decimalDifference(goal.weight, best)} ${goal.unit}`);
   }
   if (progress.repsShortfall > 0) parts.push(`${progress.repsShortfall} more ${progress.repsShortfall === 1 ? 'rep' : 'reps'}`);
   return parts.length > 2 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join(' and ');
