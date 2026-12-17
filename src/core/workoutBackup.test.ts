@@ -172,7 +172,7 @@ it('dates a conflicting overnight workout by its finish, the day History lists i
   // An active workout has no finish yet, so its start date names it.
   const active = { ...saved, finishedAt: null };
   expect(() => mergeWorkoutBackup(library({ active }), backup(library({ active: { ...active, name: 'Late pull' } })))).toThrow(
-    'Backup conflict for workout "Late push" dated 2025-01-02. Choose another backup. Saved records were kept.');
+    'Backup conflict for workout "Late push" dated 2025-01-02 (named "Late pull" in the backup). Choose another backup. Saved records were kept.');
 });
 it('blames this device\'s saved workouts, not a chosen file, when an export does not pass the backup checks', () => {
   // Saved workouts passed these checks when they were saved, so only a defect in the app reaches this.
@@ -208,6 +208,42 @@ it('names the guest records or the safety copy, not a chosen backup, when a reco
     'Signing out opens the guest library.');
   expect(() => mergeWorkoutBackup(...goals, 'safety-copy')).toThrow('The safety copy holds a different version of goal "Bench press" than ' +
     "the records open now, so it cannot be restored. Nothing was changed. To restore the safety copy's version, first delete the version open now.");
+});
+it('names the version saved here and, when it was renamed or redated, the other version where the person can find it', () => {
+  // Either side can be renamed after the records were copied, so one name alone may not be found on the other side.
+  const startedAt = new Date(2025, 0, 2, 12).getTime(), nextDay = new Date(2025, 0, 3, 12).getTime();
+  const saved = { ...workout('w'), name: 'Push', startedAt, finishedAt: startedAt + 3_600_000 };
+  const renamed = { ...saved, name: 'Push A' }, redated = { ...saved, startedAt: nextDay, finishedAt: nextDay + 3_600_000 };
+  const merge = (current: WorkoutData, incoming: WorkoutData, source?: 'backup' | 'csv' | 'guest' | 'safety-copy') =>
+    () => mergeWorkoutBackup(current, backup(incoming), source);
+  expect(merge(library({ history: [saved] }), library({ history: [renamed] }))).toThrow(
+    'Backup conflict for workout "Push" dated 2025-01-02 (named "Push A" in the backup). Choose another backup. Saved records were kept.');
+  // Renamed on this side instead: the saved name comes first and the backup's name follows.
+  expect(merge(library({ history: [renamed] }), library({ history: [saved] }), 'guest')).toThrow('This account and the guest ' +
+    'records hold different versions of workout "Push A" dated 2025-01-02 (named "Push" in the guest records). Nothing was copied');
+  expect(merge(library({ history: [saved] }), library({ history: [redated] }), 'csv')).toThrow('This CSV has a different version of ' +
+    'workout "Push" dated 2025-01-02 (dated 2025-01-03 in this CSV), which was imported earlier. Nothing was saved.');
+  expect(merge(library({ history: [saved] }), library({ history: [{ ...redated, name: 'Push A' }] }), 'safety-copy')).toThrow(
+    'The safety copy holds a different version of workout "Push" dated 2025-01-02 (named "Push A" and dated 2025-01-03 in the ' +
+    'safety copy) than the records open now, so it cannot be restored.');
+  // An active workout is named by its start day and a finished one by its finish day, as History lists it.
+  const open = { ...saved, finishedAt: null }, overnight = { ...saved, finishedAt: new Date(2025, 0, 3, 0, 30).getTime() };
+  expect(merge(library({ active: open }), library({ history: [overnight] }), 'safety-copy')).toThrow('The safety copy holds a ' +
+    'different version of workout "Push" dated 2025-01-02 (dated 2025-01-03 in the safety copy) than the records open now, ' +
+    'so it cannot be restored. Nothing was changed. To restore the safety copy\'s version, first discard the active workout');
+  // A routine and a goal are named by the saved version too; a body entry by its saved date.
+  expect(merge(library({ routines: [routine('r')] }), library({ routines: [{ ...routine('r'), name: 'Upper B' }] }), 'guest'))
+    .toThrow('This account and the guest records hold different versions of routine "Upper" (named "Upper B" in the guest records).');
+  const goal = { id: 'g', name: 'Bench press', unit: 'kg' as const, weight: 100, reps: 5, createdAt: 1 };
+  expect(merge(library({ goals: [goal] }), library({ goals: [{ ...goal, name: 'Incline bench press' }] }))).toThrow(
+    'Backup conflict for goal "Bench press" (named "Incline bench press" in the backup). Choose another backup.');
+  const entry = { id: 'b', date: startedAt, weight: 80, unit: 'kg' as const };
+  expect(merge(library({ bodyLog: [entry] }), library({ bodyLog: [{ ...entry, date: nextDay }] }), 'safety-copy')).toThrow(
+    'The safety copy holds a different version of a body log entry dated 2025-01-02 (dated 2025-01-03 in the safety copy) ' +
+    'than the records open now');
+  // The same name and date are given once.
+  expect(merge(library({ routines: [routine('r')] }), library({ routines: [{ ...routine('r'), unit: 'kg' }] }))).toThrow(
+    /^Backup conflict for routine "Upper"\. Choose another backup\. Saved records were kept\.$/);
 });
 it('says to discard an active workout, not delete it, when one of the two versions is still active', () => {
   // The active workout is not in History; only Discard workout on the Workout tab removes it.

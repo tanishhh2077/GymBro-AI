@@ -113,16 +113,28 @@ const conflictMessages: Record<MergeSource, { record: (what: string, active: { o
 };
 /** The refusal when the library moved on after a merge preview, worded for where the records came from. */
 export function stalePreviewMessage(source: MergeSource = 'backup'): string { return conflictMessages[source].stale; }
-function mergeRecords<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(current: readonly T[], incoming: readonly T[], label: string,
+const otherSide: Record<MergeSource, string> = { backup: 'in the backup', csv: 'in this CSV', guest: 'in the guest records',
+  'safety-copy': 'in the safety copy' };
+type MergeRecord = Workout | WorkoutRoutine | WorkoutGoal | BodyEntry;
+// Workouts started from one routine share its name, so a workout's date tells them apart. History lists a workout
+// by its finish day; an active workout has no finish yet.
+const recordDay = (record: MergeRecord) => 'startedAt' in record ? localDay(record.finishedAt ?? record.startedAt)
+  : 'date' in record ? localDay(record.date) : undefined;
+/** Names the version open here; a renamed or redated incoming version is named too, so either one can be found. */
+function conflictName(existing: MergeRecord, item: MergeRecord, label: string, source: MergeSource) {
+  const name = 'name' in existing ? existing.name : undefined, day = recordDay(existing);
+  const otherName = 'name' in item ? item.name : undefined, otherDay = recordDay(item);
+  const what = (name === undefined ? `a ${label}` : `${label} "${name}"`) + (day === undefined ? '' : ` dated ${day}`);
+  const differences = [...(otherName !== name ? [`named "${otherName}"`] : []), ...(otherDay !== day ? [`dated ${otherDay}`] : [])];
+  return differences.length ? `${what} (${differences.join(' and ')} ${otherSide[source]})` : what;
+}
+function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: readonly T[], label: string,
   source: MergeSource): T[] {
   const records = new Map(current.map(item => [item.id, item]));
   for (const item of incoming) {
     const existing = records.get(item.id);
     if (existing && JSON.stringify(existing, recordFields) !== JSON.stringify(item, recordFields)) {
-      // Workouts started from one routine share its name, so the saved workout's date tells them apart. History
-      // lists a workout by its finish day; an active workout has no finish yet.
-      const what = 'startedAt' in existing ? `${label} "${existing.name}" dated ${localDay(existing.finishedAt ?? existing.startedAt)}`
-        : 'name' in item ? `${label} "${item.name}"` : `a ${label} dated ${localDay(item.date)}`;
+      const what = conflictName(existing, item, label, source);
       const active = { open: 'finishedAt' in existing && existing.finishedAt === null, incoming: 'finishedAt' in item && item.finishedAt === null };
       throw new WorkoutError('validation', conflictMessages[source].record(what, active));
     }
