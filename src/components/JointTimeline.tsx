@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { PoseResult } from '@/types';
 import type { ElbowUnavailableReason } from '@/core/elbowAngles';
 import { adjacentJointSample, jointSegments, measureJointAngles, nearestJointSample, type JointName } from '@/core/jointAngles';
@@ -16,7 +16,6 @@ const REASONS: Record<ElbowUnavailableReason, string> = {
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps) {
-  const prefix = useId();
   const series = useMemo(() => { try { return measureJointAngles(pose); } catch { return null; } }, [pose]);
   const plot = useMemo(() => {
     if (!series) return null;
@@ -79,9 +78,9 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
     <p className="mt-1 text-xs text-slate-400">Tap the chart or use its position slider to seek the video. Missing angles stay unavailable.</p>
     {!plot.count && <p className="text-sm text-slate-400">No measurable {joint} observations in this clip.</p>}
     <div className="mt-3 flex flex-wrap gap-2">
-      <button type="button" aria-label="Previous angle sample" disabled={!previous} onClick={() => previous && onSeek(previous.time)}
+      <button type="button" disabled={!previous} onClick={() => previous && onSeek(previous.time)}
         className={`min-h-11 rounded-md bg-white/5 px-3 py-2 text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>Previous sample</button>
-      <button type="button" aria-label="Next angle sample" disabled={!next} onClick={() => next && onSeek(next.time)}
+      <button type="button" disabled={!next} onClick={() => next && onSeek(next.time)}
         className={`min-h-11 rounded-md bg-white/5 px-3 py-2 text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>Next sample</button>
     </div>
     <section aria-label="Clip measurement summary" className="mt-4 border-t border-white/10 pt-4">
@@ -90,11 +89,11 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
       <p className="mt-1 text-xs text-slate-400">{plot.count} of {series.samples.length} sampled positions measurable</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {(['lowest', 'highest'] as const).map(extremum => {
-          const p = plot[extremum]; const id = `${prefix}-${extremum}`;
+          // The button's own words are its name: voice control users say what they see.
+          const p = plot[extremum];
           return <button key={extremum} type="button" disabled={!p} onClick={() => p && onSeek(p.time)}
-            aria-label={`Jump to ${extremum} ${series.side} ${joint} angle`} aria-describedby={id}
             className={`min-h-11 rounded-md bg-white/5 px-3 py-2 text-left text-xs text-slate-200 disabled:opacity-40 ${FOCUS}`}>
-            {extremum === 'lowest' ? 'Lowest observed' : 'Highest observed'}: <span id={id} className="tabular-nums">{p ? `${Math.round(p.degrees)}\u00b0 at ${p.time.toFixed(3)} s` : 'Unavailable'}</span>
+            {extremum === 'lowest' ? 'Lowest observed' : 'Highest observed'}: <span className="tabular-nums">{p ? `${Math.round(p.degrees)}\u00b0 at ${p.time.toFixed(3)} s` : 'Unavailable'}</span>
           </button>;
         })}
       </div>

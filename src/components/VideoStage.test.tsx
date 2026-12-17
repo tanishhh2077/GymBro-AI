@@ -279,7 +279,7 @@ describe("VideoStage", () => {
     expect(container.querySelector('[aria-label="Left elbow angle"]')?.textContent).toBe('90°');
     video().currentTime = .5; emit("seeked");
     expect(container.querySelector('[aria-label="Left elbow angle"]')?.textContent).toBe('45°');
-    const next = find<HTMLButtonElement>('button[aria-label="Next angle sample"]');
+    const next = [...container.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent === 'Next sample')!;
     await click(next);
     expect(video().currentTime).toBe(1);
     emit("seeked");
