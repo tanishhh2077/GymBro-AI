@@ -141,7 +141,7 @@ it('copies a previous set into editable fields without recording a set', async (
   await previousWorkout(); await draft();
   expect(container.textContent).toContain('Previous upper day');
   expect(container.textContent).toContain('8 reps × 60.5 kg');
-  await click('Use previous set 2 for Bench press');
+  await click('Use values from previous set 2 for Bench press');
   const inputs = [...container.querySelectorAll<HTMLInputElement>('input[type=number]')];
   expect(inputs.map(input => input.value)).toEqual(['6', '65', '']);
   expect(document.activeElement).toBe(inputs[0]);
@@ -157,7 +157,7 @@ it.each([
 ] as const)('keeps previous values separate for %s and exercise %s', async (unit, exerciseName) => {
   await previousWorkout(unit, exerciseName); await draft();
   expect(container.textContent).not.toContain('Previous upper day');
-  expect(container.querySelector('button[aria-label^="Use previous set"]')).toBeNull();
+  expect(container.querySelector('button[aria-label^="Use values from previous set"]')).toBeNull();
 });
 
 it('repeats the latest actual set with a new ID and supports zero added load', async () => {

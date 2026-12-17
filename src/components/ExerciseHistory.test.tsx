@@ -112,7 +112,7 @@ it('keeps set drafts, calculator and previous-value actions intact without write
   await click('Exercise history'); await click('Exercise history');
   expect(reps.value).toBe('7'); expect(weight.value).toBe('63.5');
   expect([...container.querySelectorAll('summary')].some(el => el.textContent === 'Plate calculator')).toBe(true);
-  expect(container.querySelector('[aria-label="Use previous set 1 for Bench press"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="Use values from previous set 1 for Bench press"]')).not.toBeNull();
   expect(JSON.stringify(store.getState().data)).toBe(before);
   expect(await repository.load()).toEqual(store.getState().data);
   await click('Exercise history');
@@ -154,9 +154,9 @@ it('offers previous values only from entries with the same bodyweight setting', 
   await store.getState().startWorkout('Today', 'kg');
   await store.getState().addExercise('Pull-up');
   await act(async () => root.render(<WorkoutEditor store={store} onFinished={() => {}} />));
-  expect(container.querySelector('[aria-label="Use previous set 1 for Pull-up"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="Use values from previous set 1 for Pull-up"]')).not.toBeNull();
   await act(async () => { await store.getState().setExerciseBodyweight(store.getState().data.active!.exercises[0].id, true); });
-  expect(container.querySelector('[aria-label="Use previous set 1 for Pull-up"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Use values from previous set 1 for Pull-up"]')).toBeNull();
 });
 
 it('writes plain bodyweight in lower case mid-line in the previous-workout set list', async () => {

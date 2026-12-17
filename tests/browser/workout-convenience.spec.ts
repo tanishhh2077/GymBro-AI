@@ -38,7 +38,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   const remaining = page.getByLabel('Rest time remaining', { exact: true });
   await expect(autoRest).not.toBeChecked();
   await setRestControlsOpen(page, false);
-  await exercise.getByRole('button', { name: 'Use previous set 2 for Bench press', exact: true }).click();
+  await exercise.getByRole('button', { name: 'Use values from previous set 2 for Bench press', exact: true }).click();
   await expect(exercise.getByLabel('Reps', { exact: true })).toHaveValue('6');
   await expect(exercise.getByLabel('Weight (kg)', { exact: true })).toHaveValue('65');
   await expect(exercise.getByLabel('Reps', { exact: true })).toBeFocused();

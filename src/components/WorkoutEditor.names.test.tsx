@@ -74,3 +74,33 @@ it('keeps every button in the set form named with its visible words while Repeat
   }
   await release();
 });
+
+/** Re-renders with an earlier finished Bench workout, so the Previous workout list offers its sets. */
+async function withPreviousWorkout() {
+  await act(async () => root.unmount());
+  const data = await repository.load();
+  await repository.save(data.revision, { ...data, history: [{ id: 'old', name: 'Earlier', unit: 'kg', startedAt: 100, finishedAt: 500,
+    exercises: [{ id: 'old-e', name: 'Bench', sets: [{ id: 's1', reps: 8, weight: 60 }, { id: 's2', reps: 6, weight: 65 }] }] }] });
+  await store.getState().load();
+  root = createRoot(container);
+  await act(async () => root.render(<WorkoutEditor store={store} onFinished={() => {}} />));
+}
+
+it('names each previous-workout Use values button with its visible words first, then the set it copies', async () => {
+  await withPreviousWorkout();
+  const buttons = [...container.querySelectorAll<HTMLButtonElement>('details.previous-values button')];
+  expect(buttons.map(button => button.textContent)).toEqual(['Use values', 'Use values']);
+  expect(buttons.map(nameOf)).toEqual(['Use values from previous set 1 for Bench', 'Use values from previous set 2 for Bench']);
+});
+
+it('names every button on the active workout with its visible words', async () => {
+  await withPreviousWorkout();
+  await type(field('Reps'), '5'); await type(field('Weight (kg)'), '60');
+  await act(async () => { form().requestSubmit(); }); await settle();
+  for (const summary of container.querySelectorAll('summary')) await act(async () => { summary.click(); });
+  // A catalog entry shows its exercise name above a muscle and equipment line; its name carries the exercise name.
+  const catalog = [...container.querySelectorAll<HTMLButtonElement>('form[aria-label="Add an exercise"] li button')];
+  for (const button of [...container.querySelectorAll('button')].filter(button => !catalog.includes(button))) {
+    expect(nameOf(button).toLowerCase()).toContain(button.textContent!.trim().toLowerCase());
+  }
+});
