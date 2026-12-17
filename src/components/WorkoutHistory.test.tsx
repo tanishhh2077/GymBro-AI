@@ -113,6 +113,16 @@ it('stacks each set\'s analysis button in its set cell so the table needs no fif
   expect(button.closest('tr')!.children).toHaveLength(4);
 });
 
+it('keeps a gap after every set table column but the last, so squeezed values never run together', async () => {
+  // At their narrowest the columns touched in Chromium ("9999.5 kg10", "RepsWeight").
+  await seed(1); await openFirst();
+  for (const row of container.querySelectorAll('table tr')) {
+    const cells = [...row.children];
+    expect(cells.slice(0, -1).map(cell => cell.classList.contains('pr-2'))).toEqual([true, true, true]);
+    expect(cells.at(-1)!.classList.contains('pr-2')).toBe(false);
+  }
+});
+
 it('leaves focus alone when History opens directly on a workout', async () => {
   await repository.save(0, { ...emptyWorkoutData(), history: [workout(0)] });
   await act(async () => { await store.getState().load(); });
