@@ -10,6 +10,36 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-16 - Dropped-comma guard on every typed value, status regions on every screen
+
+Claude Code (Opus 5.5) coordinated four Opus 5.5 agents in separate
+worktrees and integrated one linear stack; each reused the reviewed
+`useDroppedInput` hook unchanged. Each behaviour change has a test that
+failed first.
+
+- A comma the browser drops from a number field is now flagged and the
+  save refused, with typed values kept, on History corrections, routine
+  target weights, goal weights, Body log weight and measurements, the
+  rep-labeling "Mark time (seconds)" field (in real Chromium "0,3" had
+  silently moved a mark from 2.00 s to 3.00 s; blind labeling still
+  hides model output) and the rest timer's custom minutes and seconds
+  ("1,5" minutes had started a 15-minute timer). Real Chromium and
+  WebKit: "22,5" refused, a select-all retype saves, ordinary typing
+  never flags. RPE stays unguarded: only "1,0" becomes an in-range 10.
+- Status messages on 13 more screens (favourites, plate calculator,
+  weekly target, timer sound and vibration, Routines, rescue file,
+  safety copy, sync preview warnings, coach and Endurance progress,
+  Analyze search count, CSV import, exercise notes) stay mounted
+  (`LiveStatus`, `useRepeatGap`), so they are announced; a repeated
+  message empties for 150 ms and returns. A MutationObserver in real
+  Chromium saw no status region inserted and no visible element moved.
+  Screen readers were not used. The CSV import browser spec now picks
+  the import result by its text (two status regions on that screen).
+- Checks on the stack tip, Node 22.23.2: `npm test` 239 files, 3421
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 88
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 2
+  skipped. Not phone-checked.
+
 ### 2026-12-16 - Dropped-comma guard, Workout, Routines, Home, Settings, import messages, Analyze design, status regions
 
 Claude Code (Opus 5.5) coordinated eleven Opus 5.5 agents in separate

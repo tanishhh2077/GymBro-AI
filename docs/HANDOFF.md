@@ -303,11 +303,11 @@ in the app. Videos are never uploaded.
   limit. Accessibility audit
   leftover: History calendar days are 37-43 px at Larger text or 360 px
   (a layout call).
-- Weight fields: the Workout and warm-up weights flag a comma the
-  field dropped; History corrections, routine targets, goals and Body
-  log still save "72,5" as 725 (a follow-up is running). The iPhone
-  decimal keypad may have no minus key for assisted loads, and phone
-  keypads may send the comma differently (unchecked on a phone).
+- Typed numbers: every weight, measurement, rep-mark time and custom
+  rest field flags a comma the field dropped and refuses the save (RPE
+  excepted). The iPhone decimal keypad may have no minus key for
+  assisted loads, and phone keypads may send the comma differently
+  (unchecked on a phone).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
