@@ -110,11 +110,13 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
           {workout.exercises.map(exercise => <p key={exercise.id}>{exercise.name}: {exercise.sets.map(set => `${set.weight} ${workout.unit} × ${set.reps}${set.kind === 'warmup' ? ' (warm-up)' : ''}${set.rpe ? ` RPE ${set.rpe}` : ''}`).join('; ')}</p>)}
         </div>)}
       </details>
-      {preview.merge.addedWorkouts === 0 ? <p>These imported records are already on this device.</p> : <>
-        <label className="block text-sm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} /> I reviewed the units, times and warnings. All included exercises use external loads.</label>
-        <button type="button" className="btn-primary" disabled={blocked || !acknowledged} onClick={() => { void save(); }}>Import additions</button>
-      </>}
-      <button type="button" className="btn-ghost ml-2" onClick={() => { clear(); setFocusTo({ target: 'heading' }); }}>Cancel import preview</button>
+      {preview.merge.addedWorkouts === 0 ? <p>These imported records are already on this device.</p> :
+        <label className="block text-sm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} /> I reviewed the units, times and warnings. All included exercises use external loads.</label>}
+      {/* A gap, not a margin on the second button, so a button that wraps onto its own line starts at the edge. */}
+      <div className="flex flex-wrap gap-2">
+        {preview.merge.addedWorkouts > 0 && <button type="button" className="btn-primary" disabled={blocked || !acknowledged} onClick={() => { void save(); }}>Import additions</button>}
+        <button type="button" className="btn-ghost" onClick={() => { clear(); setFocusTo({ target: 'heading' }); }}>Cancel import preview</button>
+      </div>
     </div>}
   </section>;
 }
