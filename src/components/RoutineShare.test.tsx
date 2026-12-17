@@ -8,6 +8,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutRoutine } from '@/types/workout';
 import { waitUntil } from '@/testWait';
 import { emulateChromiumDisabledBlur } from '@/testFocus';
+import { accessibleName, labelInNameMismatches } from '@/testNames';
 import { RoutineShare } from './RoutineShare';
 import { WorkoutImport } from './WorkoutImport';
 
@@ -495,4 +496,24 @@ describe('focus after routine share actions', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('You already have 100 routines');
     expect(focusedText()).toBe('Import routine');
   });
+});
+
+// Voice control finds a button by the words on it, so each name holds the visible label, also while importing.
+it('names every routine share button with its visible words, including Importing…', async () => {
+  await act(async () => root.render(<RoutineShare store={store} routine={sampleRoutine()} />));
+  const input = container.querySelector<HTMLInputElement>('#routine-share-file-input')!;
+  Object.defineProperty(input, 'files', { configurable: true, value: [new File([createRoutineShare(sampleRoutine())], 'routine.json')] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  await waitUntil(() => container.textContent!.includes('Routine preview'), 'the routine preview shows');
+  expect(labelInNameMismatches(container)).toEqual([]);
+
+  // The real save start closes the preview in the same render, so hold an import that has not started saving yet
+  // to see the button's own busy state.
+  let release!: () => void;
+  vi.spyOn(store.getState(), 'createRoutine').mockImplementationOnce(() => new Promise(resolve => { release = () => resolve({ ok: true }); }));
+  await act(async () => { button('Import this routine').click(); });
+  const importing = [...container.querySelectorAll('button')].find(item => item.textContent === 'Importing…')!;
+  expect(accessibleName(importing)).toBe('Importing…');
+  expect(labelInNameMismatches(container)).toEqual([]);
+  await act(async () => { release(); });
 });

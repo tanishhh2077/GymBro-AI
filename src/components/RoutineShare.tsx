@@ -283,7 +283,6 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
               type="button"
               className="btn-primary"
               disabled={blocked}
-              aria-label="Import this routine"
               onClick={() => {
                 void confirmImport();
               }}
