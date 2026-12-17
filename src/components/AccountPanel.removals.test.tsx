@@ -323,7 +323,7 @@ it('names the guest records and this account when a guest edit meets its earlier
   const finish = new Date(push.finishedAt!);
   const date = `${finish.getFullYear()}-${String(finish.getMonth() + 1).padStart(2, '0')}-${String(finish.getDate()).padStart(2, '0')}`;
   expect(container.textContent).toContain(`This account and the guest records hold different versions of workout "Push day" dated ${date}. ` +
-    "Nothing was copied, and this account's records were kept. Delete one of the two versions, then preview the guest copy again.");
+    "Nothing was copied, and this account's records were kept. Delete one of the two versions, then preview the guest copy again. Signing out opens the guest library.");
   expect(container.textContent).not.toContain('Backup conflict');
   expect(container.textContent).not.toContain('Copy guest records');
 });

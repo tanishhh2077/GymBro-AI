@@ -157,3 +157,16 @@ it('names the safety copy or the guest records when the restore itself meets a d
   expect(store.getState().error).toMatch(/^This account and the guest records each have a different active workout\./);
   expect(store.getState().data.revision).toBe(revision);
 });
+it('says what to do again for each source when the library changed after the preview', async () => {
+  const store = await opened();
+  await store.getState().startWorkout('Local', 'kg');
+  const stale = store.getState().data.revision - 1;
+  const refusal = async (source?: 'backup' | 'csv' | 'guest' | 'safety-copy') => (await store.getState().restoreBackup(backup(), stale, source));
+  expect(await refusal()).toEqual({ ok: false, message: 'The library changed after the preview. Choose the backup file again.' });
+  expect(await refusal('backup')).toEqual({ ok: false, message: 'The library changed after the preview. Choose the backup file again.' });
+  expect(await refusal('csv')).toEqual({ ok: false, message: 'The library changed after the preview. Choose the CSV again.' });
+  expect(await refusal('guest')).toEqual({ ok: false, message: 'Workouts changed after the preview. Preview the guest copy again.' });
+  expect(await refusal('safety-copy')).toEqual({ ok: false,
+    message: 'The records open now changed while the safety copy was checked. Restore from the safety copy again.' });
+  expect(store.getState().data.revision).toBe(stale + 1);
+});

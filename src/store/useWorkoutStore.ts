@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { RoutineExerciseInput, RoutineInput, SetKind, WeightUnit, Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutGoalInput, WorkoutResult, WorkoutRoutine, WorkoutSet } from '@/types/workout';
 import { createWorkoutRepository, type WorkoutRepository, type SyncedWorkoutRepository } from './workoutRepository';
-import { mergeWorkoutBackup, type MergeSource, type WorkoutBackup } from '@/core/workoutBackup';
+import { mergeWorkoutBackup, stalePreviewMessage, type MergeSource, type WorkoutBackup } from '@/core/workoutBackup';
 import type { BodyEntry, BodyEntryInput } from '@/types/body';
 import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validateSharedSnapshot, type SyncChoice, type SyncPreview, type WorkoutCloud } from '@/core/workoutSync';
 interface WorkoutDeps { id: () => string; now: () => number }
@@ -266,7 +266,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         return syncRepository.saveSync(revision, next, shared);
       }),
       restoreBackup: (backup, expectedRevision, source) => commit(data => {
-        if (data.revision !== expectedRevision) invalid('The library changed after the preview. Choose the backup file again.');
+        if (data.revision !== expectedRevision) invalid(stalePreviewMessage(source));
         return mergeWorkoutBackup(data, backup, source).data;
       }),
       startWorkout: (name, unit) => commit(data => {
