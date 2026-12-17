@@ -73,3 +73,16 @@ it('follows an opening the browser makes without a summary click', async () => {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(container.querySelector('input[type="search"]')).not.toBeNull();
 });
+
+it('names the custom-exercise button with the words it shows', () => {
+  act(() => root.render(<ExercisePicker id="exercise" label="Exercise" value="" onChange={vi.fn()} data={emptyWorkoutData()} />));
+  act(() => container.querySelector('summary')!.click());
+  const search = container.querySelector('input[type="search"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'Synthetic sled push');
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const button = [...container.querySelectorAll('button')].find(item => item.textContent === 'Use “Synthetic sled push” as a custom exercise')!;
+  // Voice control reaches a button by its visible words, so its accessible name is those words.
+  expect(button.getAttribute('aria-label') ?? button.textContent).toBe('Use “Synthetic sled push” as a custom exercise');
+});

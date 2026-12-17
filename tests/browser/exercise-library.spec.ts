@@ -21,7 +21,7 @@ test('selects built-in and custom exercises in workouts and routines at phone wi
   const custom = 'Z'.repeat(80);
   await page.getByText('Browse exercise library', { exact: true }).click();
   await page.getByLabel('Search exercise library', { exact: true }).fill(custom);
-  const customChoice = page.getByRole('button', { name: `Use custom exercise ${custom}`, exact: true });
+  const customChoice = page.getByRole('button', { name: `Use “${custom}” as a custom exercise`, exact: true });
   await expect(customChoice).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await customChoice.click();

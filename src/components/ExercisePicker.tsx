@@ -75,7 +75,7 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
         {matches.length > limit && <button type="button" className="btn-ghost" onClick={() => setLimit(current => current + 8)}>Show more exercises</button>}
         {!matches.length && <p className="text-sm text-slate-400">No matching exercise. You can use your own name.</p>}
         {custom && !library.some(exercise => exercise.name === custom) && <button type="button" className="btn-ghost max-w-full text-left"
-          aria-label={`Use custom exercise ${custom}`} onClick={() => choose(custom)}>
+          onClick={() => choose(custom)}>
           <span className="min-w-0 break-words">Use “{custom}” as a custom exercise</span>
         </button>}
       </div>}

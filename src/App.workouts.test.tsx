@@ -274,7 +274,7 @@ it('reuses a saved custom exercise name after the workout editor is reopened', a
 it('uses a custom search name as an editable draft and preserves it after a failed save', async () => {
   await draft();
   await act(async () => [...container.querySelectorAll('summary')].find(item => item.textContent === 'Browse exercise library')!.click());
-  await fill('Search exercise library', 'My unusual press'); await click('Use custom exercise My unusual press');
+  await fill('Search exercise library', 'My unusual press'); await click('Use “My unusual press” as a custom exercise');
   vi.spyOn(repository, 'save').mockRejectedValueOnce(new WorkoutError('storage', 'Reload required'));
   await submit('Add an exercise');
   expect((document.getElementById('exercise-name') as HTMLInputElement).value).toBe('My unusual press');
