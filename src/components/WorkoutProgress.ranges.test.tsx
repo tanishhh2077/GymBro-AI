@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Workout, WorkoutData } from '@/types/workout';
+import { localDateTime } from './trainingDetailText';
 import { WorkoutProgress } from './WorkoutProgress';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -103,4 +104,11 @@ it('resets both table pages when the period changes', async () => {
   await select('progress-period', 'month');
   expect(rows('Workout progress history')).toHaveLength(20);
   expect(rows('Rep records by weight')).toHaveLength(20);
+});
+
+it('keeps the period cutoff time with its AM or PM', async () => {
+  await render();
+  await select('progress-period', 'month');
+  // A narrow phone could end a line with "12:00:00" and start the next with "PM.".
+  expect(container.querySelector('#progress-period + p')?.textContent).toContain(` through ${localDateTime(now)}. Rolling`);
 });

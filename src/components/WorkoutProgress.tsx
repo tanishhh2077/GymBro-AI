@@ -13,7 +13,7 @@ import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { nameSpellings, SPELLING_NOTE } from './nameSpellings';
 import { useConfirmLeave } from './unsavedChanges';
-import { countOf, unbroken } from './trainingDetailText';
+import { countOf, localDateTime, unbroken } from './trainingDetailText';
 
 interface Props {
   data: WorkoutData;
@@ -174,7 +174,7 @@ function PeriodControl({ period, now, onChange }: { period: ProgressPeriod; now:
       {PROGRESS_PERIODS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
     <p className="mt-2 text-xs text-slate-500">{start === null ? 'All saved completed workouts.' :
-      `${new Date(start).toLocaleDateString()} through ${new Date(now).toLocaleString()}. Rolling calendar months from local midnight; shorter months use their last day. Reopen Progress or change periods to refresh the cutoff.`}</p>
+      `${new Date(start).toLocaleDateString()} through ${localDateTime(now)}. Rolling calendar months from local midnight; shorter months use their last day. Reopen Progress or change periods to refresh the cutoff.`}</p>
   </div>;
 }
 

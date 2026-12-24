@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WorkoutData } from '@/types/workout';
 import { emptyWorkoutData } from '@/core/workouts';
+import { localDateTime } from './trainingDetailText';
 import { WeeklyTrainingSummary } from './WeeklyTrainingSummary';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,4 +40,10 @@ it('keeps the elapsed time and each volume with its unit on one line', async () 
   expect(values['Elapsed workout time']).toBe('3h_42m_26s');
   expect(values['Entered-load volume (kg)']).toBe(`${(5000).toLocaleString()}_kg`);
   expect(values['Entered-load volume (lb)']).toBe('0_lb');
+});
+it('keeps each window time with its AM or PM', async () => {
+  await act(async () => root.render(<WeeklyTrainingSummary data={emptyWorkoutData()} />));
+  // At 320 px "8:34:46" ended one line and "PM." started the next.
+  expect(container.querySelector('h2 + p')!.textContent)
+    .toBe(`Finished from ${localDateTime(now - 7 * 86_400_000)} through ${localDateTime(now)}.`);
 });

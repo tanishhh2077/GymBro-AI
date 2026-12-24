@@ -11,6 +11,23 @@ export function unbroken(text: string): string {
   return text.replace(/ /g, '\u00a0');
 }
 
+/**
+ * The text of `new Date(time).toLocaleString()` with a no-break space joining AM or PM to the time: Larger text on a
+ * 320 px phone otherwise ended a line with "8:34:46" and started the next with "PM.". formatToParts only finds the day
+ * period, because its spaces can differ from toLocaleString's (V8 gives U+202F there and a plain space here).
+ */
+export function localDateTime(time: number): string {
+  const text = new Date(time).toLocaleString();
+  const parts = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).formatToParts(time);
+  const period = parts.find(part => part.type === 'dayPeriod')?.value;
+  const at = period ? text.lastIndexOf(period) : -1;
+  if (!period || at < 0) return text;
+  // "8:34:46 PM" joins the space before the period; a period written first, as in Korean "오후 8:34:46", the one after.
+  return at + period.length === text.length
+    ? `${text.slice(0, at).replace(/\s+$/, '\u00a0')}${period}`
+    : `${text.slice(0, at)}${period}${text.slice(at + period.length).replace(/^\s+/, '\u00a0')}`;
+}
+
 export const BODYWEIGHT_HELP = 'Use 0 for bodyweight only, a negative number for assistance.';
 export const RPE_HELP = 'Rate of perceived exertion, 1 to 10 in steps of 0.5. Leave blank for none. It never changes records or volume.';
 
