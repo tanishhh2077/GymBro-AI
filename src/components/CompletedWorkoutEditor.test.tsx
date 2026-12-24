@@ -167,3 +167,30 @@ it('lets an exercise name with no spaces wrap inside its set group instead of wi
     expect(legend.className).toContain('[overflow-wrap:anywhere]');
   } finally { await act(async () => root.unmount()); container.remove(); }
 });
+
+it('gives the weight field room for a long decimal and stacks the fields on a row too narrow for both', async () => {
+  // jsdom has no layout. In Chromium at 360 px with Larger text two equal columns left the weight field 137 px, and
+  // "0.0000001" scrolled out of sight 6 px past its edge. With padding, outline and the number arrows a field needs
+  // 7.2rem for "0.0000001", 6.1rem for "9999.75" and 4.6rem for "1000" reps.
+  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 1000, weight: 1e-7 }] }] };
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  const flex = (input: Element) => {
+    const field = input.parentElement!;
+    expect(field.className).toContain('min-w-0');
+    const [, grow, basis] = /flex-\[(\d+)_1_([\d.]+)rem\]/.exec(field.className) ?? [];
+    return { grow: Number(grow), basis: Number(basis), row: field.parentElement! };
+  };
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={0} onClose={() => {}} />));
+    const reps = flex(container.querySelector('input[id$="-reps"]')!);
+    const weight = flex(container.querySelector('input[id$="-weight"]')!);
+    expect(reps.basis).toBeGreaterThanOrEqual(4.6);
+    expect(weight.basis).toBeGreaterThanOrEqual(7.2);
+    expect(weight.grow).toBeGreaterThan(reps.grow);
+    // The row wraps, so when both starting widths do not fit (320 or 360 px at Larger text) each field takes the row.
+    expect(weight.row).toBe(reps.row);
+    expect(weight.row.className).toMatch(/\bflex\b.*\bflex-wrap\b/);
+  } finally { await act(async () => root.unmount()); container.remove(); }
+});
