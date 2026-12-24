@@ -121,3 +121,25 @@ describe("index.css focus rings", () => {
     expect((inside.match(/\{/g)?.length ?? 0) - (inside.match(/\}/g)?.length ?? 0)).toBe(1);
   });
 });
+
+describe("index.css keyboard focus near the bottom edge", () => {
+  // Measured in Chromium at 390 x 844: Tab scrolled the next control only just into the viewport, under the docked
+  // tab bar and rest timer, on every screen with more than one screenful (WCAG 2.4.11).
+  it("keeps the page's scroll padding at least as tall as the tab bar plus the docked rest timer", () => {
+    const docked = /bottom:\s*calc\(([^;]*)\);/.exec(ruleBody(".rest-panel--docked") ?? "")?.[1];
+    // The docked timer sits on the tab bar, so its bottom offset is the tab bar's height.
+    expect(docked).toBe("3.5rem + 1px + var(--app-safe-bottom)");
+    const padding = /scroll-padding-bottom:\s*calc\(([^;]*)\);/.exec(ruleBody("html") ?? "")?.[1] ?? "";
+    expect(padding).toContain(docked);
+    expect(padding).toContain("var(--docked-rest-height, 0px)");
+  });
+
+  // The last control on a long workout (Discard workout) stayed under open timer controls, with no page left to scroll.
+  it("leaves room below the page's last control for the docked timer even with its controls open", () => {
+    expect(ruleBody(".app-has-docked-timer .app-safe-bottom")).toMatch(/padding-bottom:\s*max\([^;]*var\(--docked-rest-height, 0px\)/);
+  });
+
+  it("drops the extra padding while the on-screen keyboard hides the tab bar and undocks the timer", () => {
+    expect(ruleBody("html:has(.app-keyboard-open)")).toMatch(/scroll-padding-bottom:\s*\.5rem/);
+  });
+});

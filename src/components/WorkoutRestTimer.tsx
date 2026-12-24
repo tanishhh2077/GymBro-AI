@@ -67,6 +67,19 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
     startForExercise: begin,
   }), [autoStart, begin, duration]);
 
+  // The docked panel covers the page above the tab bar. The page's scroll padding (index.css) reads its height, so a
+  // control reached with Tab scrolls into view above the panel instead of behind it. Opening the controls grows it.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = panel.current;
+    // Older engines lack ResizeObserver; the page then keeps only the tab bar's padding.
+    if (!docked || !element || typeof ResizeObserver !== 'function') return;
+    const page = document.documentElement;
+    const observer = new ResizeObserver(() => page.style.setProperty('--docked-rest-height', `${element.offsetHeight}px`));
+    observer.observe(element);
+    return () => { observer.disconnect(); page.style.removeProperty('--docked-rest-height'); };
+  }, [docked]);
+
   useEffect(() => {
     if (!counting) return;
     // Callbacks may be delayed while hidden; the deadline remains the clock.
@@ -169,7 +182,7 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
     setRest({ phase: 'running', endsAt: current + next, maximumMs: next });
   }
 
-  return <section aria-labelledby={`${id}-title`} aria-describedby={`${id}-limits`} className={`rest-panel${docked ? " rest-panel--docked" : ""}`}>
+  return <section ref={panel} aria-labelledby={`${id}-title`} aria-describedby={`${id}-limits`} className={`rest-panel${docked ? " rest-panel--docked" : ""}`}>
     <div className="rest-panel__status">
       <div>
         <h2 id={`${id}-title`} className="font-semibold text-white">Rest timer</h2>

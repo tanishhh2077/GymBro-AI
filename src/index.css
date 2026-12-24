@@ -452,12 +452,17 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .rest-panel--docked .timer-controls > summary { display: list-item; min-height: 2.75rem; padding-block: .75rem; font-size: .75rem; color: rgb(var(--muted-rgb)); }
 .rest-panel--docked .timer-controls__body { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 .rest-panel--docked > p[id$="-limits"], .rest-panel--docked .rest-action-detail { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.app-has-docked-timer .app-safe-bottom { padding-bottom: calc(18rem + var(--app-safe-bottom)); }
+/* Open timer controls make the docked panel taller than 18rem; the page's end must still scroll above it. */
+.app-has-docked-timer .app-safe-bottom { padding-bottom: max(calc(18rem + var(--app-safe-bottom)), calc(3.5rem + 1px + var(--app-safe-bottom) + var(--docked-rest-height, 0px) + 1rem)); }
 .app-has-docked-timer main { padding-top: .75rem; }
 .app-has-docked-timer .storage-status { margin-bottom: .75rem; }
 .app-keyboard-open .bottom-navigation { display: none; }
 .app-keyboard-open .rest-panel--docked { position: static; margin-block: 1rem; padding-inline: 1rem; border: 1px solid rgb(var(--foreground-rgb) / .12); border-radius: .5rem; }
 .app-keyboard-open.app-has-docked-timer .app-safe-bottom { padding-bottom: 2rem; }
+/* A control reached with Tab (a hardware keyboard or switch control) scrolls into view above the docked tab bar and
+   rest timer, not behind them. The timer sets its docked height; the open on-screen keyboard hides both. */
+html { scroll-padding-bottom: calc(3.5rem + 1px + var(--app-safe-bottom) + var(--docked-rest-height, 0px) + .5rem); }
+html:has(.app-keyboard-open) { scroll-padding-bottom: .5rem; }
 
 @media (max-width: 639px) {
   .set-table, .set-table thead, .set-table tbody { display: block; }
