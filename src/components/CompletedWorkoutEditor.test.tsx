@@ -194,3 +194,38 @@ it('gives the weight field room for a long decimal and stacks the fields on a ro
     expect(weight.row.className).toMatch(/\bflex\b.*\bflex-wrap\b/);
   } finally { await act(async () => root.unmount()); container.remove(); }
 });
+
+it('lines up the reps and weight inputs side by side when their labels wrap to different line counts', async () => {
+  // jsdom has no layout. In Chromium at 320 and 360 px with Normal text "Exercise 1 set 1 reps" took two lines in its
+  // narrow column and the weight label one, so the weight input sat 24 px higher. Bottom-aligned fields line the inputs
+  // up only if nothing sits below an input inside its field, so the "≈ lb" hint lives in a row of its own whose
+  // columns repeat the field columns: under the weight field side by side, straight below it when stacked.
+  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 5, weight: 100 }] }] };
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  const columns = (row: Element) => [...row.children].map(child => /flex-\[[^\]]+\]/.exec(child.className)?.[0]);
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={0} onClose={() => {}} />));
+    const reps = container.querySelector('input[id$="-reps"]')!;
+    const weight = container.querySelector('input[id$="-weight"]')!;
+    const row = reps.parentElement!.parentElement!;
+    expect(row.className).toMatch(/\bitems-end\b/);
+    for (const input of [reps, weight]) {
+      const field = input.parentElement!;
+      expect(field.lastElementChild).toBe(input);
+      expect(field.firstElementChild!.tagName).toBe('LABEL');
+      expect(field.firstElementChild!.className).toMatch(/\bblock\b/);
+    }
+    const hint = [...container.querySelectorAll('p')].find(p => p.textContent?.startsWith('≈'))!;
+    expect(hint.textContent).toBe('≈ 220.5 lb');
+    const hintRow = hint.parentElement!.parentElement!;
+    expect(hintRow).toBe(row.nextElementSibling);
+    expect(columns(hintRow)).toEqual(columns(row));
+    expect(hintRow.children[1]).toBe(hint.parentElement);
+    expect(hintRow.children[0].getAttribute('aria-hidden')).toBe('true');
+    // A row gap would add space under the empty spacer's line when the columns stack.
+    expect(hintRow.className).toMatch(/\bflex-wrap\b/);
+    expect(hintRow.className).not.toMatch(/\bgap-\d/);
+  } finally { await act(async () => root.unmount()); container.remove(); }
+});

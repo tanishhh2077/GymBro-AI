@@ -87,16 +87,23 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
             return <div key={set.id} className="min-w-0 rounded-lg border border-white/10 p-3">
               <p className="text-sm text-slate-300">Set {index + 1}</p>
               {/* Each field starts wide enough for its longest usual value ("1000" reps, "0.0000001" kg) with the number
-                  arrows; a row too narrow for both, such as 360 px with Larger text, gives each field its own line. */}
-              <div className="mt-2 flex min-w-0 flex-wrap gap-3">
-                <div className="min-w-0 flex-[1_1_5rem]"><label htmlFor={`${prefix}-reps`} className="text-xs text-slate-400">{label} reps</label>
+                  arrows; a row too narrow for both, such as 360 px with Larger text, gives each field its own line.
+                  Side by side the labels can wrap to different line counts, so the fields align at the bottom to keep
+                  the inputs level. The notes under the weight input therefore sit in a second row whose columns repeat
+                  the first row's: under the weight field side by side, straight below it when the fields stack. */}
+              <div className="mt-2 flex min-w-0 flex-wrap items-end gap-3">
+                <div className="min-w-0 flex-[1_1_5rem]"><label htmlFor={`${prefix}-reps`} className="block text-xs text-slate-400">{label} reps</label>
                   <input id={`${prefix}-reps`} required type="number" inputMode="numeric" min={1} max={1000} step={1} className={inputClass}
                     value={set.reps} onChange={e => change(exercise.id, set.id, 'reps', e.target.value)} /></div>
-                <div className="min-w-0 flex-[2_1_9rem]"><label htmlFor={`${prefix}-weight`} className="text-xs text-slate-400">{label} {exercise.bodyweight ? 'added weight' : 'weight'} ({workout.unit})</label>
+                <div className="min-w-0 flex-[2_1_9rem]"><label htmlFor={`${prefix}-weight`} className="block text-xs text-slate-400">{label} {exercise.bodyweight ? 'added weight' : 'weight'} ({workout.unit})</label>
                   <input id={`${prefix}-weight`} required type="number" inputMode="decimal" min={exercise.bodyweight ? -1000 : 0} max={10000} step="any"
                     className={inputClass} ref={dropped.watch(key)} aria-invalid={flagged || undefined}
                     aria-describedby={[flagged && `${prefix}-weight-dropped`, exercise.bodyweight && `${id}-${exercise.id}-bodyweight`].filter(Boolean).join(' ') || undefined}
-                    value={set.weight} onChange={e => change(exercise.id, set.id, 'weight', e.target.value)} />
+                    value={set.weight} onChange={e => change(exercise.id, set.id, 'weight', e.target.value)} /></div>
+              </div>
+              <div className="flex min-w-0 flex-wrap gap-x-3">
+                <div aria-hidden="true" className="min-w-0 flex-[1_1_5rem]" />
+                <div className="min-w-0 flex-[2_1_9rem]">
                   {flagged && <p id={`${prefix}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
                   <AlternateWeightHint value={set.weight} unit={workout.unit} bodyweight={exercise.bodyweight} /></div>
               </div>
