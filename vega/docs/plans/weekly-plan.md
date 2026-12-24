@@ -1,6 +1,6 @@
 # Plan: weekly plan
 
-Status: revision 5, Sun Dec 6, 2026. Owner: Hridyansh. Spec sections: AI pipeline
+Status: revision 5, Sun Dec 6, 2026. Owner: a teammate. Spec sections: AI pipeline
 (the "Plan" output row, the plan prompt, failure table, model call settings), API
 (`POST /plans`, `GET /plans/current`), Data model (`plans`, `planned_workouts`),
 Acceptance criteria ("Weekly plan").
@@ -402,7 +402,7 @@ answer; GET returns `null` because it isn't stored), `summary`, `planned_load`,
 `details`, `reason`, `duration_min`, `planned_load`, `status`, `moved_from`,
 `completed_activity_id`, ordered by date), `created_at`.
 
-**What the athlete sees** (Chaand's plan screen): the 7 days with each "Why:" line,
+**What the athlete sees** (the frontend's plan screen): the 7 days with each "Why:" line,
 the checks, and, when `source == "fallback"`, a "Built by rules" label plus one line by
 `fallback_reason`: "The coach is offline right now." / "The coach couldn't plan this
 week." / "The coach's plan didn't pass the safety checks." No coach error reaches the
@@ -413,7 +413,7 @@ number-checked. A wrong number in them can't change what is saved (code computes
 load and runs the checks), React renders them as text, and the checks panel shows the
 real numbers. The prompt says to use only numbers from the data.
 
-**Frontend (Chaand, not this plan):** the plan screen, the "Built by rules" label and
+**Frontend (not this plan):** the plan screen, the "Built by rules" label and
 the `fallback_reason` line. **`PATCH /planned-workouts/{id}`** (Done, Skip, Move, edit
 with Confirm) is needed for the "Weekly plan" acceptance criterion; it is a separate
 plan with no owner yet (proposed: Tanish). Without it, the acceptance criterion is only

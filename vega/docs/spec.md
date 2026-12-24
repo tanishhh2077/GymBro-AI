@@ -608,7 +608,7 @@ Goldfish tests; [`docs/plans/activity-insight.md`](plans/activity-insight.md)).
 | `docker-compose.gemini.yml` runs the real coach on a laptop: it mounts the member's `gcloud auth application-default login` file into the backend, read-only, and is loaded only when `.env` sets `COMPOSE_FILE` | The plain `docker compose up` of a new clone still needs no credentials; the file stays outside the repository and the image. |
 | `sample_data/`: synthetic files to upload by hand (`scripts/synth/generate_uploads.py`, seed 640): 8 weeks of a fourth athlete, Casey Moreno (FIT runs with GPS, GPX rides, TCX intervals), and single files (a pool swim, a strength session, a run whose name is a prompt injection, a file that is not an activity) | The sample-athlete button skips the upload path; these files exercise it, with planted drift on the last two long runs and a load spike in the last week. |
 
-**Mon Dec 7: the frontend** (by Chaand; merge requests !32 to !35,
+**Mon Dec 7: the frontend** (by a teammate; merge requests !32 to !35,
 [`docs/plans/frontend.md`](plans/frontend.md)).
 
 | Change | Reason |
@@ -621,7 +621,7 @@ Goldfish tests; [`docs/plans/activity-insight.md`](plans/activity-insight.md)).
 | A screen whose endpoint is missing says "not available on this server" | The chat and the workout edits were still in other merge requests while the frontend was built; the screen should not look broken. |
 | CI gains `frontend-lint` and `frontend-tests` | The frontend's own checks run on every merge request, like the backend's. |
 
-**Mon Dec 7: changing a planned workout** (by Chaand;
+**Mon Dec 7: changing a planned workout** (by a teammate;
 [`docs/plans/planned-workout-edits.md`](plans/planned-workout-edits.md)).
 
 | Change | Reason |
@@ -640,7 +640,7 @@ Goldfish tests; [`docs/plans/activity-insight.md`](plans/activity-insight.md)).
 | Each case runs 3 times and passes only if all 3 pass | The model isn't deterministic; one run says little. |
 | A security case fails when a check in code, not the model, stopped the attack | The athlete is safe either way, but the eval should show whether the model resists; the fallback and the leak guard are reported as "contained by code". |
 
-**Mon Dec 7: the chat stays on topic** (by Chaand; [`docs/plans/chat-scope.md`](plans/chat-scope.md)).
+**Mon Dec 7: the chat stays on topic** (by a teammate; [`docs/plans/chat-scope.md`](plans/chat-scope.md)).
 
 | Change | Reason |
 |---|---|
@@ -649,7 +649,7 @@ Goldfish tests; [`docs/plans/activity-insight.md`](plans/activity-insight.md)).
 | A question that is only partly off topic gets its training part answered | Refusing "how was my week, and who was Caesar?" whole would be worse than leaving out half. |
 | Four eval cases: two off-topic questions, an order to ignore the rules (`security`), and a general training question that must still be answered | Measures both failures: answering off-topic questions and refusing training ones. |
 
-**Tue Dec 8: the weekly review is cut** (by Hridyansh).
+**Tue Dec 8: the weekly review is cut** (by a teammate).
 
 | Change | Reason |
 |---|---|
@@ -659,4 +659,4 @@ Goldfish tests; [`docs/plans/activity-insight.md`](plans/activity-insight.md)).
 
 | Change | Reason |
 |---|---|
-| The proposal's task "Fix the failures from the evaluation and any high or critical SAST findings" (Tanish) is split. Tanish keeps the SAST findings. The two open evaluation failures, the number check flagging split labels and activity ids, and athlete C's plan falling back when the first answer is slow, stay with Hridyansh, the coach's owner, and are reported as open in `docs/evaluation.md` until he fixes them. | Both failures are in the coach module (`app/coach/guardrails.py`, `app/coach/tools.py`, `app/coach/plan.py`), which Hridyansh wrote and knows; Tanish owns the backend outside the coach. |
+| The proposal's task "Fix the failures from the evaluation and any high or critical SAST findings" (Tanish) is split. Tanish keeps the SAST findings. The two open evaluation failures, the number check flagging split labels and activity ids, and athlete C's plan falling back when the first answer is slow, stay with the coach's owner and are reported as open in `docs/evaluation.md` until they are fixed. | Both failures are in the coach module (`app/coach/guardrails.py`, `app/coach/tools.py`, `app/coach/plan.py`), which its owner wrote and knows; Tanish owns the backend outside the coach. |

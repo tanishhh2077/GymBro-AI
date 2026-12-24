@@ -269,10 +269,8 @@ was also hosted on a Google Cloud VM; the hosting files are not part of this sna
 
 ## Credits
 
-- **Team:**
-  - Chaand Bakshi: frontend.
-  - Hridyansh Sethi: AI coach, synthetic data, evaluation.
-  - Tanish Upakare: backend, data, deployment.
+- **Team:** a three-person team project. Tanish Upakare worked on the backend, data and
+  deployment; teammates built the frontend, the AI coach, the synthetic data and the evaluation.
 - **Course:** built as the final project for CS 639, Fall 2026, at the University of
   Wisconsin–Madison.
 - **Built with** Claude Code.

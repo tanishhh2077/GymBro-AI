@@ -1,6 +1,6 @@
 # Plan: the chat stays on topic
 
-Status: revision 1, Mon Dec 7, 2026. Author: Chaand. Designed with `design-discussion` in the
+Status: revision 1, Mon Dec 7, 2026. Author: a teammate. Designed with `design-discussion` in the
 same session that builds it. Not Goldfish-tested: we skipped the test to make the Dec 8
 deadline, as for `planned-workout-edits.md`. Read it as the design record.
 
