@@ -96,7 +96,7 @@ task. They must not interfere with one another:
 - Do not invent analysis, benchmark results, form scores, or confidence. Model visibility is not a calibrated probability of biomechanical correctness. Inferred world coordinates are not measured ground-truth 3D biomechanics.
 - Avoid medical, injury-prevention, perfect-form, and unvalidated coach-grade claims. Do not use an LLM to invent movement findings.
 - Keep analysis within the fixed catalog and its recommended views. Camera advice is not automatic view verification. Other exercises, multi-camera fusion, rep detection, scores and technique findings require separate authorization.
-- Process video on-device. The product ships only as iOS and Android apps (D-065); PC/browser runs are developer checks only. Capacitor sync is packaging evidence, not native compilation, phone validation or a store release. New server video transfer and deployment require separate authorization.
+- Process video on-device. The product is both a website and iOS/Android apps ([D-072](docs/DECISIONS.md#d-072-website-and-phone-app-with-a-landing-page), superseding D-065's phone-only rule): phones lead with logging in the gym, the website with video analysis on a big screen. Capacitor sync is packaging evidence, not native compilation, phone validation or a store release. New server video transfer and deployment require separate authorization.
 - D-021 authorizes Task 5's bounded follow-on measurement/timeline work despite
   unfinished Task 4 acceptance. Read its separate design/plan; do not treat it as
   a validated bench assessment or declare milestone one complete.

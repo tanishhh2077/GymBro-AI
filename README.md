@@ -2,7 +2,9 @@
 
 **Your second set of eyes.**
 
-GymBro AI is a phone app for people who lift. It has two halves:
+GymBro AI is a website and phone app for people who lift. The phone is for
+logging in the gym; a computer's bigger screen suits video analysis. It has two
+halves:
 
 - **A workout log.** Log exercises, sets, reps and weights; save routines; see
   progress and personal records; back up and restore your data. It works with
@@ -10,10 +12,10 @@ GymBro AI is a phone app for people who lift. It has two halves:
 - **On-device video analysis.** Pick one exercise from a fixed catalog of 31 and
   one video of yourself doing it. The app estimates your body's joint positions
   in every frame, draws a skeleton over the video, and charts the exercise's main
-  joint angle over time. The video never leaves your phone.
+  joint angle over time. The video never leaves your device.
 
-The app ships as iOS and Android apps. Running it in a desktop browser is for
-development only.
+A first visit opens a landing page; the app is one tap away from it. Neither the
+website nor the phone apps have been released yet.
 
 A development-only **Endurance** screen also connects to **Vega**, an AI
 endurance coach that lives in [`vega/`](vega/README.md) (see "Endurance with

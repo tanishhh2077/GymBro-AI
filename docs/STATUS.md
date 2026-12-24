@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-15 (America/Chicago).
+Updated: 2026-12-24 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,20 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-24 - Landing page, website and phone app (D-072)
+
+Claude Code (Opus 5.6). A full landing page with a drawn, draggable squat
+replaces the three-step welcome dialog on the website and in the phone apps.
+The app stays mounted but hidden behind it, so drafts and the rest timer
+survive reopening it from Settings.
+
+- Checks: `npm test` 244 files, 3459 passed, 3 skipped (one file re-run after
+  its path was updated); lint and build pass; browser suite 92 passed,
+  2 skipped in Chromium 159, not the pinned build. Rendered at 390 and 1440 px
+  in Dark and Light; no sideways scroll at 320 to 1280 px with Larger text.
+- Not checked: any phone, WebKit, the Android smoke, or the iOS simulator
+  screen check, whose expected label is now "Start logging".
 
 ### 2026-12-23 - Accept .mov videos
 
