@@ -277,3 +277,19 @@ it('names the exercise search, picker, clip, player and labeling controls with t
   const steps = { visible: /^[−+]\d+(\.\d+)?s$/, name: /^(Back|Forward) [\d.]+ seconds?$/, reason: 'signed step amounts' };
   expect(labelInNameMismatches(container, [steps])).toEqual([]);
 });
+
+it('wraps a long clip file name beside the remove button instead of cutting it off', () => {
+  // jsdom has no layout. In Chromium at 320 and 360 px with Large or Larger text the name was truncated to
+  // "no-perso…" and its row could not shrink, so the hidden end of the name ran under the remove button.
+  const session = createSessionStore();
+  session.getState().setAnalysisExercise('back-squat');
+  session.setState({ clips: [{ id: 'synthetic', name: 'synthetic-long-clip-name-20261224.mp4', url: 'blob:synthetic', source: 'upload', angle: 'side', status: 'processing' }] });
+  act(() => root.render(<AnalysisWorkspace session={session} />));
+  const name = [...container.querySelectorAll('span')].find(span => span.textContent === 'synthetic-long-clip-name-20261224.mp4')!;
+  expect(name.className).not.toMatch(/\btruncate\b/);
+  expect(name.className).toContain('[overflow-wrap:anywhere]');
+  const group = name.parentElement!;
+  expect(group.className).toMatch(/\bmin-w-0\b.*\bflex-wrap\b|\bflex-wrap\b.*\bmin-w-0\b/);
+  const remove = group.parentElement!.querySelector('button[aria-label="Cancel processing and remove clip"]')!;
+  expect(remove.className).toContain('shrink-0');
+});

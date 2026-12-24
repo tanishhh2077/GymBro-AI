@@ -193,12 +193,13 @@ export function AnalysisWorkspace({
                       initial={{ opacity: 0, scale: 0.98 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
-                      <div className="mb-2 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
+                      {/* The labels wrap beside the remove button: a truncated file name hid its end at Larger text. */}
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                           <span className="text-xs font-semibold text-pink-300">
                             {exerciseName} &middot; Unvalidated
                           </span>
-                          <span className="max-w-[40vw] truncate text-xs text-slate-500">
+                          <span className="min-w-0 text-xs text-slate-500 [overflow-wrap:anywhere]">
                             {clip.name}
                           </span>
                         </div>
