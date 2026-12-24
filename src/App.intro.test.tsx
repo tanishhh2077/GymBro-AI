@@ -101,7 +101,8 @@ it('closes with Skip intro or Escape on any step and remembers the choice', asyn
   expect(document.activeElement).toBe(heading());
   await press('Escape');
   expect(dialog()).toBeNull();
-  expect(document.activeElement).toBe(homeHeading());
+  // The Settings sheet that held Show intro again has closed, so focus returns to the button that opened it.
+  expect(document.activeElement).toBe(button('Settings'));
 });
 
 /**
@@ -136,7 +137,7 @@ function holdSheetCloseAnimation() {
 it.each([
   ['before the Settings sheet has finished closing', true],
   ['after the Settings sheet has finished closing', false],
-])('returns focus to the Workout heading when back closes a reopened intro %s', async (_when, early) => {
+])('returns focus to the Settings button when back closes a reopened intro %s', async (_when, early) => {
   localStorage.setItem('gymbro-intro-v1', 'seen');
   await render();
   const endAnimation = holdSheetCloseAnimation();
@@ -148,9 +149,9 @@ it.each([
     if (!early) await endAnimation();
     await press('Escape');
     expect(dialog()).toBeNull();
-    expect(document.activeElement).toBe(homeHeading());
+    expect(document.activeElement).toBe(button('Settings'));
     if (early) await endAnimation();
-    expect(document.activeElement).toBe(homeHeading());
+    expect(document.activeElement).toBe(button('Settings'));
   } finally { vi.useRealTimers(); }
 });
 
@@ -190,6 +191,13 @@ it('does not show the intro again once it was seen, but Home can reopen it', asy
   await click(button('Settings'));
   await click(button('Show intro again'));
   expect(heading().textContent).toBe('Log workouts and routines');
+  await click(button('Skip intro', dialog()!));
+  expect(document.activeElement).toBe(button('Settings'));
+  // Finishing a reopened intro returns focus the same way.
+  await click(button('Settings'));
+  await click(button('Show intro again'));
+  for (const step of ['Next', 'Next', 'Get started']) await click(button(step, dialog()!));
+  expect(document.activeElement).toBe(button('Settings'));
 });
 
 it('closes for this session only when the device cannot save the choice', async () => {

@@ -675,12 +675,13 @@ try {
     await page.getByRole('button', { name: 'Show intro again', exact: true }).click();
     const intro = page.getByRole('dialog', { name: 'Welcome to GymBro AI', exact: true });
     await expect(intro).toBeVisible();
-    // A back during the sheet's close animation lets the sheet return focus to Settings
-    // after the intro closes; that race is separate from what the back key does.
+    // Let the sheet finish closing, so the Settings focus below comes from the intro alone
+    // (unit tests cover a back during the sheet's close animation).
     await expect(sheet).toHaveCount(0);
     await back();
     await expect(intro).not.toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: 'Workout', exact: true })).toBeFocused();
+    // The sheet that held Show intro again is gone, so focus returns to the button that opened it.
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
     // What back does with nothing open is an open product decision: record it, do not assert it.
     await back();
     const resumed = adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] ?? null;

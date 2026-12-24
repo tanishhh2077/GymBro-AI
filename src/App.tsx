@@ -149,13 +149,21 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     focusScreen();
     focusSet.current = null;
   }
-  // Return focus to Home's heading after the intro closes, not to <body>.
+  // Return focus after the intro closes, not to <body>. On first run nothing opened the intro, so focus goes to the
+  // screen heading. Show intro again closes its Settings sheet first, so the button that opened that sheet is the
+  // nearest control still on screen; the heading would send someone who was in Settings back to the screen's start.
   const introWasOpen = useRef(intro.open);
+  const introFromSettings = useRef(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (introWasOpen.current && !intro.open) {
-      const heading = main.current?.querySelector('h1');
-      if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-      (heading ?? main.current)?.focus();
+      if (introFromSettings.current && settingsButton.current) settingsButton.current.focus();
+      else {
+        const heading = main.current?.querySelector('h1');
+        if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+        (heading ?? main.current)?.focus();
+      }
+      introFromSettings.current = false;
     }
     introWasOpen.current = intro.open;
   }, [intro.open]);
@@ -207,8 +215,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   };
   return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
     <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : view === 'endurance' ? 'Endurance' : view === 'coach' ? 'Coach check-in' : 'Library'}</span>
-      <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen}
-        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
+      <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
+        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { introFromSettings.current = true; setSettingsOpen(false); intro.show(); } }} /></>}
         accountLabel={accountLabel} hasAccount={!!accountPanel} hasEndurance={!!EnduranceScreen} hasCoachCheckIn={!!CoachCheckIn} introOpen={intro.open}
         onNavigate={target => {
           if (!navigate(target)) return false;
