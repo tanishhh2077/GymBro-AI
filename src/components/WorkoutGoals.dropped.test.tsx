@@ -82,3 +82,18 @@ it.each([['102.5', [['1', '1'], ['0', '10'], ['2', '102'], ['.', '102'], ['5', '
     await save();
     expect(goals()).toMatchObject([{ weight: saved }]);
   });
+
+it('keeps the weight and reps inputs level when a weight label wraps or the dropped-text alert shows', async () => {
+  // jsdom has no layout. In Chromium at 320 px with Larger text "Goal weight (lb)" (and "Added weight (lb)" at Large)
+  // took two lines and "Goal reps" one, so the weight input sat 27 to 30 px higher. Bottom-aligned fields keep the
+  // inputs level only if nothing sits under an input inside its field, so the alert is the row's next grid item.
+  const weight = field('Goal weight (lb)'); const reps = field('Goal reps');
+  const row = weight.parentElement!.parentElement!;
+  expect(reps.parentElement!.parentElement).toBe(row);
+  expect(row.className).toMatch(/\bitems-end\b/);
+  expect(row.className).not.toMatch(/(^|\s)gap-\d/);
+  await keys(weight, DROPPED_COMMA);
+  for (const input of [weight, reps]) expect(input.parentElement!.lastElementChild).toBe(input);
+  const alert = container.querySelector('[role=alert]')!;
+  expect([...row.children]).toEqual([weight.parentElement, reps.parentElement, alert]);
+});

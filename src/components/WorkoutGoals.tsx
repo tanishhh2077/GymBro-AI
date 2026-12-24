@@ -220,16 +220,18 @@ function GoalForm({ store, editing, onReopen, onClose }: {
         <label htmlFor={`${id}-bodyweight`} className="text-sm text-slate-300">Bodyweight exercise</label>
       </div>
       {draft.bodyweight && <p id={`${id}-weight-desc`} className="text-xs text-slate-500">Enter added weight: 0 for bodyweight only, a negative number for assistance.</p>}
-      <div className="grid grid-cols-2 gap-4">
+      {/* "Goal weight (lb)" can wrap to two lines beside a one-line "Goal reps" (320 px, Large or Larger text), so the
+          fields align at the bottom to keep the inputs level, and the alert is the row's next item, under the weight. */}
+      <div className="grid grid-cols-2 items-end gap-x-4">
         <div><label htmlFor={`${id}-weight`} className="text-sm text-slate-300">{draft.bodyweight ? 'Added weight' : 'Goal weight'} ({draft.unit})</label>
           <input id={`${id}-weight`} type="number" inputMode="decimal" min={draft.bodyweight ? -1000 : 0} max={10000} step="any"
             ref={dropped.watch('weight')} aria-invalid={flagged || undefined}
             aria-describedby={[flagged && `${id}-weight-dropped`, draft.bodyweight && `${id}-weight-desc`].filter(Boolean).join(' ') || undefined}
-            className={inputClass} value={draft.weight} onChange={e => change('weight', e.target.value)} />
-          {flagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}</div>
+            className={inputClass} value={draft.weight} onChange={e => change('weight', e.target.value)} /></div>
         <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Goal reps</label>
           <input id={`${id}-reps`} type="number" inputMode="numeric" min={1} max={1000} step={1}
             className={inputClass} value={draft.reps} onChange={e => change('reps', e.target.value)} /></div>
+        {flagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
       </div>
       <div className="flex flex-wrap gap-3">
         <button type="submit" className="btn-primary">Save goal</button>
