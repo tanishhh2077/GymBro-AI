@@ -202,8 +202,9 @@ in the app. Videos are never uploaded.
   The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
   backup. Android smoke (`npm run test:android`) passed cases 1-4 and 6 on
   2026-12-12; case 5 is partial because the synthetic video has no person.
-  Android back closes the Settings sheet and the intro (jsdom-tested
-  only); with nothing open it does nothing.
+  Android back closes the intro, Settings, pickers and confirm boxes
+  one at a time (emulator-checked 2026-12-23, smoke case 7); with
+  nothing open it does nothing.
   Checked radios and checkboxes draw in the accent colour in the emulator's
   WebView (at least 6.9:1 resting, 2026-12-12 STATUS).
 
@@ -295,6 +296,13 @@ in the app. Videos are never uploaded.
    ("−1s", "+0.1s") are named by their visible amounts; whether the
    Home start button's and Progress rows' second line joins their name;
    "1.000" saves 1 (a point-decimal read; joins the comma decision).
+15. From the second 2026-12-23 STATUS entry: RPE on its own line in the
+   phone set table at 320 px with Larger text; the new Help wording and
+   whether Help should cover rep labeling, routine sharing, body log
+   and goals, plates and warm-ups, appearance and the backup reminder;
+   Backup's boxed sections (a restyle per DESIGN.md); Account's intro
+   when accounts are not configured; a one-point Progress chart; the
+   empty "Choose video" area beside an open clip.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -325,14 +333,15 @@ in the app. Videos are never uploaded.
   assisted loads, and phone keypads may send the comma differently
   (unchecked on a phone). Pastes are refused unless the pasted text
   landed intact; a point dropped next to the existing point is not
-  caught, and multi-character keyboard insertions (Android clipboard
-  suggestions) are unchecked on a device.
-- Small leftovers (2026-12-23 STATUS entry): the goal card's "View
-  workout" and the body log's "Reopen / Reload entry" names lack their
-  visible words; at 320 px the goal line and the Workout "Planned
-  target" line split a value from its unit; the History correction
-  weight field clips a long decimal at 360 px Larger text; the phone
-  set table's "Warm-up" label and 4-digit reps overflow their columns.
+  caught. A multi-character insertText (Gboard's clipboard chip in text
+  fields) is not compared with the value, so "22,5" can save 225; no
+  real keyboard path into a number field was found on the emulator.
+- Small leftovers (2026-12-23 STATUS entries): back within about
+  150 ms of reopening the intro moves focus to the Settings gear; the
+  Workout heading's focus outline draws twice on Android; the
+  correction form's reps and weight labels wrap to different heights at
+  320 px; the dev-only Endurance and Coach loading lines lack the muted
+  style.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

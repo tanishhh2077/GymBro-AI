@@ -10,6 +10,49 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-23 - Goal and body names, set table fit, empty states, Help accuracy, Android emulator input checks
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and integrated one linear stack. Each behaviour change has a
+test that failed first. No branch changed saved data, import or
+network behaviour, so no independent review was required.
+
+- Names and values: the goal card's View workout and the body log's
+  Reopen / Reload entry are named by their visible words (sweep
+  exemption removed); goal, best, "to go" and Planned target values stay
+  with their units at 320-360 px. `plannedTarget()` output is unchanged
+  (shared routine text). The integration run caught a browser spec
+  whose regex expected a plain space; it now accepts any space.
+- Phone set table: rows wrap with rem-based column minimums, so
+  "Warm-up", 1000 reps and the RPE heading fit; at 320 px with Larger
+  text RPE moves under the set number. The History correction weight
+  field fits "9999.75", "-999.5" and "0.0000001" at 320-390 px.
+- Empty and unloaded states: empty History shows one sentence and Start
+  workout instead of idle filters; empty Routines keeps one primary
+  button; Progress status messages sit in the page, unboxed; Body log
+  no longer claims to be empty before saved data opens and disables
+  Add entry while the store would refuse a save.
+- Help: each claim checked against the code; added bodyweight loads,
+  corrections, rest options, CSV import and export, current restore and
+  guest-copy refusals, and a "Why a number was refused" topic; a test
+  ties the stated clip limits and catalog size to the code.
+- Android emulator (GymBro_Codex, emulator-5556 only; WebView 133,
+  Android 16, Gboard): back closes the intro, Settings, the appearance
+  picker, the native confirm box and the keyboard one at a time with
+  sensible focus, and does nothing with nothing open. Gboard's comma
+  key, `adb input text "22,5"` and long-press paste are flagged and the
+  save refused. New smoke case 7 (`--only-input`) checks back and the
+  comma. Found: a multi-character insertText "22,5" (the event Gboard's
+  clipboard chip sends in text fields) is not compared with the value,
+  so 225 saves; no real keyboard path into the weight field was found
+  on this emulator. Back within about 150 ms of reopening the intro
+  sends focus to the Settings gear.
+- Checks on the stack tip, Node 22.23.2: `npm test` 248 files, 3571
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 88
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 2
+  skipped. Android smoke: cases 1-4, 6 and 7 pass, case 5 partial as
+  before. An emulator is not a phone; iOS untested.
+
 ### 2026-12-23 - Conflict names, plain edit-field numbers, label-in-name sweep, paste guard, narrow-screen values
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
