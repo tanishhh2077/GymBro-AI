@@ -92,24 +92,24 @@ export function WorkoutProgress({
       <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>
     </div>
     {loading && (
-      <div role="status" aria-live="polite" data-progress-status className="card space-y-2 p-6 text-center">
+      <div role="status" aria-live="polite" data-progress-status className="space-y-2 py-2">
         <p className="text-base font-semibold text-white">Loading progress…</p>
         <p className="text-sm text-slate-400">Loading workout history and personal records.</p>
       </div>
     )}
     {!loading && !available && (
-      <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
+      <div role="status" data-progress-status className="space-y-3 py-2">
         <p className="text-base font-semibold text-white">Workout data unavailable</p>
         <p className="text-sm text-slate-400">Reload saved workouts to view progress.</p>
         {store && (
-          <button type="button" className="btn-primary mx-auto" onClick={() => { void store.getState().load(); }}>
+          <button type="button" className="btn-primary" onClick={() => { void store.getState().load(); }}>
             Reload saved workouts
           </button>
         )}
       </div>
     )}
     {!loading && available && !selected && (
-      <div role="status" data-progress-status className="card space-y-4 p-6 text-center">
+      <div role="status" data-progress-status className="space-y-4 py-2">
         <div className="space-y-1">
           <h2 className="text-xl font-semibold text-white">
             {data.history.length === 0 ? 'No workouts logged yet' : 'No regular sets logged yet'}
@@ -120,7 +120,7 @@ export function WorkoutProgress({
               : 'Log a regular set, not a warm-up, in your next workout to start your records.'}
           </p>
         </div>
-        <button type="button" className="btn-primary mx-auto" onClick={handleWorkout}>
+        <button type="button" className="btn-primary" onClick={handleWorkout}>
           {data.active ? 'Resume workout' : 'Start workout'}
         </button>
       </div>
@@ -215,10 +215,10 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
     </div>
     <WorkoutGoals data={data} store={store} scope={target} onHistory={onHistory} />
     {!remaining ? (
-      <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
+      <div role="status" data-progress-status className="space-y-3 py-2">
         <h2 className="text-lg font-semibold text-white">No completed workouts left for this exercise</h2>
         <p className="text-sm text-slate-400">Workouts with this exact name and unit may have been deleted or renamed.</p>
-        <div className="flex flex-wrap justify-center gap-3">
+        <div className="flex flex-wrap gap-3">
           <button type="button" className="btn-ghost" onClick={onBack}>Back to Progress</button>
           {onWorkout && (
             <button type="button" className="btn-primary" onClick={onWorkout}>
@@ -234,11 +234,11 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
         {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} spelling={spelling} onHistory={onHistory} showTitle={false} /> :
           hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={() => onPeriod('all')} /> : (
             // Only warm-ups remain, so a longer period would show nothing more.
-            <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
+            <div role="status" data-progress-status className="space-y-3 py-2">
               <p className="text-base font-semibold text-white">No regular sets logged yet</p>
               <p className="text-sm text-slate-400">Log a regular set of this exercise, not a warm-up, to start its records.</p>
               {onWorkout && (
-                <button type="button" className="btn-primary mx-auto" onClick={onWorkout}>
+                <button type="button" className="btn-primary" onClick={onWorkout}>
                   {data.active ? 'Resume workout' : 'Start workout'}
                 </button>
               )}
@@ -253,10 +253,10 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
 }
 
 function EmptyPeriod({ detail, onAllTime }: { detail: string; onAllTime: () => void }) {
-  return <div role="status" data-progress-status className="card space-y-3 p-6 text-center">
+  return <div role="status" data-progress-status className="space-y-3 py-2">
     <p className="text-base font-semibold text-white">No regular sets in this period</p>
     <p className="text-sm text-slate-400">{detail}</p>
-    <button type="button" className="btn-ghost mx-auto" onClick={onAllTime}>Show all time</button>
+    <button type="button" className="btn-ghost" onClick={onAllTime}>Show all time</button>
   </div>;
 }
 

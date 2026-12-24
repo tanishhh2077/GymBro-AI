@@ -51,6 +51,14 @@ function occurrences(text: string): number {
   return container.textContent!.split(text).length - 1;
 }
 
+/** DESIGN.md keeps sections out of boxes: a status sits in the page, left-aligned, like Home's routine prompt. */
+function expectInPage(status: Element | null) {
+  expect(status).not.toBeNull();
+  expect(status!.closest('.card')).toBeNull();
+  expect(status!.closest('.text-center')).toBeNull();
+  expect(status!.querySelector('.mx-auto, .justify-center')).toBeNull();
+}
+
 describe('WorkoutProgress empty and loading states', () => {
   it('renders global empty state with clear next action when no workout data exists', async () => {
     const onWorkout = vi.fn();
@@ -72,6 +80,7 @@ describe('WorkoutProgress empty and loading states', () => {
     expect(status?.querySelector('h2')?.textContent).toBe('No workouts logged yet');
     expect(status?.querySelector('p')?.textContent).toBe('Records and charts appear here after you complete a workout with a regular set.');
     expect(occurrences('No workouts logged yet')).toBe(1);
+    expectInPage(status);
     // A target can be set before the first workout, but weekly counts would only restate the empty state.
     expect(container.querySelector('select[aria-describedby]')).not.toBeNull();
     expect(container.textContent).toContain('Weekly workout target');
@@ -144,6 +153,7 @@ describe('WorkoutProgress empty and loading states', () => {
     ]);
     expect(occurrences('No regular sets')).toBe(1);
     expect(container.textContent).not.toContain('selected time range');
+    expectInPage(status);
 
     const resetBtn = status?.querySelector<HTMLButtonElement>('button');
     expect(resetBtn?.textContent).toBe('Show all time');
@@ -195,6 +205,7 @@ describe('WorkoutProgress empty and loading states', () => {
     expect(status).not.toBeNull();
     expect(status?.getAttribute('role')).toBe('status');
     expect(status?.querySelector('h2')?.textContent).toBe('No completed workouts left for this exercise');
+    expectInPage(status);
     expect(status?.querySelector('p')?.textContent).toBe('Workouts with this exact name and unit may have been deleted or renamed.');
     expect(container.textContent).not.toContain('No data for the selected exercise');
 
@@ -262,6 +273,7 @@ describe('WorkoutProgress empty and loading states', () => {
     expect(status).not.toBeNull();
     expect(status?.getAttribute('role')).toBe('status');
     expect(status?.textContent).toContain('Reload saved workouts to view progress.');
+    expectInPage(status);
     const reloadBtn = status?.querySelector<HTMLButtonElement>('button');
     expect(reloadBtn?.textContent).toBe('Reload saved workouts');
   });
