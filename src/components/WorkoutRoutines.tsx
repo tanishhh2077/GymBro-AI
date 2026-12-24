@@ -85,11 +85,12 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
         <button type="button" className="btn-ghost" onClick={() => { setQuery(''); setSort('creation'); }}>Clear routine filters</button>
         <p className="text-sm text-slate-400">{visibleRoutines.length} of {routines.length} routines match</p>
       </div>}
-      {!routines.length ? <section aria-labelledby="empty-routines-heading" className="card min-w-0 space-y-3 p-6 text-center">
+      {/* New routine above is this screen's one yellow action; the empty state's own button repeats it quietly. */}
+      {!routines.length ? <section aria-labelledby="empty-routines-heading" className="empty-state min-w-0">
         <h2 id="empty-routines-heading" className="text-xl font-semibold text-white">No routines yet</h2>
-        <p className="mx-auto max-w-md text-sm text-slate-300">Save a routine to reuse your exercise plan without retyping it. Add target sets, reps, and weights to jump straight into your workouts.</p>
+        <p>Save a routine to reuse your exercise plan without retyping it. Add target sets, reps, and weights to jump straight into your workouts.</p>
         <div>
-          <button type="button" className="btn-primary" data-routine-control="create" disabled={disabled}
+          <button type="button" className="btn-ghost" data-routine-control="create" disabled={disabled}
             onClick={() => openEditor({ revision: state.data.revision, opener: 'create' })}>Create routine</button>
         </div>
       </section> :

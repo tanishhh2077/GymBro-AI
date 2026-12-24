@@ -153,6 +153,10 @@ it('shows a friendly empty state with a create routine action when no routines e
   expect(createBtn).toBeDefined();
   expect(createBtn.disabled).toBe(false);
 
+  // DESIGN.md: plate yellow marks a screen's one primary action (New routine), and sections are not boxed.
+  expect([...container.querySelectorAll('.btn-primary')].map(el => el.textContent)).toEqual(['New routine']);
+  expect(createBtn.closest('.card')).toBeNull();
+
   await act(async () => { createBtn.click(); });
   expect(container.querySelector('form')).not.toBeNull();
   const label = [...container.querySelectorAll('label')].find(el => el.textContent === 'Routine name')!;
