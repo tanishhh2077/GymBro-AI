@@ -93,3 +93,18 @@ it('names every flagged measurement in the one alert under the grid', async () =
   expect(alerts()).toEqual(['A typed character was not accepted, so the waist and left arm measurements may be wrong. '
     + 'Select each one and retype it with a point for decimals, or delete it.']);
 });
+
+it('keeps the body weight and unit fields level when the weight label wraps or the dropped-text alert shows', async () => {
+  // jsdom has no layout. In Chromium at 320 px with Large or Larger text "Body weight (lb)" took two lines and
+  // "Weight unit" one, so the weight input sat 22 to 25 px higher. Bottom-aligned fields keep the inputs level only
+  // if nothing sits under an input inside its field, so the alert is the row's next grid item.
+  const weight = field('Body weight (lb)'); const unit = field('Weight unit');
+  const row = weight.parentElement!.parentElement!;
+  expect(unit.parentElement!.parentElement).toBe(row);
+  expect(row.className).toMatch(/\bitems-end\b/);
+  expect(row.className).not.toMatch(/(^|\s)gap-\d/);
+  await keys(weight, DROPPED_COMMA);
+  for (const input of [weight, unit]) expect(input.parentElement!.lastElementChild).toBe(input);
+  const alert = container.querySelector('[role=alert]')!;
+  expect([...row.children]).toEqual([weight.parentElement, unit.parentElement, alert]);
+});

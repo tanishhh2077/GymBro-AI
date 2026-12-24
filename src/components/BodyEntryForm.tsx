@@ -251,7 +251,9 @@ export function BodyEntryForm({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        {/* "Body weight (lb)" can wrap to two lines beside a one-line "Weight unit" (320 px, Large or Larger text), so the
+            fields align at the bottom to keep the inputs level, and the alert is the row's next item, under the weight. */}
+        <div className="grid grid-cols-2 items-end gap-x-4">
           <div>
             <label htmlFor={`${id}-weight`} className="block text-sm font-medium text-slate-300">
               Body weight ({draft.unit})
@@ -271,7 +273,6 @@ export function BodyEntryForm({
               value={draft.weight}
               onChange={e => updateField('weight', e.target.value)}
             />
-            {weightFlagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
           </div>
           <div>
             <label htmlFor={`${id}-unit`} className="block text-sm font-medium text-slate-300">
@@ -287,6 +288,7 @@ export function BodyEntryForm({
               <option value="kg">Kilograms (kg)</option>
             </select>
           </div>
+          {weightFlagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
         </div>
 
         <div className="space-y-3 pt-2">
