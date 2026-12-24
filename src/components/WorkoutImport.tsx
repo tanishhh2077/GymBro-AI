@@ -102,7 +102,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     <p className="text-xs text-slate-400">One UTF-8 CSV, up to 4 MiB and 10000 set rows. Saved-library limits also apply. Re-importing the same source sessions skips identical records; changed sessions conflict. Imports from different apps can duplicate the same real workout.</p>
     {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'outline-none' : 'sr-only'}>{noticeMessage}</p>
-    {error && <p role="alert" className="text-warn">{error}</p>}
+    {error && <p role="alert" className="break-words text-warn">{error}</p>}
     {preview && <div className="card space-y-3 p-4">
       <h3 className="font-semibold">Import preview</h3>
       <p className="break-all">{preview.filename} — {preview.result.format}</p>

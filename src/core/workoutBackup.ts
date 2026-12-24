@@ -82,21 +82,27 @@ export type MergeSource = Exclude<LibrarySource, 'device'>;
 // Only a backup can be swapped for another file; guest records and the safety copy are the only ones of their kind.
 // An active workout is not in History: only Discard workout on the Workout tab removes it, so the advice says so.
 const discard = 'discard the active workout with Discard workout on the Workout tab';
-const conflictMessages: Record<MergeSource, { record: (what: string, active: { open: boolean; incoming: boolean }) => string;
+/** The open version's name, the incoming version's name after a possessive, and what differs in the incoming one, if anything. */
+interface ConflictNames { open: string; incoming: string; differs?: string }
+const conflictMessages: Record<MergeSource, { record: (names: ConflictNames, active: { open: boolean; incoming: boolean }) => string;
   active: string; stale: string }> = {
-  backup: { record: what => `Backup conflict for ${what}. Choose another backup. Saved records were kept.`,
+  backup: { record: ({ open, differs }) => `Backup conflict for ${open}${differs ? ` (${differs} in the backup)` : ''}. ` +
+      'Choose another backup. Saved records were kept.',
     active: 'The backup contains a different active workout. Finish or discard the current workout before restoring it.',
     stale: 'The library changed after the preview. Choose the backup file again.' },
   // A CSV import holds only workouts, keyed by source date, title and unit: an edited set or another UTC offset differs.
-  csv: { record: what => `This CSV has a different version of ${what}, which was imported earlier. ` +
-      'Nothing was saved. Use the UTC offset from that import, or delete that workout in History to import this version.',
+  // A renamed or redated version is named as this CSV's own, so "imported earlier" can only mean the saved one.
+  csv: { record: ({ open, incoming, differs }) => (differs ? `This CSV's ${incoming} is a different version of ${open}`
+      : `This CSV has a different version of ${open}`) + ', which was imported earlier. Nothing was saved. ' +
+      'Use the UTC offset from that import, or delete that workout in History to import this version.',
     // parseWorkoutImport gives every workout a finish, so only a hand-made merge reaches this.
     active: 'This CSV has an unfinished workout, and a different workout is active here. Nothing was saved. ' +
       'Finish or discard the active workout, then import the CSV again.',
     stale: 'The library changed after the preview. Choose the CSV again.' },
   // Records copied in once share their IDs with the guest originals, so a later guest edit meets its earlier copy.
   // Signing out of the account panel opens the guest library, where the guest version can be changed.
-  guest: { record: (what, active) => `This account and the guest records hold different versions of ${what}. Nothing was copied, ` +
+  guest: { record: ({ open, differs }, active) => 'This account and the guest records hold different versions of ' +
+      `${open}${differs ? ` (${differs} in the guest records)` : ''}. Nothing was copied, ` +
       "and this account's records were kept. " + (active.open || active.incoming
       ? 'Remove one of the two versions: discard an active workout with Discard workout on the Workout tab, or delete a finished one ' +
         'in History. Then preview the guest copy again.'
@@ -105,7 +111,10 @@ const conflictMessages: Record<MergeSource, { record: (what: string, active: { o
       'Finish or discard one of them, then preview the guest copy again.',
     stale: 'Workouts changed after the preview. Preview the guest copy again.' },
   // The offer calls the library "the workouts open now"; a conflict can also be a routine, goal or body entry.
-  'safety-copy': { record: (what, active) => `The safety copy holds a different version of ${what} than the records open now, so it ` +
+  // A renamed or redated version is named before the comparison, so nothing comes between it and "open now".
+  'safety-copy': { record: ({ open, incoming, differs }, active) => (differs
+      ? `The safety copy's ${incoming} is a different version of ${open} in the records open now`
+      : `The safety copy holds a different version of ${open} than the records open now`) + ', so it ' +
       `cannot be restored. Nothing was changed. To restore the safety copy's version, first ${active.open ? discard : 'delete the version open now'}.`,
     active: 'The safety copy holds a different active workout from the one open now, so it cannot be restored. ' +
       'Nothing was changed. Finish or discard the open workout, then restore the safety copy.',
@@ -113,20 +122,20 @@ const conflictMessages: Record<MergeSource, { record: (what: string, active: { o
 };
 /** The refusal when the library moved on after a merge preview, worded for where the records came from. */
 export function stalePreviewMessage(source: MergeSource = 'backup'): string { return conflictMessages[source].stale; }
-const otherSide: Record<MergeSource, string> = { backup: 'in the backup', csv: 'in this CSV', guest: 'in the guest records',
-  'safety-copy': 'in the safety copy' };
 type MergeRecord = Workout | WorkoutRoutine | WorkoutGoal | BodyEntry;
 // Workouts started from one routine share its name, so a workout's date tells them apart. History lists a workout
 // by its finish day; an active workout has no finish yet.
 const recordDay = (record: MergeRecord) => 'startedAt' in record ? localDay(record.finishedAt ?? record.startedAt)
   : 'date' in record ? localDay(record.date) : undefined;
+const recordName = (name: string | undefined, day: string | undefined, label: string) =>
+  (name === undefined ? label : `${label} "${name}"`) + (day === undefined ? '' : ` dated ${day}`);
 /** Names the version open here; a renamed or redated incoming version is named too, so either one can be found. */
-function conflictName(existing: MergeRecord, item: MergeRecord, label: string, source: MergeSource) {
+function conflictNames(existing: MergeRecord, item: MergeRecord, label: string): ConflictNames {
   const name = 'name' in existing ? existing.name : undefined, day = recordDay(existing);
   const otherName = 'name' in item ? item.name : undefined, otherDay = recordDay(item);
-  const what = (name === undefined ? `a ${label}` : `${label} "${name}"`) + (day === undefined ? '' : ` dated ${day}`);
   const differences = [...(otherName !== name ? [`named "${otherName}"`] : []), ...(otherDay !== day ? [`dated ${otherDay}`] : [])];
-  return differences.length ? `${what} (${differences.join(' and ')} ${otherSide[source]})` : what;
+  return { open: (name === undefined ? 'a ' : '') + recordName(name, day, label), incoming: recordName(otherName, otherDay, label),
+    ...(differences.length ? { differs: differences.join(' and ') } : {}) };
 }
 function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: readonly T[], label: string,
   source: MergeSource): T[] {
@@ -134,9 +143,8 @@ function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: re
   for (const item of incoming) {
     const existing = records.get(item.id);
     if (existing && JSON.stringify(existing, recordFields) !== JSON.stringify(item, recordFields)) {
-      const what = conflictName(existing, item, label, source);
       const active = { open: 'finishedAt' in existing && existing.finishedAt === null, incoming: 'finishedAt' in item && item.finishedAt === null };
-      throw new WorkoutError('validation', conflictMessages[source].record(what, active));
+      throw new WorkoutError('validation', conflictMessages[source].record(conflictNames(existing, item, label), active));
     }
     if (!existing) records.set(item.id, item);
   }

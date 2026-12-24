@@ -130,6 +130,8 @@ it('explains a changed re-export in CSV terms and what to do next', async () => 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('This CSV has a different version of workout "Synthetic upper" ' +
     'dated 2025-01-02, which was imported earlier. Nothing was saved. Use the UTC offset from that import, or delete that workout ' +
     'in History to import this version.');
+  // A workout name of up to 80 characters can have no spaces, so the refusal wraps it on a narrow phone.
+  expect(container.querySelector('[role="alert"]')?.className).toContain('break-words');
   expect(container.textContent).not.toContain('Import preview');
 });
 

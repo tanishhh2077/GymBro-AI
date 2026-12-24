@@ -289,7 +289,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
           <h2 className="font-semibold text-white">Sync preview</h2>
           <p className="text-sm text-slate-400">This device has {counts(state.data)}.
             {' '}Cloud has {counts(current.remote.data)}.</p>
-          {mergeError && <p role="alert" className="text-sm text-warn">{mergeError}</p>}
+          {mergeError && <p role="alert" className="break-words text-sm text-warn">{mergeError}</p>}
           {merged && <p className="text-sm text-slate-300">Merged result has {counts(merged.data)},
             {' '}and {merged.data.active ? 'one active workout' : 'no active workout'}.</p>}
           {listed.conflicts.map((conflict, index) => {

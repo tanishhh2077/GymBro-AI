@@ -149,6 +149,8 @@ it('keeps one live summary through a choice that cannot be merged', async () => 
   expect(summary.textContent).toBe('Confirm sync deletes nothing from this phone.');
   await act(async () => container.querySelector<HTMLInputElement>('input[name="workout/w9"][value="cloud"]')!.click());
   expect(preview.querySelector('[role="alert"]')?.textContent).toContain('two different active workouts');
+  // Like the panel's other alert, a merge refusal wraps a long unspaced word on a narrow phone.
+  expect(preview.querySelector('[role="alert"]')?.className).toContain('break-words');
   // The same paragraph stays in place, so the restored outcome below is announced when it changes back.
   expect(summary.isConnected).toBe(true);
   expect(summary.textContent).toBe('Confirm sync is unavailable until the problem above is resolved.');
