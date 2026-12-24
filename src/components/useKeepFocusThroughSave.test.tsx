@@ -118,6 +118,22 @@ it("focuses the screen's heading after a reload when no control waits for it", a
   expect(document.activeElement).toBe(container.querySelector('h1'));
 });
 
+it('keeps focus on Reload when a reload with no control waiting fails again', async () => {
+  // As after a failed first open: Reload is offered before any save was pressed.
+  await render(refused);
+  await reloadAfter(refused);
+  expect(document.activeElement).toBe(control('Reload saved workouts'));
+  await reloadAfter({ busy: false });
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+});
+
+it("does not refocus a text field that submitted the refused save; the screen's heading takes focus after Reload", async () => {
+  await save('Reps', refused);
+  expect(document.activeElement).toBe(control('Reload saved workouts'));
+  await reloadAfter({ busy: false });
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+});
+
 it('leaves focus where the person moved it instead of Reload', async () => {
   await save('Log set', refused);
   const outside = document.createElement('button'); document.body.append(outside);

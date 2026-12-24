@@ -15,8 +15,9 @@ function takesTyping(element: Element) {
  *
  * A save the store could not confirm keeps every form disabled until saved workouts are reloaded, and no screen
  * places focus then. Focus `reload`, the one control that can help, and return to the pressed control once a
- * reload enables it again. Reload goes away as the reload starts, so with no control waiting focus the heading in
- * `screen`, as a change of screen does.
+ * reload enables it again, unless it is a text field. Reload goes away as the reload starts, so with no control to
+ * return to focus the heading in `screen`, as a change of screen does; a reload that fails brings Reload back with
+ * focus.
  */
 export function useKeepFocusThroughSave(busy: boolean, recovery?: {
   reload: RefObject<HTMLElement | null>; screen: RefObject<HTMLElement | null>;
@@ -62,15 +63,24 @@ export function useKeepFocusThroughSave(busy: boolean, recovery?: {
     if (offered && control?.isConnected && control !== offer && control.matches(':disabled')) {
       waiting.current = control; offer!.focus(); return;
     }
-    if (back && !back.matches(':disabled')) { waiting.current = null; back.focus(); return; }
-    // A reload that failed brings Reload back while the control still waits for it.
-    if (back && offered) { offer!.focus(); return; }
-    if (onReload.current && !offer?.isConnected) {
-      onReload.current = false;
-      const heading = screen?.current?.querySelector<HTMLElement>('h1');
-      if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-      (heading ?? screen?.current)?.focus();
-      return;
+    if (back && !back.matches(':disabled')) {
+      waiting.current = null;
+      // A text field would raise the phone keyboard again, so the screen's heading below takes focus instead.
+      if (!takesTyping(back)) { back.focus(); return; }
+    } else if (back && offered) {
+      // A reload that failed brings Reload back while the control still waits for it.
+      offer!.focus(); return;
+    }
+    if (onReload.current) {
+      // The pressed Reload went as its reload started. It is back if that reload failed too.
+      if (offered) { offer!.focus(); return; }
+      if (!offer?.isConnected) {
+        onReload.current = false;
+        const heading = screen?.current?.querySelector<HTMLElement>('h1');
+        if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+        (heading ?? screen?.current)?.focus();
+        return;
+      }
     }
     if (!control?.isConnected || control.matches(':disabled') || takesTyping(control)) return;
     control.focus();
