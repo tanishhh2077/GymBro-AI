@@ -344,16 +344,23 @@ describe('while a save is still in progress', () => {
 });
 
 describe('before saved workouts have opened', () => {
-  for (const screen of ['Home', 'workout history', 'routines', 'progress', 'body log', 'backup and restore']) {
+  for (const [screen, name] of [['Home', 'Home'], ['workout history', 'View workout history'], ['routines', 'Routines'],
+    ['progress', 'View progress'], ['body log', 'Body log'], ['backup and restore', 'Backup and restore']] as const) {
     it(`${screen}: offers no control that saves`, async () => {
       factory = new IDBFactory();
       const repository = createWorkoutRepository(factory); await repository.save(0, seed(true));
-      vi.spyOn(factory, 'open').mockImplementation(() => ({}) as IDBOpenDBRequest);
+      // A disk that has not answered yet: the first load stays open until the test lets it fail.
+      let held: IDBOpenDBRequest | undefined;
+      vi.spyOn(factory, 'open').mockImplementation(() => { held = {} as IDBOpenDBRequest; return held; });
       store = createWorkoutStore(repository);
       await act(async () => root.render(<App workouts={store} />));
-      await screens[screen]();
-      expect(store.getState().loaded).toBe(false);
+      // go() waits for the store to be idle, which here would last until the repository's timeout fails the load.
+      const target = await prepareNavigation(name);
+      if (target !== null) await act(async () => { button(target, document).click(); });
+      await settleLoadingScreen();
+      expect(store.getState()).toMatchObject({ busy: true, loaded: false, loadFailed: false });
       expect(savingControls()).toEqual([]);
+      await act(async () => { held!.onerror?.(new Event('error')); await idle(); });
     });
   }
 });
