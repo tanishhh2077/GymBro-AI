@@ -97,7 +97,7 @@ it('names every flagged measurement in the one alert under the grid', async () =
 it('keeps the body weight and unit fields level when the weight label wraps or the dropped-text alert shows', async () => {
   // jsdom has no layout. In Chromium at 320 px with Large or Larger text "Body weight (lb)" took two lines and
   // "Weight unit" one, so the weight input sat 22 to 25 px higher. Bottom-aligned fields keep the inputs level only
-  // if nothing sits under an input inside its field, so the alert is the row's next grid item.
+  // if nothing sits under an input inside its field, so the alert is the row's next item.
   const weight = field('Body weight (lb)'); const unit = field('Weight unit');
   const row = weight.parentElement!.parentElement!;
   expect(unit.parentElement!.parentElement).toBe(row);
@@ -107,4 +107,22 @@ it('keeps the body weight and unit fields level when the weight label wraps or t
   for (const input of [weight, unit]) expect(input.parentElement!.lastElementChild).toBe(input);
   const alert = container.querySelector('[role=alert]')!;
   expect([...row.children]).toEqual([weight.parentElement, unit.parentElement, alert]);
+});
+
+it('stacks the weight unit under the body weight when the row is too narrow for the unit\'s option labels', async () => {
+  // jsdom has no layout. In Chromium at 320 px with Larger text two equal columns left the unit select 109 px wide,
+  // so "Pounds (lb)" showed as "Pound"; "Kilograms (kg)" needs 9.1rem with the select's padding and arrow. Fields
+  // with starting widths in a wrapping row stack on a narrow phone and sit side by side at 390 px with Normal text.
+  const weight = field('Body weight (lb)'); const unit = field('Weight unit');
+  const row = weight.parentElement!.parentElement!;
+  expect(row.className).toMatch(/\bflex\b.*\bflex-wrap\b/);
+  const basis = (input: Element) => {
+    expect(input.parentElement!.className).toContain('min-w-0');
+    return Number(/flex-\[1_1_([\d.]+)rem\]/.exec(input.parentElement!.className)?.[1]);
+  };
+  expect(basis(unit)).toBeGreaterThanOrEqual(9.1);
+  expect(basis(weight)).toBeGreaterThanOrEqual(6.1);
+  await keys(weight, DROPPED_COMMA);
+  // The alert takes a line of its own under both fields.
+  expect(container.querySelector('[role=alert]')!.className).toContain('basis-full');
 });

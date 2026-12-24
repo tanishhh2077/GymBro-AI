@@ -251,10 +251,11 @@ export function BodyEntryForm({
           />
         </div>
 
-        {/* "Body weight (lb)" can wrap to two lines beside a one-line "Weight unit" (320 px, Large or Larger text), so the
-            fields align at the bottom to keep the inputs level, and the alert is the row's next item, under the weight. */}
-        <div className="grid grid-cols-2 items-end gap-x-4">
-          <div>
+        {/* "Body weight (lb)" can wrap to two lines beside a one-line "Weight unit", so the fields align at the bottom to
+            keep the inputs level, and the alert is the row's next item, on a line of its own. The unit starts wide
+            enough for "Kilograms (kg)", so on a narrow phone with Large or Larger text it moves under the weight. */}
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-[1_1_7rem]">
             <label htmlFor={`${id}-weight`} className="block text-sm font-medium text-slate-300">
               Body weight ({draft.unit})
             </label>
@@ -274,7 +275,7 @@ export function BodyEntryForm({
               onChange={e => updateField('weight', e.target.value)}
             />
           </div>
-          <div>
+          <div className="min-w-0 flex-[1_1_9.5rem]">
             <label htmlFor={`${id}-unit`} className="block text-sm font-medium text-slate-300">
               Weight unit
             </label>
@@ -288,7 +289,7 @@ export function BodyEntryForm({
               <option value="kg">Kilograms (kg)</option>
             </select>
           </div>
-          {weightFlagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
+          {weightFlagged && <p id={`${id}-weight-dropped`} role="alert" className="-mt-2 basis-full text-xs text-warn">{DROPPED_TEXT}</p>}
         </div>
 
         <div className="space-y-3 pt-2">
