@@ -27,7 +27,7 @@ Do not rewrite the stack or create a second production analysis implementation. 
 The following began as specification-author engineering choices and were accepted as initial configurable pilot guardrails with D-013. They are not measured performance or calibrated scientific thresholds. Keep them named/configurable, include boundary tests, and explain revisions supported by evidence.
 
 - One loaded clip and one active processing operation. Require removal of the current clip before selecting another; no multi-clip queue in this milestone.
-- Baseline support: an MP4 file the selected browser can decode; real acceptance fixture uses H.264 in MP4. Do not infer codec support from the extension alone or advertise untested MOV/WebM/HEVC support.
+- Baseline support: an MP4 or MOV file the selected browser can decode; real acceptance fixture uses H.264 in MP4. Do not infer codec support from the extension alone or claim that MOV or HEVC analysis is verified on a phone; WebM stays unsupported.
 - Maximum file size: 100 MiB (104,857,600 bytes); maximum duration: 60 seconds; duration must be finite and positive.
 - Decoded dimensions must be positive, long edge no greater than 1920 pixels, and total pixels no greater than 2,073,600. Both landscape 1920x1080 and portrait 1080x1920 fit these bounds.
 - Retain a target sampling rate of 30 observations/second initially. This is not a claim of source FPS or processing speed.
@@ -37,7 +37,7 @@ The following began as specification-author engineering choices and were accepte
 ## User flow and input eligibility
 
 1. Explain the supported lift/view and provide plain recording guidance: one target lifter, visible upper body/arms, stable side view, adequate light, and bar movement inside the frame for human review. Missing/occluded landmarks and other people can undermine observations; do not certify footage or imply bar tracking.
-2. Choose one local MP4. Empty files, multiple-file drops, non-MP4 containers, and files over the byte bound produce visible, accessible rejection messages before model work starts. MIME/extension are preliminary hints; require decoded media, finite metadata, and a drawable frame before inference.
+2. Choose one local MP4 or MOV. Empty files, multiple-file drops, other file extensions, and files over the byte bound produce visible, accessible rejection messages before model work starts. MIME/extension are preliminary hints; require decoded media, finite metadata, and a drawable frame before inference.
 3. Validate duration and decoded dimensions against the pilot limits. Reject corruption, unsupported decoding, unavailable duration, and invalid metadata clearly. Do not silently accept only the first file or leave invalid input without feedback.
 4. Start one processing job, expose progress, and keep removal available as cancellation. Prevent a second job from entering the shared detector while the first is active or cleaning up.
 5. After processing, show the video, estimated landmarks where available, playback/seek/speed controls, and accurately labeled descriptive coverage. No detections produces a clear "no pose detected" result with recording advice, not a form judgment.

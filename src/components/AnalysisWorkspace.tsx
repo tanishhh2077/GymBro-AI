@@ -118,7 +118,7 @@ export function AnalysisWorkspace({
 
         <Section
           title="Add your exercise video"
-          subtitle="Choose an exercise for filming advice and its main joint angle, then add one MP4."
+          subtitle="Choose an exercise for filming advice and its main joint angle, then add one video."
           headingRef={addHeadingRef}
         >
           <p className="mb-3 text-sm font-semibold text-pink-300">{exerciseName} &middot; Unvalidated</p>

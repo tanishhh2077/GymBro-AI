@@ -133,23 +133,24 @@ describe("validateSelection", () => {
       "set.Mp4",
       "my.bench.set.mp4",
       "bench-press.mp4",
-    ])("accepts MP4 extension case-insensitively: %s", (name) => {
+      "IMG_0001.MOV",
+      "set.mov",
+    ])("accepts MP4 and MOV extensions case-insensitively: %s", (name) => {
       expect(validateSelection([file(name)])).toBeNull();
     });
 
     it.each([
-      "SET.MOV",
       "CLIP.WEBM",
       "VIDEO.MKV",
       "set.webm",
-      "set.mov",
       "set.mkv",
       "set",
       "set.mp4.exe",
-    ])("rejects non-MP4 filenames including uppercase extensions: %j", (name) => {
+      "set.mov.exe",
+    ])("rejects other filenames including uppercase extensions: %j", (name) => {
       expect(validateSelection([file(name)])).toEqual({
         code: "format",
-        message: "Choose an .mp4 video. Other formats are not supported yet.",
+        message: "Choose an .mp4 or .mov video. Other formats are not supported yet.",
       });
     });
   });
@@ -170,12 +171,11 @@ describe("validateSelection", () => {
       "video.jpg",
       "video",
       "video.mp4.txt",
-      "video.mov",
       "video.webm",
-    ])("rejects non-MP4 filenames even when MIME type claims video/mp4: %j", (name) => {
+    ])("rejects other filenames even when MIME type claims video/mp4: %j", (name) => {
       expect(validateSelection([file(name, 1_000, "video/mp4")])).toEqual({
         code: "format",
-        message: "Choose an .mp4 video. Other formats are not supported yet.",
+        message: "Choose an .mp4 or .mov video. Other formats are not supported yet.",
       });
     });
   });

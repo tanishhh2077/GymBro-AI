@@ -12,7 +12,7 @@ interface ClipDropzoneProps {
   disabledMessage?: string;
 }
 
-const ACCEPT = ".mp4,video/mp4";
+const ACCEPT = ".mp4,.mov,video/mp4,video/quicktime";
 const MAX_MIB = M1_LIMITS.maxFileBytes / 1_048_576;
 
 export function ClipDropzone({
@@ -82,7 +82,7 @@ export function ClipDropzone({
             {disabled ? disabledMessage : "Open a video from your device"}
           </div>
           <div className="mt-1 text-xs text-slate-400">
-            One .mp4 file, up to {MAX_MIB} MiB and {M1_LIMITS.maxDurationSeconds} seconds ·
+            One .mp4 or .mov file, up to {MAX_MIB} MiB and {M1_LIMITS.maxDurationSeconds} seconds ·
             processed on this device
           </div>
         </div>
