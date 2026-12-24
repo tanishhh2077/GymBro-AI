@@ -101,7 +101,7 @@ it('focuses the saved message after Restore additions, or the restore heading wh
 
 it('focuses the importer heading when it opens, and Import workout CSV again after Back', async () => {
   await openImporter();
-  expect(focused()).toBe('H2 Import workout CSV');
+  expect(focused()).toBe('H1 Import workout CSV');
   await press('Back to backup and restore');
   expect(focused()).toBe('BUTTON Import workout CSV');
 });
@@ -113,7 +113,7 @@ it('focuses the importer heading after Cancel import preview, and the saved mess
   await choose(csv, 'synthetic.csv');
   await press('Cancel import preview');
   expect(container.textContent).not.toContain('Import preview');
-  expect(focused()).toBe('H2 Import workout CSV');
+  expect(focused()).toBe('H1 Import workout CSV');
   await choose(csv, 'synthetic.csv');
   await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
   await press('Import additions');

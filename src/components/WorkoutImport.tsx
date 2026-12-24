@@ -77,7 +77,9 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   }
   return <section className="space-y-4" aria-labelledby="workout-import-title">
     <button type="button" className="btn-ghost" onClick={onClose}>Back to backup and restore</button>
-    <h2 ref={heading} id="workout-import-title" tabIndex={-1} className="text-xl font-semibold text-white outline-none">Import workout CSV</h2>
+    {/* The importer replaces the Backup screen, so its title is the screen's h1. font-sans and the tracking keep the
+      look it had as an h2, instead of the screen-title face index.css gives every h1 in main. */}
+    <h1 ref={heading} id="workout-import-title" tabIndex={-1} className="font-sans text-xl font-semibold tracking-[-0.02em] text-white outline-none">Import workout CSV</h1>
     <p className="text-sm text-slate-400">Local processing only. Supports English Strong legacy CSV, Hevy weight_lbs exports and FitNotes Android 25.1 CSV with Weight and Weight Unit columns. Metric Hevy, newer Strong and other FitNotes variants are unsupported.</p>
     <p className="text-sm text-slate-400">Only external-load weight-and-reps sets are supported. Bodyweight, assisted, timed and distance sets stop the entire import. No records are saved until you confirm the preview.</p>
     {/* On the screen while workouts are available too, so a reload becoming necessary is announced. */}
@@ -104,7 +106,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="break-words text-warn">{error}</p>}
     {preview && <div className="card space-y-3 p-4">
-      <h3 className="font-semibold">Import preview</h3>
+      <h2 className="font-semibold">Import preview</h2>
       <p className="break-all">{preview.filename} — {preview.result.format}</p>
       <p>{countOf(preview.merge.addedWorkouts, 'completed workout')} to add; {countOf(preview.merge.duplicates, 'identical workout')} skipped; {countOf(preview.result.sets, 'set')} in file.</p>
       <ul role="list" className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>

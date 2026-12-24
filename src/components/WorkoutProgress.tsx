@@ -229,6 +229,10 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
       </div>
     ) : <>
       <PeriodControl period={period} now={now} onChange={onPeriod} />
+      {/* The h1 names the exercise, so the record cards' h3 headings need this level between them; without it they
+        would read as part of Goals above. The line below already says the period on screen. Outside the spaced
+        wrapper, so the hidden heading moves nothing. */}
+      <h2 className="sr-only">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</h2>
       <div aria-live="polite" className="space-y-3">
         <p className="text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`} from regular sets. Warm-ups are excluded.</p>
         {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} spelling={spelling} onHistory={onHistory} showTitle={false} /> :
