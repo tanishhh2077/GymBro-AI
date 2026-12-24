@@ -66,3 +66,13 @@ it('explains bodyweight loads, finished-workout corrections and the rest timer o
   expect(rest).toContain('reset on reload or a new workout');
   expect(rest).not.toContain('without a background notification');
 });
+
+it('answers why a typed or pasted number was refused', () => {
+  // A keypad comma dropped by a number field (22,5 saved as 225) is refused; the advice matches the field's own alert.
+  const text = searchHelp('comma');
+  expect(text).toContain('Why a number was refused');
+  expect(text).toContain('refuses the save and keeps what you typed');
+  expect(text).toContain('Select the value and retype it with a point for decimals, or delete it.');
+  expect(searchHelp('paste')).toContain('22.5 kg');
+  expect(searchHelp('refused weight')).toContain('Why a number was refused');
+});

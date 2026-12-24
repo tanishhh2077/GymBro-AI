@@ -16,6 +16,13 @@ const TOPICS = [
     ],
   },
   {
+    title: 'Why a number was refused',
+    paragraphs: [
+      'Number fields for weights, body measurements and times take a point for decimals, such as 22.5. Some keypads type a comma instead, and a number field can drop it without a warning, so 22,5 could be saved as 225. When a field does not accept a typed or pasted character, the app shows a message under the field, refuses the save and keeps what you typed. Select the value and retype it with a point for decimals, or delete it.',
+      'A pasted number is accepted when the field keeps all of it, such as 5 or +5. A paste with a comma, units or other words, such as 22.5 kg, is flagged the same way. The rest timer’s custom minutes and seconds take whole numbers.',
+    ],
+  },
+  {
     title: 'Routines and exercise choices',
     paragraphs: [
       'Routines are saved templates with ordered exercises and optional set, rep and weight targets. Starting a routine creates a fresh workout with no logged sets. Targets are plans, not completed work. Editing a routine does not rewrite workouts already started from it.',
@@ -76,7 +83,7 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
       <h1 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-white outline-none">Help</h1>
       <button type="button" className="btn-ghost" onClick={onClose}>Back to Workout</button>
     </div>
-    <p className="text-sm text-slate-400">Find guidance for logging, routines, backups, privacy and exercise video observations.</p>
+    <p className="text-sm text-slate-400">Find guidance for logging, number entry, routines, backups, privacy and exercise video observations.</p>
     <div>
       <label htmlFor={searchId} className="text-sm text-slate-300">Search help</label>
       <input id={searchId} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)}
