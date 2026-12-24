@@ -158,6 +158,30 @@ it.each([
   await expectFocusOnSecondVisit(screen, heading);
 });
 
+// The Endurance and Coach check-in lines once showed in the page's larger, brighter body text.
+it.each([
+  ['@/components/AnalysisWorkspace', 'Analyze video', renderApp],
+  ['@/components/HelpCenter', 'Help', renderApp],
+  ['@/components/WorkoutHistory', 'History', renderApp],
+  ['@/components/WorkoutRoutines', 'Routines', renderApp],
+  ['@/components/AccountPanel', 'Account and sync', renderAccountRoot],
+  ['@/components/WorkoutProgress', 'Progress', renderApp],
+  ['@/components/BodyLog', 'Body log', renderApp],
+  ['@/components/WorkoutBackup', 'Backup and restore', renderApp],
+  ['@/components/EnduranceScreen', 'Endurance', renderApp],
+  ['@/components/CoachCheckIn', 'Coach check-in (demo)', renderApp],
+])('shows the small muted loading line while %s loads', async (path, screen, render) => {
+  let finishImport!: () => void;
+  const gate = new Promise<void>(resolve => { finishImport = resolve; });
+  vi.doMock(path, async importOriginal => { await gate; return importOriginal(); });
+  await render();
+  await openScreen(screen);
+  const loading = container.querySelector('[data-screen-loading]')!;
+  expect(loading.textContent).toMatch(/^Opening .+…$/);
+  expect(loading.className.split(' ').sort()).toEqual(['text-slate-400', 'text-sm']);
+  await act(async () => { finishImport(); await import(/* @vite-ignore */ path); });
+});
+
 it('shows reload recovery when history cannot load and keeps other screens usable', async () => {
   vi.doMock('@/components/WorkoutHistory', () => { throw new Error('chunk unavailable'); });
   vi.spyOn(console, 'error').mockImplementation(() => {});

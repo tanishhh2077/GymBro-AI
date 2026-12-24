@@ -292,11 +292,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         {accountPanel}
         <ScreenReady onReady={() => screenAppeared('account')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status" data-screen-loading>Opening Endurance…</p>}>
+      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening Endurance…</p>}>
         <EnduranceScreen />
         <ScreenReady onReady={() => screenAppeared('endurance')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'coach' && CoachCheckIn && <AnalysisBoundary screen="Coach check-in"><Suspense fallback={<p role="status" data-screen-loading>Opening coach check-in…</p>}>
+      {view === 'coach' && CoachCheckIn && <AnalysisBoundary screen="Coach check-in"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening coach check-in…</p>}>
         <CoachCheckIn />
         <ScreenReady onReady={() => screenAppeared('coach')} />
       </Suspense></AnalysisBoundary>}
