@@ -4,9 +4,9 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { DROPPED_COMMA, keys, type Keystroke } from '@/testDropped';
 import { useDroppedInput } from './useDroppedInput';
 
-// Pastes replay what real Chromium and WebKit (Playwright, en-US) did with each text in an empty number field:
-// beforeinput carries the clipboard text, then the field's value is what the browser kept. Where the engines
-// differ, both are listed.
+// Unless a row is marked synthetic, pastes replay what real Chromium and WebKit (Playwright, en-US) did with each
+// text in an empty number field: beforeinput carries the clipboard text, then the field's value is what the
+// browser kept. Where the engines differ, both are listed. Synthetic rows guard cases no browser was seen to produce.
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root; let container: HTMLDivElement; let checks: boolean[];
 const input = () => container.querySelector('input')!;
@@ -52,14 +52,14 @@ it.each([
   ['1,000', '1000'],
   ['\u22125 in Chromium', '5'],
   ['abc', ''],
-  ['+0', ''],
-  ['5.', ''],
+  ['+0 (synthetic: the field keeps nothing)', ''],
+  ['5. (synthetic: the field keeps nothing)', ''],
 ] as const)('refuses a paste of %j the field did not keep as the number it means', async (label, kept) => {
-  await paste([[label.replace(' in Chromium', ''), kept]]);
+  await paste([[label.replace(/ (in Chromium|\(synthetic: .*\))$/, ''), kept]]);
   expect(await blocked()).toBe(true);
 });
 
-it('refuses a number pasted into the middle of an existing value that no longer reads as the pasted number', async () => {
+it('refuses a number pasted after an existing value that no longer reads as the pasted number', async () => {
   await keys(input(), [['2', '2']]);
   await paste([['5.', '25']]);
   expect(await blocked()).toBe(true);
