@@ -169,7 +169,7 @@ describe("session store: one clip, owned job, leased media", () => {
     const { store, createObjectURL, videos } = setup();
 
     expect(store.getState().startClip(mp4("bench.mp4", 0))).toMatchObject({ code: "empty" });
-    expect(store.getState().startClip(mp4("bench.mov"))).toMatchObject({ code: "format" });
+    expect(store.getState().startClip(mp4("bench.webm"))).toMatchObject({ code: "format" });
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(videos).toHaveLength(0);
     expect(sdk.fileset).not.toHaveBeenCalled();

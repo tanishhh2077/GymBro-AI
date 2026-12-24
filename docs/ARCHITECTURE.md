@@ -95,7 +95,7 @@ Current data flow:
 
 ```text
 Local file selection
-  -> store admission: validateSelection (one .mp4, at most 100 MiB) and the one-clip/busy gate
+  -> store admission: validateSelection (one .mp4 or .mov, at most 100 MiB) and the one-clip/busy gate
   -> browser object URL, leased by the hidden decoder and each visible player
   -> hidden HTML video element owned by one store job (fresh engine, AbortController, job token)
   -> PoseEngine job: bounded metadata read, then duration/dimension validation before any model work
@@ -181,7 +181,7 @@ fixed diagnostic, and this boundary writes no preference, workout or media data.
 | `src/core/video.ts` | Bounded metadata reading, one-attempt unknown-duration recovery, and frame-ready seeking on a video element the caller owns |
 | `src/core/processingLimits.ts` | `M1_LIMITS`: the spec's input bounds, sampling rate, and time budgets in one frozen object |
 | `src/core/processingErrors.ts` | Shared `PoseEngineError` carrying a failure `kind` and processing `stage` |
-| `src/core/clipPolicy.ts` | `validateSelection`: the admission check (exactly one non-empty `.mp4`, at most 100 MiB) run before any URL, decoding, or model work; called by the store's `startClip` |
+| `src/core/clipPolicy.ts` | `validateSelection`: the admission check (exactly one non-empty `.mp4` or `.mov`, at most 100 MiB) run before any URL, decoding, or model work; called by the store's `startClip` |
 | `src/core/*.test.ts` | Vitest contract tests using simulated media and a mocked MediaPipe SDK |
 | `src/components/VideoStage.tsx` | Leased, contain-fit player keyed by clip/source identity; event-synchronized seeking, restart, speed state, guarded play failures, accessible controls, persistent no-pose live region, neutral sampled-detection labels, and an observed processing-time badge when `processingMs` is present |
 | `src/components/SkeletonOverlay.tsx` | Uses `poseDisplay` at video time; follows the actual video box, projects into contain content, applies DPR once, clears unavailable data, redraws on paused media/layout events, and owns RAF only during playback |

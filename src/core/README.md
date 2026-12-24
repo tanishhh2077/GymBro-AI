@@ -47,7 +47,7 @@ zero data, duplicate entries, ordering, precision, deletion and1000 workouts.
 - `video.ts`: bounded metadata reading, duration recovery, and frame-ready seeking.
 - `processingLimits.ts`: `M1_LIMITS`, the spec's input bounds and time budgets.
 - `processingErrors.ts`: shared typed error, also re-exported by the engine.
-- `clipPolicy.ts`: `validateSelection`, the one-`.mp4`, 100 MiB admission check run
+- `clipPolicy.ts`: `validateSelection`, the one-`.mp4`-or-`.mov`, 100 MiB admission check run
   before any URL or model work. Called by the store's `startClip`.
 - `video.test.ts` (58 cases), `PoseEngine.test.ts` (55), and `clipPolicy.test.ts`
   (22): all pass as of 2026-11-03, using simulated media and a mocked MediaPipe SDK.

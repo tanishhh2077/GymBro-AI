@@ -178,7 +178,7 @@ it('shows edited set values and admits an unlinked clip after Analyze without li
 it('keeps the pending link after a rejected file and clears it when leaving Analyze', async () => {
   await benchWorkout();
   await click('Analyze video for set 1 of Bench press');
-  await chooseVideo('bench.mov');
+  await chooseVideo('bench.webm');
   expect(session.getState().clips).toHaveLength(0);
   expect(container.textContent).toContain(entered);
 

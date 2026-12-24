@@ -87,17 +87,17 @@ describe("ClipDropzone", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it("shows a named alert for a non-MP4 file without calling onSelect", () => {
+  it("shows a named alert for an unsupported file without calling onSelect", () => {
     const onSelect = vi.fn<(file: File) => SelectionIssue | null>(() => null);
     render(onSelect);
 
-    choose([mp4("set.mov")]);
+    choose([mp4("set.webm")]);
     expect(onSelect).not.toHaveBeenCalled();
     const alert = alertBox();
     expect(alert).not.toBeNull();
     if (alert) {
       expect(alertName(alert)).toBe("Video not accepted");
-      expect(alert.textContent).toContain(".mp4");
+      expect(alert.textContent).toContain(".mp4 or .mov");
     }
   });
 

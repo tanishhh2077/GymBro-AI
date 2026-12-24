@@ -67,7 +67,7 @@ export interface AllowlistEntry {
 export const KNOWN_A11Y_VIOLATIONS: readonly AllowlistEntry[] = [
   {
     screen: 'Analyze',
-    selector: 'input[type="file"][accept=".mp4,video/mp4"].hidden',
+    selector: 'input[type="file"][accept=".mp4,.mov,video/mp4,video/quicktime"].hidden',
     component: 'src/components/ClipDropzone.tsx',
     reason:
       'Hidden file input used for video upload is triggered programmatically via the visible "Choose video" button, but lacks an accessible name (aria-label/title) and an associated <label>.',
@@ -294,7 +294,7 @@ async function settleLazy() {
   await vi.waitFor(async () => {
     await act(async () => {});
     expect(container.textContent).toContain('Choose video');
-    expect(container.querySelector('input[type="file"][accept=".mp4,video/mp4"]')).not.toBeNull();
+    expect(container.querySelector('input[type="file"][accept=".mp4,.mov,video/mp4,video/quicktime"]')).not.toBeNull();
   }, { timeout: 4_000, interval: 20 });
 }
 

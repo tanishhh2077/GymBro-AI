@@ -12,11 +12,12 @@ export interface SelectionIssue {
   message: string;
 }
 
-const MP4_NAME = /\.mp4$/i;
+const VIDEO_NAME = /\.(mp4|mov)$/i;
 
 /**
  * Admission check run before any URL, decoding, or model work. Accepts exactly
- * one non-empty file named `.mp4` (any letter case) within the size limit.
+ * one non-empty file named `.mp4` or `.mov`, which iPhones record (any letter
+ * case), within the size limit.
  *
  * The name and MIME type are only hints: browsers often report an empty or
  * generic type, and neither proves the codec. The MIME type is therefore never
@@ -45,10 +46,10 @@ export function validateSelection(
   if (file.size <= 0) {
     return { code: "empty", message: "This file is empty. Choose a recorded video." };
   }
-  if (!MP4_NAME.test(file.name)) {
+  if (!VIDEO_NAME.test(file.name)) {
     return {
       code: "format",
-      message: "Choose an .mp4 video. Other formats are not supported yet.",
+      message: "Choose an .mp4 or .mov video. Other formats are not supported yet.",
     };
   }
   if (file.size > maxBytes) {

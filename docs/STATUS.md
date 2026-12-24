@@ -10,6 +10,21 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-23 - Accept .mov videos
+
+Claude Code (Opus 5.6). iPhones normally record `.mov`; the picker and
+`validateSelection` allowed `.mp4` only. Both now take either extension.
+Size, duration, dimension and decode checks are unchanged.
+
+- Checks: `npm test` 242 files, 3453 passed, 3 skipped; lint and build pass;
+  help, input-validation and no-person browser specs pass in Chromium. A
+  throwaway spec ran the no-person fixture remuxed as a QuickTime MOV (H.264)
+  through real pose processing: 120 samples, no pose, as expected.
+- Not checked: any iPhone, HEVC, the full browser suite, WebKit or Android.
+  What the iPhone Photo Library hands over (name and format) is unknown.
+- The pilot guide's iPhone processing check now asks for a clip under the
+  app's 60-second limit instead of about 2 minutes.
+
 ### 2026-12-16 - Import refusal wording, body number format, Workout editor status, Analyze motion, layout polish
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate

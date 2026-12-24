@@ -42,7 +42,7 @@ const TOPICS = [
   {
     title: 'Filming an exercise video',
     paragraphs: [
-      'Choose one MP4 of one exercise set. Follow the selected exercise\'s recommended camera view; it is filming advice, not an automatically verified view. Keep the camera steady with even, adequate light. Keep your whole body, including hands and feet, in frame throughout the set.',
+      'Choose one MP4 or MOV video of one exercise set. Follow the selected exercise\'s recommended camera view; it is filming advice, not an automatically verified view. Keep the camera steady with even, adequate light. Keep your whole body, including hands and feet, in frame throughout the set.',
       'If you use a bar, keep its path visible so you can review it yourself; the app does not track the bar. Other people, including a spotter, can confuse the pose estimate. Body parts hidden from view may produce missing or incorrect landmarks.',
       'The current input limits are 100 MiB, 60 seconds, a maximum long edge of 1920 pixels and at most 2,073,600 pixels per frame. A file extension alone does not guarantee the device can decode the video.',
     ],

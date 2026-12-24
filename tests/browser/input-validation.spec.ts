@@ -18,8 +18,8 @@ test('rejects empty files before creating a clip or loading the model', async ({
 });
 
 test('rejects other extensions even with an MP4 MIME hint', async ({ page }) => {
-  await page.locator('input[type=file]').setInputFiles({ ...invalidVideo, name: 'recording.mov' });
-  await expect(page.getByRole('alert')).toContainText('Choose an .mp4 video');
+  await page.locator('input[type=file]').setInputFiles({ ...invalidVideo, name: 'recording.webm' });
+  await expect(page.getByRole('alert')).toContainText('Choose an .mp4 or .mov video');
   expect((await sessionSnapshot(page)).clips).toHaveLength(0);
 });
 
