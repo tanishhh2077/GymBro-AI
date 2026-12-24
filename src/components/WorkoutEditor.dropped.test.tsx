@@ -70,13 +70,15 @@ it('flags a comma the weight field dropped and refuses to log the changed number
 });
 
 it('refuses a weight whose comma was dropped from several characters inserted at once', async () => {
-  // Gboard's clipboard chip on the Android emulator committed "22,5" as one insertText; the WebView kept 225.
+  // On the Android emulator, DevTools Input.insertText sent "22,5" as one insertText and the WebView kept 225.
+  // Gboard's clipboard chip sends that kind of event, though it was seen only in text fields.
   const weight = field('Weight (kg)');
   await type(field('Reps'), '5');
   await key(weight, '22,5', '225');
   expect(alerts()).toContain(DROPPED);
   await submit('Log a set for Bench');
   expect(sets()).toEqual([]);
+  // The lifter selects the whole weight first, so the inserted text replaces it.
   await key(weight, '22.5', '22.5');
   expect(alerts()).not.toContain(DROPPED);
   await submit('Log a set for Bench');

@@ -6,8 +6,9 @@ export const DROPPED_TEXT = 'A typed character was not accepted, so this weight 
  * Number fields silently drop a character their locale cannot read, so a keypad's "22,5" becomes 225 in Chromium
  * and WebKit when they expect a point, and still passes the weight limit. Whether a comma is read as a decimal is
  * left to the browser; this only notices a dropped keystroke: Chromium raises beforeinput and then no input event,
- * and WebKit reports the inserted text as empty. Several characters inserted at once, as a paste or a keyboard's
- * clipboard suggestion, raise input even when part was dropped, so the field must then hold that text intact.
+ * and WebKit reports the inserted text as empty. Several characters inserted at once, as by a paste, raise input
+ * even when part was dropped, so the field must then hold that text intact. WebKit's event data has already lost
+ * the dropped character, so there such a loss cannot be seen.
  * Deleting, undoing, or retyping the whole weight withdraws the flag, as the lifter is correcting it.
  */
 export function useDroppedInput() {
@@ -80,9 +81,10 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     const replacing = !flagged && element.value !== '';
     if (rewrites(inputType)) { report(false); return; }
     let lost: (() => boolean) | undefined;
-    // Gboard's clipboard chip commits "22,5" as one insertText, and Chromium raises input with 225 kept, so text
-    // longer than one keystroke is checked as a paste is. WebKit strips what it drops from that event's data first,
-    // so there such a loss cannot be seen.
+    // When one insertText carries "22,5", as DevTools Input.insertText sends it, Chromium and the Android WebView
+    // keep 225 and still raise input. Gboard's clipboard chip sends that kind of event, though it was seen only in
+    // text fields, so text longer than one keystroke from any keyboard or tool is checked as a paste is. WebKit
+    // strips what it drops from that event's data first, so there such a loss cannot be seen.
     const keystroke = inputType === 'insertText' && (data ?? '').length < 2;
     if (keystroke) { lost = () => !data; retyped = replacing && data ? () => element.value === data : null; }
     else if (inputType === 'insertText' || inputType === 'insertFromPaste') {

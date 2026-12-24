@@ -136,22 +136,24 @@ it('cannot tell "5." pasted before the point of 22.5 from "5." pasted over the s
   expect(await blocked()).toBe(false);
 });
 
-// A keyboard's clipboard chip, voice typing and DevTools Input.insertText commit several characters as one
+// DevTools Input.insertText, and Gboard's clipboard chip in text fields, commit several characters as one
 // insertText. Rows replay Chromium (Playwright, en-US), whose beforeinput carries the whole text even when the field
-// then drops part of it and still raises input, into an empty field, after the caret at the end of 22.5, or over
-// the whole selected 22.5.
-const STARTS = { empty: [], 'the end of 22.5': TYPED_22_5, 'all of 22.5': TYPED_22_5 } as const;
+// then drops part of it and still raises input, into an empty field, after the caret at the end of 22.5, after its
+// "22" (Home, then two right arrows), or over the whole selected 22.5.
+const STARTS = { empty: [], 'the end of 22.5': TYPED_22_5, 'the middle of 22.5': TYPED_22_5, 'all of 22.5': TYPED_22_5 } as const;
 
 it.each([
   ['empty', '22,5', '225'],
   ['empty', '2,5', '25'],
   ['empty', '1,000', '1000'],
+  ['empty', '\u22125', '5'],
   ['the end of 22.5', '22,5', '22.5225'],
   ['the end of 22.5', '22.5', '22.5225'],
   ['the end of 22.5', '2,5', '22.525'],
   ['the end of 22.5', '+5', ''],
   ['the end of 22.5', '5.', '22.55'],
   ['the end of 22.5', '1,000', '22.51000'],
+  ['the middle of 22.5', '2,5', '2225.5'],
   ['all of 22.5', '22,5', '225'],
   ['all of 22.5', '2,5', '25'],
   ['all of 22.5', 'abc', ''],
@@ -168,6 +170,7 @@ it.each([
   ['empty', '5.', '5'],
   ['empty', ' 5 ', '5'],
   ['the end of 22.5', ' 5 ', '22.55'],
+  ['the middle of 22.5', '12', '2212.5'],
   ['all of 22.5', '22.5', '22.5'],
   ['all of 22.5', '+5', '5'],
   ['all of 22.5', '5.', '5'],
