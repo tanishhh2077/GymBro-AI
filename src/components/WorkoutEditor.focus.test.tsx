@@ -121,3 +121,13 @@ it('focuses the saved message after Save note, whose button is disabled until th
   expect(document.activeElement?.textContent).toBe('Note saved.');
   expect(document.activeElement?.getAttribute('role')).toBe('status');
 });
+
+// Cancel edit removes itself (Repeat last set takes its place), which left focus on the page.
+it('returns focus to the set\'s Edit button after Cancel edit, as from any panel closed without saving', async () => {
+  await open(upper);
+  await press('Edit set 2 for Bench press');
+  expect(focused()).toBe('INPUT ');
+  await press('Cancel edit');
+  expect(container.querySelector('button[aria-label="Repeat last set for Bench press"]')).not.toBeNull();
+  expect(document.activeElement).toBe(button('Edit set 2 for Bench press'));
+});

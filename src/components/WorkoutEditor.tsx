@@ -394,6 +394,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           if (!confirmDiscard(entryDirty)) return;
           // The discarded values must not stay ready to log as a new set; the set's own values remain as a prefill.
           setEditing(null); setReps(base.reps); setWeight(base.weight); setRpe(base.rpe); setKind(base.kind);
+          // This button goes with the edit; return focus to the Edit button that opened it, which stays in its row.
+          document.getElementById(`set-row-${editing}`)?.querySelector<HTMLButtonElement>('[data-edit-set]')?.focus();
         }}>Cancel edit</button>}
         <span id={`${id}-weight-help`} className="text-xs text-slate-500">{bodyweight ? BODYWEIGHT_HELP : 'Use 0 for no added load.'}</span></div>
       <div className={`set-save-feedback${feedback ? ` set-save-feedback--${feedback.kind}` : ''}`}>
@@ -421,7 +423,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         <td role="cell"><WeightText weight={set.weight} unit={unit} bodyweight={bodyweight} /></td><td role="cell"><RpeText rpe={set.rpe} /></td>
         <td role="cell"><div className="set-row-actions"><SetAnalysisButton link={{ workoutId, exerciseId: exercise.id, setId: set.id }} exerciseName={exercise.name}
           setNumber={index + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} />
-          <button type="button" className="px-2 py-2 text-accent" aria-label={`Edit set ${index + 1} for ${exercise.name}`} onClick={() => {
+          <button type="button" data-edit-set className="px-2 py-2 text-accent" aria-label={`Edit set ${index + 1} for ${exercise.name}`} onClick={() => {
             if (!confirmDiscard(entryDirty)) return;
             const values = { reps: String(set.reps), weight: plainNumber(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe), kind: set.kind ?? 'regular' };
             setFeedback(null); setEditing(set.id); setReps(values.reps); setWeight(values.weight); setRpe(values.rpe); setBase(values); setKind(values.kind);
