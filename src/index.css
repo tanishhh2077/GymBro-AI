@@ -152,7 +152,8 @@
   }
 
   /* Custom range slider for the scrubber; the input box is the hit area, the
-     6px track inside it is only the drawing. */
+     6px track inside it is only the drawing. The track shows how far the
+     thumb can travel, so it uses the 3:1 field outline colour. */
   input[type="range"].scrubber {
     -webkit-appearance: none;
     appearance: none;
@@ -163,12 +164,12 @@
   input[type="range"].scrubber::-webkit-slider-runnable-track {
     height: 6px;
     border-radius: 9999px;
-    background: rgb(var(--foreground-rgb) / 0.12);
+    background: rgb(var(--field-border-rgb));
   }
   input[type="range"].scrubber::-moz-range-track {
     height: 6px;
     border-radius: 9999px;
-    background: rgb(var(--foreground-rgb) / 0.12);
+    background: rgb(var(--field-border-rgb));
   }
   input[type="range"].scrubber::-webkit-slider-thumb {
     -webkit-appearance: none;

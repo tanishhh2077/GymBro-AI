@@ -95,5 +95,23 @@ describe("theme contrast (WCAG 2.x, normal text needs 4.5:1)", () => {
       }
       expect(below).toEqual({});
     });
+
+    // WCAG 1.4.11: the video scrubber's track shows how far the thumb can travel. At 12% chalk it measured
+    // 1.29:1 (Light) and 1.35:1 (Dark) against the player's control bar.
+    it(`${theme}: the video scrubber track stands out from every page surface`, () => {
+      const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, "");
+      const tracks = [...uncommented.matchAll(/\.scrubber::-(?:webkit-slider-runnable|moz-range)-track\s*\{([^}]*)\}/g)];
+      expect(tracks).toHaveLength(2);
+      for (const [, body] of tracks) {
+        const token = /background:\s*rgb\(var\(--([a-z0-9-]+)-rgb\)\)\s*;/.exec(body)?.[1];
+        expect(token, `opaque track colour in ${body.trim()}`).toBeDefined();
+        const below: Record<string, number> = {};
+        for (const surface of surfaces) {
+          const ratio = contrast(palette[token!], palette[surface]);
+          if (ratio < 3) below[surface] = ratio;
+        }
+        expect(below).toEqual({});
+      }
+    });
   }
 });
