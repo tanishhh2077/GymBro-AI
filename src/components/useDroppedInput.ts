@@ -81,12 +81,14 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     let lost: (() => boolean) | undefined;
     if (inputType === 'insertText') { lost = () => !data; retyped = replacing && data ? () => element.value === data : null; }
     else if (inputType === 'insertFromPaste') {
-      // A paste arrives whole, so it was kept when the field now holds it; a comma the field read shows as a point.
+      // A paste arrives whole, so it was kept when it sits intact between a start and an end of the earlier value;
+      // a comma the field read shows as a point. Digits already in the field must not stand in for lost ones.
       const pasted = (data ?? dataTransfer?.getData('text/plain') ?? '').trim();
       const text = pasted.replace(/,/g, '.');
       const number = tidied(pasted);
+      const earlier = element.value;
       const whole = () => element.value === text || element.value === number;
-      if (text) { lost = () => !element.value.includes(text) && !whole(); retyped = replacing ? whole : null; }
+      if (text) { lost = () => !spliced(earlier, element.value, text) && !whole(); retyped = replacing ? whole : null; }
     }
     if (lost) pending = { lost, timer: window.setTimeout(() => settle(false)) };
   }
@@ -107,6 +109,22 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
       element.removeEventListener('input', input);
     },
   };
+}
+
+/**
+ * Whether `after` is `text` put in place of some run of the field's earlier text, which a number field shows but
+ * does not report: no caret or selection is readable, so any placement counts. The earlier value can lack what the
+ * field shows: a trailing point ("5." reports 5), or a lone "-", "." or "-." (reported as empty).
+ */
+function spliced(before: string, after: string, text: string) {
+  const shown = before === '' ? ['', '.', '-', '-.'] : before.includes('.') ? [before] : [before, `${before}.`];
+  return shown.some(earlier => {
+    for (let at = after.indexOf(text); at !== -1; at = after.indexOf(text, at + 1)) {
+      const head = after.slice(0, at); const tail = after.slice(at + text.length);
+      if (head.length + tail.length <= earlier.length && earlier.startsWith(head) && earlier.endsWith(tail)) return true;
+    }
+    return false;
+  });
 }
 
 /**

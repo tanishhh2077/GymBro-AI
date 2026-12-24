@@ -78,3 +78,60 @@ it('keeps the flag when a paste over the whole weight loses part of the pasted n
   await paste([['22,5', '225']]);
   expect(await blocked()).toBe(true);
 });
+
+// A number field reports no caret, and Chromium and WebKit drop a pasted point when the value already has one, so
+// digits already in the field could make a lossy paste look kept. Rows replay both engines (they agree here) with
+// the caret at the end, start or middle, or over the selected "2." of 22.5 or 12.5.
+const TYPED_22_5: readonly Keystroke[] = [['2', '2'], ['2', '22'], ['.', '22'], ['5', '22.5']];
+const TYPED_12_5: readonly Keystroke[] = [['1', '1'], ['2', '12'], ['.', '12'], ['5', '12.5']];
+const TYPED = { '22.5': TYPED_22_5, '12.5': TYPED_12_5 };
+
+it.each([
+  ['22.5', 'end', '2,5', '22.525'],
+  ['22.5', 'end', '2.5', '22.525'],
+  ['22.5', 'start', '2,5', '2522.5'],
+  ['22.5', 'start', '2.5', '2522.5'],
+  ['12.5', 'end', '2,5', '12.525'],
+  ['12.5', 'end', '2.5', '12.525'],
+  ['12.5', 'start', '2,5', '2512.5'],
+  ['12.5', 'start', '2.5', '2512.5'],
+  ['22.5', 'middle', '2,5', '2225.5'],
+  ['22.5', 'selected "2."', '2,5', '2255'],
+  ['22.5', 'end', '5.', '22.55'],
+  ['22.5', 'start', '+5', '522.5'],
+] as const)('refuses a paste into %s at its %s: %j leaves %j', async (start, _place, text, kept) => {
+  await keys(input(), TYPED[start]);
+  await paste([[text, kept]]);
+  expect(await blocked()).toBe(true);
+});
+
+it.each([
+  ['22.5', 'end', ' 5 ', '22.55'],
+  ['22.5', 'start', ' 5 ', '522.5'],
+  ['22.5', 'middle', ' 5 ', '225.5'],
+  ['22.5', 'selected "2."', '2.5', '22.55'],
+  ['12.5', 'selected "2."', '5. in Chromium', '15.5'],
+  ['12.5', 'selected "2."', ' 5 ', '155'],
+] as const)('allows a paste into %s at its %s: %j lands intact as %j', async (start, _place, text, kept) => {
+  await keys(input(), TYPED[start]);
+  await paste([[text.replace(' in Chromium', ''), kept]]);
+  expect(await blocked()).toBe(false);
+});
+
+it.each([
+  ['5.', [['5', '5'], ['.', '5']], '25', '5.25'],
+  ['-', [['-', '']], '5', '-5'],
+  ['.', [['.', '']], '5', '.5'],
+  ['-5.', [['-', ''], ['5', '-5'], ['.', '-5']], '2', '-5.2'],
+] as const)('allows a paste after a typed %j, which the field shows but its value lacks', async (_typed, typed, text, kept) => {
+  await keys(input(), typed);
+  await paste([[text, kept]]);
+  expect(await blocked()).toBe(false);
+});
+
+it('cannot tell "5." pasted before the point of 22.5 from "5." pasted over the selected point', async () => {
+  // Both give 225.5. With no caret to read, the paste is allowed, as it was before splice checks.
+  await keys(input(), TYPED_22_5);
+  await paste([['5.', '225.5']]);
+  expect(await blocked()).toBe(false);
+});
