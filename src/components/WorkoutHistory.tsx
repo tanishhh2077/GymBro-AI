@@ -13,7 +13,7 @@ const inputClass = 'w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 
 
 export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkout }: {
   store: WorkoutStore; initialId?: string; analysis?: SetAnalysisActions; onSummary?: (id: string) => void;
-  /** Opens the active workout after Repeat, or to resume the one that blocks it. */
+  /** Opens the workout screen: after Repeat, to resume the workout that blocks it, or to start one from an empty history. */
   onWorkout?: () => void;
 }) {
   const state = useStore(store);
@@ -100,7 +100,14 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
       }
     }}>Delete workout</button>
   </div>;
-  return <div ref={view} className="space-y-5"><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Workout history</h1>
+  const heading = <h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Workout history</h1>;
+  // Before the library opens, "no workouts" would be a claim the app cannot make; with none saved, filters have nothing to narrow.
+  if (!state.loaded) return <div ref={view} className="space-y-5">{heading}<p className="text-slate-400">Open saved workouts to view history.</p></div>;
+  if (!total) return <div ref={view} className="space-y-5">{heading}
+    <div className="empty-state"><p>Finish a workout to see it here.</p>
+      {onWorkout && <button type="button" className="btn-primary" onClick={onWorkout}>{state.data.active ? 'Resume workout' : 'Start workout'}</button>}</div>
+  </div>;
+  return <div ref={view} className="space-y-5">{heading}
     <button type="button" className="btn-ghost" aria-expanded={showCalendar} onClick={() => setShowCalendar(value => !value)}>{showCalendar ? 'Hide calendar' : 'Show calendar'}</button>
     {showCalendar && <WorkoutCalendar history={state.data.history} from={filters.from} to={filters.to} onSelect={day => {
       setFilters(current => ({ ...current, from: day, to: day })); setVisible(20);
@@ -129,7 +136,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
       <button type="button" className="btn-ghost" onClick={() => { setFilters({ query: '', from: '', to: '' }); setVisible(20); }}>Clear filters</button>
     </section>
     {error ? <p id={`${filterId}-error`} role="alert" className="text-sm text-warn">{error}</p> : <p role="status" className="text-sm text-slate-400">{history.length} of {total} workouts match</p>}
-    {!total ? <p className="text-slate-400">Finish a workout to see it here.</p> : !error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
+    {!error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
       <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{finished(w.finishedAt!)} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
     </li>)}</ul>)}
     {history.length > visible && <button type="button" className="btn-ghost" onClick={() => {

@@ -226,6 +226,29 @@ it('clears the search query when Escape is pressed in the search box', async () 
   expect(container.textContent).toContain('3 of 3 workouts match');
 });
 
+it('shows an empty library one way to start instead of filters that have nothing to filter', async () => {
+  const onWorkout = vi.fn();
+  await store.getState().load();
+  await act(async () => root.render(<WorkoutHistory store={store} onWorkout={onWorkout} />));
+  expect(container.textContent).toContain('Finish a workout to see it here.');
+  expect(container.querySelector('input')).toBeNull();
+  expect(container.querySelector('[aria-expanded]')).toBeNull();
+  expect(container.textContent).not.toContain('workouts match');
+  await click('Start workout');
+  expect(onWorkout).toHaveBeenCalledTimes(1);
+  store.setState(s => ({ ...s, data: { ...s.data, active: { id: 'a', name: 'Now', unit: 'kg', startedAt: 1, finishedAt: null, exercises: [] } } }));
+  await act(async () => {});
+  expect([...container.querySelectorAll('button')].map(b => b.textContent)).toEqual(['Resume workout']);
+});
+
+it('does not call the library empty before saved workouts have opened', async () => {
+  await render();
+  expect(container.textContent).not.toContain('Finish a workout to see it here.');
+  expect(container.textContent).toContain('Open saved workouts to view history.');
+  expect(container.querySelector('input')).toBeNull();
+  expect(container.querySelectorAll('button')).toHaveLength(0);
+});
+
 it('only counts finished workouts in history matches and empty state', async () => {
   const unfinished: Workout = { id: 'unfin', name: 'Draft', unit: 'kg', startedAt: 1000, finishedAt: null, exercises: [] };
   store.setState(s => ({ ...s, loaded: true, data: { ...emptyWorkoutData(), history: [unfinished] } }));
