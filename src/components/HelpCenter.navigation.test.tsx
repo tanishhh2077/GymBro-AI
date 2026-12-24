@@ -58,6 +58,8 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
     'The Analyze tab offers 31 catalog exercises',
     'Open Settings (the gear icon), then Backup and restore, and select Export backup',
     'Choose a backup file, review the Restore preview, then select Restore additions.',
+    'Export workout CSV saves every completed set',
+    'Import workout CSV adds workouts from a Strong, Hevy or FitNotes CSV',
     'Account and sync in Settings offers',
   ]) expect(text).toContain(route);
 
@@ -89,6 +91,8 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
   await select('Backup and restore');
   await until(() => heading('h1', 'Backup and restore'), 'the Backup and restore screen');
   expect(named('Export backup')).toBeDefined();
+  expect(named('Export workout CSV')).toBeDefined();
+  expect(named('Import workout CSV')).toBeDefined();
   const file = labelled('Choose backup JSON file') as HTMLInputElement;
   const backup = createWorkoutBackup({ ...emptyWorkoutData(), routines: [{ id: 'synthetic-routine', name: 'Synthetic upper', unit: 'lb',
     exercises: [{ id: 'synthetic-row', name: 'Row', targetReps: 8 }] }] }, 1000);

@@ -76,3 +76,17 @@ it('answers why a typed or pasted number was refused', () => {
   expect(searchHelp('paste')).toContain('22.5 kg');
   expect(searchHelp('refused weight')).toContain('Why a number was refused');
 });
+
+it('covers CSV import from other apps and the restore refusals the screen shows', () => {
+  const csv = searchHelp('hevy');
+  expect(csv).toContain('Backup and restore');
+  expect(csv).toContain('Import workout CSV adds workouts from a Strong, Hevy or FitNotes CSV');
+  expect(csv).toContain('a bodyweight, assisted, timed or distance set stops the whole import');
+  expect(csv).toContain('Export workout CSV');
+  const restore = searchHelp('restore conflict');
+  expect(restore).toContain('restore stops and saves nothing');
+  expect(restore).toContain('finish or discard the workout open here first');
+  // The words of stalePreviewMessage('backup'): the screen asks for the file again, not for "a fresh preview".
+  expect(restore).toContain('choose the backup file again');
+  expect(restore).not.toContain('make a fresh preview');
+});
