@@ -139,6 +139,14 @@
     min-height: 2.75rem;
     padding-block: 0.75rem;
   }
+  /* Screen headings and set rows that the app focuses with script. Without an
+     author outline Chromium draws its "auto" ring, which also wraps a heading's
+     text box (taller than the heading at line-height 1) and so shows two boxes.
+     :where() and this layer let a component's own outline class still win. */
+  :where([tabindex="-1"]):focus-visible {
+    outline: 2px solid rgb(var(--accent-rgb));
+    outline-offset: 4px;
+  }
 
   /* Custom range slider for the scrubber; the input box is the hit area, the
      6px track inside it is only the drawing. */

@@ -103,3 +103,21 @@ describe("index.css phone set table", () => {
     expect(/\.set-table tbody td:last-child\s*\{([^}]*)\}/.exec(phone)?.[1]).toMatch(/flex:\s*1 1 100%/);
   });
 });
+
+describe("index.css focus rings", () => {
+  // Screen headings and other script-focused elements had no author outline, so Chromium drew its own "auto" ring.
+  // That ring also wraps the heading's text box, which line-height 1 makes taller than the heading, so the
+  // Workout heading showed two overlapping boxes, in the browser's colour rather than the theme's.
+  it("draws one solid ring in the focus token on an element the app focuses with script", () => {
+    const rule = /:where\(\[tabindex="-1"\]\):focus-visible\s*\{([^}]*)\}/.exec(css);
+    expect(rule).not.toBeNull();
+    expect(rule![1]).toMatch(/outline:\s*2px solid rgb\(var\(--accent-rgb\)\)/);
+    expect(rule![1]).toMatch(/outline-offset:\s*4px/);
+    // Inside @layer base, so Tailwind emits it before the utilities and a component's own outline-none still wins.
+    const before = css.slice(0, rule!.index);
+    const opened = before.lastIndexOf("@layer base {");
+    expect(opened).toBeGreaterThanOrEqual(0);
+    const inside = before.slice(opened);
+    expect((inside.match(/\{/g)?.length ?? 0) - (inside.match(/\}/g)?.length ?? 0)).toBe(1);
+  });
+});
