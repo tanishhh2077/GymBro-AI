@@ -112,7 +112,10 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  input::placeholder {
+  /* Tailwind's reset greys placeholders with #9ca3af, 2.5:1 on a white
+     field, so text areas need this rule as well as inputs. */
+  input::placeholder,
+  textarea::placeholder {
     color: rgb(var(--subtle-rgb));
   }
 

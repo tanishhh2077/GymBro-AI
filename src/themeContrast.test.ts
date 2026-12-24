@@ -67,6 +67,25 @@ describe("theme contrast (WCAG 2.x, normal text needs 4.5:1)", () => {
       expect(contrast(palette["on-action"], palette.action)).toBeGreaterThanOrEqual(4.5);
     });
 
+    // Tailwind's reset greys every placeholder with #9ca3af, 2.5:1 on a white field; a text area left on it was
+    // measured at that ratio in Light. The app's own rule must cover both kinds of text field.
+    it(`${theme}: placeholder text in inputs and text areas is readable on every page surface`, () => {
+      const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, "");
+      const rule = [...uncommented.matchAll(/([^{}]*::placeholder[^{}]*)\{([^}]*)\}/g)]
+        .find(([, selector]) => /(^|,)\s*input::placeholder/.test(selector));
+      expect(rule, "placeholder rule").toBeDefined();
+      const selectors = rule![1].split(",").map((part) => part.trim());
+      expect(selectors).toEqual(expect.arrayContaining(["input::placeholder", "textarea::placeholder"]));
+      const token = /color:\s*rgb\(var\(--([a-z0-9-]+)-rgb\)\)/.exec(rule![2])?.[1];
+      expect(token, "placeholder colour token").toBeDefined();
+      const below: Record<string, number> = {};
+      for (const surface of surfaces) {
+        const ratio = contrast(palette[token!], palette[surface]);
+        if (ratio < 4.5) below[surface] = ratio;
+      }
+      expect(below).toEqual({});
+    });
+
     // WCAG 1.4.11: an empty text field is found only by its outline, which needs 3:1.
     it(`${theme}: form field borders stand out from every page surface`, () => {
       const below: Record<string, number> = {};
