@@ -121,7 +121,7 @@ it('counts a single rep, set, exercise and workout in the singular from logging 
   expect(container.textContent).toMatch(/· 1 exercise(?!s)/);
   await click('View progress');
   expect(container.textContent).toContain('1 completed workout with 1 regular set in kg.');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100 kg × 1 rep');
-  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('1 rep at 100 kg');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100\u00a0kg × 1\u00a0rep');
+  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('1\u00a0rep at 100\u00a0kg');
   expect(container.textContent).not.toMatch(/\b1 (reps|sets|exercises|completed workouts|regular sets)\b/);
 });

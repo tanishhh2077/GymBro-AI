@@ -287,7 +287,8 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
       <section aria-label="Heaviest logged set" className="card min-w-0 p-4">
         <h3 className="text-sm text-slate-400">{bodyweight ? 'Most added load in a set' : 'Heaviest logged set'}</h3>
         <p className="mt-2 break-words text-2xl font-semibold tabular-nums text-white">
-          {`${weight(group.heaviestSet.weight)} × ${countOf(group.heaviestSet.reps, 'rep')}`}
+          {/* No-break spaces: Larger text on a 320 px phone broke "10000 kg × 12" from "reps". */}
+          {`${unbroken(weight(group.heaviestSet.weight))} × ${unbroken(countOf(group.heaviestSet.reps, 'rep'))}`}
           <AlternateWeight weight={group.heaviestSet.weight} unit={group.unit} bodyweight={bodyweight} />
         </p>
         <p className="mt-1 text-xs text-slate-500">{finishedDate(group.heaviestSet)}</p>
@@ -297,7 +298,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
       <section aria-label="Most reps in a set" className="card min-w-0 p-4">
         <h3 className="text-sm text-slate-400">Most reps in a set</h3>
         <p className="mt-2 break-words text-2xl font-semibold tabular-nums text-white">
-          {`${countOf(group.mostRepsSet.reps, 'rep')} at ${weightInSentence(group.mostRepsSet.weight)}`}
+          {`${unbroken(countOf(group.mostRepsSet.reps, 'rep'))} at ${unbroken(weightInSentence(group.mostRepsSet.weight))}`}
           <AlternateWeight weight={group.mostRepsSet.weight} unit={group.unit} bodyweight={bodyweight} />
         </p>
         <p className="mt-1 text-xs text-slate-500">{finishedDate(group.mostRepsSet)}</p>

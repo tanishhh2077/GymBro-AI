@@ -53,14 +53,14 @@ it('defaults to all time and filters cards, chart, both tables, counts and recor
   const before = JSON.stringify(data);
   await render(onHistory);
   expect(container.querySelector<HTMLSelectElement>('#progress-period')?.value).toBe('all');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('150 kg');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('150\u00a0kg');
   for (const [period, count, weight, reps, source] of [
     ['month', 1, 80, 8, 'recent'], ['three-months', 2, 100, 10, 'three'],
     ['six-months', 3, 120, 15, 'six'], ['all', 4, 150, 20, 'old'],
   ] as const) {
     await select('progress-period', period);
-    expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain(`${weight} kg`);
-    expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain(`${reps} reps`);
+    expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain(`${weight}\u00a0kg`);
+    expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain(`${reps}\u00a0reps`);
     expect(container.textContent).toContain(count === 1 ? '1 completed workout with 1 regular set in kg.' : `${count} completed workouts with ${count} regular sets in kg.`);
     expect(rows('Workout progress history')).toHaveLength(count);
     expect(rows('Rep records by weight')).toHaveLength(count);
@@ -89,7 +89,7 @@ it('keeps the exact exercise/unit selected when a period has no sets and restore
   expect(container.querySelector('[aria-label="Heaviest logged set"]')).toBeNull();
   await select('progress-period', 'all');
   expect(container.querySelector<HTMLSelectElement>('#progress-exercise')?.value).toBe(key);
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('70 lb');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('70\u00a0lb');
 });
 
 it('resets both table pages when the period changes', async () => {

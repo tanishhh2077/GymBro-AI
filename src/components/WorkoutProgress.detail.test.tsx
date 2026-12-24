@@ -67,7 +67,7 @@ it('lists each exact name and unit group and opens its detail view and back', as
   expect(container.querySelector('h1')?.textContent).toBe('Bench press (kg)');
   expect(document.activeElement).toBe(container.querySelector('h1'));
   expect(container.querySelector('[aria-label="Exercises"]')).toBeNull();
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('150 kg × 5 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('150\u00a0kg × 5\u00a0reps');
   expect(container.querySelector('svg[role="img"] desc')?.textContent).toContain('2 completed workouts');
   expect(entries().map(entry => entry.querySelector('h3')?.textContent)).toEqual(['Workout recent', 'Workout old']);
   expect(entries()[0].textContent).toContain('Warm-up · 10 reps × 20 kg');
@@ -99,7 +99,7 @@ it('links each history entry to its workout and filters history with the selecte
   await selectPeriod('month');
   expect(container.querySelector('h1')?.textContent).toBe('Bench press (kg)');
   expect(entries()).toHaveLength(1);
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('80 kg');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('80\u00a0kg');
   await selectPeriod('all');
   expect(entries()).toHaveLength(2);
 });

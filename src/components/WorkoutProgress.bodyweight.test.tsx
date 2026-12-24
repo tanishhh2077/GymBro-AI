@@ -40,8 +40,8 @@ it('shows added and assisted loads with formatted weights and only bodyweight hi
   await render();
   await open('Pull-up (lb, bodyweight)');
   expect(container.querySelector('h1')?.textContent).toBe('Pull-up (lb, bodyweight)');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('+20 lb × 5 reps');
-  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('6 reps at −20 lb assist');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('+20\u00a0lb × 5\u00a0reps');
+  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('6\u00a0reps at −20\u00a0lb\u00a0assist');
   expect(container.querySelector('table[aria-label="Rep records by weight"]')?.textContent).toContain('−30\u00a0lb\u00a0assist');
   expect(entries().map(entry => entry.querySelector('h3')?.textContent)).toEqual(['Workout added', 'Workout assisted']);
   expect(entries()[1].textContent).toContain('5 reps × −30 lb assist');
@@ -60,7 +60,7 @@ it('keeps every assisted chart point inside the plot', async () => {
 it('shows the other unit in small display-only text next to records', async () => {
   await render();
   await open('Pull-up (lb)');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100 lb × 5 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100\u00a0lb × 5\u00a0reps');
   // No-break spaces: Larger text in the narrow history table wrapped "≈ 109" away from "kg".
   expect(container.querySelector('[aria-label="Heaviest logged set"] .text-xs')?.textContent).toBe('≈\u00a045.5\u00a0kg');
   expect(container.querySelector('table[aria-label="Workout progress history"] .text-xs')?.textContent).toBe('≈\u00a045.5\u00a0kg');
@@ -68,14 +68,24 @@ it('shows the other unit in small display-only text next to records', async () =
   expect(container.querySelector('table[aria-label="Workout progress history"] td:nth-child(2)')?.textContent).toBe('100\u00a0lb × 5\u00a0reps≈\u00a045.5\u00a0kg');
 });
 
+it('keeps each record card value with its unit so lines break only between values', async () => {
+  await render();
+  await open('Pull-up (lb, bodyweight)');
+  // jsdom cannot measure line breaks; "_" marks a no-break space. At Larger text on a 320 px phone the cards broke
+  // "10000 kg × 12" from "reps" and "8 reps at 9999.75" from "kg".
+  const card = (label: string) => container.querySelector(`[aria-label="${label}"] p`)!.textContent!.replace(/\u00a0/g, '_');
+  expect(card('Heaviest logged set')).toBe('+20_lb × 5_reps≈_+9_kg');
+  expect(card('Most reps in a set')).toBe('6_reps at −20_lb_assist≈_−9_kg');
+});
+
 it('writes plain bodyweight in lower case only where it continues a sentence', async () => {
   const plain: WorkoutData = { version: 5, revision: 1, active: null, history: [workout('plain', [0], true)] };
   await act(async () => root.render(<WorkoutProgress data={plain} available onHome={() => {}} onWorkout={() => {}} onHistory={() => {}} />));
   await open('Pull-up (lb, bodyweight)');
   // The value starts the heaviest-set card and the table cell, so it stays a capitalised label there.
-  expect(container.querySelector('[aria-label="Heaviest logged set"] p')?.textContent).toBe('Bodyweight × 5 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"] p')?.textContent).toBe('Bodyweight × 5\u00a0reps');
   expect(container.querySelector('table[aria-label="Rep records by weight"] td')?.textContent).toBe('Bodyweight');
   expect(container.querySelector('table[aria-label="Workout progress history"] td:nth-child(2)')?.textContent).toBe('Bodyweight × 5\u00a0reps');
-  expect(container.querySelector('[aria-label="Most reps in a set"] p')?.textContent).toBe('5 reps at bodyweight');
+  expect(container.querySelector('[aria-label="Most reps in a set"] p')?.textContent).toBe('5\u00a0reps at bodyweight');
   expect(container.querySelector('table[aria-label="Rep records by weight"] button')?.getAttribute('aria-label')).toBe('View record at bodyweight');
 });

@@ -99,19 +99,19 @@ it('shows separate units, opens the actual record workout and recomputes after d
     workout('pounds', 100, { unit: 'lb' }),
   ]);
   await render(); await click('View progress');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('50 kg × 5 reps');
-  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('12 reps at 30 kg');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('50\u00a0kg × 5\u00a0reps');
+  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('12\u00a0reps at 30\u00a0kg');
   expect(container.textContent).toContain('Weekly consistency');
   expect(container.textContent).toContain('Last seven days');
   await selectGroup('Bench press (lb)');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100 lb × 5 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100\u00a0lb × 5\u00a0reps');
   await selectGroup('Bench press (kg)');
   await click('View workout for heaviest set');
   expect(container.querySelector('h1')?.textContent).toBe('Workout heavy');
   expect(container.querySelector('tbody')?.textContent).toContain('50\u00a0kg');
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   await click('Delete workout'); await click('Home'); await click('View progress');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('30 kg × 12 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('30\u00a0kg × 12\u00a0reps');
   expect(historyRows()).toHaveLength(1);
 });
 
@@ -121,7 +121,7 @@ it('renders a finite visible single-point chart for a zero-load set', async () =
   expect(chart).not.toBeNull();
   expect(chart.querySelector('path')).not.toBeNull();
   expect(chart.querySelector('path')?.getAttribute('d')).not.toMatch(/NaN|Infinity/);
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('0 kg × 5 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('0\u00a0kg × 5\u00a0reps');
   expect(container.textContent).toContain('evenly spaced in finish order');
 });
 
@@ -145,7 +145,7 @@ it('keeps the active timer while deriving records from completed workouts', asyn
   await seed([workout('finished', 40)], active);
   await render(); await click('Start rest timer'); await click('Pause timer'); await click('View progress');
   expect(button('Resume timer')).toBeTruthy();
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('40 kg × 5 reps');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('40\u00a0kg × 5\u00a0reps');
   expect(historyRows()).toHaveLength(1);
 });
 
