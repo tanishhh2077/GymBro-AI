@@ -6,8 +6,9 @@ export const DROPPED_TEXT = 'A typed character was not accepted, so this weight 
  * Number fields silently drop a character their locale cannot read, so a keypad's "22,5" becomes 225 in Chromium
  * and WebKit when they expect a point, and still passes the weight limit. Whether a comma is read as a decimal is
  * left to the browser; this only notices a dropped keystroke: Chromium raises beforeinput and then no input event,
- * and WebKit reports the inserted text as empty. Deleting, undoing, or retyping the whole weight withdraws the flag,
- * as the lifter is correcting it.
+ * and WebKit reports the inserted text as empty. Several characters inserted at once, as a paste or a keyboard's
+ * clipboard suggestion, raise input even when part was dropped, so the field must then hold that text intact.
+ * Deleting, undoing, or retyping the whole weight withdraws the flag, as the lifter is correcting it.
  */
 export function useDroppedInput() {
   // Save checks read `marked`, which the listeners update at once: Chromium can run queued keystrokes and Enter ahead
@@ -79,10 +80,14 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     const replacing = !flagged && element.value !== '';
     if (rewrites(inputType)) { report(false); return; }
     let lost: (() => boolean) | undefined;
-    if (inputType === 'insertText') { lost = () => !data; retyped = replacing && data ? () => element.value === data : null; }
-    else if (inputType === 'insertFromPaste') {
-      // A paste arrives whole, so it was kept when it sits intact between a start and an end of the earlier value;
-      // a comma the field read shows as a point. Digits already in the field must not stand in for lost ones.
+    // Gboard's clipboard chip commits "22,5" as one insertText, and Chromium raises input with 225 kept, so text
+    // longer than one keystroke is checked as a paste is. WebKit strips what it drops from that event's data first,
+    // so there such a loss cannot be seen.
+    const keystroke = inputType === 'insertText' && (data ?? '').length < 2;
+    if (keystroke) { lost = () => !data; retyped = replacing && data ? () => element.value === data : null; }
+    else if (inputType === 'insertText' || inputType === 'insertFromPaste') {
+      // Inserted text arrives whole, so it was kept when it sits intact between a start and an end of the earlier
+      // value; a comma the field read shows as a point. Digits already in the field must not stand in for lost ones.
       const pasted = (data ?? dataTransfer?.getData('text/plain') ?? '').trim();
       const text = pasted.replace(/,/g, '.');
       const number = tidied(pasted);

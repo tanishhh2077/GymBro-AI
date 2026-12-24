@@ -69,6 +69,20 @@ it('flags a comma the weight field dropped and refuses to log the changed number
   expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
 });
 
+it('refuses a weight whose comma was dropped from several characters inserted at once', async () => {
+  // Gboard's clipboard chip on the Android emulator committed "22,5" as one insertText; the WebView kept 225.
+  const weight = field('Weight (kg)');
+  await type(field('Reps'), '5');
+  await key(weight, '22,5', '225');
+  expect(alerts()).toContain(DROPPED);
+  await submit('Log a set for Bench');
+  expect(sets()).toEqual([]);
+  await key(weight, '22.5', '22.5');
+  expect(alerts()).not.toContain(DROPPED);
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: 22.5 }]);
+});
+
 /** Types keys and submits in one task, as Chromium does when queued keystrokes and Enter run ahead of timers. */
 async function typeAndSubmit(input: HTMLInputElement, keys: readonly (readonly [string, string | null])[], form: string) {
   await act(async () => {

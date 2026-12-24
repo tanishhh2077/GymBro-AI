@@ -135,3 +135,57 @@ it('cannot tell "5." pasted before the point of 22.5 from "5." pasted over the s
   await paste([['5.', '225.5']]);
   expect(await blocked()).toBe(false);
 });
+
+// A keyboard's clipboard chip, voice typing and DevTools Input.insertText commit several characters as one
+// insertText. Rows replay Chromium (Playwright, en-US), whose beforeinput carries the whole text even when the field
+// then drops part of it and still raises input, into an empty field, after the caret at the end of 22.5, or over
+// the whole selected 22.5.
+const STARTS = { empty: [], 'the end of 22.5': TYPED_22_5, 'all of 22.5': TYPED_22_5 } as const;
+
+it.each([
+  ['empty', '22,5', '225'],
+  ['empty', '2,5', '25'],
+  ['empty', '1,000', '1000'],
+  ['the end of 22.5', '22,5', '22.5225'],
+  ['the end of 22.5', '22.5', '22.5225'],
+  ['the end of 22.5', '2,5', '22.525'],
+  ['the end of 22.5', '+5', ''],
+  ['the end of 22.5', '5.', '22.55'],
+  ['the end of 22.5', '1,000', '22.51000'],
+  ['all of 22.5', '22,5', '225'],
+  ['all of 22.5', '2,5', '25'],
+  ['all of 22.5', 'abc', ''],
+  ['all of 22.5', '1,000', '1000'],
+] as const)('refuses several characters inserted at once into %s: %j leaves %j', async (start, text, kept) => {
+  await keys(input(), STARTS[start]);
+  await keys(input(), [[text, kept]]);
+  expect(await blocked()).toBe(true);
+});
+
+it.each([
+  ['empty', '22.5', '22.5'],
+  ['empty', '+5', '5'],
+  ['empty', '5.', '5'],
+  ['empty', ' 5 ', '5'],
+  ['the end of 22.5', ' 5 ', '22.55'],
+  ['all of 22.5', '22.5', '22.5'],
+  ['all of 22.5', '+5', '5'],
+  ['all of 22.5', '5.', '5'],
+  ['all of 22.5', ' 5 ', '5'],
+] as const)('allows several characters inserted at once into %s: %j lands intact as %j', async (start, text, kept) => {
+  await keys(input(), STARTS[start]);
+  await keys(input(), [[text, kept]]);
+  expect(await blocked()).toBe(false);
+});
+
+it('withdraws the flag when several characters inserted over the whole weight keep the number they mean', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await keys(input(), [['+22.5', '22.5']]);
+  expect(await blocked()).toBe(false);
+});
+
+it('cannot see a comma WebKit strips from several characters inserted at once', async () => {
+  // WebKit's beforeinput already carries "225" for an inserted "22,5", so nothing shows the comma was there.
+  await keys(input(), [['225', '225']]);
+  expect(await blocked()).toBe(false);
+});
