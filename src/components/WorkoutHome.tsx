@@ -15,8 +15,9 @@ interface Props {
 }
 
 // A section's text link has no visible box, so its padding is pulled back into the gutter: its text starts under the
-// heading when it wraps, and its chevron ends at the content edge like the rows below it.
-const sectionLink = '-mx-3';
+// heading when it wraps, and its chevron ends at the content edge like the rows below it. That leaves 4 px to the
+// screen edge, so the focus ring sits on the button edge instead of the usual 4 px outside it.
+const sectionLink = '-mx-3 focus-visible:outline-offset-0';
 
 const todayText =() => new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 

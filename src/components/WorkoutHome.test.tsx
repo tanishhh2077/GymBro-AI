@@ -88,3 +88,13 @@ it('names the routines region by its visible Routines heading', async () => {
   expect(heading?.textContent).toBe('Routines');
   expect(region.contains(heading)).toBe(true);
 });
+
+// The section links reach 12 px into the page's 16 px margin so their text lines up with the cards. A focus ring
+// 4 px outside the button then ran past the screen's right edge at 390 px, which cut off its right side.
+it('draws the section links\' focus ring on the button edge, inside the screen', async () => {
+  await render(emptyWorkoutData());
+  const manage = [...host.querySelectorAll('button')].find(button => button.textContent === 'Manage routines')!;
+  const tokens = manage.className.split(/\s+/);
+  expect(tokens).toContain('-mx-3');
+  expect(tokens).toContain('focus-visible:outline-offset-0');
+});
