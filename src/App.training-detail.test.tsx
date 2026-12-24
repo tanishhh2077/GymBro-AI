@@ -197,5 +197,5 @@ it('accepts a negative target added weight only for bodyweight routine exercises
   expect(store.getState().data.routines![0].exercises[0]).toMatchObject({ bodyweight: true, targetWeight: -20 });
   expect(container.textContent).toContain('−20\u00a0kg\u00a0assist');
   await click('Start routine Assisted');
-  expect(section('Pull-up').textContent).toContain('Planned target: −20 kg assist.');
+  expect(section('Pull-up').textContent).toContain('Planned target: −20\u00a0kg\u00a0assist.');
 });

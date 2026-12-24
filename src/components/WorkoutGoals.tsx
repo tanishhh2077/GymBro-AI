@@ -10,6 +10,7 @@ import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { nameSpellings } from './nameSpellings';
+import { unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
@@ -35,23 +36,25 @@ function exerciseSuggestions(data: WorkoutData): readonly string[] {
 // Blank fields become NaN so the store rejects them with its own message instead of saving zero.
 const numeric = (value: string) => value.trim() === '' ? Number.NaN : Number(value);
 const otherUnit = (unit: WeightUnit): WeightUnit => unit === 'kg' ? 'lb' : 'kg';
-// Every use continues a sentence ("Goal: 10 reps × bodyweight"), so plain bodyweight stays lower case.
+// Every use continues a sentence ("Goal: 10 reps × bodyweight"), so plain bodyweight stays lower case. Each value
+// keeps its unit on its line (Larger text at 320 px broke "9999.75" from "kg"); the line can still break at "×".
 const sets = (reps: number, weight: number, unit: WeightUnit, bodyweight: boolean) =>
-  `${reps} ${reps === 1 ? 'rep' : 'reps'} × ${weightParts(weight, unit, bodyweight, { inSentence: true }).text}`;
+  `${unbroken(`${reps} ${reps === 1 ? 'rep' : 'reps'}`)} × ${unbroken(weightParts(weight, unit, bodyweight, { inSentence: true }).text)}`;
 /**
  * What the lifter must still change, e.g. "10 lb less assist and 2 more reps". An assisted set gets lighter by losing
  * assistance. Gaps are worked on the written decimals, so a real 0.001 lb gap never reads "0 lb" while the goal is unmet.
+ * Each amount keeps its unit on its line, as in the goal line.
  */
 function shortfallText(goal: WorkoutGoal, best: number, progress: { weightShortfall: number; repsShortfall: number }): string {
   const parts: string[] = [];
   if (progress.weightShortfall > 0) {
     if (goal.bodyweight === true && best < 0) {
       // All the assistance goes unless the goal itself is assisted; then only the part beyond the goal's.
-      parts.push(`${goal.weight >= 0 ? plainNumber(-best) : decimalDifference(goal.weight, best)} ${goal.unit} less assist`);
-      if (goal.weight > 0) parts.push(`${plainNumber(goal.weight)} ${goal.unit} added`);
-    } else parts.push(`${decimalDifference(goal.weight, best)} ${goal.unit}`);
+      parts.push(`${unbroken(`${goal.weight >= 0 ? plainNumber(-best) : decimalDifference(goal.weight, best)} ${goal.unit}`)} less assist`);
+      if (goal.weight > 0) parts.push(`${unbroken(`${plainNumber(goal.weight)} ${goal.unit}`)} added`);
+    } else parts.push(unbroken(`${decimalDifference(goal.weight, best)} ${goal.unit}`));
   }
-  if (progress.repsShortfall > 0) parts.push(`${progress.repsShortfall} more ${progress.repsShortfall === 1 ? 'rep' : 'reps'}`);
+  if (progress.repsShortfall > 0) parts.push(unbroken(`${progress.repsShortfall} more ${progress.repsShortfall === 1 ? 'rep' : 'reps'}`));
   return parts.length > 2 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join(' and ');
 }
 

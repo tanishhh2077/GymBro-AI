@@ -88,10 +88,10 @@ it('adds a goal and shows the closest logged set with the remaining shortfall', 
   expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
   expect(container.textContent).toContain('Goal saved.');
   const card = goalCard('Bench press (lb)')!;
-  expect(card.textContent).toContain('Goal: 5 reps × 225 lb');
+  expect(card.textContent).toContain('Goal: 5\u00a0reps × 225\u00a0lb');
   expect(card.textContent).toContain('102\u00a0kg');
-  expect(card.textContent).toContain('Best so far: 5 reps × 205 lb');
-  expect(card.textContent).toContain('20 lb to go');
+  expect(card.textContent).toContain('Best so far: 5\u00a0reps × 205\u00a0lb');
+  expect(card.textContent).toContain('20\u00a0lb to go');
   // Voice control users say the words they see, so the name starts with "View workout".
   expect(button('View workout for best set of Bench press (lb)').textContent).toBe('View workout');
   expect(labelInNameMismatches(card)).toEqual([]);
@@ -102,7 +102,7 @@ it('shows the achieving set with its workout link and date', async () => {
   await render([workout('win', [{ reps: 6, weight: 230 }])], [goal()], onHistory);
   const card = goalCard('Bench press (lb)')!;
   // The converted weight follows the logged one, as on the goal and "Best so far" lines.
-  expect(card.textContent).toContain('Achieved: 6 reps × 230 lb≈ 104.5 kg in Workout win');
+  expect(card.textContent).toContain('Achieved: 6\u00a0reps × 230\u00a0lb≈\u00a0104.5\u00a0kg in Workout win');
   expect(card.textContent).toContain(`Workout win on ${new Date(finished).toLocaleDateString()}`);
   expect(labelInNameMismatches(card)).toEqual([]);
   await click('View workout for achieving set of Bench press (lb)');
@@ -113,8 +113,8 @@ it('writes plain bodyweight in lower case where it continues a goal sentence', a
   await render([workout('bw', [{ reps: 8, weight: 0 }], { bodyweight: true, name: 'Pull-up' })],
     [goal({ name: 'Pull-up', bodyweight: true, weight: 0, reps: 10 })]);
   const text = goalCard('Pull-up (lb, bodyweight)')!.textContent;
-  expect(text).toContain('Goal: 10 reps × bodyweight');
-  expect(text).toContain('Best so far: 8 reps × bodyweight');
+  expect(text).toContain('Goal: 10\u00a0reps × bodyweight');
+  expect(text).toContain('Best so far: 8\u00a0reps × bodyweight');
   expect(text).not.toContain('Bodyweight');
 });
 
@@ -148,7 +148,7 @@ it('explains an empty goal whose name has sets only in the other unit, without c
 
 it('describes rep and weight shortfalls together', async () => {
   await render([workout('a', [{ reps: 2, weight: 200 }])], [goal()]);
-  expect(goalCard('Bench press (lb)')!.textContent).toContain('25 lb and 3 more reps to go');
+  expect(goalCard('Bench press (lb)')!.textContent).toContain('25\u00a0lb and 3\u00a0more\u00a0reps to go');
 });
 
 it('says an assisted shortfall is assistance to remove, not weight to add', async () => {
@@ -162,9 +162,9 @@ it('says an assisted shortfall is assistance to remove, not weight to add', asyn
     goal({ id: 'pull-goal', name: 'Pull-up', bodyweight: true, weight: 0, reps: 5 }),
   ]);
   // "10 lb to go" read as 10 lb more load, the opposite of what an assisted lifter must change.
-  expect(goalCard('Chin-up (lb, bodyweight)')!.textContent).toContain('— 10 lb less assist to go.');
-  expect(goalCard('Pull-up (lb, bodyweight)')!.textContent).toContain('— 15 lb less assist to go.');
-  expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20 lb less assist, 10 lb added and 3 more reps to go.');
+  expect(goalCard('Chin-up (lb, bodyweight)')!.textContent).toContain('— 10\u00a0lb less assist to go.');
+  expect(goalCard('Pull-up (lb, bodyweight)')!.textContent).toContain('— 15\u00a0lb less assist to go.');
+  expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20\u00a0lb less assist, 10\u00a0lb added and 3\u00a0more\u00a0reps to go.');
 });
 
 it('states a small remaining gap exactly instead of rounding it to 0 or showing subtraction noise', async () => {
@@ -180,10 +180,10 @@ it('states a small remaining gap exactly instead of rounding it to 0 or showing 
     goal({ id: 'dip-goal', name: 'Dip', bodyweight: true, weight: 0.001, reps: 5 }),
   ]);
   // 100.1 - 100 is 0.09999999999999432 in binary; rounding to 2 decimals hid that but also turned 0.001 into "0 lb".
-  expect(goalCard('Bench press (lb)')!.textContent).toContain('— 0.1 lb to go.');
-  expect(goalCard('Row (lb)')!.textContent).toContain('— 0.001 lb to go.');
-  expect(goalCard('Chin-up (lb, bodyweight)')!.textContent).toContain('— 9.999 lb less assist to go.');
-  expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20.1 lb less assist and 0.001 lb added to go.');
+  expect(goalCard('Bench press (lb)')!.textContent).toContain('— 0.1\u00a0lb to go.');
+  expect(goalCard('Row (lb)')!.textContent).toContain('— 0.001\u00a0lb to go.');
+  expect(goalCard('Chin-up (lb, bodyweight)')!.textContent).toContain('— 9.999\u00a0lb less assist to go.');
+  expect(goalCard('Dip (lb, bodyweight)')!.textContent).toContain('— 20.1\u00a0lb less assist and 0.001\u00a0lb added to go.');
 });
 
 it('edits a goal with its opening revision and keeps the draft when saved goals changed', async () => {
@@ -247,9 +247,9 @@ it('adds a bodyweight goal from the exercise detail view and keeps it separate f
   await submit();
   expect(store.getState().data.goals).toMatchObject([{ name: 'Pull-up', unit: 'lb', bodyweight: true, weight: 25, reps: 5 }]);
   const card = goalCard('Pull-up (lb, bodyweight)')!;
-  expect(card.textContent).toContain('Goal: 5 reps × +25 lb');
-  expect(card.textContent).toContain('Best so far: 5 reps × +10 lb');
-  expect(card.textContent).toContain('15 lb to go');
+  expect(card.textContent).toContain('Goal: 5\u00a0reps × +25\u00a0lb');
+  expect(card.textContent).toContain('Best so far: 5\u00a0reps × +10\u00a0lb');
+  expect(card.textContent).toContain('15\u00a0lb to go');
 });
 
 it('lists goals read-only when no store is connected', async () => {

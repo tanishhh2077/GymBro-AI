@@ -15,9 +15,9 @@ import { WarmupSuggestion } from './WarmupSuggestion';
 import { WorkoutElapsed } from './WorkoutElapsed';
 import { REST_DURATIONS, type ExerciseRestSettings } from '@/store/useExerciseRest';
 import { confirmDiscard, useConfirmLeave, useUnsavedChanges } from './unsavedChanges';
-import { plannedTarget } from './plannedTarget';
+import { plannedTargetParts } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
-import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames } from './trainingDetailText';
+import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames, unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
@@ -345,7 +345,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         if (window.confirm(`Remove ${exercise.name} and its logged sets?`)) await onRemove();
       }}>Remove</button></div>
     {(exercise.targetSets !== undefined || exercise.targetReps !== undefined || exercise.targetWeight !== undefined) && <p className="mb-4 text-sm text-slate-400">
-      <span className="text-accent">Planned target: {plannedTarget(exercise, unit)}.</span> Log actual sets below.
+      {/* Each value stays whole (320 px broke "10000" from "kg."); plannedTarget's shared and exported text keeps plain spaces. */}
+      <span className="text-accent">Planned target: {plannedTargetParts(exercise, unit).map(unbroken).join(' · ')}.</span> Log actual sets below.
     </p>}
     <form aria-label={`Log a set for ${exercise.name}`} aria-busy={feedback?.kind === 'saving'} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
