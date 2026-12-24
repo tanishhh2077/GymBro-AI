@@ -150,6 +150,11 @@
     outline: 2px solid rgb(var(--accent-rgb));
     outline-offset: 4px;
   }
+  /* A set row fills the set table's scroll box, which would clip a ring
+     drawn outside it down to its top and bottom edges. */
+  .set-table tr:focus-visible {
+    outline-offset: -2px;
+  }
 
   /* Custom range slider for the scrubber; the input box is the hit area, the
      6px track inside it is only the drawing. The track shows how far the

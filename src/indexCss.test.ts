@@ -120,6 +120,14 @@ describe("index.css focus rings", () => {
     const inside = before.slice(opened);
     expect((inside.match(/\{/g)?.length ?? 0) - (inside.match(/\}/g)?.length ?? 0)).toBe(1);
   });
+
+  // A set row fills the set table's scroll box, which clips anything outside it: a ring 4px out kept only its top and
+  // bottom edges (measured at 390 x 844), so the focused row looked like two divider lines.
+  it("draws a focused set row's ring inside the row, where the table's scroll box cannot clip it", () => {
+    const offset = /outline-offset:\s*(-?[\d.]+)px/.exec(ruleBody(".set-table tr:focus-visible") ?? "")?.[1];
+    expect(offset).toBeDefined();
+    expect(Number(offset)).toBeLessThanOrEqual(-2);
+  });
 });
 
 describe("index.css keyboard focus near the bottom edge", () => {
