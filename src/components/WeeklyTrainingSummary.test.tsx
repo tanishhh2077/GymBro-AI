@@ -13,8 +13,8 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 it('shows an explicit empty window, both unit totals and zero elapsed time', async () => {
   await act(async () => root.render(<WeeklyTrainingSummary data={emptyWorkoutData()} />));
   expect(container.textContent).toContain('No completed workouts in this seven-day window.');
-  expect(container.textContent).toContain('Entered-load volume (lb)0 lb');
-  expect(container.textContent).toContain('Entered-load volume (kg)0 kg');
+  expect(container.textContent).toContain('Entered-load volume (lb)0\u00a0lb');
+  expect(container.textContent).toContain('Entered-load volume (kg)0\u00a0kg');
   expect(container.textContent).toContain('Elapsed workout time0s');
 });
 it('keeps its entry-time window across data rerenders and refreshes on a fresh entry', async () => {
@@ -28,4 +28,15 @@ it('keeps its entry-time window across data rerenders and refreshes on a fresh e
   expect(container.textContent).toContain('Completed workouts1');
   expect(container.textContent).toContain('Actual sets1');
   expect(container.textContent).toContain('Elapsed workout time1s');
+});
+it('keeps the elapsed time and each volume with its unit on one line', async () => {
+  const data: WorkoutData = { ...emptyWorkoutData(), history: [{ id: 'w', name: 'Synthetic', unit: 'kg',
+    startedAt: now - 13_346_000, finishedAt: now, exercises: [{ id: 'e', name: 'Row', sets: [{ id: 's', reps: 5, weight: 1000 }] }] }] };
+  await act(async () => root.render(<WeeklyTrainingSummary data={data} />));
+  // jsdom cannot measure line breaks; "_" marks the no-break spaces that prevent them.
+  const values = Object.fromEntries([...container.querySelectorAll('dl > div')].map(stat =>
+    [stat.querySelector('dt')!.textContent, stat.querySelector('dd')!.textContent!.replace(/\u00a0/g, '_')]));
+  expect(values['Elapsed workout time']).toBe('3h_42m_26s');
+  expect(values['Entered-load volume (kg)']).toBe(`${(5000).toLocaleString()}_kg`);
+  expect(values['Entered-load volume (lb)']).toBe('0_lb');
 });

@@ -357,11 +357,16 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .home-section { border-top: 1px solid rgb(var(--foreground-rgb) / .1); padding-top: 1.5rem; }
 .section-title { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem; margin-bottom: .5rem; }
 .section-title h2 { font-size: 1.125rem; font-weight: 650; color: rgb(var(--foreground-rgb)); }
-.weekly-metrics { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 1rem; }
-.weekly-metrics > div { grid-column: span 2; min-width: 0; }
+/* Three stats, then the two volumes, per row. A stat whose whole value is wider than its share (Larger text at 320 px)
+   moves to a row of its own instead of breaking inside the value; max-width caps it at the row, where break-word can
+   still wrap a value longer than the screen. The hairline is a full-width item between the two groups, so the volumes
+   always start a new row, even after the elapsed time wrapped. */
+.weekly-metrics { display: flex; flex-wrap: wrap; gap: 1rem; }
+.weekly-metrics > div { flex: 1 1 calc((100% - 2rem) / 3); max-width: 100%; }
 .weekly-metrics dt { font-size: .75rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
-.weekly-metrics dd { margin-top: .25rem; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 2.25rem; line-height: 1; font-weight: 600; color: rgb(var(--foreground-rgb)); overflow-wrap: anywhere; }
-.weekly-metrics > div:nth-child(n+4) { grid-column: span 3; border-top: 1px solid rgb(var(--foreground-rgb) / .08); padding-top: .875rem; }
+.weekly-metrics dd { margin-top: .25rem; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 2.25rem; line-height: 1; font-weight: 600; color: rgb(var(--foreground-rgb)); overflow-wrap: break-word; }
+.weekly-metrics::before { content: ""; order: 1; flex-basis: 100%; border-top: 1px solid rgb(var(--foreground-rgb) / .08); }
+.weekly-metrics > div:nth-child(n+4) { order: 2; flex-basis: calc((100% - 1rem) / 2); }
 .weekly-metrics > div:nth-child(n+4) dd { font-size: 1.625rem; }
 
 /* Home: the start action is the one loud element on the screen. */

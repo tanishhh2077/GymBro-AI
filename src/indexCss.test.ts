@@ -53,3 +53,21 @@ describe("index.css form fields", () => {
     expect(depth).toBe(0);
   });
 });
+
+describe("index.css Progress weekly totals", () => {
+  // At 320 px with Larger text a third of the row is too narrow for "3h 42m 26s", and the grid broke it over three
+  // lines. A wrapping row moves a stat wider than its share to a row of its own instead.
+  it("wraps a stat too wide for its share to its own row rather than breaking inside the value", () => {
+    expect(ruleBody(".weekly-metrics")).toMatch(/display:\s*flex;[^]*flex-wrap:\s*wrap/);
+    const stat = ruleBody(".weekly-metrics > div") ?? "";
+    // min-width: 0 would let a stat squeeze below its value; max-width caps the stat at the row instead.
+    expect(stat).not.toMatch(/min-width:\s*0/);
+    expect(stat).toMatch(/max-width:\s*100%/);
+    // "anywhere" would break the value at any character before the stat moved; break-word breaks only a value too
+    // long for a whole row.
+    expect(ruleBody(".weekly-metrics dd")).toMatch(/overflow-wrap:\s*break-word/);
+    // A full-width item ordered between the two groups starts the volumes on a new row under its hairline.
+    expect(ruleBody(".weekly-metrics::before")).toMatch(/order:\s*1;[^]*flex-basis:\s*100%/);
+    expect(ruleBody(".weekly-metrics > div:nth-child(n+4)")).toMatch(/order:\s*2/);
+  });
+});
