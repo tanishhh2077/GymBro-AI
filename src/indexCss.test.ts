@@ -73,14 +73,33 @@ describe("index.css Progress weekly totals", () => {
 });
 
 describe("index.css phone set table", () => {
-  // Measured in Chromium at 320 px with Larger text: a 1.5fr share left the weight 95 px for "9999.75 kg", which needs
-  // 113 px, so overflow-wrap broke it as "9999.75 k" / "g". Reps ("888", 39 px) and RPE ("9.5", 25 px; its "RPE"
-  // heading 31 px) need far less; the 1.8fr share gives the weight 116 px and keeps every heading inside its cell.
-  it("gives the weight column enough of the row for a four-digit weight with decimals and its unit", () => {
-    const columns = /\.set-table tr\s*\{[^}]*grid-template-columns:([^;]*);/.exec(css)?.[1] ?? "";
-    const shares = [...columns.matchAll(/minmax\(0,\s*([\d.]+)fr\)/g)].map((match) => Number(match[1]));
-    expect(shares).toHaveLength(4);
-    const total = shares.reduce((sum, share) => sum + share, 0);
-    expect(shares[2] / total).toBeGreaterThanOrEqual(0.45);
+  const phone = /@media \(max-width: 639px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+  const column = (n: number) => {
+    const rule = [...phone.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(([, selector]) =>
+      selector.includes(`.set-table th:nth-child(${n})`) && selector.includes(`.set-table td:nth-child(${n})`));
+    const flex = /flex:\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)rem/.exec(rule?.[2] ?? "");
+    return flex ? { grow: Number(flex[1]), basis: Number(flex[3]) } : undefined;
+  };
+  // Unbroken widths in rem, measured in Chromium with the bundled fonts: the "Warm-up" label 3.06, "1000" reps 2.61,
+  // "9999.75 kg" 5.65 and the "RPE" heading 1.55. At 320 px with Larger text fractional shares gave the set column
+  // 2.65rem and reps 2.13rem, so "Warm-up" spilled into the reps column, "1000" broke as "100" / "0" and "RPE" ran
+  // past the row. Each cell also has .5rem of side padding.
+  it("starts each column at the width of its widest valid text and padding, in rem so it follows the text size", () => {
+    const widest = [3.06, 2.61, 5.65, 1.55];
+    widest.forEach((text, index) => {
+      const found = column(index + 1);
+      expect(found, `column ${index + 1}`).toBeDefined();
+      expect(found!.basis, `column ${index + 1}`).toBeGreaterThanOrEqual(text + 0.5);
+    });
+    const grows = [1, 2, 3, 4].map((n) => column(n)!.grow);
+    expect(Math.max(...grows)).toBe(grows[2]);
+  });
+
+  // The four columns together need 15.25rem; a 320 px screen at Larger text gives the row 14rem.
+  it("wraps a column that does not fit to a line of its own instead of squeezing it", () => {
+    expect(/\.set-table tr\s*\{([^}]*)\}/.exec(phone)?.[1]).toMatch(/display:\s*flex;[^]*flex-wrap:\s*wrap/);
+    // min-width: 0 keeps a long weight in one row from widening its column there; the heading row would not follow.
+    expect(/\.set-table th, \.set-table td\s*\{([^}]*)\}/.exec(phone)?.[1]).toMatch(/min-width:\s*0/);
+    expect(/\.set-table tbody td:last-child\s*\{([^}]*)\}/.exec(phone)?.[1]).toMatch(/flex:\s*1 1 100%/);
   });
 });
