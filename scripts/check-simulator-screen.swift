@@ -20,12 +20,12 @@ do {
     let text = words.joined(separator: " ")
     print("Empty-shell screen text: \(text)")
     let normalized = text.lowercased().filter { $0.isLetter || $0.isNumber }
-    // A fresh install opens on Home under the first-run intro. The brand alone
+    // A fresh install opens on the landing page. The brand alone
     // is on the splash too, so one interface label must also be visible. OCR can
     // confuse the final I with l, so the brand is matched without it.
     // scripts/simulator-screen-labels.test.mjs keeps these lists tied to the app.
     let brandLabels = ["gymbro"]
-    let screenLabels = ["logworkouts", "startworkout"]
+    let screenLabels = ["startlogging", "startworkout"]
     guard brandLabels.allSatisfy({ normalized.contains($0) }),
           screenLabels.contains(where: { normalized.contains($0) }) else {
         fputs("GymBro AI startup interface is not visible yet.\n", stderr)

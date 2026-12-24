@@ -20,8 +20,8 @@ export async function prepareNavigation(name: string): Promise<string | null> {
     }
     return find('Resume workout') ? 'Resume workout' : find('Start workout') ? 'Start workout' : null;
   }
-  if (['Backup and restore', 'Body log', 'Account and sync', 'Help', 'Endurance', 'Coach check-in (demo)', 'Show intro again'].includes(name) && !find(name)) {
-    if (find('Skip intro')) await act(async () => find('Skip intro')!.click());
+  if (['Backup and restore', 'Body log', 'Account and sync', 'Help', 'Endurance', 'Coach check-in (demo)', 'Show welcome page'].includes(name) && !find(name)) {
+    if (find('Open app')) await act(async () => find('Open app')!.click());
     await act(async () => find('Settings')!.click());
   }
   return name;

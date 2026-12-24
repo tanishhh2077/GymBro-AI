@@ -6,14 +6,14 @@ import process from 'node:process';
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
 export const test = base.extend<{ firstRunIntro: boolean; localVegaAuth: boolean; localVegaImport: boolean }>({
-  // Specs start as a returning user so the first-run intro does not cover Home.
-  // intro.spec.ts opts in with test.use({ firstRunIntro: true }).
+  // Specs start as a returning user so the landing page does not replace Home.
+  // landing.spec.ts opts in with test.use({ firstRunIntro: true }).
   firstRunIntro: [false, { option: true }],
   localVegaAuth: [false, { option: true }],
   localVegaImport: [false, { option: true }],
   page: async ({ page, context, baseURL, firstRunIntro, localVegaAuth, localVegaImport }, run, testInfo) => {
     if (!firstRunIntro) await context.addInitScript(() => {
-      try { window.localStorage.setItem('gymbro-intro-v1', 'seen'); } catch { /* storage-failure specs */ }
+      try { window.localStorage.setItem('gymbro-intro-v2', 'seen'); } catch { /* storage-failure specs */ }
     });
     const origin = new URL(baseURL!).origin;
     const outgoing: string[] = [];

@@ -24,7 +24,7 @@ import { WorkoutSummary } from '@/components/WorkoutSummary';
 import { CalendarIcon, BarChartIcon, VideoIcon, ListBulletIcon } from '@radix-ui/react-icons';
 import { AppSettings } from '@/components/AppSettings';
 import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
-import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
+import { LandingPage, ShowWelcomeAgain } from '@/components/LandingPage';
 import { useFirstRunIntro } from '@/components/useFirstRunIntro';
 import { confirmDiscard, createUnsavedChanges, UnsavedChangesContext } from '@/components/unsavedChanges';
 import { useKeepFocusThroughSave } from '@/components/useKeepFocusThroughSave';
@@ -149,7 +149,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     focusScreen();
     focusSet.current = null;
   }
-  // Return focus to Home's heading after the intro closes, not to <body>.
+  // Focus the app's current screen after the landing page closes, not <body>.
   const introWasOpen = useRef(intro.open);
   useEffect(() => {
     if (introWasOpen.current && !intro.open) {
@@ -205,10 +205,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     },
     onView: () => navigate('analysis'),
   };
-  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
+  // The app stays mounted behind the landing page, so drafts, the rest timer and an open clip survive a visit to it.
+  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} hidden={intro.open}>
     <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : view === 'endurance' ? 'Endurance' : view === 'coach' ? 'Coach check-in' : 'Library'}</span>
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen}
-        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
+        appearance={<><AppearanceControl settings={appearance} /><ShowWelcomeAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
         accountLabel={accountLabel} hasAccount={!!accountPanel} hasEndurance={!!EnduranceScreen} hasCoachCheckIn={!!CoachCheckIn} introOpen={intro.open}
         onNavigate={target => {
           if (!navigate(target)) return false;
@@ -303,5 +304,6 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       </div>
       {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} /></div>}
     </main>
-  </div>{intro.open && <FirstRunIntro onClose={intro.close} />}</UnsavedChangesContext.Provider>;
+  </div>{intro.open && <LandingPage onOpen={intro.close} onLog={() => { if (navigate('home')) intro.close(); }}
+    onAnalyze={() => { if (navigate('analysis')) intro.close(); }} />}</UnsavedChangesContext.Provider>;
 }

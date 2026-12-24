@@ -594,7 +594,7 @@ it('opens the coach check-in from the development settings sheet', async () => {
   await store.getState().load();
   await act(async () => root.render(<App workouts={store} />));
   await settle();
-  if (button('Skip intro')) await act(async () => button('Skip intro')!.click());
+  if (button('Open app')) await act(async () => button('Open app')!.click());
   await act(async () => button('Settings')!.click());
   await act(async () => button('Coach check-in (demo)')!.click());
   await settle();

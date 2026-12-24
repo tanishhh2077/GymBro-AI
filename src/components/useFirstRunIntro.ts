@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { introSeen, rememberIntroSeen } from '@/components/introPreference';
 
-const SESSION_NOTICE = 'The intro may show again next time you open the app.';
+const SESSION_NOTICE = 'The welcome page may show again next time you open the app.';
 
 export interface FirstRunIntroState { open: boolean; notice: string; show: () => void; close: () => void }
 

@@ -154,7 +154,7 @@ async function collectNetwork() {
 async function launch() {
   await device.shell(`am start -W -n ${pkg}/.MainActivity`);
   await attachPage();
-  const skip = page.getByRole('button', { name: 'Skip intro', exact: true });
+  const skip = page.getByRole('button', { name: 'Open app', exact: true });
   if (await skip.count()) await skip.click();
   await expect(page.getByRole('button', { name: 'Workout', exact: true })).toBeVisible();
   await recoverSystemUi();

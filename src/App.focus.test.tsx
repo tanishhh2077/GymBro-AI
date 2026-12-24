@@ -18,7 +18,7 @@ let store: WorkoutStore;
 let repository: ReturnType<typeof createWorkoutRepository>;
 beforeEach(async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
-  localStorage.setItem('gymbro-intro-v1', 'seen');
+  localStorage.setItem('gymbro-intro-v2', 'seen');
   repository = createWorkoutRepository(new IDBFactory());
   await repository.save(0, { ...emptyWorkoutData(), active: { id: 'w1', name: 'Upper', unit: 'kg', startedAt: 1000, finishedAt: null,
     exercises: [{ id: 'e1', name: 'Bench press', sets: [{ id: 's1', reps: 5, weight: 60 }] }] },

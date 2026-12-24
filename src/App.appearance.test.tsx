@@ -26,7 +26,7 @@ const listeners = new Set<() => void>();
 beforeEach(() => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   vi.mocked(SystemBars.setStyle).mockReset().mockResolvedValue();
-  localStorage.clear(); localStorage.setItem('gymbro-intro-v1', 'seen'); systemDark = false; listeners.clear();
+  localStorage.clear(); localStorage.setItem('gymbro-intro-v2', 'seen'); systemDark = false; listeners.clear();
   vi.stubGlobal('matchMedia', () => ({
     get matches() { return systemDark; }, media: '(prefers-color-scheme: dark)', onchange: null,
     addEventListener: (_name: string, listener: () => void) => listeners.add(listener),
