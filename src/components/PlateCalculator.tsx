@@ -80,11 +80,12 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
       </div>
       <fieldset className="min-w-0 space-y-3">
         <legend className="text-sm font-semibold text-slate-300">Plate inventory</legend>
+        {/* Each field starts at 6rem, room for a weight such as "1234.125", so Remove wraps instead of squeezing them. */}
         {inventory.map((entry, index) => <div key={index} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1"><label htmlFor={`${id}-plate-${index}`} className="text-sm text-slate-300">Plate weight {index + 1} ({unit})</label>
+          <div className="min-w-0 flex-[1_1_6rem]"><label htmlFor={`${id}-plate-${index}`} className="text-sm text-slate-300">Plate weight {index + 1} ({unit})</label>
             <input id={`${id}-plate-${index}`} inputMode="decimal" maxLength={20} className={inputClass} value={entry.weight}
               onChange={event => changeInventory(index, 'weight', event.target.value)} /></div>
-          <div className="min-w-0 flex-1"><label htmlFor={`${id}-pairs-${index}`} className="text-sm text-slate-300">Available pairs {index + 1}</label>
+          <div className="min-w-0 flex-[1_1_6rem]"><label htmlFor={`${id}-pairs-${index}`} className="text-sm text-slate-300">Available pairs {index + 1}</label>
             <input id={`${id}-pairs-${index}`} inputMode="numeric" maxLength={3} className={inputClass} value={entry.pairs}
               onChange={event => changeInventory(index, 'pairs', event.target.value)} /></div>
           <button type="button" className="btn-ghost" aria-label={`Remove plate denomination ${index + 1}`}

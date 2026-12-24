@@ -190,3 +190,20 @@ it('says each calculation in regions already in the panel, including the same an
     expect(impossible.textContent).toContain('No exact balanced loading');
   } finally { vi.useRealTimers(); }
 });
+
+it('gives each plate row field a starting width so the remove button wraps instead of squeezing the fields', async () => {
+  // jsdom has no layout. In Chromium at 320 px with Larger text two zero-basis fields beside "Remove" never let the
+  // button wrap, so each field was 48 px wide and "45" and "2.5" were cut off. A plate weight such as "1234.125"
+  // needs about 5.6rem with the field's padding, so each field starts at 6rem and the row wraps.
+  await render();
+  const weight = container.querySelector('input[id$="-plate-0"]')!;
+  const pairs = container.querySelector('input[id$="-pairs-0"]')!;
+  const row = weight.parentElement!.parentElement!;
+  expect(pairs.parentElement!.parentElement).toBe(row);
+  expect(row.className).toMatch(/\bflex\b.*\bflex-wrap\b.*\bitems-end\b/);
+  for (const input of [weight, pairs]) {
+    const [, basis] = /flex-\[1_1_([\d.]+)rem\]/.exec(input.parentElement!.className) ?? [];
+    expect(Number(basis), input.id).toBeGreaterThanOrEqual(5.6);
+    expect(input.parentElement!.className).toContain('min-w-0');
+  }
+});
