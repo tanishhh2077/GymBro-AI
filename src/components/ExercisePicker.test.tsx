@@ -86,3 +86,16 @@ it('names the custom-exercise button with the words it shows', () => {
   // Voice control reaches a button by its visible words, so its accessible name is those words.
   expect(button.getAttribute('aria-label') ?? button.textContent).toBe('Use “Synthetic sled push” as a custom exercise');
 });
+
+it('moves an action beside the name field to its own line when both do not fit', () => {
+  // jsdom has no layout. In Chromium at 320 px with Larger text a zero-basis field beside "Add exercise" never let the
+  // button wrap, so the field shrank to 121 px and "Bench press" was cut off. A 12rem starting width wraps the button
+  // below the field on a narrow phone and keeps both on one line at 390 px with Normal text.
+  act(() => root.render(<ExercisePicker id="exercise" label="Exercise" value="Bench press" onChange={() => {}} data={emptyWorkoutData()}>
+    <button type="submit">Add exercise</button>
+  </ExercisePicker>));
+  const field = container.querySelector('#exercise')!;
+  expect(field.parentElement!.className).toMatch(/\bflex\b.*\bflex-wrap\b/);
+  expect(field.className).toContain('min-w-0');
+  expect(field.className).toContain('flex-[1_1_12rem]');
+});

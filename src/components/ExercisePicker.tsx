@@ -34,9 +34,10 @@ export function ExercisePicker({ id, label, value, onChange, data, children }: P
   }
   return <div className="min-w-0">
     <label htmlFor={id} className="text-sm text-slate-300">{label}</label>
+    {/* The field starts at 12rem so an action beside it wraps below it on a narrow phone instead of squeezing it. */}
     <div className="mt-1 flex flex-wrap gap-2">
       <input ref={input} id={id} required maxLength={80} placeholder="e.g. Squat" value={value} onChange={event => onChange(event.target.value)}
-        className="min-w-0 flex-1 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white" />
+        className="min-w-0 flex-[1_1_12rem] rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white" />
       {children}
     </div>
     {/* The summary click sets the state at once; the native toggle event arrives a task
