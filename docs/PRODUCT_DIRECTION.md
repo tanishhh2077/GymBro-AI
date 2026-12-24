@@ -1,5 +1,14 @@
 # Product direction and user priorities
 
+## Website and phone app — 2026-12-24
+
+The user corrected the earlier phone-only direction: GymBro AI "should be both a
+mobile and a website thing", with different strengths. On a phone in the gym,
+people track weights and other things that are convenient there (the user also
+named eating; the app has no food log yet). On a computer, the big screen suits
+video analysis. A landing page replaces the pop-up tutorial. Recorded as
+[D-072](DECISIONS.md#d-072-website-and-phone-app-with-a-landing-page).
+
 ## Product and design philosophy — 2026-12-01
 
 This section records the user's direction from the current design discussion,

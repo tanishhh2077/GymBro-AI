@@ -9,7 +9,7 @@ export interface NativeBackButtonOptions {
 }
 
 /**
- * Android's back gesture closes the open Settings sheet or intro, as Android users expect.
+ * Android's back gesture closes the open Settings sheet or landing page, as Android users expect.
  * Without a listener Capacitor only goes back through page history, which the app never adds,
  * so back did nothing at all. With nothing open, back keeps that earlier behavior.
  */
@@ -22,9 +22,9 @@ export function connectNativeBackButton(options: NativeBackButtonOptions): () =>
 
   const onBack = ({ canGoBack }: { canGoBack: boolean }) => {
     if (disposed) return;
-    // Both dialogs close on Escape: the Radix sheet listens on the document and the intro on itself.
-    // Escape goes only to an open dialog because History's search field clears itself on Escape.
-    const dialog = [...doc.querySelectorAll<HTMLElement>('[role="dialog"]')]
+    // Both close on Escape: the Radix sheet listens on the document and the landing page on itself.
+    // Escape goes only to one of these because History's search field clears itself on Escape.
+    const dialog = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [data-closes-on-back]')]
       .filter(element => element.getAttribute("data-state") !== "closed").at(-1);
     if (dialog) {
       const active = doc.activeElement;

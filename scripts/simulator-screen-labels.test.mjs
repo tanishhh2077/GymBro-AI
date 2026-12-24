@@ -16,10 +16,10 @@ function labels(name) {
 }
 
 describe("iOS simulator startup check", () => {
-  // A fresh install opens on Home with the first-run intro on top of it.
+  // A fresh install opens on the landing page, with Home hidden behind it.
   const startup = normalize([
     read("../src/App.tsx"),
-    read("../src/components/FirstRunIntro.tsx"),
+    read("../src/components/LandingPage.tsx"),
     read("../src/components/WorkoutHome.tsx"),
   ].join(" "));
 

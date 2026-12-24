@@ -900,6 +900,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 ### D-065 Multi-exercise observations and phone-only product
 
+- D-072 supersedes the phone-only part of this decision (2026-12-24).
 - On 2026-11-16 the user replaced D-014's bench-only and D-061's six-exercise
   direction with about 30 common exercises: the fixed 31-entry catalog in
   `ml/gymbro_ml/exercises.py`. The product ships only as iOS and Android apps;
@@ -1081,3 +1082,18 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
   synthetic-data test service the user controls. The class VM, the GitLab
   class repository and any cloud deployment are out of scope; Vega changes
   stay inside `vega/` in this repository.
+
+### D-072 Website and phone app, with a landing page
+
+- On 2026-12-24 the user replaced D-065's phone-only product: GymBro AI is both a
+  website and a phone app. Phones lead with logging in the gym; the website leads
+  with video analysis on a big screen. Both halves work on both. D-065's catalog
+  and analysis limits still apply.
+- A full landing page replaces the three-step welcome dialog. It shows on the
+  first visit, on the website and in the phone apps, and from Settings > Show
+  welcome page. A returning visitor goes straight to the app. The device-local
+  flag is now `gymbro-intro-v2`, so people who saw the old dialog see it once.
+- Food logging was named as something convenient on a phone. It is not designed
+  or built, so the landing page does not mention it. Hosting the website, a
+  store release and separate website/phone feature sets need their own decisions.
+

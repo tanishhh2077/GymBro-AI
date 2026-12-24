@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { AppSettings } from "@/components/AppSettings";
-import { FirstRunIntro } from "@/components/FirstRunIntro";
+import { LandingPage } from "@/components/LandingPage";
 import { connectNativeBackButton } from "./nativeBackButton";
 
 // Android's back gesture reaches the page only through this listener; while the app has
@@ -39,11 +39,11 @@ it("closes the open Settings sheet on Android back", async () => {
   disconnect();
 });
 
-it("closes the first-run intro on Android back", async () => {
+it("leaves the landing page on Android back", async () => {
   const native = fakeApp();
   const disconnect = connectNativeBackButton({ isNative: true, platform: "android", app: native.app, document });
   const close = vi.fn();
-  await act(async () => root.render(<FirstRunIntro onClose={close} />));
+  await act(async () => root.render(<LandingPage onOpen={close} onLog={() => {}} onAnalyze={() => {}} />));
   await native.back();
   expect(close).toHaveBeenCalledOnce();
   disconnect();

@@ -4,8 +4,8 @@ Inherit [root guidance](../AGENTS.md). Read the [product brief](../docs/PRODUCT_
 with the approved amendments in [decisions](../docs/DECISIONS.md).
 
 - D-065 authorizes one locally selected video with the fixed 31-exercise catalog,
-  pose overlay and unvalidated main-joint 2D angles. The product is iOS/Android
-  only; browser/PC runs are developer checks. Preserve useful failure handling.
+  pose overlay and unvalidated main-joint 2D angles. The product is a
+  website and iOS/Android apps (D-072). Preserve useful failure handling.
 - Keep React presentation in `components`, processing in `core`, session lifecycle
   in `store`, and shared data contracts in `types`.
 - Keep three concepts separate: observations are model outputs; measurements are

@@ -452,3 +452,86 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 @media (prefers-reduced-motion: reduce) {
   .btn:active { transform: none; }
 }
+
+/* Landing page: the squat stands on the hero's floor line, which runs the full
+   width. Sections below are ruled like the training ledger, not boxed. */
+.landing { --plate-rgb: 38 84 184; min-height: 100%; overflow-x: clip; padding-bottom: var(--app-safe-bottom); }
+.landing-width { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: 1.25rem; }
+.landing-bar > div { display: flex; align-items: center; justify-content: space-between; padding-block: .625rem; }
+.landing-bar p { font-size: 1.0625rem; font-weight: 700; color: rgb(var(--foreground-rgb)); }
+.landing h1:focus { outline: none; }
+.landing-hero__text { padding-block: 2rem 1.5rem; }
+.landing-hero__text h1 { font-size: clamp(3.75rem, 19vw, 8rem); line-height: .9; }
+.landing-hero__text h1 span { display: block; }
+.landing-hero__text p { max-width: 30rem; margin-block: 1.25rem 1.5rem; font-size: 1.0625rem; line-height: 1.55; color: rgb(var(--secondary-rgb)); }
+.landing-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.landing-actions button { min-height: 3.25rem; padding-inline: 1.5rem; font-size: 1rem; }
+
+.squat-stage { min-width: 0; }
+.squat-stage__drawing { display: block; width: 100%; height: clamp(20rem, 100vw, 26rem); overflow: visible; }
+.squat-stage__drawing :is(polyline, path, circle) { vector-effect: non-scaling-stroke; }
+.squat-bones, .squat-ghost { fill: none; stroke: rgb(var(--foreground-rgb)); stroke-width: 8px; stroke-linecap: round; stroke-linejoin: round; }
+.squat-bones .squat-head { fill: rgb(var(--foreground-rgb)); }
+.squat-ghost { stroke-width: 2px; opacity: .3; }
+.squat-ghost .squat-head { fill: rgb(var(--ink-950-rgb)); }
+.squat-path { fill: none; stroke: rgb(var(--electric-rgb)); stroke-width: 2px; stroke-dasharray: 2 6; stroke-linecap: round; }
+.squat-plate { fill: rgb(var(--plate-rgb)); }
+.squat-plate__rim { fill: none; stroke: rgb(255 255 255 / .3); stroke-width: 2px; }
+.squat-plate__hub { fill: rgb(196 202 210); }
+.squat-plate__bar { fill: rgb(39 44 55); }
+.squat-arc { fill: none; stroke: rgb(var(--electric-rgb)); stroke-width: 4px; stroke-linecap: round; }
+.squat-joint { fill: rgb(var(--ink-950-rgb)); stroke: rgb(var(--electric-rgb)); stroke-width: 3px; }
+.squat-readout { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .75rem; }
+/* The floor: it reaches both edges of the window. */
+.squat-readout::before { content: ""; position: absolute; top: 0; left: -100vw; right: -100vw; height: 2px; background: rgb(var(--foreground-rgb) / .3); }
+.squat-readout p { display: flex; align-items: baseline; gap: .625rem; font-size: .875rem; color: rgb(var(--muted-rgb)); }
+.squat-readout__angle { min-width: 4.5rem; font-size: 2.75rem; line-height: 1; color: rgb(var(--foreground-rgb)); }
+/* Inset by half the thumb, so the marker and the thumb share one position. */
+.squat-chart { position: relative; height: 4.5rem; margin-inline: 8px; }
+.squat-chart svg { width: 100%; height: 100%; overflow: visible; }
+.squat-chart polyline { fill: none; stroke: rgb(var(--electric-rgb)); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.squat-chart__now { position: absolute; inset-block: 0; width: 1px; }
+.squat-chart__now::before { content: ""; position: absolute; inset: 0 0 -1.25rem; background: rgb(var(--foreground-rgb) / .35); }
+.squat-chart__now span { position: absolute; left: 50%; width: 10px; height: 10px; transform: translate(-50%, -50%); border-radius: 50%; background: rgb(var(--foreground-rgb)); }
+.squat-scrubber { width: 100%; }
+.squat-stage figcaption { font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
+
+.landing-section { padding-block: 3.5rem; }
+.landing-section h2 { max-width: 20ch; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: clamp(2.5rem, 10vw, 4.25rem); font-weight: 600; line-height: .95; letter-spacing: -.01em; color: rgb(var(--foreground-rgb)); text-wrap: balance; }
+.landing-section h2 + p { max-width: 34rem; margin-top: 1rem; font-size: 1.0625rem; line-height: 1.6; color: rgb(var(--secondary-rgb)); }
+.landing-ledger { width: 100%; margin-top: 2rem; border-top: 2px solid rgb(var(--foreground-rgb) / .3); text-align: left; }
+.landing-ledger caption { padding-block: 0 .75rem; text-align: left; }
+.landing-ledger caption strong { margin-right: .75rem; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 1.875rem; font-weight: 600; color: rgb(var(--foreground-rgb)); }
+.landing-ledger caption span, .landing-ledger th, .landing-ledger td:last-child { font-size: .875rem; font-weight: 400; color: rgb(var(--muted-rgb)); }
+.landing-ledger :is(th, td) { padding-block: .5rem; border-bottom: 1px solid rgb(var(--foreground-rgb) / .1); }
+.landing-ledger .figure { font-size: clamp(3rem, 13vw, 5rem); line-height: 1; color: rgb(var(--foreground-rgb)); }
+.landing-ledger :is(th, td):last-child { text-align: right; }
+.landing-catalog { margin-top: 2rem; }
+.landing-catalog > div, .landing-details dl > div { padding-block: 1rem; border-top: 1px solid rgb(var(--foreground-rgb) / .14); }
+.landing-catalog dt, .landing-details dt { font-size: .9375rem; font-weight: 600; color: rgb(var(--muted-rgb)); }
+.landing-catalog dd { display: flex; flex-wrap: wrap; gap: .125rem 1.5rem; margin-top: .375rem; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: clamp(1.5rem, 6vw, 2.125rem); font-weight: 600; line-height: 1.2; color: rgb(var(--foreground-rgb)); }
+.landing-details dl { margin-top: 2rem; }
+.landing-details dt { color: rgb(var(--foreground-rgb)); }
+.landing-details dd { max-width: 40rem; margin-top: .25rem; line-height: 1.6; color: rgb(var(--secondary-rgb)); }
+.landing-close { padding-block: 2rem 5rem; }
+.landing-close h2 { margin-bottom: 1.5rem; }
+
+@media (min-width: 64rem) {
+  .landing-width { padding-inline: 2.5rem; }
+  /* The lifter and the buttons stand on the floor line; the chart runs the full width beneath it. */
+  .landing-hero { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); column-gap: 2rem; }
+  .landing-hero__text { align-self: end; padding-block: 1rem 3rem; }
+  .squat-stage { display: contents; }
+  .squat-stage > :not(.squat-stage__drawing) { grid-column: 1 / -1; }
+  .squat-stage__drawing { height: clamp(22rem, 58vh, 34rem); }
+  .landing-section { padding-block: 5rem; }
+  .landing-log { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 5rem; align-items: start; }
+  .landing-ledger { margin-top: 0; }
+  .landing-lead { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 5rem; align-items: end; }
+  .landing-lead h2 + p { margin-top: 0; }
+  .landing-catalog { margin-top: 3rem; }
+  .landing-catalog > div { display: grid; grid-template-columns: 9rem minmax(0,1fr); align-items: baseline; }
+  .landing-catalog dd { margin-top: 0; }
+  .landing-details { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 5rem; }
+  .landing-details dl { margin-top: 0; }
+}

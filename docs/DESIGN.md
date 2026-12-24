@@ -66,6 +66,16 @@ primary action.
 - The tab bar is docked to the bottom edge as on iOS and Android; the docked
   rest timer sits directly above it.
 
+## Landing page
+
+The first visit, on the website and in the phone apps, is a full page rather than
+a pop-up. Its one loud element is the drawn squat: the lifter stands on a floor
+line that crosses the window, and a visitor moves the rep with a slider or Play.
+The plate is the blue of a competition 20 kg plate, drawn to the same scale as
+the lifter. It is labelled as a drawing. Example numbers are labelled too, and
+the page claims only what the app does. Logging is the primary action on narrow
+windows and video analysis from 64rem up.
+
 ## Motion
 
 Motion answers an action: a screen fades in when opened, a sheet slides up,
@@ -74,7 +84,8 @@ of it.
 
 ## Checking a change
 
-Render the changed screens at 390 × 844 in both Dark and Light, with realistic
+Render the changed screens at 390 × 844 (and the landing page and Analyze at
+desktop width too) in both Dark and Light, with realistic
 synthetic workouts, and look at them before calling the work done. Check text
 size Larger, the on-screen keyboard state and the docked timer when the change
 touches the workout screen.

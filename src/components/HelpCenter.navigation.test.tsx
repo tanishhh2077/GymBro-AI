@@ -62,7 +62,7 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
   // The production root with no account service configured and an empty, synthetic library.
   await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
   await until(() => named('Start workout'), 'the Workout tab');
-  if (named('Skip intro')) await select('Skip intro');
+  if (named('Open app')) await select('Open app');
   expect([...document.querySelectorAll('nav[aria-label="Main navigation"] button')].map(tab => tab.textContent?.trim()))
     .toEqual(['Workout', 'History', 'Progress', 'Analyze']);
 

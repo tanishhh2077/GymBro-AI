@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-12-16, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-24, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -8,13 +8,14 @@ update docs once per task (D-036).
 
 ## What the product is
 
-GymBro AI ("Your second set of eyes") ships only as iOS and Android apps
-(D-065); PC and browser runs are developer checks. It is a manual workout log
+GymBro AI ("Your second set of eyes") is a website and iOS/Android
+apps (D-072): phones lead with logging, the website with video analysis. A
+first visit opens a landing page instead of the old three-step dialog. It is a manual workout log
 (workouts, routines, progress, body log, backup/restore, optional Supabase
 account sync) plus on-device video analysis: the user picks one exercise from
 the fixed 31-entry catalog (`ml/gymbro_ml/exercises.py`, mirrored in the app)
 and one local video; MediaPipe pose estimation (body landmark positions per
-frame) runs on the phone and the app draws a skeleton overlay and the main
+frame) runs on the device and the app draws a skeleton overlay and the main
 joint's 2D angle chart. There is no rep counting, score or technique verdict
 in the app. Videos are never uploaded.
 
@@ -202,7 +203,7 @@ in the app. Videos are never uploaded.
   The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
   backup. Android smoke (`npm run test:android`) passed cases 1-4 and 6 on
   2026-12-12; case 5 is partial because the synthetic video has no person.
-  Android back closes the Settings sheet and the intro (jsdom-tested
+  Android back closes the Settings sheet and the landing page (jsdom-tested
   only); with nothing open it does nothing.
   Checked radios and checkboxes draw in the accent colour in the emulator's
   WebView (at least 6.9:1 resting, 2026-12-12 STATUS).

@@ -5,7 +5,7 @@ vi.unmock('@/components/introPreference');
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
 it('uses a versioned device key that is separate from workout data', () => {
-  expect(INTRO_KEY).toBe('gymbro-intro-v1');
+  expect(INTRO_KEY).toBe('gymbro-intro-v2');
 });
 
 it('treats a missing or unknown value as not seen', () => {
