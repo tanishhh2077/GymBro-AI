@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import { buildExerciseLibrary } from '@/core/exerciseCatalog';
 import { decimalDifference } from '@/core/decimalDifference';
@@ -15,6 +15,7 @@ import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 const STALE = 'Saved goals changed';
+const noSubscription = () => () => {};
 
 /** The exact exercise a detail view shows; goals there are filtered to it and new goals start from it. */
 export interface GoalScope { readonly name: string; readonly unit: WeightUnit; readonly bodyweight?: boolean }
@@ -70,6 +71,11 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
   const spellings = useMemo(() => nameSpellings(data), [data]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [notice, setNotice] = useState('');
+  // The store refuses every save while one runs, before it opens and until a refused save is reloaded.
+  const locked = useSyncExternalStore(store?.subscribe ?? noSubscription, () => {
+    const state = store?.getState();
+    return !!state && (state.busy || state.needsReload || !state.loaded);
+  });
   // Opening the form removes every goal's buttons and Add goal, and deleting removes the pressed Delete, which leaves
   // focus on the page. Closing returns focus to the goal's Edit button, created again with the list, or Add goal.
   // Deleting focuses the goal now in that place, the one before it, or the Goals heading once none is left.
@@ -112,7 +118,8 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
       <GoalCard goal={goal} spelling={spellings.get(goal.name)} progress={goalProgress(data.history, goal)}
         otherSetting={goalProgress(data.history, { ...goal, bodyweight: goal.bodyweight === true ? undefined : true }).status !== 'none'}
         inOtherUnit={goalProgress(data.history, { ...goal, unit: otherUnit(goal.unit) }).status !== 'none'} onHistory={onHistory}
-        onEdit={store && !editing ? () => open(goal) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined} />
+        onEdit={store && !editing ? () => open(goal) : undefined} onDelete={store && !editing ? () => { void remove(goal); } : undefined}
+        disabled={locked} />
     </li>)}</ul>}
     {store && editing && <GoalForm key={`${editing.id}:${editing.revision}`} store={store} editing={editing}
       onReopen={() => {
@@ -120,17 +127,17 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
         if (saved) open(saved); else { focusNext.current = { to: 'edit' }; setEditing(null); setNotice('This goal was deleted on another screen.'); }
       }}
       onClose={saved => { focusNext.current = { to: 'edit', id: editing.id ?? undefined }; setEditing(null); if (saved) setNotice('Goal saved.'); }} />}
-    {store && !editing && <button type="button" className="btn-ghost" data-goal-action="add" onClick={() => open()}>Add goal</button>}
+    {store && !editing && <button type="button" className="btn-ghost" data-goal-action="add" disabled={locked} onClick={() => open()}>Add goal</button>}
   </section>;
 }
 
-function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHistory, onEdit, onDelete }: {
+function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHistory, onEdit, onDelete, disabled }: {
   goal: WorkoutGoal; spelling?: number; progress: GoalProgress;
   /** Whether this name and unit have regular sets under the other bodyweight setting, which the goal never counts. */
   otherSetting: boolean;
   /** Whether this name and bodyweight setting have regular sets in the other unit, which the goal never counts or converts. */
   inOtherUnit: boolean;
-  onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void;
+  onHistory: (id: string) => void; onEdit?: () => void; onDelete?: () => void; disabled?: boolean;
 }) {
   const label = groupLabel(goal, spelling);
   const bodyweight = goal.bodyweight === true;
@@ -159,8 +166,8 @@ function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHisto
         onClick={() => onHistory(progress.set.workoutId)}>View workout</button>
     </div>}
     {(onEdit || onDelete) && <div className="flex flex-wrap gap-2">
-      {onEdit && <button type="button" className="btn-ghost" aria-label={`Edit goal for ${label}`} data-goal-action="edit" onClick={onEdit}>Edit</button>}
-      {onDelete && <button type="button" className="btn-ghost" aria-label={`Delete goal for ${label}`} onClick={onDelete}>Delete</button>}
+      {onEdit && <button type="button" className="btn-ghost" aria-label={`Edit goal for ${label}`} data-goal-action="edit" disabled={disabled} onClick={onEdit}>Edit</button>}
+      {onDelete && <button type="button" className="btn-ghost" aria-label={`Delete goal for ${label}`} disabled={disabled} onClick={onDelete}>Delete</button>}
     </div>}
   </article>;
 }

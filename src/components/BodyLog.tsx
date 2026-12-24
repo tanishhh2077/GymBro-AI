@@ -48,8 +48,8 @@ export function BodyLog({
   const [notice, setNotice] = useState<{ text: string; warn?: boolean }>({ text: '' });
 
   // Before the library opens its entries are unknown, and until a failed save is reloaded the store refuses edits,
-  // so a form opened then would lose what was typed.
-  const writable = state.loaded && !state.needsReload;
+  // so a form opened then would lose what was typed. While a save runs the store refuses the next one too.
+  const writable = state.loaded && !state.needsReload && !state.busy;
 
   const entries = useMemo(
     () => bodyLogNewestFirst(state.data.bodyLog ?? []),
@@ -176,6 +176,7 @@ export function BodyLog({
               <li key={entry.id}>
                 <BodyEntryRow
                   entry={entry}
+                  disabled={!writable}
                   onEdit={!editing ? () => open(entry) : undefined}
                   onDelete={!editing ? () => void remove(entry) : undefined}
                 />
@@ -192,10 +193,12 @@ export default BodyLog;
 
 function BodyEntryRow({
   entry,
+  disabled,
   onEdit,
   onDelete,
 }: {
   readonly entry: BodyEntry;
+  readonly disabled?: boolean;
   readonly onEdit?: () => void;
   readonly onDelete?: () => void;
 }) {
@@ -259,9 +262,10 @@ function BodyEntryRow({
           {onEdit && (
             <button
               type="button"
-              className="rounded-lg px-2 text-sm font-medium text-accent transition-colors hover:bg-white/5 active:bg-white/10"
+              className="rounded-lg px-2 text-sm font-medium text-accent transition-colors hover:bg-white/5 active:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
               aria-label={`Edit entry for ${dateStr}`}
               data-entry-action="edit"
+              disabled={disabled}
               onClick={onEdit}
             >
               Edit
@@ -270,8 +274,9 @@ function BodyEntryRow({
           {onDelete && (
             <button
               type="button"
-              className="rounded-lg px-2 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 active:bg-white/10"
+              className="rounded-lg px-2 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 active:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
               aria-label={`Delete entry for ${dateStr}`}
+              disabled={disabled}
               onClick={onDelete}
             >
               Delete

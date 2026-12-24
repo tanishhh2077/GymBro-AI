@@ -13,10 +13,10 @@ import App from './App';
 // App's page alert shows every failed store save; screens below it must not repeat that text.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let container: HTMLDivElement; let store: WorkoutStore;
-let repository: ReturnType<typeof createWorkoutRepository>;
+let repository: ReturnType<typeof createWorkoutRepository>; let factory: IDBFactory;
 beforeEach(async () => {
   localStorage.clear(); vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
-  repository = createWorkoutRepository(new IDBFactory());
+  factory = new IDBFactory(); repository = createWorkoutRepository(factory);
   await repository.save(0, { ...emptyWorkoutData(), history: [{ id: 'w', name: 'Upper', unit: 'kg', startedAt: 100, finishedAt: 200,
     exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] }] });
   store = createWorkoutStore(repository);
@@ -185,4 +185,42 @@ it("focuses the screen's heading after Reload when no pressed control waits for 
   await act(async () => { reload.focus(); reload.click(); });
   await act(idle);
   expect(document.activeElement).toBe(container.querySelector('h1'));
+});
+
+async function seedGoalAndEntry() {
+  await act(async () => {
+    await store.getState().createGoal({ name: 'Bench press', unit: 'kg', weight: 100, reps: 5 });
+    await store.getState().addBodyEntry({ date: new Date(2023, 10, 14).getTime(), weight: 80, unit: 'kg' });
+  });
+}
+const actions = (names: readonly string[]) => names.map(name => {
+  const found = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  if (!found) throw new Error(`Missing button: ${name}`);
+  return [name, found.disabled] as const;
+});
+const goalActions = ['Add goal', 'Edit goal for Bench press (kg)', 'Delete goal for Bench press (kg)'];
+const entryActions = ['Add entry', 'Edit entry for 2023-11-14', 'Delete entry for 2023-11-14'];
+
+it.each([['progress', 'View progress', goalActions], ['body log', 'Body log', entryActions]] as const)(
+  "disables the %s screen's save actions while a save is still running", async (_screen, screen, names) => {
+    await seedGoalAndEntry(); await click(screen);
+    expect(actions(names).every(([, disabled]) => !disabled)).toBe(true);
+    // A disk that has not answered yet: IndexedDB's open request stays pending until the test lets it fail.
+    let held: IDBOpenDBRequest | undefined;
+    vi.spyOn(factory, 'open').mockImplementation(() => { held = {} as IDBOpenDBRequest; return held; });
+    let saving: Promise<unknown> | undefined;
+    await act(async () => { saving = store.getState().setExerciseNote('Row', 'Flat back.'); });
+    expect(store.getState().busy).toBe(true);
+    expect(actions(names)).toEqual(names.map(name => [name, true]));
+    await act(async () => { held!.onerror?.(new Event('error')); await saving; });
+  });
+
+it('disables body log entry actions while saved workouts need a reload, and enables them after Reload', async () => {
+  await seedGoalAndEntry(); await click('Body log');
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('Synthetic quota', 'QuotaExceededError'); });
+  await act(async () => { await store.getState().setExerciseNote('Row', 'Flat back.'); });
+  expect(store.getState().needsReload).toBe(true);
+  expect(actions(entryActions)).toEqual(entryActions.map(name => [name, true]));
+  await click('Reload saved workouts');
+  expect(actions(entryActions)).toEqual(entryActions.map(name => [name, false]));
 });
