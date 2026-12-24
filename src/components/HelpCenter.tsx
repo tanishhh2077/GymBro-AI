@@ -43,7 +43,7 @@ const TOPICS = [
   {
     title: 'Privacy, storage and optional accounts',
     paragraphs: [
-      'Guest workout records are stored locally on this device. Clearing browser or app data can remove them. Each account has a separate local library; signing out does not erase its cached records. Copying guest records into an account is an explicit action.',
+      'Guest workout records are stored locally on this device. Clearing browser or app data can remove them. Each account has a separate local library; signing out does not erase its cached records. Copying guest records into an account is an explicit action with a preview. If this account and the guest records hold different versions of the same record, nothing is copied and the message names the record to delete or discard first.',
       'Account and sync in Settings offers optional email-code accounts and manual sync of workouts, routines, goals, body log and exercise notes; both require service setup. Sync sends these records to the configured account service, never your videos. Review conflicts before confirming sync. Live email delivery and real cross-device sync remain unverified while setup is pending.',
       'Selecting a video gives the app local access; it does not upload the video to a server. Pose processing uses the on-device model and runtime. Analysis and links to logged sets last only for the session and are not saved in workout records.',
     ],

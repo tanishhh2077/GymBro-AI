@@ -90,3 +90,9 @@ it('covers CSV import from other apps and the restore refusals the screen shows'
   expect(restore).toContain('choose the backup file again');
   expect(restore).not.toContain('make a fresh preview');
 });
+
+it('says what happens when the guest copy meets a different version in the account', () => {
+  const text = searchHelp('guest');
+  expect(text).toContain('Privacy, storage and optional accounts');
+  expect(text).toContain('nothing is copied and the message names the record to delete or discard first');
+});
