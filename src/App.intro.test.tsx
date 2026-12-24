@@ -104,6 +104,74 @@ it('closes with Skip intro or Escape on any step and remembers the choice', asyn
   expect(document.activeElement).toBe(homeHeading());
 });
 
+/**
+ * The Settings sheet slides out for 150 ms and Radix decides where focus goes only when that animation ends.
+ * jsdom runs no CSS animations, so the sheet would vanish at once and hide the window in which the intro can
+ * close first. Report a running animation on the sheet until the test sends its end event. Undone by
+ * vi.restoreAllMocks().
+ */
+function holdSheetCloseAnimation() {
+  const computed = window.getComputedStyle.bind(window);
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const styles = computed(element, pseudo);
+    if (!element.classList.contains('settings-sheet')) return styles;
+    // Radix keeps the object it read when the sheet mounted. A browser's is live, and empty once the sheet is removed.
+    return new Proxy(styles, {
+      get: (target, key) => key !== 'animationName' ? Reflect.get(target, key)
+        : element.isConnected ? `sheet-${element.getAttribute('data-state')}` : '',
+    });
+  });
+  return async function endAnimation() {
+    const sheet = document.querySelector<HTMLElement>('.settings-sheet[data-state="closed"]');
+    expect(sheet, 'a closing Settings sheet').not.toBeNull();
+    const end = Object.assign(new Event('animationend'), { animationName: 'sheet-closed' });
+    await act(async () => { sheet!.dispatchEvent(end); });
+    // Radix returns focus in a zero-delay timer after the sheet unmounts.
+    await act(async () => { vi.runAllTimers(); });
+    expect(document.querySelector('.settings-sheet')).toBeNull();
+  };
+}
+
+// Android's back button reaches the intro as an Escape keydown on its focused element (nativeBackButton.ts).
+it.each([
+  ['before the Settings sheet has finished closing', true],
+  ['after the Settings sheet has finished closing', false],
+])('returns focus to the Workout heading when back closes a reopened intro %s', async (_when, early) => {
+  localStorage.setItem('gymbro-intro-v1', 'seen');
+  await render();
+  const endAnimation = holdSheetCloseAnimation();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await click(button('Settings'));
+    await click(button('Show intro again'));
+    expect(document.activeElement).toBe(heading());
+    if (!early) await endAnimation();
+    await press('Escape');
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(homeHeading());
+    if (early) await endAnimation();
+    expect(document.activeElement).toBe(homeHeading());
+  } finally { vi.useRealTimers(); }
+});
+
+it('still returns focus to the Settings button when the sheet closes without the intro', async () => {
+  localStorage.setItem('gymbro-intro-v1', 'seen');
+  await render();
+  const endAnimation = holdSheetCloseAnimation();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    // The first close follows an intro that was opened and closed from Settings, so its choice must not linger.
+    await click(button('Settings'));
+    await click(button('Show intro again'));
+    await press('Escape');
+    await endAnimation();
+    await click(button('Settings'));
+    await press('Escape');
+    await endAnimation();
+    expect(document.activeElement).toBe(button('Settings'));
+  } finally { vi.useRealTimers(); }
+});
+
 it('keeps Tab focus inside the open intro', async () => {
   await render();
   await click(button('Next', dialog()!));

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { GearIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui-sheet';
@@ -21,11 +21,18 @@ export function AppSettings({ open, onOpenChange, appearance, onNavigate, onNavi
   hasCoachCheckIn?: boolean; introOpen: boolean;
 }) {
   const navigating = useRef(false);
+  // Radix asks where focus goes only when the sheet's close animation ends. By then an intro opened from
+  // the sheet may already have closed and focused the screen heading, so remember that it opened.
+  const introTookFocus = useRef(false);
+  useEffect(() => {
+    if (introOpen) introTookFocus.current = true;
+    else if (open) introTookFocus.current = false;
+  }, [introOpen, open]);
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Settings"><GearIcon aria-hidden="true" /></Button></SheetTrigger>
     <SheetContent side="bottom" className="settings-sheet" onCloseAutoFocus={event => {
       // A destination screen (or the intro) owns focus after navigation.
-      if (navigating.current || introOpen) event.preventDefault();
+      if (navigating.current || introTookFocus.current) event.preventDefault();
       if (navigating.current) onNavigated?.();
       navigating.current = false;
     }}>
