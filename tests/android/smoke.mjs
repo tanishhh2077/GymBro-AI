@@ -18,7 +18,10 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 process.chdir(root);
 const pkg = 'com.gymbroai.app';
 const args = new Set(process.argv.slice(2));
-assert([...args].every(arg => ['--attach', '--skip-build', '--only-appearance'].includes(arg)), 'Unknown argument');
+assert([...args].every(arg => ['--attach', '--skip-build', '--only-appearance', '--only-input'].includes(arg)), 'Unknown argument');
+assert(!(args.has('--only-appearance') && args.has('--only-input')), 'Choose one --only option');
+// A focused run selects these cases and marks the rest not-run.
+const only = args.has('--only-appearance') ? [1, 6] : args.has('--only-input') ? [1, 7] : null;
 assert(Number(process.versions.node.split('.')[0]) >= 22, 'Use Node 22 or newer per process');
 console.log(`Node ${process.version}; target ${SERIAL}, AVD ${AVD}`);
 const sdk = process.env.ANDROID_HOME;
@@ -188,7 +191,7 @@ async function appearanceControl() {
   return page.getByRole('combobox', { name: 'Appearance', exact: true });
 }
 async function scenario(number, name, run) {
-  if (args.has('--only-appearance') && ![1, 6].includes(number)) {
+  if (only && !only.includes(number)) {
     report.scenarios.push({ number, name, status: 'not-run' });
     return;
   }
@@ -385,7 +388,7 @@ try {
   // Initialize native automation and prepare media before attaching DevTools.
   // Driver/package setup and scanner activity can interrupt a cold WebView's
   // debug connection; neither belongs inside the app/inference scenarios.
-  if (!args.has('--only-appearance')) {
+  if (!only) {
     await device.input.press('Home');
     await device.push('tests/fixtures/no-person.mp4', '/sdcard/Download/gymbro-smoke-no-person.mp4');
     await device.shell('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/gymbro-smoke-no-person.mp4');
@@ -658,11 +661,82 @@ try {
     report.nativeBackdrop.dark = await assertNativeBackdrop('dark');
     assert.equal(report.appearanceDiagnostic.immediateForceStop, 'passed', 'A changed appearance must survive immediate force-stop without a background delay');
   });
+  await scenario(7, 'native back closes Settings and the intro; a dropped comma is refused', async () => {
+    // The real Android back key, not a page Escape: the app's listener must turn it into a close.
+    const back = async () => { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await pause(500); };
+    await home();
+    await settings();
+    const sheet = page.getByRole('dialog', { name: 'Settings', exact: true });
+    await expect(sheet).toBeVisible();
+    await back();
+    await expect(sheet).not.toBeVisible();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
+    await settings();
+    await page.getByRole('button', { name: 'Show intro again', exact: true }).click();
+    const intro = page.getByRole('dialog', { name: 'Welcome to GymBro AI', exact: true });
+    await expect(intro).toBeVisible();
+    // A back during the sheet's close animation lets the sheet return focus to Settings
+    // after the intro closes; that race is separate from what the back key does.
+    await expect(sheet).toHaveCount(0);
+    await back();
+    await expect(intro).not.toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Workout', exact: true })).toBeFocused();
+    // What back does with nothing open is an open product decision: record it, do not assert it.
+    await back();
+    const resumed = adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] ?? null;
+    const backWithNothingOpen = { topResumedActivity: resumed, appInFront: Boolean(resumed?.includes(`${pkg}/.MainActivity`)) };
+    if (!backWithNothingOpen.appInFront) await relaunch();
+
+    await home();
+    const resume = page.getByRole('button', { name: 'Resume workout', exact: true });
+    if (await resume.count()) await resume.click();
+    else {
+      await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+      await page.getByLabel('Workout name', { exact: true }).fill('Synthetic Android input');
+      await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
+      await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+      await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
+      await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    }
+    const form = page.getByRole('form', { name: 'Log a set for Bench press', exact: true });
+    const weight = form.getByLabel('Weight (kg)', { exact: true });
+    const dropped = form.getByRole('alert').filter({ hasText: 'A typed character was not accepted' });
+    await form.getByLabel('Reps', { exact: true }).fill('8');
+    await weight.fill('');
+    await weight.click();
+    await expect(weight).toBeFocused();
+    await weight.evaluate(element => {
+      const events = window.__androidSmokeInput = [];
+      for (const type of ['beforeinput', 'input']) element.addEventListener(type, event => events.push({ type, inputType: event.inputType, data: event.data, value: element.value }));
+    });
+    // Android injects these as key events; the WebView number field drops the comma with no input event.
+    adb('shell', 'input', 'text', '22,5');
+    await expect(weight).toHaveValue('225');
+    await expect(dropped).toBeVisible();
+    await expect(weight).toHaveAttribute('aria-invalid', 'true');
+    await form.getByRole('button', { name: 'Log set', exact: true }).click();
+    await expect(form.getByRole('alert').filter({ hasText: 'Set not saved. Retype the weight first.' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: /^225 kg/ })).toHaveCount(0);
+    const commaEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
+    // Deleting the weight withdraws the flag; a point then saves the intended weight.
+    await weight.click();
+    adb('shell', 'input', 'keyevent', 'KEYCODE_MOVE_END');
+    for (let key = 0; key < 3; key++) adb('shell', 'input', 'keyevent', 'KEYCODE_DEL');
+    await expect(weight).toHaveValue('');
+    await expect(dropped).toHaveCount(0);
+    adb('shell', 'input', 'text', '22.5');
+    await expect(weight).toHaveValue('22.5');
+    await form.getByRole('button', { name: 'Log set', exact: true }).click();
+    await expect(form.getByRole('status')).toContainText('8 reps at 22.5 kg');
+    await expect(page.getByRole('cell', { name: /^22\.5 kg/ })).toBeVisible();
+    const pointEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
+    return { backWithNothingOpen, commaEvents, pointEvents };
+  });
   assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');
 } catch (error) { report.fatal = error.stack ?? String(error); console.error(report.fatal); }
 finally {
   await cleanup();
-  report.coverageComplete = report.scenarios.length === 6 && report.scenarios.every(s => s.status === 'passed');
+  report.coverageComplete = report.scenarios.length === 7 && report.scenarios.every(s => s.status === 'passed');
   report.exitCode = report.fatal || report.cleanupError || report.scenarios.some(s => s.status === 'failed') ? 1 : report.coverageComplete ? 0 : 2;
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   console.log(`Report: ${path.relative(root, output)}/report.json`);

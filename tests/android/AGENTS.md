@@ -14,5 +14,6 @@ Inherit [test guidance](../AGENTS.md) and [native guidance](../../android/AGENTS
   Never kill the shared ADB server or change global SDK/JDK/Node settings.
 - `test:android` stays separate from Vitest and browser suites. Run isolation
   tests with `node --test tests/android/adb-filter.test.mjs tests/android/native-ui.test.mjs tests/android/share-evidence.test.mjs tests/android/native-appearance.test.mjs`.
-- `--only-appearance` is partial coverage of the real app. Preserve `not-run` cases
-  and exit 2; verify native background pixels as well as app-window icon flags.
+- `--only-appearance` and `--only-input` are partial coverage of the real app. Preserve
+  `not-run` cases and exit 2; verify native background pixels as well as app-window
+  icon flags.

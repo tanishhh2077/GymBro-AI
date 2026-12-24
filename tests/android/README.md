@@ -43,6 +43,16 @@ suite retains host graphics. It still installs the pinned native driver and
 clears only the owned AVD's synthetic app data. It supplies no model, picker,
 workout-persistence or export evidence.
 
+For a focused check of the native back key and number-field input:
+
+```powershell
+npm run test:android -- --skip-build --only-input
+```
+
+This runs real cases 1 and 7, marks 2–6 `not-run`, and exits 2 when the selected
+cases pass. It pushes no fixture and supplies no model, picker, export or
+appearance evidence.
+
 The owned emulator boots with 4 virtual CPUs and the AVD's animations turned
 off. With 1 CPU, System UI and system-server "Application Not Responding"
 dialogs covered the app during appearance sampling. Before any scenario, the
@@ -76,9 +86,10 @@ error code and exact guest file path match. Every flattened native object-error
 line must have a verified payload; other startup errors still fail. Permission,
 write, unrelated-file and unreadable-copy failures are not exempted.
 
-The six cases cover startup, local inference initialization, the real native
+The seven cases cover startup, local inference initialization, the real native
 picker/no-person outcome, two UI-created sets surviving force-stop, native export
-handoffs, and appearance relaunch. The runner waits for the native chooser window
+handoffs, appearance relaunch, and the native back key with number-field input.
+The runner waits for the native chooser window
 to receive focus before capturing and cancelling it; no recipient is
 selected. Export proof is a new nonempty cache file plus a native share intent.
 "Save all files" must raise exactly one chooser whose heading reads "Sharing 2
@@ -123,6 +134,27 @@ are recorded even when the empty-fixture check completes.
 The pinned Playwright Android protocol drops the driver-side timeout; a bounded
 native-control helper retries only missing/stale selector lookups while UI draws.
 It does not retry app assertions or unrelated driver errors.
+
+Case 7 sends the real `KEYCODE_BACK`. Back must close the Settings sheet (focus
+returns to the Settings button) and the intro reopened from Settings (focus goes to
+the Workout heading). The case waits for the sheet's close animation first: a back
+pressed during it lets the closing sheet move focus to Settings about 100 ms after
+the intro closes. With nothing open, back is an open product decision; the case
+records whether the app stayed in front and does not assert it. On API 36 it
+stayed resumed in the same process. `adb shell input text "22,5"` then reaches the
+Workout weight field (Android number class with the decimal flag) as key events.
+The WebView raises `beforeinput` insertText "," with no `input` event, the field
+reads 225, and the dropped-character warning must refuse Log set. Deleting with
+`KEYCODE_DEL` must withdraw the warning, and "22.5" must save. The event logs are
+kept in the report.
+Manual checks on the same build found that Gboard's numeric pad has comma, point
+and minus keys and no suggestion strip, so it has no clipboard chip. Its comma key
+behaved like `input text`, and long-press Paste reported `insertFromPaste`; the
+guard refused both. In a text field, the Gboard clipboard chip committed "22,5"
+as `insertText` with no paste event. DevTools `Input.insertText` commits whole
+text the same way. In the weight field it produced 225 with an `input` event, no
+warning, and Log set saved 225 kg. No real keyboard path into a number field was
+found on this emulator, so that case is not part of the suite.
 
 Exit codes: `0` complete coverage, `1` assertion/setup/cleanup failure, `2` no
 assertion failures but an explicit coverage gap. In particular, the approved
