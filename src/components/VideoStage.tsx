@@ -202,7 +202,7 @@ function VideoStagePlayer({
             type="button"
             onClick={togglePlay}
             disabled={!playable}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform active:translate-y-px disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform motion-safe:active:translate-y-px disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             aria-label={playing ? "Pause" : "Play"}
           >
             {playing ? <PauseIcon width={20} aria-hidden="true" /> : <PlayIcon width={20} aria-hidden="true" />}

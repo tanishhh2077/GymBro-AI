@@ -23,3 +23,14 @@ it('sizes text in rem so the Large and Larger settings scale every label', () =>
   });
   expect(fixed).toEqual([]);
 });
+it('keeps pressed controls still when the system asks for reduced motion', () => {
+  // .btn's press-in is undone in index.css; a component's own press-in utility must wait for motion-safe.
+  const sources = readdirSync(new URL('./', import.meta.url), { recursive: true, encoding: 'utf8' })
+    .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name));
+  const moving = sources.flatMap(name => {
+    const text = readFileSync(new URL(`./${name.split('\\').join('/')}`, import.meta.url), 'utf8');
+    return [...text.matchAll(/(\S*)active:(?:-?translate|scale|rotate)[\w-]*/g)]
+      .filter(match => !match[1].includes('motion-safe:')).map(match => `${name}: ${match[0]}`);
+  });
+  expect(moving).toEqual([]);
+});
