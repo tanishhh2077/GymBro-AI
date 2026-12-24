@@ -1,6 +1,6 @@
 # Plan: evaluation of the coach
 
-Status: revision 1, Mon Dec 7, 2026. Owner: Hridyansh. Goals: an evaluation
+Status: revision 1, Mon Dec 7, 2026. Owner: a teammate. Goals: an evaluation
 set of at least 15 cases with at least 3 attacks, and a fairness test. Spec section:
 "Synthetic data and evaluation". File format: `eval/README.md`.
 

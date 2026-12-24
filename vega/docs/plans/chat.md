@@ -1,9 +1,9 @@
 # Plan: Ask your coach (chat with tools)
 
-Status: revision 5, Sun Dec 6, 2026. Owner: Hridyansh. Spec sections: API
+Status: revision 5, Sun Dec 6, 2026. Owner: a teammate. Spec sections: API
 (`/coach/messages`), AI pipeline (chat prompt, tools, chat-answer check, guardrails by
 input path, failure table, model call settings), acceptance criterion "Ask your coach".
-Screen 6 (`/coach`) is Chaand's; this plan is the backend.
+Screen 6 (`/coach`) belongs to the frontend; this plan is the backend.
 
 ## Revision 5 (after Goldfish test 4)
 

@@ -1,8 +1,8 @@
 # Plan: changing a planned workout
 
-Status: revision 1, Mon Dec 7, 2026. Author: Chaand. Owner: to agree in the team
+Status: revision 1, Mon Dec 7, 2026. Author: a teammate. Owner: to agree in the team
 (`weekly-plan.md` proposed Tanish; I built it so it wasn't held up, and the
-merge request asks Tanish and Hridyansh to review it). Not Goldfish-tested.
+merge request asks Tanish and the coach's owner to review it). Not Goldfish-tested.
 
 Spec sections: API (`PATCH /planned-workouts/{id}`), Acceptance criteria ("Weekly plan":
 "Done, Skip and Move persist after a reload. An edit that breaks a check shows a warning

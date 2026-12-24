@@ -1,6 +1,6 @@
 # Plan: the frontend (every screen)
 
-Status: revision 1, Mon Dec 7, 2026. Owner: Chaand. Spec sections: Stack, Code layout,
+Status: revision 1, Mon Dec 7, 2026. Owner: a teammate. Spec sections: Stack, Code layout,
 Screens, Roles and access control, AI pipeline ("Behavior when the model is slow, wrong or
 unavailable", "Where a person can see why, and override it"), Acceptance criteria.
 Backend plans this builds on: [`activity-insight.md`](activity-insight.md) (the insight

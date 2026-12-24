@@ -1,6 +1,6 @@
 # Plan: post-activity insight
 
-Status: revision 6, Sun Dec 6, 2026 (agreed Sat Dec 5). Owner: Hridyansh. Spec
+Status: revision 6, Sun Dec 6, 2026 (agreed Sat Dec 5). Owner: a teammate. Spec
 sections: AI pipeline, API, Data model (`coach_messages`), Guardrails, Acceptance
 criteria ("Post-activity insight").
 
@@ -707,7 +707,7 @@ On 404 `no_insight`, the card shows a **"Get insight"** button. Once an insight
 exists, it shows a **"Regenerate"** link. Nothing is generated automatically
 on import or on opening a page, so browsing 11 activities never hits the 429.
 
-**Insight card (Chaand):** headline, observations, cause, suggestion, the "Data
+**Insight card (frontend):** headline, observations, cause, suggestion, the "Data
 the coach used" panel built from `data_used[0].facts`, a "Not right" button, and
 a **"Not enough history yet"** note when `thin_data` is true. The model doesn't
 say this itself, so the card must. Error states, one per code:
