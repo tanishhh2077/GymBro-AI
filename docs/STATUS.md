@@ -25,6 +25,19 @@ Size, duration, dimension and decode checks are unchanged.
 - The pilot guide's iPhone processing check now asks for a clip under the
   app's 60-second limit instead of about 2 minutes.
 
+### 2026-12-24 - Equal Home buttons on laptops
+
+Claude Code (Opus 5.6), self-reviewed. From 64rem up, Home shows equal Start
+workout and Analyze video buttons above three seven-day totals. Narrower
+windows, including the website on a phone, are unchanged.
+
+- Checks: `npm test` 242 files, 3457 passed, 3 skipped; lint and build pass;
+  browser suite 89 passed, 2 skipped in the cloud session's Chromium, not the
+  pinned build. Rendered at 390, 1024 and 1280 px in Dark and Light, with
+  Larger text at 1024.
+- Not checked: WebKit, tablets or any real phone. A tablet at least 64rem wide
+  gets the laptop layout.
+
 ### 2026-12-16 - Import refusal wording, body number format, Workout editor status, Analyze motion, layout polish
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate

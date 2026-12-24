@@ -71,7 +71,7 @@ and brief reason.
 | 1. Primary purpose | C: workout tracking and AI equally central |
 | 2. Audience | D: mixed experience levels, simple defaults/optional advanced controls |
 | 3. Analysis connection | D: set-linked and standalone analysis |
-| 4. Home | B+C: equal Start Workout/Analyze Video actions above a compact dashboard; detailed charts belong in Progress |
+| 4. Home | B+C: equal Start Workout/Analyze Video actions above a compact dashboard; detailed charts belong in Progress. Narrowed 2026-12-24: equal buttons and the seven-day totals on laptop-width windows only; phones lead with one Start button |
 | 5. Tracking scope | B: exercises/sets/reps/weights/routines/history plus timers, charts, personal bests and custom exercises; community deferred |
 | 6. First public AI exercise coverage | A only: bench press; logging may cover other exercises |
 | 7. Analysis timing | Post-video for now; live plus post-video is a future goal |

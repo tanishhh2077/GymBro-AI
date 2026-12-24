@@ -56,7 +56,9 @@ primary action.
 ## Layout and shape
 
 - One loud element per screen. On Home it is the full-width Start or Resume
-  workout slab; on the workout screen it is the set ledger's numbers.
+  workout slab; from 64rem up it is a pair of equal slabs, Start or Resume and
+  Analyze video in analysis blue, above three seven-day totals (the user's
+  choice, 2026-12-24); on the workout screen it is the set ledger's numbers.
 - Sections are separated by hairlines and headings, not wrapped in cards.
   Rows inside a section are separated by hairlines. A box is used only when
   something is a distinct object (a dialog, sheet, timer or form field).

@@ -383,6 +383,21 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .training-start__detail { display: block; margin-top: .5rem; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; opacity: .78; }
 .training-start__icon { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 50%; color: rgb(var(--action-rgb)); background: rgb(var(--on-action-rgb)); }
 .training-start__icon svg { width: 1.5rem; height: 1.5rem; }
+.training-start--analyze { color: rgb(var(--ink-950-rgb)); background: rgb(var(--pink-rgb)); }
+.training-start--analyze .training-start__icon { color: rgb(var(--pink-rgb)); background: rgb(var(--ink-950-rgb)); }
+/* Full strength: at the slab's usual 78% this line drops below 4.5:1 on Light's blue. */
+.training-start--analyze .training-start__detail { opacity: 1; }
+.week-strip { padding-block: 1.25rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
+.week-strip dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding-bottom: .25rem; }
+.week-strip dl > div { display: flex; flex-direction: column-reverse; }
+.week-strip dt { font-size: .8125rem; color: rgb(var(--muted-rgb)); }
+.week-strip dd { font-size: 1.75rem; line-height: 1.15; color: rgb(var(--foreground-rgb)); }
+/* A laptop's bigger screen suits video analysis, so there it stands level with logging. */
+@media (max-width: 63.99rem) { .training-start--analyze, .week-strip { display: none; } }
+@media (min-width: 64rem) {
+  .quick-start { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .quick-start .training-start { flex-direction: column-reverse; align-items: flex-start; justify-content: space-between; min-height: 11rem; }
+}
 
 .routine-section, .last-session { padding-block: 1.25rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
 .routine-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding-block: 1rem; border-bottom: 1px solid rgb(var(--foreground-rgb) / .08); }

@@ -59,7 +59,7 @@ it('reuses the size a save checked instead of serializing the log again', async 
 });
 it('shows the capacity note on the workout landing', async () => {
   const none = () => undefined;
-  await act(async () => root.render(<WorkoutHome data={finished(950)} available busy={false} onWorkout={none}
+  await act(async () => root.render(<WorkoutHome data={finished(950)} available busy={false} onWorkout={none} onAnalyze={none} onProgress={none}
     onHistory={none} onRoutines={none} onStartRoutine={none} onBackup={none} />));
   expect(host.textContent).toContain('Your workout log is 95% full');
 });

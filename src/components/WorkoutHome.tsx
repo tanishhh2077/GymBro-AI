@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { WorkoutData } from '@/types/workout';
-import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReloadIcon } from '@radix-ui/react-icons';
+import { ArrowRightIcon, ChevronRightIcon, PlusIcon, ReloadIcon, VideoIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
 import { BackupReminder } from './BackupReminder';
 import { LibraryCapacityNote } from './LibraryCapacityNote';
+import { HomeWeek } from './HomeWeek';
 import { countOf } from './trainingDetailText';
 
 interface Props {
   data: WorkoutData; available: boolean; busy: boolean;
-  onWorkout: () => void; onRoutines: () => void;
+  onWorkout: () => void; onAnalyze: () => void; onProgress: () => void; onRoutines: () => void;
   onStartRoutine: (id: string) => void;
   onHistory: (id?: string) => void; onBackup: () => void;
   onRepeatLast?: (id: string) => void;
@@ -34,10 +35,10 @@ function useTodayText() {
   return text;
 }
 
-export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onStartRoutine, onHistory, onBackup, onRepeatLast }: Props) {
+export function WorkoutHome({ data, available, busy, onWorkout, onAnalyze, onProgress, onRoutines, onStartRoutine, onHistory, onBackup, onRepeatLast }: Props) {
   const history = [...data.history].sort((a, b) => b.finishedAt! - a.finishedAt!);
   const routines = data.routines ?? [];
-  const startDetail = useId(), routinesHeading = useId();
+  const startDetail = useId(), analyzeDetail = useId(), routinesHeading = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const today = useTodayText();
   return <div className="workout-landing">
@@ -50,7 +51,16 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
         </span>
         <span className="training-start__icon" aria-hidden="true">{data.active ? <ArrowRightIcon /> : <PlusIcon />}</span>
       </button>
+      {/* Laptop-width windows only (index.css): a phone in the gym leads with logging and has the Analyze tab. */}
+      <button type="button" aria-label="Analyze video" aria-describedby={analyzeDetail} className="training-start training-start--analyze" onClick={onAnalyze}>
+        <span className="training-start__content">
+          <span className="training-start__title">Analyze video</span>
+          <span id={analyzeDetail} className="training-start__detail">See joint angles on a clip.</span>
+        </span>
+        <span className="training-start__icon" aria-hidden="true"><VideoIcon /></span>
+      </button>
     </section>
+    {available && history.length > 0 && <HomeWeek data={data} onProgress={onProgress} />}
     <section aria-labelledby={routinesHeading} className="routine-section">
       <div className="section-title"><h2 id={routinesHeading}>Routines</h2><Button variant="ghost" size="sm" className={sectionLink} onClick={onRoutines}>Manage routines<ChevronRightIcon aria-hidden="true" /></Button></div>
       {routines.length ? <ul role="list" className="routine-list">{routines.map(routine => <li key={routine.id}>
