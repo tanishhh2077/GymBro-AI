@@ -242,7 +242,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
       {view === 'home' && <WorkoutHome data={state.data} available={available} busy={state.busy}
-        onWorkout={() => navigate('workout')}
+        onWorkout={() => navigate('workout')} onAnalyze={() => navigate('analysis')} onProgress={() => navigate('progress')}
         onRoutines={() => navigate('routines')}
         onBackup={() => navigate('backup')} onHistory={openHistory}
         onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) openStartedWorkout(); }}

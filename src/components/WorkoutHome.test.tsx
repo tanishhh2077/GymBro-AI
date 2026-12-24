@@ -9,8 +9,8 @@ let root: Root, host: HTMLDivElement;
 beforeEach(() => { host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 const noop = () => {};
-const render = (data: WorkoutData) => act(async () => root.render(<WorkoutHome data={data} available busy={false}
-  onWorkout={noop} onRoutines={noop} onStartRoutine={noop} onHistory={noop} onBackup={noop} />));
+const render = (data: WorkoutData, open: { onAnalyze?: () => void; onProgress?: () => void } = {}) => act(async () => root.render(<WorkoutHome data={data} available busy={false}
+  onWorkout={noop} onAnalyze={noop} onProgress={noop} {...open} onRoutines={noop} onStartRoutine={noop} onHistory={noop} onBackup={noop} />));
 /** The accessible description: the text of every element aria-describedby names, in order. */
 const description = (element: Element) => (element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
   .map(id => document.getElementById(id)?.textContent ?? '').join(' ');
@@ -68,7 +68,7 @@ it('shows the year of the last workout', async () => {
   try {
     vi.setSystemTime(new Date(2026, 11, 15, 9, 0));
     const workout = (finishedAt: number) => ({ id: 'w', name: 'Synthetic upper day', unit: 'kg' as const, startedAt: finishedAt - 60_000,
-      finishedAt, exercises: [] });
+      finishedAt, exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 5, weight: 60 }] }] });
     const row = () => host.querySelector('.last-session__row')!.textContent;
     await render({ ...emptyWorkoutData(), history: [workout(new Date(2025, 11, 16, 18, 0).getTime())] });
     expect(row()).toContain('2025');
@@ -87,4 +87,33 @@ it('names the routines region by its visible Routines heading', async () => {
   expect(heading?.tagName).toBe('H2');
   expect(heading?.textContent).toBe('Routines');
   expect(region.contains(heading)).toBe(true);
+});
+
+// CSS shows these two only on laptop-width windows; tests/browser/home-layout.spec.ts checks that.
+it('opens video analysis from Home', async () => {
+  const onAnalyze = vi.fn();
+  await render(emptyWorkoutData(), { onAnalyze });
+  const analyze = host.querySelector<HTMLButtonElement>('.training-start--analyze')!;
+  expect(analyze.getAttribute('aria-label')).toBe('Analyze video');
+  expect(description(analyze)).toBe('See joint angles on a clip.');
+  await act(async () => analyze.click());
+  expect(onAnalyze).toHaveBeenCalledOnce();
+});
+
+it('sums only the last seven days and leaves out empty totals', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const now = new Date(2026, 11, 15, 9, 0).getTime(), day = 86_400_000;
+    vi.setSystemTime(now);
+    const onProgress = vi.fn();
+    const workout = (id: string, finishedAt: number, minutes: number) => ({ id, name: 'Synthetic day', unit: 'kg' as const,
+      startedAt: finishedAt - minutes * 60_000 - 20_000, finishedAt,
+      exercises: [{ id: `${id}-e`, name: 'Bench press', sets: [{ id: `${id}-s`, reps: 5, weight: 60 }] }] });
+    await render(emptyWorkoutData());
+    expect(host.querySelector('.week-strip')).toBeNull();
+    await render({ ...emptyWorkoutData(), history: [workout('a', now - day, 60), workout('b', now - 2 * day, 55), workout('c', now - 8 * day, 90)] as WorkoutData['history'] }, { onProgress });
+    expect([...host.querySelectorAll('.week-strip dl > div')].map(item => item.textContent)).toEqual(['Workouts2', 'Sets2', 'Time1h 55m']);
+    await act(async () => host.querySelector<HTMLButtonElement>('.week-strip button')!.click());
+    expect(onProgress).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); }
 });

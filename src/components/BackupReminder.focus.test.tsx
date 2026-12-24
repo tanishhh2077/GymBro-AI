@@ -30,7 +30,7 @@ it.each(['Mark as done', 'Snooze 1 day', 'Dismiss for 1 week'])('focuses the nex
 });
 
 it('focuses the Home heading after Mark as done hides the reminder there', async () => {
-  await act(async () => root.render(<WorkoutHome data={emptyWorkoutData()} available busy={false} onWorkout={() => {}}
+  await act(async () => root.render(<WorkoutHome data={emptyWorkoutData()} available busy={false} onWorkout={() => {}} onAnalyze={() => {}} onProgress={() => {}}
     onRoutines={() => {}} onStartRoutine={() => {}} onHistory={() => {}} onBackup={() => {}} />));
   await press('Mark as done');
   expect(host.querySelector('section[aria-label="Backup reminder"]')).toBeNull();
