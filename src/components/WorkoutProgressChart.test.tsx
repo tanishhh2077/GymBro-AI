@@ -165,4 +165,19 @@ describe('WorkoutProgressChart converted axis tick labels', () => {
     const title = document.getElementById(titleId!);
     expect(title?.textContent).toBe('Heaviest logged load per completed workout (kg)');
   });
+
+  // The chart showed a 1 px focus:ring, which also appeared after a tap. Buttons and links draw a 2 px accent
+  // outline 4 px out (index.css), and only for keyboard focus.
+  it('draws the same keyboard-only 2 px accent outline as the rest of the app on the focusable chart', async () => {
+    const workouts: RecordedSet[] = [
+      { workoutId: 'w1', workoutName: 'Leg Day', finishedAt: 1000, exerciseId: 'e1', setId: 's1', reps: 5, weight: 100 },
+    ];
+    await act(async () => { root.render(<WorkoutProgressChart workouts={workouts} unit="kg" />); });
+    const tokens = container.querySelector('svg')!.getAttribute('class')!.split(/\s+/);
+    // Chromium's SVG style draws an "auto" ring on any focused SVG, so focus without -visible must remove it.
+    expect(tokens.filter(token => token.startsWith('focus:'))).toEqual(['focus:outline-none']);
+    expect(tokens.filter(token => /^focus-visible:(outline|ring)/.test(token)).sort()).toEqual([
+      'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-accent', 'focus-visible:outline-offset-4',
+    ]);
+  });
 });

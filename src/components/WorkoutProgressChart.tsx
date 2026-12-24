@@ -65,8 +65,10 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
         </span>)}
       </div>
       <div className="min-w-0 flex-1">
+        {/* index.css draws the shared focus ring only on buttons, links and summaries, so the chart repeats it.
+            Chromium's own SVG style rings any focused SVG, even after a tap, so focus alone draws none. */}
         <svg role="img" tabIndex={0} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
-          viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-44 w-full focus:outline-none focus:ring-1 focus:ring-accent rounded">
+          viewBox="0 0 100 100" preserveAspectRatio="none" className="block h-44 w-full rounded focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
           <title id={`${id}-title`}>Heaviest logged {measure} per completed workout ({unit})</title>
           <desc id={`${id}-description`}>{countOf(workouts.length, 'completed workout')} in finish order. Exact values and source links appear in the workout table.</desc>
           {ticks.map(tick => <line key={tick.position} x1={4} x2={96} y1={tick.position} y2={tick.position}
