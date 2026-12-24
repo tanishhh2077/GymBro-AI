@@ -96,7 +96,8 @@ and stop; it is cheaper to fix now than after 60 videos.
    cable, open Apple Devices on the PC, choose **Files > GymBro AI** and
    save the files to the PC. Note whether the subfolder can be copied too.
    Then delete the copied files from the GymBro AI folder on the iPhone.
-6. **Processing:** process a video of about 2 minutes. Note roughly how long
+6. **Processing:** process a video of just under 60 seconds, the longest
+   clip the app accepts. Note roughly how long
    it takes and whether the skeleton overlay appears afterwards.
 7. **Switching apps:** while labeling, switch to another app for 30 seconds
    and come back. Note whether your marks are still there. Marks live only
