@@ -2,7 +2,7 @@ import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
@@ -154,12 +154,54 @@ it('shows reload recovery when saved progress becomes unavailable', async () => 
   vi.spyOn(repository, 'load').mockRejectedValueOnce(new Error('Unavailable'));
   await act(async () => { await store.getState().load(); });
   expect(container.textContent).toContain('Reload saved workouts to view progress.');
-  expect(container.querySelector('svg[role="img"]')).toBeNull();
+  // Hidden, but kept mounted so a goal typed before the failure is still there after Reload.
+  expect(container.querySelector('svg[role="img"]')?.closest('[hidden]')).not.toBeNull();
   await click('Reload saved workouts');
+  expect(container.querySelector('svg[role="img"]')?.closest('[hidden]')).toBeNull();
   expect(container.querySelector('svg[role="img"]')).not.toBeNull();
 });
 
 it('lets the running app add goals from Progress', async () => {
   await render(); await click('View progress');
   expect(button('Add goal')).toBeTruthy();
+});
+
+async function fill(label: string, value: string) {
+  const input = document.getElementById([...container.querySelectorAll('label')].find(el => el.textContent?.trim() === label)!.htmlFor) as HTMLInputElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+const goalName = () => document.getElementById([...container.querySelectorAll('label')]
+  .find(el => el.textContent?.trim() === 'Exercise name')?.htmlFor ?? '') as HTMLInputElement | null;
+/** A goal save that IndexedDB refuses, as a full disk does, which leaves saved workouts needing a reload. */
+async function refusedGoalSave() {
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('Synthetic quota', 'QuotaExceededError'); });
+  await click('Save goal');
+  expect(store.getState().needsReload).toBe(true);
+  expect(container.textContent).not.toContain('Goal saved.');
+}
+
+it('keeps a typed goal through a save that needs a reload, and saves it after Reload', async () => {
+  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await click('Add goal'); await fill('Exercise name', 'Back squat'); await fill('Goal weight (lb)', '140'); await fill('Goal reps', '3');
+  await refusedGoalSave();
+  await click('Reload saved workouts');
+  expect(goalName()?.value).toBe('Back squat');
+  await click('Save goal');
+  expect(store.getState().data.goals?.map(goal => goal.name)).toEqual(['Back squat']);
+  expect(container.textContent).toContain('Goal saved.');
+});
+
+it("keeps an exercise's detail view and its typed goal through a save that needs a reload", async () => {
+  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await click('Open details for Bench press (kg)');
+  await click('Add goal'); await fill('Goal weight (kg)', '60'); await fill('Goal reps', '5');
+  await refusedGoalSave();
+  await click('Reload saved workouts');
+  expect(container.querySelector('h1')?.textContent).toBe('Bench press (kg)');
+  expect(goalName()?.value).toBe('Bench press');
+  await click('Save goal');
+  expect(store.getState().data.goals?.map(goal => [goal.name, goal.weight])).toEqual([['Bench press', 60]]);
 });

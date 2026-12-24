@@ -76,93 +76,97 @@ export function WorkoutProgress({
       .find(item => item.dataset.groupKey === key)?.focus();
   }, [detail]);
 
-  if (available && detail && !loading) {
-    return <ExerciseDetail target={detail} spelling={spellings.get(detail.name)} data={data} groups={groups} period={period} now={now} periodLabel={periodLabel}
-      onPeriod={choosePeriod} onHistory={onHistory} store={store} onBack={() => {
-        if (!confirmLeave()) return;
-        returnKey.current = detail.key; setDetail(null);
-      }}
-      onWorkout={handleWorkout} />;
-  }
-
-  return <div className="space-y-6">
-    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Workout</button>
-    <div>
-      <h1 className="text-3xl font-bold text-white">Progress</h1>
-      <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>
-    </div>
-    {loading && (
-      <div role="status" aria-live="polite" data-progress-status className="space-y-2 py-2">
-        <p className="text-base font-semibold text-white">Loading progress…</p>
-        <p className="text-sm text-slate-400">Loading workout history and personal records.</p>
+  const showDetail = !!detail && !loading;
+  // While saved workouts need a reload the records stay hidden, but mounted: a goal typed before a refused save,
+  // or the exercise detail view it was typed in, is still there after Reload.
+  return <div className={showDetail && available ? undefined : 'space-y-6'}>
+    {!(showDetail && available) && <>
+      <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Workout</button>
+      <div>
+        <h1 className="text-3xl font-bold text-white">Progress</h1>
+        <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>
       </div>
-    )}
-    {!loading && !available && (
-      <div role="status" data-progress-status className="space-y-3 py-2">
-        <p className="text-base font-semibold text-white">Workout data unavailable</p>
-        <p className="text-sm text-slate-400">Reload saved workouts to view progress.</p>
-        {store && (
-          <button type="button" className="btn-primary" onClick={() => { void store.getState().load(); }}>
-            Reload saved workouts
-          </button>
-        )}
-      </div>
-    )}
-    {!loading && available && !selected && (
-      <div role="status" data-progress-status className="space-y-4 py-2">
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold text-white">
-            {data.history.length === 0 ? 'No workouts logged yet' : 'No regular sets logged yet'}
-          </h2>
-          <p className="text-sm text-slate-400">
-            {data.history.length === 0
-              ? 'Records and charts appear here after you complete a workout with a regular set.'
-              : 'Log a regular set, not a warm-up, in your next workout to start your records.'}
-          </p>
+      {loading && (
+        <div role="status" aria-live="polite" data-progress-status className="space-y-2 py-2">
+          <p className="text-base font-semibold text-white">Loading progress…</p>
+          <p className="text-sm text-slate-400">Loading workout history and personal records.</p>
         </div>
-        <button type="button" className="btn-primary" onClick={handleWorkout}>
-          {data.active ? 'Resume workout' : 'Start workout'}
-        </button>
-      </div>
-    )}
-    {!loading && available && groups.length > 0 && <section aria-labelledby="progress-exercises-title" className="space-y-3">
-      <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Exercise details</h2>
-      <p className="text-sm text-slate-400">Open one exact exercise name and unit for its records, chart and completed workouts.</p>
-      {groups.some(group => spellings.has(group.name)) && <p className="text-sm text-slate-400">{SPELLING_NOTE}</p>}
-      <ul role="list" ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10 rounded-lg border border-white/10">
-        {groups.map((group, index) => <li key={group.key}>
-          <button type="button" data-group-key={group.key} aria-label={`Open details for ${label(group)}`} aria-describedby={`${rowCount}-${index}`}
-            className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left focus-visible:outline focus-visible:outline-accent"
-            onClick={() => {
-              if (confirmLeave()) setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true });
-            }}>
-            <span className="min-w-0 break-words text-white">{label(group)}</span>
-            <span className="shrink-0 text-xs text-slate-400"><span id={`${rowCount}-${index}`}>{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'}</span> ›</span>
-          </button>
-        </li>)}
-      </ul>
-    </section>}
-    {!loading && available && <WorkoutGoals data={data} store={store} onHistory={onHistory} />}
-    {!loading && available && <WeeklyConsistency history={data.history} now={openedAt} />}
-    {!loading && available && selected && <>
-      <div>
-        <label htmlFor="progress-exercise" className="text-sm text-slate-300">Exercise and unit</label>
-        <select id="progress-exercise" value={selected.key} onChange={event => setSelectedKey(event.target.value)}
-          className="mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
-          {groups.map(group => <option key={group.key} value={group.key}>{label(group)}</option>)}
-        </select>
-        <p className="mt-2 text-xs text-slate-500">Each saved exercise name and weight unit has its own history. Use consistent names when logging.</p>
-      </div>
-      <PeriodControl period={period} now={now} onChange={choosePeriod} />
-      {/* Only the period line is live: a live wrapper would read every card, chart label and table cell below it. */}
-      <div>
-        <p aria-live="polite" className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
-        {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} spelling={spellings.get(periodGroup.name)} onHistory={onHistory} /> : (
-          // Every listed exercise has all-time records, so only a shorter period can leave this empty.
-          <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
-        )}
-      </div>
+      )}
+      {!loading && !available && (
+        <div role="status" data-progress-status className="space-y-3 py-2">
+          <p className="text-base font-semibold text-white">Workout data unavailable</p>
+          <p className="text-sm text-slate-400">Reload saved workouts to view progress.</p>
+          {store && (
+            <button type="button" className="btn-primary" onClick={() => { void store.getState().load(); }}>
+              Reload saved workouts
+            </button>
+          )}
+        </div>
+      )}
     </>}
+    {!loading && <div hidden={!available} className={showDetail ? undefined : 'space-y-6'}>{detail && showDetail ?
+      <ExerciseDetail target={detail} spelling={spellings.get(detail.name)} data={data} groups={groups} period={period} now={now} periodLabel={periodLabel}
+        onPeriod={choosePeriod} onHistory={onHistory} store={store} onBack={() => {
+          if (!confirmLeave()) return;
+          returnKey.current = detail.key; setDetail(null);
+        }}
+        onWorkout={handleWorkout} /> : <>
+      {!selected && (
+        <div role="status" data-progress-status className="space-y-4 py-2">
+          <div className="space-y-1">
+            <h2 className="text-xl font-semibold text-white">
+              {data.history.length === 0 ? 'No workouts logged yet' : 'No regular sets logged yet'}
+            </h2>
+            <p className="text-sm text-slate-400">
+              {data.history.length === 0
+                ? 'Records and charts appear here after you complete a workout with a regular set.'
+                : 'Log a regular set, not a warm-up, in your next workout to start your records.'}
+            </p>
+          </div>
+          <button type="button" className="btn-primary" onClick={handleWorkout}>
+            {data.active ? 'Resume workout' : 'Start workout'}
+          </button>
+        </div>
+      )}
+      {groups.length > 0 && <section aria-labelledby="progress-exercises-title" className="space-y-3">
+        <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Exercise details</h2>
+        <p className="text-sm text-slate-400">Open one exact exercise name and unit for its records, chart and completed workouts.</p>
+        {groups.some(group => spellings.has(group.name)) && <p className="text-sm text-slate-400">{SPELLING_NOTE}</p>}
+        <ul role="list" ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10 rounded-lg border border-white/10">
+          {groups.map((group, index) => <li key={group.key}>
+            <button type="button" data-group-key={group.key} aria-label={`Open details for ${label(group)}`} aria-describedby={`${rowCount}-${index}`}
+              className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left focus-visible:outline focus-visible:outline-accent"
+              onClick={() => {
+                if (confirmLeave()) setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true });
+              }}>
+              <span className="min-w-0 break-words text-white">{label(group)}</span>
+              <span className="shrink-0 text-xs text-slate-400"><span id={`${rowCount}-${index}`}>{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'}</span> ›</span>
+            </button>
+          </li>)}
+        </ul>
+      </section>}
+      <WorkoutGoals data={data} store={store} onHistory={onHistory} />
+      <WeeklyConsistency history={data.history} now={openedAt} />
+      {selected && <>
+        <div>
+          <label htmlFor="progress-exercise" className="text-sm text-slate-300">Exercise and unit</label>
+          <select id="progress-exercise" value={selected.key} onChange={event => setSelectedKey(event.target.value)}
+            className="mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
+            {groups.map(group => <option key={group.key} value={group.key}>{label(group)}</option>)}
+          </select>
+          <p className="mt-2 text-xs text-slate-500">Each saved exercise name and weight unit has its own history. Use consistent names when logging.</p>
+        </div>
+        <PeriodControl period={period} now={now} onChange={choosePeriod} />
+        {/* Only the period line is live: a live wrapper would read every card, chart label and table cell below it. */}
+        <div>
+          <p aria-live="polite" className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
+          {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} spelling={spellings.get(periodGroup.name)} onHistory={onHistory} /> : (
+            // Every listed exercise has all-time records, so only a shorter period can leave this empty.
+            <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
+          )}
+        </div>
+      </>}
+    </>}</div>}
   </div>;
 }
 
