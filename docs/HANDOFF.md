@@ -303,6 +303,14 @@ in the app. Videos are never uploaded.
    Backup's boxed sections (a restyle per DESIGN.md); Account's intro
    when accounts are not configured; a one-point Progress chart; the
    empty "Choose video" area beside an open clip.
+16. From the third 2026-12-23 STATUS entry: on WebKit (iPhone) a
+   multi-character insertion like "22,5" can still save 225 - make the
+   weight a text field the app parses, or accept and state the limit;
+   whether every heading the app focuses shows the focus ring (some do
+   now, others set none); where focus goes after Enter logs a set or
+   adds an exercise (the page body now, so the keyboard closes); the
+   tab bar's place in Tab order (before the content now) or a skip link;
+   Escape in inline set and body-entry editors.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -333,15 +341,16 @@ in the app. Videos are never uploaded.
   assisted loads, and phone keypads may send the comma differently
   (unchecked on a phone). Pastes are refused unless the pasted text
   landed intact; a point dropped next to the existing point is not
-  caught. A multi-character insertText (Gboard's clipboard chip in text
-  fields) is not compared with the value, so "22,5" can save 225; no
-  real keyboard path into a number field was found on the emulator.
-- Small leftovers (2026-12-23 STATUS entries): back within about
-  150 ms of reopening the intro moves focus to the Settings gear; the
-  Workout heading's focus outline draws twice on Android; the
-  correction form's reps and weight labels wrap to different heights at
-  320 px; the dev-only Endurance and Coach loading lines lack the muted
-  style.
+  caught. A multi-character insertText is checked like a paste in
+  Chromium and the Android WebView (emulator-checked with DevTools); in
+  WebKit the event's data is already stripped, so "22,5" can save 225
+  there. No real keyboard path into a number field is known.
+- Small leftovers (2026-12-23 STATUS entries): the Body log unit menu
+  cuts "Pounds (lb)" at 320 px with Larger text; `ui-button` buttons
+  show a 1 px focus ring where the rest show 2 px; the Progress chart's
+  1 px ring also shows on a tap; closing a reopened intro focuses the
+  Home heading, not the Settings gear; the disabled drop-area video icon
+  is 1.9-2.1:1 (decorative).
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

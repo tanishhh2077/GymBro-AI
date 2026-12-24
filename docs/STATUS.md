@@ -10,6 +10,58 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-23 - Whole-text insertion guard, focus fixes, contrast, keyboard focus, field alignment
+
+Claude Code (Opus 5.5) coordinated six Opus 5.5 agents in separate
+worktrees and integrated one linear stack. Each behaviour change has a
+test that failed first. The insertion guard changes the reviewed input
+guard, so it had a fresh independent review; the other branches change
+no saved data, import or network behaviour.
+
+- Whole-text insertion: an `insertText` longer than one character is
+  now checked as a paste is (the text must land intact, a comma may
+  show as a point), so "22,5" inserted in one event no longer saves
+  225 in Chromium or the Android WebView; single keystrokes are
+  unchanged. Recorded Chromium/WebKit events and real Log set runs back
+  this. WebKit strips the dropped character from the event's data, so
+  there the loss cannot be seen (a recorded test). Review: no behaviour
+  defects; one Medium (comments claimed Gboard put 225 into the number
+  field; only DevTools did) and two Lows, all fixed in e58202c.
+  Android smoke case 7 now sends DevTools `Input.insertText` "22,5" and
+  "22.5" on emulator-5556: passes with the new guard, fails at that step
+  with the old one. No real keyboard path into a number field is known.
+- Focus: back pressed within about 150 ms of "Show intro again" kept
+  focus on the Workout heading (the sheet now remembers that the intro
+  took focus); measured in Chromium at 0, 50, 150 and 300 ms. Headings
+  and set rows the app focuses by script without their own outline get
+  one 2 px accent ring instead of Chromium's doubled "auto" ring. The
+  integration visual check found the set table's scroll box clipped a
+  focused set row's ring to two divider-like lines; set rows now draw
+  it 2 px inside (8928666, screenshots in Dark and Light).
+- Contrast: 70 screens (35 per theme) at 390 x 844 measured; text area
+  placeholders now use the subtle token (Light was 2.54:1) and the video
+  scrubber track the field outline colour (was 1.29-1.35:1). No token
+  value changed. Disabled controls are faded and exempt.
+- Keyboard: Tab scrolled controls under the tab bar or docked rest timer
+  on every long screen (1-17 per screen); the page's scroll padding now
+  reserves both (the timer reports its docked height), and the page end
+  clears open timer controls. The goal form's Bodyweight checkbox row is
+  the 44 px target; Cancel edit returns focus to that set's Edit button;
+  the Play press no longer moves under reduced motion. New browser spec
+  `keyboard-focus.spec.ts` (Chromium only; Windows WebKit does not scroll
+  a Tab-focused control into view).
+- Alignment: correction-form reps and weight inputs, goal weight and
+  reps, and body weight and unit stay level when one label wraps (320-
+  390 px, Normal to Larger text); dev-only Endurance and Coach loading
+  lines use the muted style.
+- Checks on the stack tip, Node 22.23.2: `npm test` 249 files, 3630
+  passed, 3 skipped; lint and build pass. On f881415, before the
+  one-rule set-row fix: `npm run test:browser` 89 passed, 2 skipped;
+  `npm run test:browser:webkit` 77 passed, 3 skipped (the new keyboard
+  spec is Chromium-only). Android smoke `--only-input`: cases 1 and 7
+  pass. Not checked: real phones, iOS keyboards, signed-in
+  Account screens by keyboard.
+
 ### 2026-12-23 - Goal and body names, set table fit, empty states, Help accuracy, Android emulator input checks
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
