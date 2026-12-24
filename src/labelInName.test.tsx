@@ -29,8 +29,6 @@ const EXEMPT: readonly NameExemption[] = [
   // exercise name, as in the active workout's library.
   { visible: /./, name: /^Use /, reason: 'detail line under the exercise name',
     when: (visible, name) => visible.startsWith(`${name.slice('Use '.length)} `) },
-  // WorkoutGoals.tsx belongs to another change in progress; its "View workout" button is named "View best workout for…".
-  { visible: /^View workout$/, name: /^View (best|achieving) workout for /, reason: 'fixed in WorkoutGoals.tsx separately' },
 ];
 
 let root: Root; let container: HTMLDivElement; let store: WorkoutStore;

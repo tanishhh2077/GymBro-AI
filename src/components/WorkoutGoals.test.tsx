@@ -9,6 +9,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout, WorkoutGoal } from '@/types/workout';
 import { WorkoutProgress } from './WorkoutProgress';
 import { DISCARD_MESSAGE } from './unsavedChanges';
+import { labelInNameMismatches } from '@/testNames';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -91,6 +92,9 @@ it('adds a goal and shows the closest logged set with the remaining shortfall', 
   expect(card.textContent).toContain('102\u00a0kg');
   expect(card.textContent).toContain('Best so far: 5 reps × 205 lb');
   expect(card.textContent).toContain('20 lb to go');
+  // Voice control users say the words they see, so the name starts with "View workout".
+  expect(button('View workout for best set of Bench press (lb)').textContent).toBe('View workout');
+  expect(labelInNameMismatches(card)).toEqual([]);
 });
 
 it('shows the achieving set with its workout link and date', async () => {
@@ -100,7 +104,8 @@ it('shows the achieving set with its workout link and date', async () => {
   // The converted weight follows the logged one, as on the goal and "Best so far" lines.
   expect(card.textContent).toContain('Achieved: 6 reps × 230 lb≈ 104.5 kg in Workout win');
   expect(card.textContent).toContain(`Workout win on ${new Date(finished).toLocaleDateString()}`);
-  await click('View achieving workout for Bench press (lb)');
+  expect(labelInNameMismatches(card)).toEqual([]);
+  await click('View workout for achieving set of Bench press (lb)');
   expect(onHistory).toHaveBeenCalledWith('win');
 });
 

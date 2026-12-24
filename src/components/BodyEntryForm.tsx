@@ -231,7 +231,6 @@ export function BodyEntryForm({
         <button
           type="button"
           className="btn-ghost"
-          aria-label="Reopen entry"
           onClick={onReopen}
         >
           Reopen / Reload entry

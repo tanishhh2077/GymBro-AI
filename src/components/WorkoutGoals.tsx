@@ -152,7 +152,7 @@ function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHisto
           <AlternateWeight weight={progress.set.weight} unit={goal.unit} bodyweight={bodyweight} />
           {' — '}{shortfallText(goal, progress.set.weight, progress)} to go.</p>}
       <button type="button" className="mt-1 text-accent underline underline-offset-4"
-        aria-label={`View ${progress.status === 'achieved' ? 'achieving' : 'best'} workout for ${label}`}
+        aria-label={`View workout for ${progress.status === 'achieved' ? 'achieving' : 'best'} set of ${label}`}
         onClick={() => onHistory(progress.set.workoutId)}>View workout</button>
     </div>}
     {(onEdit || onDelete) && <div className="flex flex-wrap gap-2">

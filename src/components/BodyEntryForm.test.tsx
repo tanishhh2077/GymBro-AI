@@ -7,6 +7,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry } from '@/types/body';
 import { BodyEntryForm } from './BodyEntryForm';
+import { accessibleName, labelInNameMismatches } from '@/testNames';
 
 vi.setConfig({ testTimeout: 30_000 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -317,6 +318,9 @@ describe('BodyEntryForm', () => {
     // Reopen/Reload button is offered
     const reopenBtn = [...container.querySelectorAll('button')].find(b => /reopen|reload/i.test(b.textContent ?? ''));
     expect(reopenBtn).toBeTruthy();
+    // Voice control users say the words they see, so the name holds the whole visible "Reopen / Reload entry".
+    expect(accessibleName(reopenBtn!)).toBe('Reopen / Reload entry');
+    expect(labelInNameMismatches(container)).toEqual([]);
 
     await act(async () => {
       reopenBtn?.click();
