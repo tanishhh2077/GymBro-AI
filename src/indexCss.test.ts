@@ -71,3 +71,16 @@ describe("index.css Progress weekly totals", () => {
     expect(ruleBody(".weekly-metrics > div:nth-child(n+4)")).toMatch(/order:\s*2/);
   });
 });
+
+describe("index.css phone set table", () => {
+  // Measured in Chromium at 320 px with Larger text: a 1.5fr share left the weight 95 px for "9999.75 kg", which needs
+  // 113 px, so overflow-wrap broke it as "9999.75 k" / "g". Reps ("888", 39 px) and RPE ("9.5", 25 px; its "RPE"
+  // heading 31 px) need far less; the 1.8fr share gives the weight 116 px and keeps every heading inside its cell.
+  it("gives the weight column enough of the row for a four-digit weight with decimals and its unit", () => {
+    const columns = /\.set-table tr\s*\{[^}]*grid-template-columns:([^;]*);/.exec(css)?.[1] ?? "";
+    const shares = [...columns.matchAll(/minmax\(0,\s*([\d.]+)fr\)/g)].map((match) => Number(match[1]));
+    expect(shares).toHaveLength(4);
+    const total = shares.reduce((sum, share) => sum + share, 0);
+    expect(shares[2] / total).toBeGreaterThanOrEqual(0.45);
+  });
+});

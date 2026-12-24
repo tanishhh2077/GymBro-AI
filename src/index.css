@@ -448,7 +448,9 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 
 @media (max-width: 639px) {
   .set-table, .set-table thead, .set-table tbody { display: block; }
-  .set-table tr { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.8fr); }
+  /* The weight takes most of the row: at 320 px with Larger text a 1.5fr share broke "9999.75 kg" inside "kg".
+     Reps and RPE keep room for "888", "9.5" and their headings. */
+  .set-table tr { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,.75fr) minmax(0,1.8fr) minmax(0,.55fr); }
   .set-table th, .set-table td { padding-inline: .25rem; }
   .set-table td { min-width: 0; overflow-wrap: anywhere; }
   .set-table thead th:last-child { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
