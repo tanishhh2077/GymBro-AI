@@ -215,10 +215,9 @@ function GoalForm({ store, editing, onReopen, onClose }: {
             <option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option>
           </select></div>
       </div>
-      <div className="flex items-center gap-2">
+      <label htmlFor={`${id}-bodyweight`} className="flex items-center gap-2 text-sm text-slate-300">
         <input id={`${id}-bodyweight`} type="checkbox" checked={draft.bodyweight} onChange={e => change('bodyweight', e.target.checked)} />
-        <label htmlFor={`${id}-bodyweight`} className="text-sm text-slate-300">Bodyweight exercise</label>
-      </div>
+        Bodyweight exercise</label>
       {draft.bodyweight && <p id={`${id}-weight-desc`} className="text-xs text-slate-500">Enter added weight: 0 for bodyweight only, a negative number for assistance.</p>}
       {/* "Goal weight (lb)" can wrap to two lines beside a one-line "Goal reps" (320 px, Large or Larger text), so the
           fields align at the bottom to keep the inputs level, and the alert is the row's next item, under the weight. */}

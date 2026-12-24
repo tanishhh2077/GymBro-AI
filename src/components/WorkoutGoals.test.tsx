@@ -393,3 +393,15 @@ it('keeps a rejected goal draft and its error when discard is declined', async (
   expect(container.querySelector('form[aria-label="Save goal"]')).toBeNull();
   expect(store.getState().data.goals).toBeUndefined();
 });
+
+// A checkbox beside its label left a 13 px square to tap; index.css gives a label wrapping its checkbox a 44 px row.
+it('makes the whole Bodyweight exercise row the checkbox target, as every other checkbox in the app is', async () => {
+  await render([]);
+  await click('Add goal');
+  const checkbox = field('Bodyweight exercise') as HTMLInputElement;
+  expect(checkbox.type).toBe('checkbox');
+  expect(checkbox.parentElement?.tagName).toBe('LABEL');
+  expect(checkbox.parentElement?.textContent?.trim()).toBe('Bodyweight exercise');
+  await act(async () => { (checkbox.parentElement as HTMLLabelElement).click(); });
+  expect(checkbox.checked).toBe(true);
+});
