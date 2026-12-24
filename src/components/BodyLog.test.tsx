@@ -80,6 +80,23 @@ describe('BodyLog', () => {
     expect(onHome).toHaveBeenCalled();
   });
 
+  it('does not call the body log empty, or offer a form the store would refuse, before saved data opens', async () => {
+    await act(async () => {
+      root.render(<BodyLog store={store} onHome={vi.fn()} />);
+    });
+    expect(container.textContent).not.toContain('No body log entries yet.');
+    expect(container.textContent).toContain('Open saved workouts to view the body log.');
+    const add = () => [...container.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Add entry')!;
+    expect(add().disabled).toBe(true);
+
+    await act(async () => { await store.getState().load(); });
+    expect(container.textContent).toContain('No body log entries yet.');
+    expect(add().disabled).toBe(false);
+    // After an unconfirmed save the store refuses edits until a reload, so the form would lose what was typed.
+    await act(async () => { store.setState({ needsReload: true }); });
+    expect(add().disabled).toBe(true);
+  });
+
   it('guards onHome with useConfirmLeave when unsaved changes exist in form', async () => {
     await store.getState().load();
     const onHome = vi.fn();

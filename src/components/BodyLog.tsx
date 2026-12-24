@@ -47,6 +47,10 @@ export function BodyLog({
   // `warn` marks a store failure or a dropped edit, which reads in the warning colour rather than the accent.
   const [notice, setNotice] = useState<{ text: string; warn?: boolean }>({ text: '' });
 
+  // Before the library opens its entries are unknown, and until a failed save is reloaded the store refuses edits,
+  // so a form opened then would lose what was typed.
+  const writable = state.loaded && !state.needsReload;
+
   const entries = useMemo(
     () => bodyLogNewestFirst(state.data.bodyLog ?? []),
     [state.data.bodyLog]
@@ -133,6 +137,7 @@ export function BodyLog({
               type="button"
               className="btn-primary"
               data-entry-action="add"
+              disabled={!writable}
               onClick={() => open()}
             >
               Add entry
@@ -161,7 +166,9 @@ export function BodyLog({
             }}
           />
         )}
-        {entries.length === 0 ? (
+        {!state.loaded ? (
+          <p className="text-sm text-slate-400">Open saved workouts to view the body log.</p>
+        ) : entries.length === 0 ? (
           <p className="text-sm text-slate-400">No body log entries yet.</p>
         ) : (
           <ul role="list" className="divide-y divide-white/10 border-t border-white/10">
