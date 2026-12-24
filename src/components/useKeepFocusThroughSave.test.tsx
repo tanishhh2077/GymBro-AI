@@ -13,13 +13,18 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
 
-function Form({ busy, show = true, lockedAfter = false, reload = false }: { busy: boolean; show?: boolean; lockedAfter?: boolean; reload?: boolean }) {
+function Form({ busy, show = true, lockedAfter = false, reload = false, own = false }: {
+  busy: boolean; show?: boolean; lockedAfter?: boolean; reload?: boolean;
+  /** Disables Log set itself, outside the fieldset, as standalone buttons such as Delete are. */
+  own?: boolean;
+}) {
   const reloadButton = useRef<HTMLButtonElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   useKeepFocusThroughSave(busy, { reload: reloadButton, screen });
   return <div ref={screen}>
     <h1>Workout</h1>
     {reload && <button ref={reloadButton} type="button" disabled={busy}>Reload saved workouts</button>}
+    {own && <button type="button" disabled={busy || lockedAfter}>Delete</button>}
     <fieldset disabled={busy || lockedAfter}>
       {show && <button type="button">Log set</button>}
       <input aria-label="Reps" />
@@ -120,4 +125,31 @@ it('leaves focus where the person moved it instead of Reload', async () => {
   await render({ ...refused, busy: true });
   await render({ busy: false });
   expect(document.activeElement).toBe(outside);
+});
+
+// Chromium blurs a control in a disabled fieldset at once, but one disabled itself only at its next rendering step.
+// These tests leave focus on such a control, as jsdom does, and run that step where Chromium would.
+function focusFixup() {
+  const focused = document.activeElement as HTMLElement;
+  const stand = document.createElement('input');
+  document.body.append(stand); stand.focus(); stand.remove();
+  focused.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+}
+async function ownSave(after: Parameters<typeof Form>[0], fixupDuringSave: boolean) {
+  vi.restoreAllMocks();
+  await render({ busy: false, own: true }); control('Delete').focus();
+  await render({ busy: true, own: true });
+  expect(document.activeElement).toBe(control('Delete'));
+  if (fixupDuringSave) focusFixup();
+  await render({ ...after, own: true });
+}
+
+it.each([[true], [false]])('offers Reload for a button disabled itself (focus dropped during the save: %s)', async during => {
+  await ownSave(refused, during);
+  expect(document.activeElement).toBe(control('Reload saved workouts'));
+});
+
+it('returns focus to a button disabled itself that lost it during a save that worked', async () => {
+  await ownSave({ busy: false }, true);
+  expect(document.activeElement).toBe(control('Delete'));
 });

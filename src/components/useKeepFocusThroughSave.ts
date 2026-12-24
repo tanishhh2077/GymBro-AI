@@ -22,8 +22,9 @@ export function useKeepFocusThroughSave(busy: boolean, recovery?: {
   reload: RefObject<HTMLElement | null>; screen: RefObject<HTMLElement | null>;
 }) {
   const reload = recovery?.reload, screen = recovery?.screen;
-  // Chromium takes focus away while React disables the form, before any effect of that render runs, so the
-  // control is caught as it loses focus to nothing. Any later focus means the person or the screen moved on.
+  // A control inside a fieldset that React disables loses focus at once, before any effect of that render runs; a
+  // control disabled itself keeps focus until Chromium's next rendering step, during or after the save. Either way it
+  // is caught as it loses focus to nothing. Any later focus means the person or the screen moved on.
   const dropped = useRef<HTMLElement | null>(null);
   // The control whose refused save sent focus to Reload. Focus moving anywhere but Reload forgets it.
   const waiting = useRef<HTMLElement | null>(null);
@@ -44,12 +45,16 @@ export function useKeepFocusThroughSave(busy: boolean, recovery?: {
   }, [reload]);
   const pressed = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (busy) { pressed.current = dropped.current; dropped.current = null; return; }
-    const control = pressed.current;
-    pressed.current = null;
-    // Layout effects of the screens below run first, so focus a screen placed itself is left alone.
     const active = document.activeElement;
-    if (active && active !== document.body) return;
+    if (busy) {
+      pressed.current = dropped.current ?? (active instanceof HTMLElement && active.matches(':disabled') ? active : null);
+      dropped.current = null; return;
+    }
+    const control = pressed.current ?? dropped.current;
+    pressed.current = null; dropped.current = null;
+    // Layout effects of the screens below run first, so focus a screen placed itself is left alone. A disabled control
+    // still holding focus is about to lose it.
+    if (active && active !== document.body && !(active === control && control.matches(':disabled'))) return;
     const offer = reload?.current;
     const offered = !!offer?.isConnected && !offer.matches(':disabled');
     if (waiting.current && !waiting.current.isConnected) waiting.current = null;
