@@ -10,6 +10,51 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-23 - Conflict names, plain edit-field numbers, label-in-name sweep, paste guard, narrow-screen values
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and fresh Opus 5.5 reviewers for the conflict-name and paste
+branches (paste: two rounds), then integrated one linear stack on top
+of the `.mov` change. Agents stopped once at the usage limit and
+resumed. Each behaviour change has a test that failed first. The
+batch 8 stack was replayed on GitHub's newer master before its push.
+
+- Conflict refusals name the version open here; when the incoming
+  version was renamed or redated they name it too ("named ... in the
+  backup"; CSV and safety-copy messages lead with the incoming
+  version). The CSV restore passes its source. Old and new code
+  compared on 28 scenarios for every source (283 checks, store
+  included): same acceptance, error kind, merged data and saves.
+  Review: no defects; its two wording Lows and a missing `break-words`
+  on two alerts are fixed.
+- Edit fields (body entry, routine target, goal, History correction,
+  Edit set, Use values, warm-up, mark time) fill saved numbers in plain
+  decimals ("0.0000001", not "1e-7"); an unchanged save keeps the exact
+  number. A goal gap is subtracted exactly from the written decimals
+  (`decimalDifference.ts`), so 100.1 - 100 reads 0.1 and a real gap
+  never reads 0.
+- Label in name: RoutineShare's import button, the angle chart's step
+  and jump buttons, each mark's Edit time button, and Analyze's search
+  and exercise picker are named by their visible words. A new
+  `src/testNames.ts` sweep drives every screen and fails on any control
+  whose name lacks its visible words (listed exemptions with reasons).
+- Paste guard (`useDroppedInput`): a paste counts as kept when the field
+  holds the number it unambiguously means ("+5", "5."), and only when
+  the pasted text landed intact, so "2,5" or "2.5" pasted at the start
+  or end of 22.5 (saved 22.525 or 2522.5) is now refused. Recorded in
+  real Chromium and WebKit. Review, two rounds: no defects; strictly
+  stronger than before. Known limit: a pasted point dropped next to the
+  existing point (".5" at the end of 22.5 gives 22.55) is not flagged,
+  since neither engine reports the caret in a number field.
+- Narrow screens: durations, weights, "≈" values, AM/PM times and record
+  card values stay on one line on Summary and Progress; the phone set
+  table's weight column is wider. Chromium sweep at 320 and 360 px,
+  both text sizes and themes: no split values, no overflow.
+- Checks on the stack tip, Node 22.23.2: `npm test` 248 files, 3560
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 88
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 2
+  skipped. Not phone-checked; no screen reader or voice control used.
+
 ### 2026-12-23 - Accept .mov videos
 
 Claude Code (Opus 5.6). iPhones normally record `.mov`; the picker and

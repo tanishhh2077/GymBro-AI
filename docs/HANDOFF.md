@@ -1,6 +1,6 @@
 # GymBro AI current handoff
 
-Updated 2026-12-17, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-23, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -227,15 +227,14 @@ in the app. Videos are never uploaded.
 4. Storage proposal ([design](superpowers/specs/2026-11-28-workout-storage-design.md)):
    the native safety copy (option A) is built (D-070); per-workout records
    (option B) wait for iPhone timing.
-5. Branch cleanup: 37 branches already in master were deleted on
-   2026-12-12. Still to decide: the unmerged `feat/ml-multi-person-extract`
-   (made results worse) and `feat/ml-rule-v3-defragment`; superseded
-   `feat/task20-faster-start` (published), `fix/native-theme-bars`,
-   `test/product-training-disclosures` and `fix/workout-library-integrity`
-   (its two sync fixes are on master; `a392507` is superseded by D-069).
-   Codex's old and Vega branches are Codex's to close. Preserve Task 4's branch.
-   Codex's `perf/workout-save-validation` is superseded by `82325dc` and
-   `72a3525` on master. The five synthetic coach branches merged 2026-12-15.
+5. Branch cleanup (2026-12-23, user-approved): GitHub now holds only
+   `master` and Task 4's `feat/task4-browser-acceptance` (preserve it);
+   every merged and superseded branch, including the two ML experiments,
+   was deleted. Codex: twelve local coach and Vega branches still carry
+   1-3 commits not on master (`chore/vega-ci-followups` holds the
+   `a70374b` line-ending fix); merge or close them.
+   `feat/ml-synthetic-dev-gap` is in master but its folder has two
+   uncommitted files.
 6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
    master: D-038 covers only GymBro's own JSON backup.
 7. Coach runner (2026-12-15 STATUS): should a saved duplicate link that
@@ -292,6 +291,10 @@ in the app. Videos are never uploaded.
    the guest library"); "Analyze video" under each set in History
    detail (taller rows) or an icon-only button; History calendar days
    are 31-40 px at 320-360 px (below 44 px).
+14. From the 2026-12-23 STATUS entry: whether the labeling step buttons
+   ("−1s", "+0.1s") are named by their visible amounts; whether the
+   Home start button's and Progress rows' second line joins their name;
+   "1.000" saves 1 (a point-decimal read; joins the comma decision).
 
 ## Known limits and backlog (details in STATUS)
 
@@ -320,14 +323,16 @@ in the app. Videos are never uploaded.
   rest field flags a comma the field dropped and refuses the save (RPE
   excepted). The iPhone decimal keypad may have no minus key for
   assisted loads, and phone keypads may send the comma differently
-  (unchecked on a phone).
-- Small leftovers (2026-12-16 and 2026-12-17 STATUS entries): edit
-  fields fill a tiny saved value as "1e-7" (reads back exactly); a goal
-  shortfall under 0.005 reads "0 kg"; at 320 px Summary splits "1h 30m
-  / 0s" and "(≈ / …)"; workout conflicts are named by the open version
-  and routines by the incoming one; Import this routine keeps its name
-  while showing "Importing..."; the CSV restore call passes no source
-  (unreachable wording only).
+  (unchecked on a phone). Pastes are refused unless the pasted text
+  landed intact; a point dropped next to the existing point is not
+  caught, and multi-character keyboard insertions (Android clipboard
+  suggestions) are unchecked on a device.
+- Small leftovers (2026-12-23 STATUS entry): the goal card's "View
+  workout" and the body log's "Reopen / Reload entry" names lack their
+  visible words; at 320 px the goal line and the Workout "Planned
+  target" line split a value from its unit; the History correction
+  weight field clips a long decimal at 360 px Larger text; the phone
+  set table's "Warm-up" label and 4-digit reps overflow their columns.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.
