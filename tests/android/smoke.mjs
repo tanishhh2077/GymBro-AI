@@ -661,7 +661,7 @@ try {
     report.nativeBackdrop.dark = await assertNativeBackdrop('dark');
     assert.equal(report.appearanceDiagnostic.immediateForceStop, 'passed', 'A changed appearance must survive immediate force-stop without a background delay');
   });
-  await scenario(7, 'native back closes Settings and the intro; a dropped comma is refused', async () => {
+  await scenario(7, 'native back closes Settings and the intro; a dropped comma is refused, typed or inserted whole', async () => {
     // The real Android back key, not a page Escape: the app's listener must turn it into a close.
     const back = async () => { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await pause(500); };
     await home();
@@ -730,7 +730,39 @@ try {
     await expect(form.getByRole('status')).toContainText('8 reps at 22.5 kg');
     await expect(page.getByRole('cell', { name: /^22\.5 kg/ })).toBeVisible();
     const pointEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
-    return { backWithNothingOpen, commaEvents, pointEvents };
+    // DevTools Input.insertText commits "22,5" as one insertText event, as Gboard's clipboard chip did in a text
+    // field. The WebView keeps 225 and raises input, so only the check on several inserted characters can refuse it.
+    const savedPoint = await page.getByRole('cell', { name: /^22\.5 kg/ }).count();
+    const cdp = await page.context().newCDPSession(page);
+    let insertCommaEvents, insertPointEvents;
+    try {
+      await weight.fill('');
+      await weight.click();
+      await expect(weight).toBeFocused();
+      await page.evaluate(() => window.__androidSmokeInput.splice(0));
+      await cdp.send('Input.insertText', { text: '22,5' });
+      await expect(weight).toHaveValue('225');
+      await expect(dropped).toBeVisible();
+      await expect(weight).toHaveAttribute('aria-invalid', 'true');
+      await form.getByRole('button', { name: 'Log set', exact: true }).click();
+      await expect(form.getByRole('alert').filter({ hasText: 'Set not saved. Retype the weight first.' })).toBeVisible();
+      await expect(page.getByRole('cell', { name: /^225 kg/ })).toHaveCount(0);
+      insertCommaEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
+      assert.deepEqual(insertCommaEvents.filter(event => event.type === 'beforeinput').map(event => [event.inputType, event.data]),
+        [['insertText', '22,5']], 'Input.insertText must reach the field as one whole-text insertion');
+      // Inserting the intended weight over the whole selected value is a retype, so it withdraws the flag.
+      await weight.selectText();
+      await cdp.send('Input.insertText', { text: '22.5' });
+      await expect(weight).toHaveValue('22.5');
+      await expect(dropped).toHaveCount(0);
+      await expect(weight).not.toHaveAttribute('aria-invalid', 'true');
+      await form.getByRole('button', { name: 'Log set', exact: true }).click();
+      await expect(form.getByRole('status')).toContainText('8 reps at 22.5 kg');
+      await expect(page.getByRole('cell', { name: /^22\.5 kg/ })).toHaveCount(savedPoint + 1);
+      await expect(page.getByRole('cell', { name: /^225 kg/ })).toHaveCount(0);
+      insertPointEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
+    } finally { await cdp.detach().catch(() => {}); }
+    return { backWithNothingOpen, commaEvents, pointEvents, insertCommaEvents, insertPointEvents };
   });
   assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');
 } catch (error) { report.fatal = error.stack ?? String(error); console.error(report.fatal); }

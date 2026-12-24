@@ -145,16 +145,23 @@ stayed resumed in the same process. `adb shell input text "22,5"` then reaches t
 Workout weight field (Android number class with the decimal flag) as key events.
 The WebView raises `beforeinput` insertText "," with no `input` event, the field
 reads 225, and the dropped-character warning must refuse Log set. Deleting with
-`KEYCODE_DEL` must withdraw the warning, and "22.5" must save. The event logs are
-kept in the report.
+`KEYCODE_DEL` must withdraw the warning, and "22.5" must save.
+The case then clears the field and sends DevTools `Input.insertText` "22,5"
+through a CDP (Chrome DevTools Protocol) session on the same WebView page. The
+field must see one `beforeinput` insertText "22,5" and read 225; the warning must
+appear, Log set must be refused, and no 225 kg set may exist. Inserting "22.5"
+the same way over the whole selected value must clear the warning and save one
+more 22.5 kg set. The event logs are kept in the report.
 Manual checks on the same build found that Gboard's numeric pad has comma, point
 and minus keys and no suggestion strip, so it has no clipboard chip. Its comma key
 behaved like `input text`, and long-press Paste reported `insertFromPaste`; the
 guard refused both. In a text field, the Gboard clipboard chip committed "22,5"
 as `insertText` with no paste event. DevTools `Input.insertText` commits whole
-text the same way. In the weight field it produced 225 with an `input` event, no
-warning, and Log set saved 225 kg. No real keyboard path into a number field was
-found on this emulator, so that case is not part of the suite.
+text the same way. Before the guard checked several inserted characters as a
+paste, that insertion produced 225 in the weight field with an `input` event, no
+warning, and Log set saved 225 kg; the suite now checks that path with DevTools.
+No real keyboard path into a number field was found on this emulator, so the
+suite has no real-keyboard whole-text case.
 
 Exit codes: `0` complete coverage, `1` assertion/setup/cleanup failure, `2` no
 assertion failures but an explicit coverage gap. In particular, the approved
