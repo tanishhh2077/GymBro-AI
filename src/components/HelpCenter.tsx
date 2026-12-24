@@ -9,9 +9,10 @@ const TOPICS = [
   {
     title: 'Logging workouts and sets',
     paragraphs: [
-      'On the Workout tab, select Start workout, choose lb or kg as the weight unit, and select Start workout again. Then add exercises and log each set with its reps and weight. Use 0 for no added load. Regular and Warm-up labels describe your manual entries; they are not analysis results.',
-      'Only a successful save adds a set. Select Finish workout to include it in History and Progress. Summary volume includes warm-up sets but leaves out bodyweight exercises; personal records use Regular sets from completed workouts. Exercise names and lb/kg groups remain separate.',
-      'An unfinished workout can be resumed after reload when local storage is working. Check visible save errors before leaving. The rest timer is session-only: it resets on reload and completion appears in-app, without a background notification.',
+      'On the Workout tab, select Start workout, choose lb or kg as the weight unit, and select Start workout again. Then add exercises and log each set with its reps and weight. Use 0 for no added load. For a bodyweight exercise, open Exercise settings and tick Bodyweight exercise: the weight is then added load, with 0 for bodyweight only and a negative number for assistance. Regular and Warm-up labels describe your manual entries; they are not analysis results.',
+      'Only a successful save adds a set. Select Finish workout to include it in History and Progress. To correct or remove a finished workout, open it in History and select Edit completed workout or Delete workout. Summary volume includes warm-up sets but leaves out bodyweight exercises; personal records use Regular sets from completed workouts. Exercise names and lb/kg groups remain separate.',
+      'An unfinished workout can be resumed after reload when local storage is working. Check visible save errors before leaving.',
+      'Start the rest timer yourself, or turn on Start rest automatically after logging a set in Timer options. Each exercise’s Default rest, in Exercise settings, is remembered on this device for that exact exercise name. The timer and its options reset on reload or a new workout. Completion appears in the app; optional sound and vibration depend on the device, and a background alert is not guaranteed.',
     ],
   },
   {

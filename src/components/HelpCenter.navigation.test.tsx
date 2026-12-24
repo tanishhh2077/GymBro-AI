@@ -53,6 +53,8 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
   for (const route of [
     'On the Workout tab, select Start workout, choose lb or kg as the weight unit, and select Start workout again. Then add exercises and log each set',
     'Select Finish workout to include it in History and Progress.',
+    'open Exercise settings and tick Bodyweight exercise',
+    'turn on Start rest automatically after logging a set in Timer options. Each exercise’s Default rest, in Exercise settings',
     'The Analyze tab offers 31 catalog exercises',
     'Open Settings (the gear icon), then Backup and restore, and select Export backup',
     'Choose a backup file, review the Restore preview, then select Restore additions.',
@@ -79,6 +81,9 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
   await select('Add exercise');
   await until(() => named('Log set'), 'Log set');
   expect(named('Finish workout')).toBeDefined();
+  expect(labelled('Bodyweight exercise')).toBeTruthy();
+  expect(labelled('Default rest')).toBeTruthy();
+  expect(labelled('Start rest automatically after logging a set')).toBeTruthy();
 
   await select('Settings');
   await select('Backup and restore');

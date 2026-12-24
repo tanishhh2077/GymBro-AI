@@ -41,3 +41,28 @@ it('searches case-insensitive words, shows an empty result and clears search', (
   act(() => [...container.querySelectorAll('button')].find(button => button.textContent === 'Clear search')!.click());
   expect(container.querySelectorAll('article').length).toBeGreaterThan(3);
 });
+
+/** Renders Help, searches it like a person would, and returns the matching topics' text. */
+function searchHelp(value: string) {
+  act(() => root.render(<HelpCenter onClose={() => {}} />));
+  const input = container.querySelector('input')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  return [...container.querySelectorAll('article')].map(article => article.textContent).join('\n');
+}
+
+it('explains bodyweight loads, finished-workout corrections and the rest timer options', () => {
+  // Words of the Workout editor's Exercise settings and the timer's options, so a reader can find each control.
+  const text = searchHelp('bodyweight');
+  expect(text).toContain('tick Bodyweight exercise');
+  expect(text).toContain('a negative number for assistance');
+  expect(searchHelp('correct')).toContain('open it in History and select Edit completed workout or Delete workout');
+  const rest = searchHelp('rest timer');
+  expect(rest).toContain('Start rest automatically after logging a set');
+  expect(rest).toContain('Default rest');
+  expect(rest).toContain('remembered on this device for that exact exercise name');
+  expect(rest).toContain('reset on reload or a new workout');
+  expect(rest).not.toContain('without a background notification');
+});
