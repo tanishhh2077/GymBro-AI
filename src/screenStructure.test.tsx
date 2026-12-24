@@ -139,9 +139,22 @@ function check(label: string, h1: string | RegExp | null): Structure & { heard: 
 }
 const spoken = (heard: Announcement[]) => heard.filter(entry => !entry.inserted).map(entry => entry.text);
 
+it('says nothing while the library loads, before the person has done anything', async () => {
+  const heard = await render(library());
+  expect(spoken(heard)).toEqual([]);
+  check('Home', 'Workout');
+  // A save the person asked for is still reported.
+  await press('Settings');
+  await press('Body log');
+  await press('Add entry');
+  type(container.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!, '81');
+  watch.take();
+  await act(async () => { button('Save entry').click(); }); await act(idle); await tick();
+  expect(spoken(watch.take())).toContain('Logged sets are saved on this device');
+});
+
 it('keeps one h1 on Home and a dialog title in the first-run intro', async () => {
   await render(library());
-  check('Home', 'Workout');
   await press('Show intro again');
   expect(check('Intro', null).headings).toEqual(['[Welcome to GymBro AI] h2 Welcome to GymBro AI', '[Welcome to GymBro AI] h3 Log workouts and routines']);
   await press('Next');
@@ -156,7 +169,7 @@ it('names and describes the Settings sheet', async () => {
   expect(check('Settings sheet', null).headings).toEqual(['[Settings] h2 Settings']);
 });
 
-it('keeps History, its calendar, detail and correction in order', async () => {
+it('keeps History, its calendar, detail and correction in order and its match count in one region', async () => {
   await render(library());
   await press('History');
   check('History list', 'Workout history');
@@ -164,15 +177,22 @@ it('keeps History, its calendar, detail and correction in order', async () => {
   check('History calendar', 'Workout history');
   await press('Previous month');
   check('History calendar, previous month', 'Workout history');
+  const count = [...container.querySelectorAll('[role="status"]')].find(region => region.textContent?.endsWith('workouts match'))!;
   type(container.querySelector<HTMLInputElement>('input[type="search"]')!, 'lower'); await tick();
   expect(spoken(check('History search', 'Workout history').heard)).toEqual(['1 of 2 workouts match']);
   type(container.querySelector<HTMLInputElement>('input[type="search"]')!, ''); await tick();
   const dates = container.querySelectorAll<HTMLInputElement>('input[type="date"]');
   type(dates[0], '2026-12-20'); type(dates[1], '2026-12-01'); await tick();
-  expect(container.querySelector('[role="alert"]')?.textContent).toBe('From date must be on or before To date.');
+  const alert = container.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe('From date must be on or before To date.');
+  // The alert is its own element: turning the count's region into it would take the status off the page.
+  expect(alert).not.toBe(count);
+  expect(count.isConnected && count.getAttribute('role')).toBe('status');
   check('History filter error', 'Workout history');
   await press('Clear filters');
-  check('History filters cleared', 'Workout history');
+  // The count is said from the region that was already there, not from a status that replaced the alert.
+  expect(count.isConnected && count.getAttribute('role')).toBe('status');
+  expect(spoken(check('History filters cleared', 'Workout history').heard)).toEqual(['2 of 2 workouts match']);
   await press(/^Synthetic upper/);
   check('History detail', 'Synthetic upper');
   await press('Edit completed workout');
@@ -195,7 +215,7 @@ it('keeps the summary outline, opened from History and after finishing', async (
   check('Summary after finishing', 'Workout complete');
 });
 
-it('gives Progress records their own heading', async () => {
+it('gives Progress records their own heading and says a period change briefly', async () => {
   await render(library());
   await press('Progress');
   check('Progress', 'Progress');
@@ -205,14 +225,16 @@ it('gives Progress records their own heading', async () => {
   const records = detail.headings.indexOf('h3 Heaviest logged set');
   expect(detail.headings.slice(0, records).filter(entry => entry.startsWith('h2 ')).at(-1)).toBe('h2 All-time records');
   choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'three-months'); await tick();
-  check('Progress detail, period changed', 'Bench press (kg)');
+  // The period line is said, not every card, chart label and table cell below it.
+  expect(spoken(check('Progress detail, period changed', 'Bench press (kg)').heard))
+    .toEqual(['Records for Three months from regular sets. Warm-ups are excluded.']);
   choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'all'); await tick();
   watch.take();
   await press('Add goal');
   check('Progress goal form', 'Bench press (kg)');
   await press('Back to Progress');
   choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'month'); await tick();
-  check('Progress, period changed', 'Progress');
+  expect(spoken(check('Progress, period changed', 'Progress').heard)).toEqual(['Records for Last month']);
 });
 
 it('keeps the body log form under Entries', async () => {

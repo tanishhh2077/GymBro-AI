@@ -135,7 +135,10 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
       </div>
       <button type="button" className="btn-ghost" onClick={() => { setFilters({ query: '', from: '', to: '' }); setVisible(20); }}>Clear filters</button>
     </section>
-    {error ? <p id={`${filterId}-error`} role="alert" className="text-sm text-warn">{error}</p> : <p role="status" className="text-sm text-slate-400">{history.length} of {total} workouts match</p>}
+    {/* Separate elements: sharing one would turn the count's status region into the alert and back, so the count
+      said after the error clears would come from a region the screen reader had not met. */}
+    {error && <p id={`${filterId}-error`} role="alert" className="text-sm text-warn">{error}</p>}
+    <p role="status" className={error ? 'sr-only' : 'text-sm text-slate-400'}>{error ? '' : `${history.length} of ${total} workouts match`}</p>
     {!error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
       <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{finished(w.finishedAt!)} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
     </li>)}</ul>)}

@@ -154,8 +154,9 @@ export function WorkoutProgress({
         <p className="mt-2 text-xs text-slate-500">Each saved exercise name and weight unit has its own history. Use consistent names when logging.</p>
       </div>
       <PeriodControl period={period} now={now} onChange={choosePeriod} />
-      <div aria-live="polite">
-        <p className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
+      {/* Only the period line is live: a live wrapper would read every card, chart label and table cell below it. */}
+      <div>
+        <p aria-live="polite" className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
         {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} spelling={spellings.get(periodGroup.name)} onHistory={onHistory} /> : (
           // Every listed exercise has all-time records, so only a shorter period can leave this empty.
           <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
@@ -233,8 +234,9 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
         would read as part of Goals above. The line below already says the period on screen. Outside the spaced
         wrapper, so the hidden heading moves nothing. */}
       <h2 className="sr-only">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</h2>
-      <div aria-live="polite" className="space-y-3">
-        <p className="text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`} from regular sets. Warm-ups are excluded.</p>
+      {/* Only the period line is live: a live wrapper would read every card, chart label and table cell below it. */}
+      <div className="space-y-3">
+        <p aria-live="polite" className="text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`} from regular sets. Warm-ups are excluded.</p>
         {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} spelling={spelling} onHistory={onHistory} showTitle={false} /> :
           hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={() => onPeriod('all')} /> : (
             // Only warm-ups remain, so a longer period would show nothing more.
