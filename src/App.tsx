@@ -87,7 +87,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   useEffect(() => { void ensureSharedFolderNote({ isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), fs: Filesystem }); }, []);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
-  useKeepFocusThroughSave(state.busy);
+  const main = useRef<HTMLElement>(null);
+  const reloadButton = useRef<HTMLButtonElement>(null);
+  useKeepFocusThroughSave(state.busy, { reload: reloadButton, screen: main });
   // Opening the library is not something the person asked for, so the storage line stays quiet until that first
   // load has settled. It turns on in a later task, after the settled text is on the page, so the change of
   // attribute comes with no change of text and nothing is said then either.
@@ -110,7 +112,6 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const openLink = session(s => s.clips[0]?.link);
   const openExerciseName = session(s => s.clips[0]?.linkedExerciseName);
   const detachLink = session(s => s.detachLink);
-  const main = useRef<HTMLElement>(null);
   const restTimer = useRef<WorkoutRestTimerHandle>(null);
   const previousView = useRef<View>('home');
   // A set row requested by Back to set; this parent effect runs after the new
@@ -243,7 +244,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
       <div className="storage-status" role="status" aria-live={storageSpeaks ? 'polite' : 'off'}>{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
       {state.error && <div role="alert" className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
-        <p>{state.error}</p>{state.needsReload && <button type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
+        <p>{state.error}</p>{state.needsReload && <button ref={reloadButton} type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
         {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
       </div>}
       {safetyCopy}

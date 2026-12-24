@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emulateChromiumDisabledBlur } from '@/testFocus';
@@ -13,13 +13,19 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
 
-function Form({ busy, show = true, lockedAfter = false }: { busy: boolean; show?: boolean; lockedAfter?: boolean }) {
-  useKeepFocusThroughSave(busy);
-  return <fieldset disabled={busy}>
-    {show && <button type="button" disabled={lockedAfter}>Log set</button>}
-    <input aria-label="Reps" />
-    <input aria-label="Bodyweight" type="checkbox" />
-  </fieldset>;
+function Form({ busy, show = true, lockedAfter = false, reload = false }: { busy: boolean; show?: boolean; lockedAfter?: boolean; reload?: boolean }) {
+  const reloadButton = useRef<HTMLButtonElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  useKeepFocusThroughSave(busy, { reload: reloadButton, screen });
+  return <div ref={screen}>
+    <h1>Workout</h1>
+    {reload && <button ref={reloadButton} type="button" disabled={busy}>Reload saved workouts</button>}
+    <fieldset disabled={busy || lockedAfter}>
+      {show && <button type="button">Log set</button>}
+      <input aria-label="Reps" />
+      <input aria-label="Bodyweight" type="checkbox" />
+    </fieldset>
+  </div>;
 }
 const render = (props: Parameters<typeof Form>[0]) => act(async () => root.render(<Form {...props} />));
 const control = (name: string) => container.querySelector<HTMLElement>(`[aria-label="${name}"]`) ?? [...container.querySelectorAll('button')].find(b => b.textContent === name)!;
@@ -65,4 +71,53 @@ it('does nothing when no control had focus as the save started', async () => {
   await render({ busy: true });
   await render({ busy: false });
   expect(document.activeElement).toBe(document.body);
+});
+
+// A save the store could not confirm keeps every form disabled until saved workouts are reloaded.
+const refused = { busy: false, lockedAfter: true, reload: true };
+// App's page alert, and Reload with it, goes while the reload runs, and comes back if the reload fails.
+async function reloadAfter(after: Parameters<typeof Form>[0]) {
+  await act(async () => control('Reload saved workouts').focus());
+  await render({ busy: true });
+  expect(document.activeElement).toBe(document.body);
+  await render(after);
+}
+
+it('offers Reload when a save leaves the pressed control disabled until saved workouts reload', async () => {
+  await save('Log set', refused);
+  expect(document.activeElement).toBe(control('Reload saved workouts'));
+});
+
+it('offers Reload after a save submitted from a text field too, which also closes the phone keyboard', async () => {
+  await save('Reps', refused);
+  expect(document.activeElement).toBe(control('Reload saved workouts'));
+});
+
+it('returns to the pressed control once the reload enables it again', async () => {
+  await save('Log set', refused);
+  await reloadAfter({ busy: false });
+  expect(document.activeElement).toBe(control('Log set'));
+});
+
+it('stays on Reload when reloading fails too', async () => {
+  await save('Log set', refused);
+  await reloadAfter(refused);
+  expect(document.activeElement).toBe(control('Reload saved workouts'));
+  await reloadAfter({ busy: false });
+  expect(document.activeElement).toBe(control('Log set'));
+});
+
+it("focuses the screen's heading after a reload when no control waits for it", async () => {
+  await render(refused);
+  await reloadAfter({ busy: false });
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+});
+
+it('leaves focus where the person moved it instead of Reload', async () => {
+  await save('Log set', refused);
+  const outside = document.createElement('button'); document.body.append(outside);
+  await act(async () => outside.focus());
+  await render({ ...refused, busy: true });
+  await render({ busy: false });
+  expect(document.activeElement).toBe(outside);
 });

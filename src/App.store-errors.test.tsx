@@ -2,9 +2,10 @@ import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
+import { emulateChromiumDisabledBlur } from './testFocus';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
@@ -158,4 +159,30 @@ it('keeps an unconfirmed save\'s Reload offer on every screen until the person r
   expect(banner()?.textContent).toContain('could not be confirmed');
   await click('Reload saved workouts');
   expect(banner()).toBeNull();
+});
+
+it('moves focus from a refused save to Reload, and back to the pressed button once reloaded', async () => {
+  await openActiveWorkout();
+  await fill('Reps', '5'); await fill('Weight (kg)', '60');
+  emulateChromiumDisabledBlur();
+  // IndexedDB refuses the write, as a full disk does; the save runs over several tasks, like a real one.
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('Synthetic quota', 'QuotaExceededError'); });
+  const logSet = [...container.querySelectorAll('button')].find(el => el.textContent === 'Log set')!;
+  await act(async () => { logSet.focus(); logSet.click(); });
+  await act(idle);
+  const reload = banner()!.querySelector('button')!;
+  expect(document.activeElement).toBe(reload);
+  await act(async () => { reload.click(); });
+  await act(idle);
+  expect(banner()).toBeNull();
+  expect(document.activeElement).toBe(logSet);
+});
+
+it("focuses the screen's heading after Reload when no pressed control waits for it", async () => {
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+  await act(async () => { await store.getState().setExerciseNote('Bench press', 'Brace.'); });
+  const reload = banner()!.querySelector('button')!;
+  await act(async () => { reload.focus(); reload.click(); });
+  await act(idle);
+  expect(document.activeElement).toBe(container.querySelector('h1'));
 });
