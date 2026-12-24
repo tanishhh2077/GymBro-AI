@@ -1,6 +1,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { ANALYSIS_EXERCISES } from '@/core/analysisExercises';
+import { M1_LIMITS } from '@/core/processingLimits';
 import { HelpCenter } from './HelpCenter';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -95,4 +97,14 @@ it('says what happens when the guest copy meets a different version in the accou
   const text = searchHelp('guest');
   expect(text).toContain('Privacy, storage and optional accounts');
   expect(text).toContain('nothing is copied and the message names the record to delete or discard first');
+});
+
+it('states the clip limits and catalog size the code enforces', () => {
+  // Read from the code, so a changed limit or catalog fails here instead of leaving Help out of date.
+  const filming = searchHelp('input limits');
+  expect(filming).toContain(`${M1_LIMITS.maxFileBytes / 2 ** 20} MiB, ${M1_LIMITS.maxDurationSeconds} seconds`);
+  expect(filming).toContain(`long edge of ${M1_LIMITS.maxLongEdge} pixels`);
+  expect(filming).toContain(`at most ${M1_LIMITS.maxPixels.toLocaleString('en-US')} pixels per frame`);
+  expect(filming).toContain('MP4 or MOV');
+  expect(searchHelp('catalog')).toContain(`offers ${ANALYSIS_EXERCISES.length} catalog exercises`);
 });
