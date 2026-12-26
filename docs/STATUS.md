@@ -10,6 +10,39 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-25 - Retried sets, exercises and routines saved once, stale reload refusals cleared
+
+Claude Code (Opus 5.5) ran one Opus 5.5 agent on the retry pattern from
+the body log fix; a fresh independent reviewer checked it twice. No
+saved data format, backup, sync or revision rule changed.
+
+- Log set, Add exercise, warm-up rows and new routines keep one ID per
+  pending save (`commitAdd`, `AddResult.id` in the store). A save that
+  landed after the 10 s timeout is settled when the reload succeeds:
+  the form says "Set N was saved" or "Squat was added" and takes a
+  fresh ID, so the next identical set is a new set. A save that never
+  landed is added once under the kept ID; a changed retry that also
+  landed is settled at its own reload. Body log and routine forms close
+  on a confirmed save, so an identical retry from them writes nothing.
+- After a successful reload, forms drop their stale "Reload saved
+  workouts before editing" line and keep typed values
+  (`useClearRefusalOnReload`); a routine file error stays, since it is
+  still true.
+- Review: the first pass found one High. The form kept its pending ID
+  until its next confirmed save, so after a landed save and Reload the
+  next identical set (straight sets) was skipped with "Set 1 saved"
+  and lost. Settling on reload and renewing the ID after every
+  confirmed set write fixed it (04a8f1f); a Low (a file error cleared
+  by the reload) was fixed in cfc91b7. The re-review found no defects
+  across failed-then-successful reloads, two open exercises and changed
+  retries.
+- Real Chromium (complete events held 11 s): a landed Log set reads
+  "Set 1 was saved" after Reload and the next identical set is set 2.
+- Checks on the stack tip, Node 22.23.2: `npm test` 264 files, 3846
+  passed, 3 skipped; lint and build pass; `npm run test:browser`
+  89 passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3
+  skipped. Not checked: real phones, how often a commit outlasts 10 s.
+
 ### 2026-12-25 - Retried body log saves, live region contents, sheet and Reload focus, 320 px tables, measured blur helper
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate

@@ -330,6 +330,11 @@ in the app. Videos are never uploaded.
    sentence, without the title; the storage alert no longer reads the
    rescue offer; more room for the rep records table at 320 px with
    Larger text (a shorter date or stacked rows).
+19. From the retried sets STATUS entry: whether re-choosing the same
+   routine file after an unconfirmed import counts as a retry (today it
+   imports again); whether Repeat last set should guard a retry (a
+   second press means one more copy); whether a goal retry that matches
+   the landed goal should succeed instead of "You already have a goal".
 
 ## Known limits and backlog (details in STATUS)
 
@@ -366,11 +371,11 @@ in the app. Videos are never uploaded.
   WebKit the event's data is already stripped, so "22,5" can save 225
   there. No real keyboard path into a number field is known.
 - A save that lands after the repository's 10 s timeout is reported
-  unconfirmed; Log set, Add exercise and new routines can then be saved
-  twice by a retry after Reload (body log entries no longer can), and a
-  form keeps its stale "changed in another tab" line after a successful
-  Reload. Both are on the open follow-up branch
-  `fix/retry-without-duplicates`.
+  unconfirmed; after Reload the form says what was saved and the next
+  save is new (sets, exercises, warm-ups) or writes nothing if identical
+  (body log, routines). Routine file imports and Repeat last set are not
+  guarded (decision 19). How often a commit outlasts 10 s on a phone is
+  unmeasured.
 - Small leftovers (2026-12-23 and 2026-12-25 STATUS entries): the
   disabled drop-area video icon is 1.9-2.1:1 (decorative); the active
   workout has many landmarks and the Rest timer h2 comes last; the rep
