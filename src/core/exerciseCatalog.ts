@@ -83,15 +83,23 @@ export function buildExerciseLibrary(data: WorkoutData): readonly ExerciseOption
 
 export const EXERCISE_EQUIPMENT = [...new Set(BUILT_IN_EXERCISES.map(exercise => exercise.equipment))].sort();
 
+/**
+ * Search reads text as it looks, like History search and Progress spellings: a decomposed accent matches a composed
+ * one, invisible format characters are ignored, and so are letter case and runs of spaces.
+ */
+function searchText(value: string): string {
+  return value.normalize('NFC').replace(/\p{Cf}/gu, '').replace(/\s+/gu, ' ').trim().toLowerCase();
+}
+
 export function searchExerciseLibrary(library: readonly ExerciseOption[], query: string, equipment = '', favorites: readonly string[] = []): readonly ExerciseOption[] {
-  const normalized = query.trim().toLowerCase();
-  const terms = normalized.split(/\s+/).filter(Boolean);
+  const normalized = searchText(query);
+  const terms = normalized.split(' ').filter(Boolean);
   const favoriteNames = new Set(favorites);
   return library.filter(exercise => {
     if (equipment && exercise.source === 'Built-in' && exercise.equipment !== equipment) return false;
-    const text = [exercise.name, exercise.muscle, exercise.equipment, ...(exercise.aliases ?? [])].join(' ').toLowerCase();
+    const text = searchText([exercise.name, exercise.muscle, exercise.equipment, ...(exercise.aliases ?? [])].join(' '));
     return terms.every(term => text.includes(term));
   }).sort((left, right) => Number(favoriteNames.has(right.name)) - Number(favoriteNames.has(left.name)) ||
-    Number(right.name.toLowerCase() === normalized) - Number(left.name.toLowerCase() === normalized) ||
+    Number(searchText(right.name) === normalized) - Number(searchText(left.name) === normalized) ||
     left.name.localeCompare(right.name));
 }

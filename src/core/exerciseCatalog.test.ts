@@ -60,3 +60,16 @@ it('returns the browsable library for an empty query without mutating its order'
   searchExerciseLibrary(library, 'bench press');
   expect(library.map(exercise => exercise.name)).toEqual(names);
 });
+
+it('finds a saved name whatever the accent encoding or invisible format characters, as History search does', () => {
+  // A name typed or imported with a decomposed accent (e + U+0301) or a zero-width space reads the same as one
+  // typed with "é"; search must find it, or the picker offers to create a look-alike custom exercise.
+  const data = { ...emptyWorkoutData(), routines: [{ id: 'routine', name: 'Plan', unit: 'kg' as const,
+    exercises: [{ id: 'one', name: 'Développé couché' }, { id: 'two', name: 'Hack​ squat' }] }] };
+  const library = buildExerciseLibrary(data);
+  expect(searchExerciseLibrary(library, 'Développé couché').map(item => item.name)).toEqual(['Développé couché']);
+  expect(searchExerciseLibrary(library, 'couché').map(item => item.name)).toEqual(['Développé couché']);
+  expect(searchExerciseLibrary(library, 'hack squat').map(item => item.name)).toEqual(['Hack​ squat']);
+  // The exact-name match still ranks first under the same reading.
+  expect(searchExerciseLibrary(library, 'hack​ squat')[0].name).toBe('Hack​ squat');
+});
