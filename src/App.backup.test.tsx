@@ -248,8 +248,8 @@ it('previews schema6 body and note additions and explains skipped notes', async 
   await repository.save(0, { ...data(), exerciseNotes: { Bench: 'Device note' } });
   await render(); await click('Backup and restore');
   await choose(createWorkoutBackup({ ...data(), bodyLog: [{ id: 'body', date: 1000, weight: 80, unit: 'kg' }], exerciseNotes: { Bench: 'Other note', Row: 'Seat 2' } }, 1000));
-  expect(container.textContent).toContain('1 body entry added.');
-  expect(container.textContent).toContain('1 exercise note added.');
+  expect(container.textContent).toContain('1 body entry to add.');
+  expect(container.textContent).toContain('1 exercise note to add.');
   expect(container.textContent).toContain('1 exercise note skipped: you already have a different note for that exercise. Your saved note is kept.');
   await click('Restore additions');
   expect(store.getState().data.bodyLog).toHaveLength(1);
