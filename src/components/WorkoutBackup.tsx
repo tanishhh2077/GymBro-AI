@@ -32,13 +32,16 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   const noticeMessage = reading ? 'Reading backup…' : notice;
   // Cancel preview, Restore additions and the importer's Back take away the pressed button (a restore disables it
   // first), which leaves focus on the page. Focus the saved message after a restore, the restore heading after Cancel
-  // or a failed restore, and Import workout CSV after Back. Each request is a new object, so a repeat still runs.
-  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' } | null>(null);
+  // or a failed restore, and Import workout CSV after Back. A preview that is ready takes focus too: the status region
+  // only empties when the read ends, and on a phone the preview opens below the screen's edge. Each request is a new
+  // object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' | 'preview' } | null>(null);
   const restoreHeading = useRef<HTMLHeadingElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   const noticeText = useRef<HTMLParagraphElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (focusTo) ({ restore: restoreHeading, notice: noticeText, import: importButton })[focusTo.target].current?.focus();
+    if (focusTo) ({ restore: restoreHeading, notice: noticeText, import: importButton, preview: previewHeading })[focusTo.target].current?.focus();
   }, [focusTo]);
 
   useEffect(() => {
@@ -71,6 +74,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         throw new WorkoutError('validation', 'Reload saved workouts, then choose the backup again.');
       }
       setPreview({ backup, source: current.data, merge: mergeWorkoutBackup(current.data, backup), filename: file.name });
+      setFocusTo({ target: 'preview' });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The backup could not be opened. Choose it again.');
@@ -174,7 +178,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     {error && <p role="alert" className="break-words text-sm text-warn">{error}</p>}
     {preview && <section aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
       <div>
-        <h2 id="backup-preview-title" className="text-lg font-semibold text-white">Restore preview</h2>
+        <h2 ref={previewHeading} id="backup-preview-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore preview</h2>
         <p className="mt-1 break-all text-sm text-slate-300">{preview.filename}</p>
         <p className="mt-1 text-xs text-slate-500">Created {new Date(preview.backup.exportedAt).toLocaleString()}</p>
       </div>

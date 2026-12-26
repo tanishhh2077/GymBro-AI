@@ -25,10 +25,11 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   function clear() { reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false); }
   // Opening this screen, Cancel import preview and Import additions take away the pressed button (an import disables
   // it first), which leaves focus on the page. Focus this screen's heading, or the saved message after an import.
-  // Each request is a new object, so a repeat still runs.
-  const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'notice' }>({ target: 'heading' });
+  // A preview that is ready takes focus too, as on the Backup screen. Each request is a new object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'notice' | 'preview' }>({ target: 'heading' });
   const heading = useRef<HTMLHeadingElement>(null), noticeText = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => { (focusTo.target === 'notice' ? noticeText : heading).current?.focus(); }, [focusTo]);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { ({ heading, notice: noticeText, preview: previewHeading })[focusTo.target].current?.focus(); }, [focusTo]);
   useEffect(() => {
     mounted.current = true; watched.current = store;
     const unsubscribe = store.subscribe((next, previous) => {
@@ -53,6 +54,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) throw new Error('Reload saved workouts, then choose the CSV again.');
       setPreview({ result, source: current.data, merge: mergeWorkoutBackup(current.data, result.backup, 'csv'), filename: file.name });
+      setFocusTo({ target: 'preview' });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The CSV could not be opened.');
@@ -106,7 +108,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="break-words text-warn">{error}</p>}
     {preview && <div className="card space-y-3 p-4">
-      <h2 className="font-semibold">Import preview</h2>
+      <h2 ref={previewHeading} tabIndex={-1} className="font-semibold outline-none">Import preview</h2>
       <p className="break-all">{preview.filename} — {preview.result.format}</p>
       <p>{countOf(preview.merge.addedWorkouts, 'completed workout')} to add; {countOf(preview.merge.duplicates, 'identical workout')} skipped; {countOf(preview.result.sets, 'set')} in file.</p>
       <ul role="list" className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>

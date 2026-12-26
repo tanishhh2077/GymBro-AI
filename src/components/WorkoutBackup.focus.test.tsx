@@ -80,6 +80,27 @@ async function openImporter() {
   for (let tries = 0; tries < 20 && !container.querySelector('#workout-import-title'); tries++) await settle();
 }
 
+// The picker returns focus to the file field, and the status region goes from "Reading" to empty, so nothing said the
+// preview had appeared, and on a phone it opened below the screen's bottom edge.
+it('focuses the preview heading when a chosen backup or CSV is ready to review', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await choose(backup('restored'), 'synthetic-backup.json');
+  expect(focused()).toBe('H2 Restore preview');
+  await openImporter();
+  await field('select[aria-label="Strong file weight unit"]', 'kg');
+  await field('input[aria-label="Source UTC offset in minutes"]', '0');
+  container.querySelector<HTMLInputElement>('#workout-import-file')!.focus();
+  await choose(csv, 'synthetic.csv');
+  expect(focused()).toBe('H2 Import preview');
+});
+
+it('leaves focus on the file field when the chosen file is refused', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await choose('{', 'synthetic-backup.json');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('not valid JSON');
+  expect(document.activeElement?.id).toBe('workout-backup-file');
+});
+
 it('focuses the restore section heading after Cancel preview', async () => {
   await choose(backup('restored'), 'synthetic-backup.json');
   await press('Cancel preview');
