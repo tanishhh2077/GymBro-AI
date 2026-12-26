@@ -20,9 +20,13 @@ export function readTextSize(): { size: TextSize; readable: boolean } {
   } catch { return { size: 'normal', readable: false }; }
 }
 
+// A size the device refused to save. The control unmounts whenever the Settings sheet closes, and reading storage
+// again when it reopens would bring back the stored size, so the refused choice is kept here for the session.
+let unsavedSize: TextSize | null = null;
+
 /** Returns false when the device refuses the write; the size still applies for this session. */
 export function writeTextSize(size: TextSize): boolean {
-  try { window.localStorage.setItem(TEXT_SIZE_KEY, size); return true; } catch { return false; }
+  try { window.localStorage.setItem(TEXT_SIZE_KEY, size); unsavedSize = null; return true; } catch { unsavedSize = size; return false; }
 }
 
 function applyTextSize(size: TextSize) { document.documentElement.dataset.textSize = size; }
@@ -31,7 +35,10 @@ function applyTextSize(size: TextSize) { document.documentElement.dataset.textSi
 export function applyStoredTextSize() { applyTextSize(readTextSize().size); }
 
 export function useTextSize() {
-  const [state, setState] = useState(() => { const read = readTextSize(); return { size: read.size, notice: read.readable ? '' : TEXT_SIZE_NOTICE }; });
+  const [state, setState] = useState(() => {
+    if (unsavedSize) return { size: unsavedSize, notice: TEXT_SIZE_NOTICE };
+    const read = readTextSize(); return { size: read.size, notice: read.readable ? '' : TEXT_SIZE_NOTICE };
+  });
   useLayoutEffect(() => applyTextSize(state.size), [state.size]);
   function setSize(size: TextSize) {
     setState({ size, notice: writeTextSize(size) ? '' : TEXT_SIZE_NOTICE });
