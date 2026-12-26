@@ -14,6 +14,7 @@ import { distinctTitles, reuseLastTitles } from './distinctTitles';
 import { countOf, unbroken } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
 import { LiveStatus } from './LiveStatus';
+import { useKeepFocusThroughSave } from './useKeepFocusThroughSave';
 
 interface Props { service: AccountService | null; account: Account | null; store: WorkoutStore; guest: WorkoutRepository }
 const inputClass = 'mt-2 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white disabled:opacity-60';
@@ -199,6 +200,9 @@ export function AccountPanel({ service, account, store, guest }: Props) {
     catch (failure) { if (operation.current === token) setError(failure instanceof Error ? failure.message : 'The action could not be completed. Try again.'); }
     finally { running.current = false; if (operation.current === token) setBusy(false); }
   }
+  // App returns focus after a workout store save; a sign-in, preview or guest read disables the pressed button too, but
+  // only this panel knows it is busy, so a button that survives its request gets focus back here.
+  useKeepFocusThroughSave(busy);
   const disabled = busy || state.busy || !state.loaded || state.needsReload;
   // Wait for React to commit both the panel and store busy states before focusing.
   useEffect(() => {
