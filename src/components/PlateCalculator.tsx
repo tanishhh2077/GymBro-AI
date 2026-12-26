@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { readProfiles, saveProfiles, type EquipmentProfile } from '@/core/localUtilities';
 import type { WeightUnit } from '@/types/workout';
 import { calculatePlates, type PlateInventory, type PlateResult } from '@/core/plateCalculator';
@@ -13,8 +13,8 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
   const [profileName, setProfileName] = useState('');
   const [profileError, setProfileError] = useState('');
   function persistProfiles(next: EquipmentProfile[]) {
-    try { setProfiles(saveProfiles(next, Boolean(profiles.notice))); setProfileError(''); }
-    catch (error) { setProfileError(error instanceof Error ? error.message : 'Equipment could not be saved.'); }
+    try { setProfiles(saveProfiles(next, Boolean(profiles.notice))); setProfileError(''); return true; }
+    catch (error) { setProfileError(error instanceof Error ? error.message : 'Equipment could not be saved.'); return false; }
   }
   const [target, setTarget] = useState('');
   const [bar, setBar] = useState(unit === 'lb' ? '45' : '20');
@@ -22,12 +22,26 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
     (unit === 'lb' ? ['45', '35', '25', '10', '5', '2.5'] : ['25', '20', '15', '10', '5', '2.5'])
       .map(weight => ({ weight, pairs: '1' })));
   const [result, setResult] = useState<PlateResult | null>(null);
+  const shown = profiles.value.filter(p => p.unit === unit);
   // Every Workout screen carries this calculator, usually closed. Its body (profiles, inventory
   // rows and form) is built only while open; the entries above live here, so they survive closing.
   const [open, setOpen] = useState(false);
   // Each Calculate press makes a new result, so the same answer empties its region briefly and is said again.
   const exact = result?.status === 'exact' ? result : null;
   const exactBlank = useRepeatGap(exact ? JSON.stringify(exact) : '', result);
+  // Remove and Delete take the pressed button away, and the twelfth row disables Add denomination; each drops focus
+  // to the page. Focus the plate weight now in that place (or the one before it), the new twelfth row, or Add
+  // denomination once no row is left; after Delete, the next profile's Load, the one before it, or Save.
+  const focusAfter = useRef<{ plate: number } | { profile?: number } | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const next = focusAfter.current;
+    if (!next) return;
+    focusAfter.current = null;
+    if ('plate' in next) (next.plate < 0 ? addButton.current : document.getElementById(`${id}-plate-${next.plate}`))?.focus();
+    else (next.profile === undefined ? saveButton.current : document.getElementById(`${id}-load-${next.profile}`))?.focus();
+  }, [inventory, profiles, id]);
   function changeInventory(index: number, field: keyof PlateInventory, value: string) {
     setInventory(previous => previous.map((entry, i) => i === index ? { ...entry, [field]: value } : entry));
     setResult(null);
@@ -44,7 +58,7 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
       <p className="text-sm text-slate-400">Save up to 20 named equipment profiles on this device. Only bar, plates and unit are saved, not target weight or sets. Profiles are not included in backups or sync. Loading replaces calculator equipment inputs only.</p>
       <label htmlFor={`${id}-profile`} className="block text-sm text-slate-300">Equipment profile name</label>
       <input id={`${id}-profile`} maxLength={60} className={inputClass} value={profileName} onChange={event => setProfileName(event.target.value)} />
-      <button type="button" className="btn-ghost" onClick={() => {
+      <button type="button" ref={saveButton} className="btn-ghost" onClick={() => {
         const latest = readProfiles();
         const existing = latest.notice || profiles.notice ? profiles.value : latest.value;
         if (existing.some(p => p.name === profileName.trim() && p.unit === unit)) {
@@ -52,14 +66,18 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
         }
         persistProfiles([...existing, { name: profileName.trim(), unit, bar, inventory: inventory.map(p => ({ ...p })) }]);
       }}>Save equipment profile</button>
-      {profiles.value.filter(p => p.unit === unit).map(profile => <div key={profile.name} className="flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost break-all" onClick={() => {
+      {shown.map((profile, at) => <div key={profile.name} className="flex flex-wrap gap-2">
+        <button type="button" id={`${id}-load-${at}`} className="btn-ghost break-all" onClick={() => {
           setBar(profile.bar); setInventory(profile.inventory.map(p => ({ ...p }))); setResult(null);
         }}>Load {profile.name}</button>
         <button type="button" className="btn-ghost break-all" onClick={() => {
           const latest = readProfiles();
           const existing = latest.notice || profiles.notice ? profiles.value : latest.value;
-          persistProfiles(existing.filter(p => p.name !== profile.name || p.unit !== unit));
+          const left = existing.filter(p => p.name !== profile.name || p.unit !== unit);
+          // Load buttons are numbered by place among this unit's profiles, which a name could not make a safe id.
+          const place = left.filter(p => p.unit === unit).length > at ? at : at - 1;
+          // A refused delete keeps the profile and its focused button, and must leave no request for a later render.
+          if (persistProfiles(left)) focusAfter.current = { profile: place < 0 ? undefined : place };
         }}>Delete {profile.name}</button>
       </div>)}
       <p className="text-xs text-slate-500">Showing {unit} profiles only. Other units remain saved separately.</p>
@@ -89,10 +107,16 @@ export function PlateCalculator({ unit }: { unit: WeightUnit }) {
             <input id={`${id}-pairs-${index}`} inputMode="numeric" maxLength={3} className={inputClass} value={entry.pairs}
               onChange={event => changeInventory(index, 'pairs', event.target.value)} /></div>
           <button type="button" className="btn-ghost" aria-label={`Remove plate denomination ${index + 1}`}
-            onClick={() => { setInventory(previous => previous.filter((_, i) => i !== index)); setResult(null); }}>Remove</button>
+            onClick={() => {
+              focusAfter.current = { plate: index + 1 < inventory.length ? index : index - 1 };
+              setInventory(previous => previous.filter((_, i) => i !== index)); setResult(null);
+            }}>Remove</button>
         </div>)}
-        <button type="button" className="btn-ghost" disabled={inventory.length >= 12}
-          onClick={() => { setInventory(previous => [...previous, { weight: '', pairs: '0' }]); setResult(null); }}>Add denomination</button>
+        <button type="button" ref={addButton} className="btn-ghost" disabled={inventory.length >= 12}
+          onClick={() => {
+            if (inventory.length + 1 >= 12) focusAfter.current = { plate: inventory.length };
+            setInventory(previous => [...previous, { weight: '', pairs: '0' }]); setResult(null);
+          }}>Add denomination</button>
       </fieldset>
       <p className="text-xs text-slate-500">Up to 12 denominations, 100 pairs each, weights 0–10000 with up to 3 decimals; plate weights must be positive. Very fine-grained weight ranges may exceed the calculation limit.</p>
       <button type="submit" className="btn-ghost">Calculate plates</button>
