@@ -10,6 +10,56 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-25 - Retried body log saves, live region contents, sheet and Reload focus, 320 px tables, measured blur helper
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and integrated one linear stack on the batch above. Each
+behaviour change has a test that failed first. The body log retry fix
+changes storage behaviour, so it had a fresh independent review and a
+re-review; no branch changes the saved data format, backup, sync or
+revision rules.
+
+- Retried body log saves: the repository gives each IndexedDB operation
+  10 s. If the transaction is already committing when that fires, the
+  write lands while the app reports it unconfirmed; after Reload the
+  open add form kept its values and Save added a second entry
+  (reproduced with fake-indexeddb and in Chromium). The add form now
+  keeps one ID from when it opens: an identical retry writes nothing, a
+  changed retry is added under a fresh ID, and a stored entry is never
+  replaced. Review: no defects; its first Low (a changed retry replaced
+  the landed entry, losing it if the form was reused for another day)
+  and an untested full-field case were fixed before integration.
+  Logging a set, adding an exercise and creating a routine have the
+  same retry pattern (follow-up branch). Existing duplicates are not
+  detected.
+- Live region contents: 12 alerts and status regions held their action
+  buttons or a heading, so a screen reader read button names and titles
+  as part of the message. Each region now holds only its text, with the
+  button beside it and no visible change; `liveRegionContents()` in
+  `src/testStructure.ts` fails any screen check that nests them again.
+  The crash screen's h1 stays inside its alert (decision 18).
+- Focus: the Settings sheet's Close button shows the app's 2 px outline
+  only for keyboard focus (no ring after a tap). After Progress's own
+  Reload succeeds, focus returns to the refused Save goal or the
+  Progress heading instead of the page body.
+- 320 px with Larger text: the rep records table no longer scrolls
+  sideways (narrower column gaps, "Body-weight" and "assist" may break,
+  278 of 280 px in the widest synthetic case), and Set type and RPE
+  stack when they do not fit side by side.
+- Disabled-blur test helper: measured in Chromium 156 and Playwright's
+  WebKit 27.2. A control that disables itself, or a hidden parent,
+  loses focus one frame and a task later with one blur and one
+  focusout; a disabled fieldset drops focus at once in Chromium. The
+  helper now matches, with `runFocusFixup`/`nextFocusFixup` and a WebKit
+  mode. It exposed one app defect: after a quick routine file read,
+  focus stayed on the file input instead of moving to the preview
+  (fixed in RoutineShare).
+- Checks on the stack tip, Node 22.23.2: `npm test` 257 files, 3798
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 89
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3 skipped.
+  Android smoke not run (no back-key or number-input change). Not
+  checked: real phones, screen readers, iOS WKWebView focus timing.
+
 ### 2026-12-25 - Focus ring consistency, headings and live regions, Larger text reflow, storage refusal states, browser cold start
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
