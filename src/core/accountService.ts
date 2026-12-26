@@ -96,7 +96,7 @@ export function createAccountService(client: SupabaseClient, namespace: string):
       if ((error as { name?: string } | null)?.name === 'AuthRetryableFetchError') {
         fail('The code could not be verified because the account service could not be reached. Check your connection, then verify the same code again.');
       }
-      check(error,'The code could not be verified. Check the code or request a new one.');
+      check(error, 'The code could not be verified. Check the code or request a new one.');
       return account(data.user) ?? fail('The email code did not create a session. Request a new code.');
     },
     signOut: async () => {
