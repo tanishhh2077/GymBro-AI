@@ -17,7 +17,8 @@ function takesTyping(element: Element) {
  * places focus then. Focus `reload`, the one control that can help, and return to the pressed control once a
  * reload enables it again, unless it is a text field. Reload goes away as the reload starts, so with no control to
  * return to focus the heading in `screen`, as a change of screen does; a reload that fails brings Reload back with
- * focus.
+ * focus. A screen's own Reload, marked `data-reloads-workouts`, counts as Reload too: it stays during the reload and
+ * goes only once the reload works.
  */
 export function useKeepFocusThroughSave(busy: boolean, recovery?: {
   reload: RefObject<HTMLElement | null>; screen: RefObject<HTMLElement | null>;
@@ -37,7 +38,8 @@ export function useKeepFocusThroughSave(busy: boolean, recovery?: {
     }
     function moved(event: FocusEvent) {
       dropped.current = null;
-      onReload.current = !!reload?.current && event.target === reload.current;
+      onReload.current = event.target instanceof HTMLElement
+        && ((!!reload?.current && event.target === reload.current) || event.target.hasAttribute('data-reloads-workouts'));
       if (!onReload.current) waiting.current = null;
     }
     document.addEventListener('focusout', lost);

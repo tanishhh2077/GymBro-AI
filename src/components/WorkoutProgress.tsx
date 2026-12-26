@@ -97,7 +97,7 @@ export function WorkoutProgress({
           <p className="text-base font-semibold text-white">Workout data unavailable</p>
           <p className="text-sm text-slate-400">Reload saved workouts to view progress.</p>
           {store && (
-            <button type="button" className="btn-primary" onClick={() => { void store.getState().load(); }}>
+            <button type="button" className="btn-primary" data-reloads-workouts onClick={() => { void store.getState().load(); }}>
               Reload saved workouts
             </button>
           )}
