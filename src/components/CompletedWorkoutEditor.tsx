@@ -28,7 +28,11 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   useUnsavedChanges(dirty);
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
-  const stale = state.data.revision !== expectedRevision;
+  // This editor's own save raises the revision, and the store shows that before the save's result arrives and the
+  // editor closes; while it runs and once it succeeds, only another tab's change is a conflict.
+  const [saving, setSaving] = useState(false);
+  const [savedRevision, setSavedRevision] = useState(expectedRevision);
+  const stale = !saving && state.data.revision !== savedRevision;
   const disabled = state.busy || !state.loaded || state.needsReload || stale;
   function change(exerciseId: string, setId: string, field: 'reps' | 'weight' | 'kind' | 'rpe', value: string) {
     setExercises(current => current.map(exercise => exercise.id === exerciseId ? { ...exercise,
@@ -46,11 +50,14 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
     if (exercises.some(e => e.sets.some(set => !set.reps.trim() || !set.weight.trim()))) {
       setError('Enter reps and weight for every set. Use 0 for no added load.'); return;
     }
-    const result = await state.correctCompletedWorkout(workout.id, expectedRevision, { name, note,
+    setSaving(true);
+    const result = await state.correctCompletedWorkout(workout.id, savedRevision, { name, note,
       exercises: exercises.map(e => ({ id: e.id, sets: e.sets.map(set => ({ id: set.id,
         reps: Number(set.reps), weight: Number(set.weight), kind: set.kind as SetKind,
         // Blank clears a saved rating; the store rejects anything outside 1-10 in 0.5 steps.
         rpe: set.rpe.trim() ? Number(set.rpe) : null })) })) });
+    if (result.ok) setSavedRevision(store.getState().data.revision);
+    setSaving(false);
     // App's page alert already shows a store failure; keep only refusals it does not show (busy or not loaded).
     if (!result.ok) {
       setError(result.message === store.getState().error ? '' : result.message);
