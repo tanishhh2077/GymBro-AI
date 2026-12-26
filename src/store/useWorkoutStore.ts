@@ -6,6 +6,17 @@ import { mergeWorkoutBackup, stalePreviewMessage, type MergeSource, type Workout
 import type { BodyEntry, BodyEntryInput } from '@/types/body';
 import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validateSharedSnapshot, type SyncChoice, type SyncPreview, type WorkoutCloud } from '@/core/workoutSync';
 interface WorkoutDeps { id: () => string; now: () => number }
+/**
+ * The result of adding a record under the ID its form took from `newId`. A save can land although the app was told
+ * it failed (an IndexedDB commit that finishes after the repository's 10 s bound), so that ID may already be stored:
+ * - stored with identical values: it is this form's earlier save, and nothing is written;
+ * - stored with other values, or taken by another record: a stored record is never replaced, so the input is added
+ *   under a fresh ID;
+ * - not stored: the input is added under the form's ID.
+ * `id` is present when the form passed an ID and the store got as far as choosing one. It names the record the form's
+ * values are stored under, or were being written under when the save failed.
+ */
+export type AddResult = WorkoutResult & { readonly id?: string };
 export interface CompletedWorkoutCorrection {
   name: string;
   /** Omitted keeps the saved note; blank text removes it in the same correction save. */
@@ -35,8 +46,12 @@ export interface WorkoutState {
   ungroupSuperset: (groupId: string) => Promise<WorkoutResult>;
   /** Bodyweight sets store added load; negative weight is assistance. Switching off is refused while a set is negative. */
   setExerciseBodyweight: (exerciseId: string, on: boolean) => Promise<WorkoutResult>;
-  /** rpe is optional; omitted means no rating. */
-  addSet: (exerciseId: string, reps: number, weight: number, kind?: SetKind, rpe?: number) => Promise<WorkoutResult>;
+  /**
+   * rpe is optional; omitted means no rating. Pass the ID the Log set form took from `newId`, and take a new one after
+   * each confirmed save: two identical sets in a row are normal, so only a retry under the same ID can be skipped.
+   * See `AddResult` for what happens when that ID is already stored.
+   */
+  addSet: (exerciseId: string, reps: number, weight: number, kind?: SetKind, rpe?: number, id?: string) => Promise<AddResult>;
   /** Omitted kind or rpe keeps the saved value; rpe null clears the rating. */
   updateSet: (exerciseId: string, setId: string, reps: number, weight: number, kind?: SetKind, rpe?: number | null) => Promise<WorkoutResult>;
   removeSet: (exerciseId: string, setId: string) => Promise<WorkoutResult>;
@@ -212,6 +227,19 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         return blocked(message);
       }
     }
+    /**
+     * Commits an add under a form's ID (see AddResult). `change` gets `choose`, which records the ID the record is
+     * stored under. An ID that is not text is refused before any write.
+     */
+    async function commitAdd(formId: unknown, what: string,
+      change: (data: WorkoutData, choose: (id: string) => string) => WorkoutData): Promise<AddResult> {
+      let chosen: string | undefined;
+      const result = await commit(data => {
+        if (formId !== undefined && typeof formId !== 'string') invalid(`The ${what} ID is invalid. Reopen the form and try again.`);
+        return change(data, id => (chosen = id));
+      });
+      return typeof formId === 'string' && chosen !== undefined ? { ...result, id: chosen } : result;
+    }
     function load(): Promise<WorkoutResult> {
       if (loading) return loading;
       if (get().busy) return Promise.resolve(blocked('Wait for the current save to finish.'));
@@ -294,11 +322,19 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         }
         return { ...data, active: { ...draft, exercises } };
       }),
-      addSet: (exerciseId, reps, weight, kind = 'regular', rpe) => commit(data => editExercise(data, exerciseId, exercise => {
+      addSet: (exerciseId, reps, weight, kind = 'regular', rpe, id) => commitAdd(id, 'set', (data, choose) => {
+        const exercises = active(data).exercises, exercise = exercises.find(e => e.id === exerciseId);
+        if (!exercise) invalid('This exercise is no longer in the active workout.');
         validateSetValues(reps, weight, exercise.bodyweight === true); validateSetKind(kind);
+        const prepared = (setId: string) => setRpe({ id: setId, reps, weight, ...(kind === 'warmup' ? { kind } : {}) }, rpe);
+        const landed = id === undefined ? undefined : exercise.sets.find(s => s.id === id);
+        if (landed && JSON.stringify(prepared(landed.id)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if (exercise.sets.length >= 100) invalid('This exercise already has 100 sets. Remove one before adding another.');
-        return { ...exercise, sets: [...exercise.sets, setRpe({ id: deps.id(), reps, weight, ...(kind === 'warmup' ? { kind } : {}) }, rpe)] };
-      })),
+        // Exercise and set IDs share one namespace within a workout.
+        const taken = id !== undefined && exercises.some(e => e.id === id || e.sets.some(s => s.id === id));
+        const set = prepared(choose(id === undefined || taken ? deps.id() : id));
+        return editExercise(data, exerciseId, e => ({ ...e, sets: [...e.sets, set] }));
+      }),
       updateSet: (exerciseId, setId, reps, weight, kind, rpe) => commit(data => editExercise(data, exerciseId, exercise => {
         validateSetValues(reps, weight, exercise.bodyweight === true);
         if (kind !== undefined) validateSetKind(kind);

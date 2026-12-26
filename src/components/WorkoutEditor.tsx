@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { SetKind, WeightUnit, Workout, WorkoutExercise } from '@/types/workout';
-import type { WorkoutStore } from '@/store/useWorkoutStore';
+import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import { findPreviousExercise } from '@/core/previousWorkout';
 import { heaviestWeight } from '@/core/warmupRamp';
 import { formatWeight, plainNumber } from '@/core/weightDisplay';
@@ -288,6 +288,9 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const [rpe, setRpe] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [kind, setKind] = useState<SetKind>('regular');
+  // One set ID per new set: retrying after an unconfirmed save that landed adds nothing. A confirmed save takes a new
+  // ID, because logging the same values again (3 x 8 at 60 kg) is a new set.
+  const [newSetId, setNewSetId] = useState(() => store.getState().newId());
   const [bodyweightError, setBodyweightError] = useState('');
   const [pendingBodyweight, setPendingBodyweight] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'saving' | 'saved' | 'error'; text: string } | null>(null);
@@ -355,11 +358,12 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       setFeedback({ kind: 'saving', text: 'Saving set…' });
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
       const rating = rpe.trim() ? Number(rpe) : undefined;
-      const result = editing ? await state.updateSet(exercise.id, editing, numeric(reps), numeric(weight), kind, rating ?? null)
-        : await state.addSet(exercise.id, numeric(reps), numeric(weight), kind, rating);
+      const result: AddResult = editing ? await state.updateSet(exercise.id, editing, numeric(reps), numeric(weight), kind, rating ?? null)
+        : await state.addSet(exercise.id, numeric(reps), numeric(weight), kind, rating, newSetId);
       if (result.ok) {
-        if (!editing) onSetLogged?.(workoutId, exercise.name, restSeconds);
-        confirmSavedSet(editing ?? undefined);
+        if (!editing) { onSetLogged?.(workoutId, exercise.name, restSeconds); setNewSetId(store.getState().newId()); }
+        // A retry that found its landed set names that set, which may not be the last one.
+        confirmSavedSet(editing ?? result.id);
         setEditing(null); setBase({ reps, weight, rpe, kind });
       } else setFeedback({ kind: 'error', text: result.message });
     }}>
@@ -482,7 +486,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       startedAt={state.data.active.startedAt} />}
     {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
       prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
-      addWarmup={(warmupReps, warmupWeight) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup')} />}
+      newId={() => store.getState().newId()}
+      addWarmup={(warmupReps, warmupWeight, setId) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup', undefined, setId)} />}
     </details>
   </section>;
 }

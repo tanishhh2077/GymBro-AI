@@ -8,15 +8,16 @@ import { useUnsavedChanges } from './unsavedChanges';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
-interface Row { readonly key: number; readonly reps: string; readonly weight: string }
+// `id` is the set ID this row's save uses, so retrying a row whose unconfirmed save landed adds nothing.
+interface Row { readonly key: number; readonly id: string; readonly reps: string; readonly weight: string }
 
 /**
  * Optional helper that proposes an editable ramp of lighter sets before the working weight. The numbers are only
  * a starting point; each row can be changed or removed, and nothing is saved until "Add these warm-up sets".
  */
-export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
-  name: string; unit: WeightUnit; prefill?: number; disabled?: boolean;
-  addWarmup: (reps: number, weight: number) => Promise<WorkoutResult>;
+export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarmup }: {
+  name: string; unit: WeightUnit; prefill?: number; disabled?: boolean; newId: () => string;
+  addWarmup: (reps: number, weight: number, id: string) => Promise<WorkoutResult>;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -46,7 +47,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     if (typed && dropped.blocked('working')) return;
     try {
       const steps = suggestWarmupRamp(text.trim() ? Number(text) : NaN, unit);
-      setRows(steps.map((step, index) => ({ key: counter + index, reps: String(step.reps), weight: plainNumber(step.weight) })));
+      setRows(steps.map((step, index) => ({ key: counter + index, id: newId(), reps: String(step.reps), weight: plainNumber(step.weight) })));
       setCounter(counter + steps.length);
       if (!steps.length) setMessage('This working weight is too light for a ramp. Log the set directly.');
     } catch (error) {
@@ -72,7 +73,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, addWarmup }: {
     added.current = true; setAdding(true); setMessage(''); setStatus('');
     let done = 0;
     for (const row of rows) {
-      const result = await addWarmup(row.reps.trim() ? Number(row.reps) : NaN, row.weight.trim() ? Number(row.weight) : NaN);
+      const result = await addWarmup(row.reps.trim() ? Number(row.reps) : NaN, row.weight.trim() ? Number(row.weight) : NaN, row.id);
       if (!result.ok) {
         setMessage(result.message); setRows(current => current.slice(done));
         if (done) setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'} before the problem.`);
