@@ -416,6 +416,18 @@ describe("VideoStage", () => {
     expect(failure.className).not.toMatch(/(^|\s)absolute(\s|$)/);
   });
 
+  // The video's box is positioned, and positioned boxes paint above unpositioned ones,
+  // so an unpositioned message sat under the video's decoded black frame in Chromium.
+  it("paints the failure message above the video that shares its grid cell", () => {
+    render({ ...clip("error", "e"), pose: undefined, errorKind: "init", error: "Failed to create PoseLandmarker." });
+    const box = video().parentElement!;
+    const failure = find('[role="alert"]');
+    expect(box.className).toMatch(/(^|\s)relative(\s|$)/);
+    expect(failure.className).toMatch(/(^|\s)relative(\s|$)/);
+    // Equal stacking levels paint in document order, so the message must come after the box.
+    expect(box.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("draws the progress ring in the theme's pink so it stays visible on the light overlay", () => {
     // The fixed dark-theme pink is about 2.5:1 on the light overlay; a progress graphic needs 3:1.
     const c = clip("processing", "ring");

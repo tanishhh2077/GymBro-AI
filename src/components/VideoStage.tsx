@@ -424,9 +424,10 @@ function ErrorLayer({ clip }: { clip: Clip }) {
     ? "Remove the clip, then choose the same video again to retry."
     : "Remove the clip to try another.";
   return (
+    // Positioned like the video's box and after it, so it paints above the video's frame.
     <div
       role="alert"
-      className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-3 bg-ink-950/90 px-6 py-6 text-center"
+      className="relative col-start-1 row-start-1 flex flex-col items-center justify-center gap-3 bg-ink-950/90 px-6 py-6 text-center"
     >
       <AlertIcon width={24} className="shrink-0 text-danger" aria-hidden="true" />
       <div className="max-w-sm text-sm">
