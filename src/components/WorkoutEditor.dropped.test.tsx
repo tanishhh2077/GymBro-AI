@@ -299,3 +299,46 @@ it('names the reps before the weight when both dropped a character', async () =>
   expect(alerts()).toContain('Set not saved. Retype the weight first.');
   expect(sets()).toEqual([]);
 });
+
+async function buildRamp() {
+  await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Suggest warm-up sets for Bench"]')!.click(); });
+  await type(field('Working weight (kg)'), '100');
+  await submit('Warm-up suggestion for Bench');
+}
+const addRamp = () => [...container.querySelectorAll('button')].find(b => b.textContent === 'Add these warm-up sets')!;
+
+it('flags warm-up reps that dropped a character and adds nothing until they are retyped', async () => {
+  await buildRamp();
+  const reps = field('Warm-up 2 reps');
+  // Select all, then type "8,12" over the suggested reps.
+  for (const [data, kept] of REPS_DROPPED) await key(reps, data, kept);
+  expect(reps.value).toBe('812');
+  expect(alerts()).toContain(REPS_DROPPED_TEXT);
+  expect(alerts()).not.toContain(DROPPED);
+  expect(reps.getAttribute('aria-invalid')).toBe('true');
+  await act(async () => { addRamp().click(); });
+  await settle();
+  expect(sets()).toEqual([]);
+  for (const [data, kept] of REPS_RETYPED) await key(reps, data, kept);
+  expect(alerts()).not.toContain(REPS_DROPPED_TEXT);
+  expect(reps.getAttribute('aria-invalid')).toBeNull();
+  await act(async () => { addRamp().click(); });
+  await settle();
+  expect(sets()[1]).toMatchObject({ reps: 10, kind: 'warmup' });
+});
+
+it('refuses dropped warm-up reps when Add follows the last key with no timer turn in between', async () => {
+  await buildRamp();
+  const reps = field('Warm-up 2 reps');
+  await act(async () => {
+    for (const [data, kept] of REPS_DROPPED) {
+      reps.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data }));
+      if (kept === null) continue;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(reps, kept);
+      reps.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data }));
+    }
+    addRamp().click();
+  });
+  await settle();
+  expect(sets()).toEqual([]);
+});

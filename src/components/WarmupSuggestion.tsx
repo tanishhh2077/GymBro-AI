@@ -6,6 +6,7 @@ import { WorkoutError } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { useUnsavedChanges } from './unsavedChanges';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { useAfterReload, useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
@@ -44,6 +45,8 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
   });
   const dropped = useDroppedInput();
   const droppedAny = dropped.flagged('working') || rows.some(row => dropped.flagged(`weight-${row.key}`));
+  // A dropped comma or space turns a rep range "8,12" into 812 reps, which passes the limit, so reps are watched too.
+  const droppedReps = rows.some(row => dropped.flagged(`reps-${row.key}`));
   useUnsavedChanges(open && rows.length > 0);
   // Adding disables its button, which drops focus to the page, and success closes the panel with it. Focus the
   // toggle beside the result, or Add these warm-up sets again when rows are left after a failure.
@@ -84,7 +87,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
   }
   async function add() {
     // The alert beside the fields already says what to fix.
-    if (dropped.blocked('working') || rows.some(row => dropped.blocked(`weight-${row.key}`))) return;
+    if (dropped.blocked('working') || rows.some(row => dropped.blocked(`weight-${row.key}`) || dropped.blocked(`reps-${row.key}`))) return;
     added.current = true; setAdding(true); setMessage(''); setStatus('');
     let done = 0;
     for (const row of rows) {
@@ -119,7 +122,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
         <span className="w-6 pb-2 text-sm text-slate-300">{index + 1}.</span>
         <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-reps-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} reps</label>
           <input id={`${id}-reps-${row.key}`} type="number" inputMode="numeric" min={1} max={1000} step={1} className={inputClass}
-            value={row.reps} onChange={event => change(row.key, 'reps', event.target.value)} /></div>
+            ref={dropped.watch(`reps-${row.key}`)} aria-invalid={dropped.flagged(`reps-${row.key}`) || undefined} value={row.reps} onChange={event => change(row.key, 'reps', event.target.value)} /></div>
         <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-weight-${row.key}`} className="text-xs text-slate-400">Warm-up {index + 1} weight ({unit})</label>
           <input id={`${id}-weight-${row.key}`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
             ref={dropped.watch(`weight-${row.key}`)} aria-invalid={dropped.flagged(`weight-${row.key}`) || undefined} value={row.weight} onChange={event => change(row.key, 'weight', event.target.value)} /></div>
@@ -127,6 +130,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
           onClick={() => setRows(current => current.filter(item => item.key !== row.key))}>Remove</button>
       </li>)}</ol>}
       {droppedAny && <p role="alert" className="text-sm text-warn">{DROPPED_TEXT}</p>}
+      {droppedReps && <p role="alert" className="text-sm text-warn">{REPS_DROPPED_TEXT}</p>}
       {message && <p role="alert" className="text-sm text-warn">{message}</p>}
       {rows.length > 0 && <button type="button" ref={addButton} className="btn-primary" disabled={adding} onClick={add}>Add these warm-up sets</button>}
     </form>}
