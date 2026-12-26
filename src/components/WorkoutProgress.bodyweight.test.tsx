@@ -42,7 +42,8 @@ it('shows added and assisted loads with formatted weights and only bodyweight hi
   expect(container.querySelector('h1')?.textContent).toBe('Pull-up (lb, bodyweight)');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('+20\u00a0lb × 5\u00a0reps');
   expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('6\u00a0reps at −20\u00a0lb\u00a0assist');
-  expect(container.querySelector('table[aria-label="Rep records by weight"]')?.textContent).toContain('−30\u00a0lb\u00a0assist');
+  // The table may break before "assist" (see the 320 px test below), never between the weight and its unit.
+  expect(container.querySelector('table[aria-label="Rep records by weight"]')?.textContent).toContain('−30\u00a0lb assist');
   expect(entries().map(entry => entry.querySelector('h3')?.textContent)).toEqual(['Workout added', 'Workout assisted']);
   expect(entries()[1].textContent).toContain('5 reps × −30 lb assist');
   expect(container.textContent).not.toContain('100 lb');
@@ -84,8 +85,29 @@ it('writes plain bodyweight in lower case only where it continues a sentence', a
   await open('Pull-up (lb, bodyweight)');
   // The value starts the heaviest-set card and the table cell, so it stays a capitalised label there.
   expect(container.querySelector('[aria-label="Heaviest logged set"] p')?.textContent).toBe('Bodyweight × 5\u00a0reps');
-  expect(container.querySelector('table[aria-label="Rep records by weight"] td')?.textContent).toBe('Bodyweight');
+  // A soft hyphen lets the one long word break as "Body-weight" in the 320 px rep records table at Larger text.
+  expect(container.querySelector('table[aria-label="Rep records by weight"] td')?.textContent).toBe('Body\u00adweight');
   expect(container.querySelector('table[aria-label="Workout progress history"] td:nth-child(2)')?.textContent).toBe('Bodyweight × 5\u00a0reps');
   expect(container.querySelector('[aria-label="Most reps in a set"] p')?.textContent).toBe('5\u00a0reps at bodyweight');
   expect(container.querySelector('table[aria-label="Rep records by weight"] button')?.getAttribute('aria-label')).toBe('View record at bodyweight');
+});
+
+it('narrows the rep records table to fit a 320 px phone at Larger text without splitting a weight from its unit', async () => {
+  await render();
+  await open('Pull-up (lb, bodyweight)');
+  // jsdom has no layout. In Chromium at 320 px with Larger text the table needed 290 px of a 280 px column and
+  // scrolled sideways, and an unbreakable "−22.5 kg assist" alone took 128 px. "_" marks a no-break space: the weight
+  // stays with its unit, but "assist" may take a line of its own.
+  const table = container.querySelector('table[aria-label="Rep records by weight"]')!;
+  const weights = [...table.querySelectorAll('tbody td:first-child')].map(cell => cell.textContent!.replace(/\u00a0/g, '_'));
+  expect(weights).toContain('−30_lb assist≈_−13.5_kg');
+  // Below the sm breakpoint the columns keep narrower gaps and the date none: the View button's spare touch width,
+  // with its label at the right, is the gap after the date. "1002.5 lb", "1000" reps and "12/20/2026" then fit.
+  const basePadding = (element: Element) => Number(/(?:^|\s)pr-([\d.]+)(?:\s|$)/.exec(element.className)?.[1] ?? 0);
+  for (const row of table.querySelectorAll('tr')) {
+    const [weight, reps, date] = [...row.children];
+    expect([basePadding(weight), basePadding(reps), basePadding(date)]).toEqual([1.5, 1, 0]);
+    for (const cell of [weight, reps, date]) expect(cell.className).toContain('sm:pr-4');
+  }
+  for (const button of table.querySelectorAll('button')) expect(button.className).toContain('justify-end');
 });

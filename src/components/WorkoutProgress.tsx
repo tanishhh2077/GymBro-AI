@@ -32,6 +32,13 @@ interface Props {
 /** The exact name/unit group a detail view shows; kept by value so a deletion can be explained. */
 interface DetailTarget { key: string; name: string; unit: WeightUnit; bodyweight: boolean }
 
+// The rep records table must fit a 320 px phone with Larger text: "−22.5 kg assist" may break before "assist" and
+// "Bodyweight" may hyphenate, but a number never leaves its unit.
+function recordWeight(text: string): string {
+  if (text === 'Bodyweight') return 'Body\u00adweight';
+  return text.endsWith(' assist') ? `${unbroken(text.slice(0, -' assist'.length))} assist` : unbroken(text);
+}
+
 function finishedDate(record: RecordedSet): string {
   return new Date(record.finishedAt).toLocaleDateString();
 }
@@ -349,13 +356,15 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
       <div className="overflow-x-auto">
         <table aria-label="Rep records by weight" className="w-full text-left text-sm">
           <caption className="sr-only">Most reps logged at each weight for {label}</caption>
-          <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Weight</th><th className="pr-2 sm:pr-4">Best reps</th><th className="pr-2 sm:pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
+          {/* A 320 px phone at Larger text leaves 280 px for four columns, so the gaps stay narrow below sm and the
+              View button's label sits at its right: the button's spare touch width is the gap after the date. */}
+          <thead className="text-slate-400"><tr><th className="py-2 pr-1.5 sm:pr-4">Weight</th><th className="pr-1 sm:pr-4">Best reps</th><th className="sm:pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{group.repRecords.slice(0, visibleWeights).map(record => <tr key={record.weight}>
-            <td className="py-3 pr-2 tabular-nums sm:pr-4">{unbroken(weight(record.weight))}
+            <td className="py-3 pr-1.5 tabular-nums sm:pr-4">{recordWeight(weight(record.weight))}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
-            <td className="pr-2 tabular-nums sm:pr-4">{record.reps}</td>
-            <td className="whitespace-nowrap pr-2 sm:pr-4">{finishedDate(record)}</td>
-            <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
+            <td className="pr-1 tabular-nums sm:pr-4">{record.reps}</td>
+            <td className="whitespace-nowrap sm:pr-4">{finishedDate(record)}</td>
+            <td className="text-right"><button type="button" className="justify-end py-2 text-accent underline underline-offset-4"
               aria-label={`View record at ${weightInSentence(record.weight)}`} onClick={() => onHistory(record.workoutId)}>View</button></td>
           </tr>)}</tbody>
         </table>
