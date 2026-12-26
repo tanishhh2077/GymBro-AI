@@ -376,3 +376,27 @@ it('does not say the guest copy preview went stale while its own copy saves', as
   expect(said).toContain('Guest records copied into this account’s local library.');
   expect(said.filter(text => text.includes('Preview the guest copy again'))).toEqual([]);
 });
+
+it('warns of a preview that went stale during its own operation once that operation ends', async () => {
+  // Sign out keeps the sync preview while it runs. A save made meanwhile (another screen's, here the store's own)
+  // genuinely makes the preview stale: the warning waits for the panel's work, then speaks when a failed sign-out
+  // leaves the stale preview behind.
+  await syncedLibrary([push]);
+  let release: () => void = () => {};
+  const signingOut = new Promise<void>(resolve => { release = resolve; });
+  const accounts: AccountService = { ...service(), signOut: async () => { await signingOut; throw new Error('Sign-out could not be confirmed.'); } };
+  await act(async () => root.render(<AccountPanel service={accounts} account={{ id: 'a', email: 'lifter@example.test' }}
+    store={store} guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  await act(async () => button('Preview sync').click());
+  await settle();
+  const region = container.querySelector('[aria-label="Sync preview"]')!.previousElementSibling!;
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await act(async () => button('Sign out').click());
+  await act(async () => { await store.getState().startWorkout('Legs', 'kg'); });
+  expect(container.querySelector('[aria-label="Sync preview"]')).toBeNull();
+  expect(region.textContent).toBe('');
+  await act(async () => release());
+  await settle();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Sign-out could not be confirmed.');
+  expect(region.textContent).toBe('Workouts changed after the preview. Preview sync again.');
+});
