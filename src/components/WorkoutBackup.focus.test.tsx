@@ -94,6 +94,40 @@ it('focuses the preview heading when a chosen backup or CSV is ready to review',
   expect(focused()).toBe('H2 Import preview');
 });
 
+// A large file can take a while to read, and the other controls stay usable meanwhile.
+async function chooseHeld(contents: string, name: string, during: () => void) {
+  const input = container.querySelector('input[type="file"]')!;
+  const read = FileReader.prototype.readAsArrayBuffer;
+  let release = () => {};
+  const loaded = new Promise<void>(resolve => {
+    vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(function (this: FileReader, file) {
+      this.addEventListener('loadend', () => resolve(), { once: true });
+      release = () => read.call(this, file);
+    });
+  });
+  await act(async () => {
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([contents], name)] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => during());
+  await act(async () => { release(); await loaded; });
+  await settle();
+}
+it('leaves focus where the person moved it while the file was read', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await chooseHeld(backup('restored'), 'synthetic-backup.json', () => button('Back to Workout').focus());
+  expect(container.textContent).toContain('Restore preview');
+  expect(focused()).toBe('BUTTON Back to Workout');
+  await openImporter();
+  await field('select[aria-label="Strong file weight unit"]', 'kg');
+  await field('input[aria-label="Source UTC offset in minutes"]', '0');
+  container.querySelector<HTMLInputElement>('#workout-import-file')!.focus();
+  const unit = container.querySelector<HTMLSelectElement>('select[aria-label="Strong file weight unit"]')!;
+  await chooseHeld(csv, 'synthetic.csv', () => unit.focus());
+  expect(container.textContent).toContain('Import preview');
+  expect(document.activeElement).toBe(unit);
+});
+
 it('leaves focus on the file field when the chosen file is refused', async () => {
   container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
   await choose('{', 'synthetic-backup.json');

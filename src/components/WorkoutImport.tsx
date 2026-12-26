@@ -25,11 +25,17 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   function clear() { reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false); }
   // Opening this screen, Cancel import preview and Import additions take away the pressed button (an import disables
   // it first), which leaves focus on the page. Focus this screen's heading, or the saved message after an import.
-  // A preview that is ready takes focus too, as on the Backup screen. Each request is a new object, so a repeat still runs.
-  const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'notice' | 'preview' }>({ target: 'heading' });
+  // A preview that is ready takes focus too, as on the Backup screen, but only if focus is still on the file field or
+  // was lost: the unit and offset fields stay usable while a large file is read. Each request is a new object, so a
+  // repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'notice' | 'preview'; ifLost?: boolean }>({ target: 'heading' });
   const heading = useRef<HTMLHeadingElement>(null), noticeText = useRef<HTMLParagraphElement>(null);
-  const previewHeading = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { ({ heading, notice: noticeText, preview: previewHeading })[focusTo.target].current?.focus(); }, [focusTo]);
+  const previewHeading = useRef<HTMLHeadingElement>(null), fileInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (focusTo.ifLost && active && active !== document.body && active !== fileInput.current) return;
+    ({ heading, notice: noticeText, preview: previewHeading })[focusTo.target].current?.focus();
+  }, [focusTo]);
   useEffect(() => {
     mounted.current = true; watched.current = store;
     const unsubscribe = store.subscribe((next, previous) => {
@@ -54,7 +60,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) throw new Error('Reload saved workouts, then choose the CSV again.');
       setPreview({ result, source: current.data, merge: mergeWorkoutBackup(current.data, result.backup, 'csv'), filename: file.name });
-      setFocusTo({ target: 'preview' });
+      setFocusTo({ target: 'preview', ifLost: true });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The CSV could not be opened.');
@@ -98,7 +104,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     <p className="text-xs text-slate-400">For example, UTC is 0 and Chicago standard time is -360. A fixed offset cannot recover daylight-saving changes across a long export. FitNotes date-only rows use midnight at this offset and have unknown duration.</p>
     <label htmlFor="workout-import-file" className="block text-sm">Choose workout CSV file</label>
     {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the backup file picker. */}
-    <input id="workout-import-file" type="file" accept=".csv,text/csv" disabled={!available || state.busy}
+    <input ref={fileInput} id="workout-import-file" type="file" accept=".csv,text/csv" disabled={!available || state.busy}
       className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5"
       onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = '';
         if (!files.length) return;

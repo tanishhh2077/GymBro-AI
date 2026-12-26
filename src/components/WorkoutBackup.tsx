@@ -33,15 +33,19 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   // Cancel preview, Restore additions and the importer's Back take away the pressed button (a restore disables it
   // first), which leaves focus on the page. Focus the saved message after a restore, the restore heading after Cancel
   // or a failed restore, and Import workout CSV after Back. A preview that is ready takes focus too: the status region
-  // only empties when the read ends, and on a phone the preview opens below the screen's edge. Each request is a new
-  // object, so a repeat still runs.
-  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' | 'preview' } | null>(null);
+  // only empties when the read ends, and on a phone the preview opens below the screen's edge. The other controls stay
+  // usable while a large file is read, so the preview takes focus only if focus is still on the file field or was lost.
+  // Each request is a new object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' | 'preview'; ifLost?: boolean } | null>(null);
   const restoreHeading = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const noticeText = useRef<HTMLParagraphElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (focusTo) ({ restore: restoreHeading, notice: noticeText, import: importButton, preview: previewHeading })[focusTo.target].current?.focus();
+    const active = document.activeElement;
+    if (!focusTo || (focusTo.ifLost && active && active !== document.body && active !== fileInput.current)) return;
+    ({ restore: restoreHeading, notice: noticeText, import: importButton, preview: previewHeading })[focusTo.target].current?.focus();
   }, [focusTo]);
 
   useEffect(() => {
@@ -74,7 +78,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         throw new WorkoutError('validation', 'Reload saved workouts, then choose the backup again.');
       }
       setPreview({ backup, source: current.data, merge: mergeWorkoutBackup(current.data, backup), filename: file.name });
-      setFocusTo({ target: 'preview' });
+      setFocusTo({ target: 'preview', ifLost: true });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The backup could not be opened. Choose it again.');
@@ -162,7 +166,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         {' '}If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.</p>
       <label htmlFor="workout-backup-file" className="block text-sm text-slate-300">Choose backup JSON file</label>
       {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
-      <input id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}
+      <input ref={fileInput} id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}
         className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5"
         onChange={event => {
           const files = Array.from(event.currentTarget.files ?? []);
