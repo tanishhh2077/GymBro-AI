@@ -280,6 +280,17 @@ it('keeps the finish problem to its message, with its fix beside it', async () =
   expect(container.textContent).toContain('Remove empty exercise and finish');
 });
 
+it('keeps the analysis link notices to their message, with Analyze without linking beside them', async () => {
+  await render(library(true));
+  await press('Workout');
+  await press('Analyze video for set 1 of Bench press');
+  check('Analyze, set pending', analyzeTitle);
+  expect(container.textContent).toContain('For your logged set 1 of Bench press');
+  await act(async () => { await store.getState().removeSet('a1', 'as1'); }); await tick();
+  check('Analyze, pending set gone', analyzeTitle);
+  expect(container.textContent).toContain('That set is no longer available');
+});
+
 it('keeps the body log form under Entries', async () => {
   await render(library());
   await press('Body log');
