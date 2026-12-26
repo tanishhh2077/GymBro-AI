@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 /**
  * Lets each read-write transaction commit but holds its complete event, as a slow phone can deliver it after
  * the repository's 10 s bound. The bound's abort() then throws on the finished transaction, so the write stays
- * stored while the app reports that the save could not be confirmed. The same technique as bodyEntryRetry.test.ts.
+ * stored while the app reports that the save could not be confirmed.
  */
 function holdCompleteEvents() {
   const held: (() => void)[] = [];

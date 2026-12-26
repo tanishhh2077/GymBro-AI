@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { IDBDatabase, IDBFactory } from 'fake-indexeddb';
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { BodyEntry } from '@/types/body';
+import { saveThatLandsAfterTheTimeout } from '@/testLandedSave';
 import { createWorkoutRepository } from './workoutRepository';
 import { createWorkoutStore } from './useWorkoutStore';
 
@@ -17,40 +18,6 @@ async function open(bodyLog: BodyEntry[] = []) {
 }
 beforeEach(() => { repository = createWorkoutRepository(new IDBFactory()); ids = 0; });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
-
-/**
- * Lets each read-write transaction commit but holds its complete event, as a slow phone can deliver it after
- * the repository's 10 s bound. The bound's abort() then throws on the finished transaction, so the write stays
- * stored while the app reports that the save could not be confirmed.
- */
-function holdCompleteEvents() {
-  const held: (() => void)[] = [];
-  const transaction = IDBDatabase.prototype.transaction;
-  vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(function (this: IDBDatabase, ...args) {
-    const opened = transaction.apply(this, args);
-    if (args[1] !== 'readwrite') return opened;
-    let handler: ((event: Event) => void) | null = null;
-    Object.defineProperty(opened, 'oncomplete', {
-      configurable: true,
-      get: () => handler && ((event: Event) => { held.push(() => handler!.call(opened, event)); }),
-      set: value => { handler = value; },
-    });
-    return opened;
-  });
-  return held;
-}
-async function saveThatLandsAfterTheTimeout(save: () => Promise<{ ok: boolean }>) {
-  const held = holdCompleteEvents();
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-  const result = save();
-  // fake-indexeddb runs on setImmediate, which keeps running while setTimeout is faked.
-  while (!held.length) await new Promise(resolve => setImmediate(resolve));
-  await vi.advanceTimersByTimeAsync(10_000);
-  const outcome = await result;
-  held.forEach(release => release());
-  vi.useRealTimers(); vi.restoreAllMocks();
-  return outcome;
-}
 
 it('stores a timed-out entry once when the same form saves again after the reload', async () => {
   const store = await open();
