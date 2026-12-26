@@ -17,6 +17,11 @@ On a Linux runner, use `npx playwright install --with-deps chromium` to install
 browser system dependencies too. One worker starts its own Vite development
 server at `http://127.0.0.1:4179`; a busy port fails instead of reusing another
 app. Playwright stops its server afterward. Existing servers are left alone.
+Vite compiles each module on its first request, so after the fixture check a
+second global setup, `warm-dev-server.ts`, requests every app module once
+(3 minute limit), leaving Vite's already built `/node_modules/.vite/` files
+to the browser. No test's own timeout then includes that one-time compile,
+which made the first spec time out on a busy PC.
 
 Input rejection, real no-person inference, playback/pause/seek/speed/restart,
 URL cleanup, fresh-job admission, cancellation and portrait/narrow layout use

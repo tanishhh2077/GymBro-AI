@@ -12,7 +12,9 @@ const webkit = process.env.npm_lifecycle_event === 'test:browser:webkit';
 export default defineConfig({
   testDir: './tests/browser',
   testMatch: '**/*.spec.ts',
-  globalSetup: './tests/browser/verify-fixtures.ts',
+  // Fixture checksums first; then compile the app once, after the webServer
+  // is up, so the first spec's 30 s page.goto does not pay a cold compile.
+  globalSetup: ['./tests/browser/verify-fixtures.ts', './tests/browser/warm-dev-server.ts'],
   fullyParallel: false,
   workers: 1,
   retries: 0,
