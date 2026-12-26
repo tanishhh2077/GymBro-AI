@@ -202,10 +202,11 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
       <BackupBodyNoteCounts merge={preview.merge} />
       {preview.merge.skippedGoals > 0 && <p className="text-sm text-slate-300">{preview.merge.skippedGoals === 1 ? '1 goal' : `${preview.merge.skippedGoals} goals`} skipped:
         {' '}you already have a goal for that exercise. Your saved goal is kept.</p>}
-      {/* A skipped goal or note differs from the saved one, so it is not "already on this device". */}
+      {/* A skipped goal or note differs from the saved one, so it is not "already on this device"; with nothing added,
+        skipped or identical, the backup holds no records. */}
       {preview.merge.data === preview.source && <p className="text-sm text-slate-400">
         {preview.merge.skippedGoals + preview.merge.skippedExerciseNotes > 0 ? 'Nothing in this backup can be added. Your saved records are kept.'
-          : 'These records are already on this device.'}</p>}
+          : preview.merge.duplicates === 0 ? 'This backup has no records to add.' : 'These records are already on this device.'}</p>}
       {/* A gap, not a margin on the second button, so a button that wraps onto its own line starts at the edge. */}
       <div className="flex flex-wrap gap-2">
         {preview.merge.data !== preview.source && <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void restore(); }}>Restore additions</button>}

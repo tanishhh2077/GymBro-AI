@@ -267,6 +267,13 @@ it('does not call a skipped goal or note already on this device when nothing can
   expect(container.textContent).toContain('Nothing in this backup can be added. Your saved records are kept.');
   expect([...document.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
 });
+it('says an empty backup has no records to add rather than that they are already here', async () => {
+  await render(); await click('Backup and restore');
+  await choose(createWorkoutBackup(emptyWorkoutData(), 1000));
+  expect(container.textContent).toContain('This backup has no records to add.');
+  expect(container.textContent).not.toContain('These records are already on this device.');
+  expect([...document.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
+});
 it('opens the CSV importer from Backup and returns to JSON recovery', async () => {
   await render(); await click('Backup and restore'); await click('Import workout CSV');
   expect(container.querySelector('#workout-import-title')?.textContent).toBe('Import workout CSV');
