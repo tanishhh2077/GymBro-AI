@@ -408,6 +408,22 @@ describe('RoutineEditor', () => {
       expect(focused?.closest('[role="group"]')?.getAttribute('aria-label')).toBe('Superset A');
     });
 
+    it('focuses the 100th exercise when adding it disables Add routine exercise', async () => {
+      const routine: WorkoutRoutine = { id: 'r-full', name: 'Full', unit: 'lb',
+        exercises: Array.from({ length: 98 }, (_, index) => ({ id: `e-${index}`, name: `Exercise ${index}` })) };
+      await act(async () => {
+        root.render(<RoutineEditor store={store} routine={routine} expectedRevision={0} onClose={() => {}} />);
+      });
+      emulateChromiumDisabledBlur();
+      await act(async () => { button('Add routine exercise').focus(); button('Add routine exercise').click(); });
+      // Below the limit the button stays and keeps focus.
+      expect(document.activeElement).toBe(button('Add routine exercise'));
+      await act(async () => { button('Add routine exercise').click(); });
+      expect(button('Add routine exercise').disabled).toBe(true);
+      expect(document.activeElement?.tagName).toBe('FIELDSET');
+      expect(document.activeElement?.querySelector('legend')?.textContent).toBe('Exercise 100');
+    });
+
     it('reorders entire superset blocks together when moved past neighbouring exercises', async () => {
       const routine: WorkoutRoutine = {
         id: 'r-block-order',

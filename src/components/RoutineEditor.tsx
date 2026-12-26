@@ -207,7 +207,10 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
         })}</div>
         {!rows.length && <p className="text-sm text-slate-400">Add at least one exercise before saving.</p>}
         <button type="button" ref={addButton} className="btn-ghost" disabled={rows.length >= 100} onClick={() => {
-          const key = `draft:${++sequence.current}`; setRows(current => [...current, blankRow(key)]);
+          const key = `draft:${++sequence.current}`;
+          // The 100th exercise disables this button, which drops focus to the page; focus the new exercise instead.
+          if (rows.length + 1 >= 100) focusAfter.current = { key };
+          setRows(current => [...current, blankRow(key)]);
         }}>Add routine exercise</button>
         <div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn-primary" disabled={!rows.length}>Save routine</button>
           <span className="text-xs text-slate-500">Targets: 1–100 sets, 1–1000 reps, 0–10000 {unit} (−1000 to 10000 added weight for bodyweight exercises, negative for assistance), or leave blank.</span></div>
