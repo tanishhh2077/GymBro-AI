@@ -6,6 +6,7 @@ import { WorkoutError } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { emulateChromiumDisabledBlur } from '@/testFocus';
+import { waitUntil } from '@/testWait';
 import { WorkoutRoutines } from './WorkoutRoutines';
 import { REPEAT_GAP_MS } from './LiveStatus';
 
@@ -279,6 +280,21 @@ it('returns focus to the button that opened routine sharing when sharing closes'
   await press('Import routine file');
   await press('Close routine sharing');
   expect(document.activeElement).toBe(button('Import routine file'));
+});
+
+// Sharing opens above the list, so a Share press further down showed no change on a phone until focus moved there.
+it('moves focus into routine sharing when Share or Import opens it, so the browser scrolls it into view', async () => {
+  await store.getState().createRoutine({ name: 'Leg day', unit: 'lb', exercises: [{ name: 'Squat' }] });
+  await render();
+  await press('Share routine Leg day');
+  // RoutineShare loads lazily; once it shows, focus must still be where opening sharing put it.
+  await waitUntil(() => !!container.querySelector('button[aria-label="Export routine Leg day"]'), 'the sharing panel loads');
+  expect(document.activeElement).toBe(button('Close routine sharing'));
+  await press('Share routine Upper day');
+  expect(document.activeElement).toBe(button('Close routine sharing'));
+  await press('Close routine sharing');
+  await press('Import routine file');
+  expect(document.activeElement).toBe(button('Close routine sharing'));
 });
 
 it('leaves focus alone when Routines first renders', async () => {
