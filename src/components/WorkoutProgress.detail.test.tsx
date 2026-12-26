@@ -139,6 +139,20 @@ it('explains deleted workouts when the open exercise no longer has history', asy
   expect(container.querySelector('h1')?.textContent).toBe('Progress');
 });
 
+it('focuses the Progress heading after Back when the open exercise has no row left to return to', async () => {
+  // The top link and the empty state's button both go back.
+  for (const index of [0, 1]) {
+    await render(data());
+    await click('Open details for Bench press (lb)');
+    await render(data(history.filter(item => item.id !== 'pounds'), 2));
+    const backs = [...container.querySelectorAll('button')].filter(item => item.textContent === 'Back to Progress');
+    expect(backs).toHaveLength(2);
+    await act(async () => backs[index].click());
+    expect(container.querySelector('h1')?.textContent).toBe('Progress');
+    expect(document.activeElement).toBe(container.querySelector('h1'));
+  }
+});
+
 it('shows weekly consistency on the Progress screen even without regular sets', async () => {
   await render(data([workout('warm', 10, 0, { warmupOnly: true })]));
   expect(container.querySelector('table[aria-label="Completed workouts per week"]')).not.toBeNull();

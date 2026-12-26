@@ -67,6 +67,7 @@ export function WorkoutProgress({
   const [detail, setDetail] = useState<DetailTarget | null>(null);
   const returnKey = useRef<string | null>(null);
   const exerciseList = useRef<HTMLUListElement>(null);
+  const screenHeading = useRef<HTMLHeadingElement>(null);
   const selected = groups.find(group => group.key === selectedKey) ?? groups[0];
   const periodLabel = PROGRESS_PERIODS.find(option => option.value === period)!.label;
   const periodGroups = useMemo(() => period === 'all' ? groups :
@@ -74,13 +75,14 @@ export function WorkoutProgress({
   const periodGroup = periodGroups.find(group => group.key === selected?.key);
   const choosePeriod = (value: ProgressPeriod) => setRange({ period: value, now: Date.now() });
 
-  // Return keyboard focus to the exercise that opened the detail view.
+  // Return keyboard focus to the exercise that opened the detail view. Its workouts may have been deleted or renamed
+  // meanwhile, which removes its row, so the screen heading takes focus instead of the page.
   useEffect(() => {
     if (detail || returnKey.current === null) return;
     const key = returnKey.current;
     returnKey.current = null;
-    [...exerciseList.current?.querySelectorAll<HTMLButtonElement>('button[data-group-key]') ?? []]
-      .find(item => item.dataset.groupKey === key)?.focus();
+    ([...exerciseList.current?.querySelectorAll<HTMLButtonElement>('button[data-group-key]') ?? []]
+      .find(item => item.dataset.groupKey === key) ?? screenHeading.current)?.focus();
   }, [detail]);
 
   const showDetail = !!detail && !loading;
@@ -90,7 +92,7 @@ export function WorkoutProgress({
     {!(showDetail && available) && <>
       <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Workout</button>
       <div>
-        <h1 className="text-3xl font-bold text-white">Progress</h1>
+        <h1 ref={screenHeading} tabIndex={-1} className="text-3xl font-bold text-white">Progress</h1>
         <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>
       </div>
       {loading && (
