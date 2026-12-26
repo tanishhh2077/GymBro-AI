@@ -287,8 +287,10 @@ export function AccountPanel({ service, account, store, guest }: Props) {
             void run(async () => { await service.signOut(); return 'Signed out.'; });
           }}>Sign out</button></div>
         </section>
-        {/* Both stale-preview notices stay on the page, empty and out of the layout, so a change is announced. */}
-        <LiveStatus message={preview && !current ? 'Workouts changed after the preview. Preview sync again.' : ''} className="text-sm text-warn" />
+        {/* Both stale-preview notices stay on the page, empty and out of the layout, so a change is announced. Neither
+            speaks while this panel works: its own Confirm sync or guest copy changes the revision a render before it
+            drops the preview it saved, which would warn falsely between "Working…" and the success message. */}
+        <LiveStatus message={preview && !current && !busy ? 'Workouts changed after the preview. Preview sync again.' : ''} className="text-sm text-warn" />
         {current && <section aria-label="Sync preview" className="space-y-4 rounded-xl border border-white/10 p-4">
           <h2 className="font-semibold text-white">Sync preview</h2>
           <p className="text-sm text-slate-400">This device has {counts(state.data)}.
@@ -394,7 +396,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               if (operation.current === token) pendingFocus.current = { token, target: 'guest' };
               if (!result.ok) throw new Error(result.message); return 'Guest records copied into this account’s local library.';
             }); }}>Copy guest records</button>
-            <LiveStatus message={copy.revision !== state.data.revision ? 'Workouts changed. Preview the guest copy again.' : ''} className="text-sm text-warn" />
+            <LiveStatus message={copy.revision !== state.data.revision && !busy ? 'Workouts changed. Preview the guest copy again.' : ''} className="text-sm text-warn" />
           </div>}
         </section>
       </>}

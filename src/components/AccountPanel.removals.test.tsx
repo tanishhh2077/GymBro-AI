@@ -329,3 +329,50 @@ it('names the guest records and this account when a guest edit meets its earlier
   expect(container.textContent).not.toContain('Backup conflict');
   expect(container.textContent).not.toContain('Copy guest records');
 });
+
+it('does not say the preview went stale while its own Confirm sync saves', async () => {
+  // The save changes this phone's revision a render before the panel drops the preview it confirmed. Measured in
+  // Chromium on 2026-12-26: that render put "Workouts changed after the preview" into the live region between
+  // "Working…" and "Sync complete", a false warning after a sync that worked.
+  await syncedLibrary([push]);
+  cloudChanges([]);
+  await openPreview();
+  const said: string[] = [];
+  const observer = new MutationObserver(() => {
+    for (const region of container.querySelectorAll('[aria-live="polite"]')) if (region.textContent) said.push(region.textContent);
+  });
+  observer.observe(container, { subtree: true, childList: true, characterData: true });
+  // Outside act(), as on a phone: act() would render the save and the dropped preview together.
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  environment.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    button('Confirm sync').click();
+    for (let index = 0; index < 50 && !container.textContent?.includes('Sync complete.'); index++) await new Promise(resolve => setTimeout(resolve, 5));
+  } finally { environment.IS_REACT_ACT_ENVIRONMENT = true; }
+  observer.disconnect();
+  expect(said).toContain('Sync complete. Workout records are saved on this device and in your account.');
+  expect(said.filter(text => text.includes('changed after the preview'))).toEqual([]);
+});
+
+it('does not say the guest copy preview went stale while its own copy saves', async () => {
+  await syncedLibrary([]);
+  const guest = createWorkoutRepository(new IDBFactory(), 'guest');
+  await guest.save(0, { ...emptyWorkoutData(), history: [push] });
+  await act(async () => root.render(<AccountPanel service={service()} account={{ id: 'a', email: 'lifter@example.test' }} store={store} guest={guest} />));
+  await act(async () => button('Preview guest copy').click());
+  await settle();
+  const said: string[] = [];
+  const observer = new MutationObserver(() => {
+    for (const region of container.querySelectorAll('[aria-live="polite"]')) if (region.textContent) said.push(region.textContent);
+  });
+  observer.observe(container, { subtree: true, childList: true, characterData: true });
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  environment.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    button('Copy guest records').click();
+    for (let index = 0; index < 50 && !container.textContent?.includes('Guest records copied'); index++) await new Promise(resolve => setTimeout(resolve, 5));
+  } finally { environment.IS_REACT_ACT_ENVIRONMENT = true; }
+  observer.disconnect();
+  expect(said).toContain('Guest records copied into this account’s local library.');
+  expect(said.filter(text => text.includes('Preview the guest copy again'))).toEqual([]);
+});
