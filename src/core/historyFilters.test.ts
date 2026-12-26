@@ -17,6 +17,22 @@ it('searches workout or exercise names case-insensitively and trims the query', 
   expect(filterWorkoutHistory(history, { ...filters, query: '  ' }).workouts.map(w => w.id)).toEqual(['b', 'a']);
 });
 
+// Names are saved as typed or imported, and a page shows "Bench  press" with one space and a decomposed "é" like a
+// composed one, so a search for the text on screen found nothing.
+it('matches names that read the same on screen whatever their spacing or accent encoding', () => {
+  const history = [workout('nfd', 'Pecs', local(5), 'Développé couché'),
+    workout('spaces', 'Upper  day', local(6), 'Bench  press'), workout('hidden', 'Leg​ day', local(7), 'Squat')];
+  const ids = (query: string) => filterWorkoutHistory(history, { ...filters, query }).workouts.map(w => w.id);
+  expect(ids('Développé')).toEqual(['nfd']);
+  expect(ids('développé')).toEqual(['nfd']);
+  expect(ids('bench press')).toEqual(['spaces']);
+  expect(ids('upper day')).toEqual(['spaces']);
+  expect(ids('UPPER   DAY')).toEqual(['spaces']);
+  expect(ids('leg day')).toEqual(['hidden']);
+  // Accents still count: ignoring them would be a product choice, not a reading of the screen.
+  expect(ids('developpe')).toEqual([]);
+});
+
 it('includes the entire local completion date and excludes adjacent dates', () => {
   const history = [workout('before', 'Day', local(4, 23, 59, 59, 999)),
     workout('start', 'Day', local(5, 0)), workout('end', 'Day', local(5, 23, 59, 59, 999)),
