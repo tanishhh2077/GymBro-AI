@@ -91,7 +91,12 @@ export function createAccountService(client: SupabaseClient, namespace: string):
       const cleanEmail = email(value);
       if (!/^\d{6,10}$/.test(token.trim())) fail('Enter the 6–10 digit code from your email.');
       const { data, error } = await client.auth.verifyOtp({ email: cleanEmail, token: token.trim(), type: 'email' });
-      check(error, 'The code could not be verified. Check the code or request a new one.');
+      // The SDK names a request that never reached the service, or met a gateway or server failure, retryable. The code
+      // was not checked then, and requesting another replaces it and is rate limited, so the advice is to retry it.
+      if ((error as { name?: string } | null)?.name === 'AuthRetryableFetchError') {
+        fail('The code could not be verified because the account service could not be reached. Check your connection, then verify the same code again.');
+      }
+      check(error,'The code could not be verified. Check the code or request a new one.');
       return account(data.user) ?? fail('The email code did not create a session. Request a new code.');
     },
     signOut: async () => {
