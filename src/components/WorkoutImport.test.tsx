@@ -54,7 +54,7 @@ it('previews all imported records without writing, then saves once after acknowl
   expect(container.textContent).toContain('Imported workout additions saved');
   await choose(); expect(container.textContent).toContain('already on this device'); expect(save).toHaveBeenCalledTimes(1);
 });
-it('shows an imported start in the phone time zone, as History will, rather than as a UTC instant', async () => {
+it('labels an imported start as the start, in the phone time zone, rather than as a UTC instant', async () => {
   // 18:00 at the source's -360 offset is midnight UTC on the next day, which the preview used to show.
   setTimeZone('America/Chicago');
   try {
@@ -64,7 +64,8 @@ it('shows an imported start in the phone time zone, as History will, rather than
     });
     await choose();
     const start = Date.UTC(2025, 0, 3);
-    expect(container.textContent).toContain(`Synthetic upper — ${new Date(start).toLocaleString()} (kg)`);
+    // History lists a workout by its finish, so the label keeps this start from being read as History's date.
+    expect(container.textContent).toContain(`Synthetic upper — Started ${new Date(start).toLocaleString()} (kg)`);
     // In Chicago that instant is 6 PM on 2 January, the date and time the source app recorded.
     expect([new Date(start).getDate(), new Date(start).getHours()]).toEqual([2, 18]);
     expect(container.textContent).not.toContain('2025-01-03T00:00:00.000Z');
