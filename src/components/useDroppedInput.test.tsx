@@ -106,6 +106,32 @@ it('cannot tell a "-" typed after the flagged value from one typed over it', asy
   expect(await blocked()).toBe(false);
 });
 
+/** One keystroke over a selection, whose input event can carry other data than its beforeinput, as Chromium's does. */
+async function typeOver(data: string, kept: string, inserted: string) {
+  await act(async () => {
+    input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), kept);
+    input().dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: inserted }));
+    for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve, 0));
+  });
+}
+
+// Chromium 156 (Playwright, en-US): "," or "a" typed over a selected value raises beforeinput with that character and
+// then, unlike typing without a selection, an input event with data "" while the field empties. ",5" so gave 5.
+it.each([',', 'a'])('flags a %j that Chromium drops while it replaces a selection', async character => {
+  await keys(input(), [['5', '5']]);
+  await typeOver(character, '', '');
+  await keys(input(), [['5', '5']]);
+  expect(await blocked()).toBe(true);
+});
+
+it('allows a "-" Chromium keeps while it replaces a selection', async () => {
+  await keys(input(), [['5', '5']]);
+  await typeOver('-', '', '-');
+  await keys(input(), [['5', '-5']]);
+  expect(await blocked()).toBe(false);
+});
+
 it('keeps the flag when a paste over the whole weight loses part of the pasted number', async () => {
   await keys(input(), DROPPED_COMMA);
   await paste([['22,5', '225']]);
