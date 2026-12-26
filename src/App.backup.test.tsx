@@ -255,6 +255,18 @@ it('previews schema6 body and note additions and explains skipped notes', async 
   expect(store.getState().data.bodyLog).toHaveLength(1);
   expect(store.getState().data.exerciseNotes).toEqual({ Bench: 'Device note', Row: 'Seat 2' });
 });
+it('does not call a skipped goal or note already on this device when nothing can be added', async () => {
+  const goal = { id: 'goal', name: 'Bench', unit: 'kg' as const, weight: 100, reps: 5, createdAt: 1 };
+  await repository.save(0, { ...data(), goals: [goal], exerciseNotes: { Bench: 'Device note' } });
+  await render(); await click('Backup and restore');
+  // The backup differs only in a goal for the same exercise and a note for the same name, and both are skipped.
+  await choose(createWorkoutBackup({ ...data(), goals: [{ ...goal, id: 'goal2', weight: 90 }], exerciseNotes: { Bench: 'Other note' } }, 1000));
+  expect(container.textContent).toContain('1 goal skipped: you already have a goal for that exercise. Your saved goal is kept.');
+  expect(container.textContent).toContain('1 exercise note skipped');
+  expect(container.textContent).not.toContain('These records are already on this device.');
+  expect(container.textContent).toContain('Nothing in this backup can be added. Your saved records are kept.');
+  expect([...document.querySelectorAll('button')].some(item => item.textContent === 'Restore additions')).toBe(false);
+});
 it('opens the CSV importer from Backup and returns to JSON recovery', async () => {
   await render(); await click('Backup and restore'); await click('Import workout CSV');
   expect(container.querySelector('#workout-import-title')?.textContent).toBe('Import workout CSV');
