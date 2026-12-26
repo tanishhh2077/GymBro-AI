@@ -373,12 +373,14 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           {dropped.flagged('weight') && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
           <AlternateWeightHint value={weight} unit={unit} bodyweight={bodyweight} /></div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div><label htmlFor={`${id}-kind`} className="text-sm text-slate-300">Set type</label>
+      {/* "Warm-up" needs about 7rem in the select with its padding and arrow. Fields that start at 7.5rem stack on a
+          320 px phone with Larger text, where two columns cut the label against the arrow, and pair up elsewhere. */}
+      <div className="flex flex-wrap gap-3">
+        <div className="min-w-0 flex-[1_1_7.5rem]"><label htmlFor={`${id}-kind`} className="text-sm text-slate-300">Set type</label>
           <select id={`${id}-kind`} className={inputClass} value={kind} onChange={event => { setKind(event.target.value as SetKind); setFeedback(null); }}>
             <option value="regular">Regular</option><option value="warmup">Warm-up</option>
           </select></div>
-        <div><label htmlFor={`${id}-rpe`} className="text-sm text-slate-300">RPE</label>
+        <div className="min-w-0 flex-[1_1_7.5rem]"><label htmlFor={`${id}-rpe`} className="text-sm text-slate-300">RPE</label>
           <input id={`${id}-rpe`} type="number" inputMode="decimal" min={1} max={10} step={0.5} placeholder="Optional" className={inputClass}
             aria-describedby={`${id}-rpe-help`} value={rpe} onChange={e => { setRpe(e.target.value); setFeedback(null); }} /></div>
       </div>
