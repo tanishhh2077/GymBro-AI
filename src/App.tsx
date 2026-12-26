@@ -73,9 +73,11 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
 }
 
 type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help' | 'endurance' | 'coach';
-export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy }:
+export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival = '' }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
-    /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
+    /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
+    /** Said once as this App opens a library after a sign-in or sign-out (AccountRoot); empty for the first one. */
+    arrival?: string } = {}) {
   const appearance = useAppearance();
   useNativeAppearance(appearance.resolved);
   const keyboardVisible = useNativeKeyboard();
@@ -133,6 +135,14 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     target?.focus();
     if (!row && document.scrollingElement) document.scrollingElement.scrollTop = 0;
   }
+  // A sign-in or sign-out replaced the screen the person acted on, focus included. Once the library has opened, say
+  // which one it is and focus this screen's heading, unless focus has been placed since.
+  const arrived = useRef(arrival);
+  useEffect(() => {
+    if (!settled || !arrived.current) return;
+    setNotice({ text: arrived.current }); arrived.current = '';
+    if (!document.activeElement || document.activeElement === document.body) focusScreen();
+  }, [settled]);
   // A refused action's message belongs to the screen it happened on; a reload-needed message stays.
   // This runs for every way of changing screens, before paint, so the old message never shows on the new one.
   const dismissedFor = useRef(view);

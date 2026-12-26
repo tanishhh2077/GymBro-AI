@@ -46,6 +46,15 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
   }, [loadService]);
   const identity = access.account ? `${access.service!.namespace}:${access.account.id}` : 'guest';
   const previous = useRef(identity);
+  // A new identity opens its library on a fresh App, so the screen the person acted on (and its message) is gone.
+  // The first library shown opens quietly; each later change is announced by the App it opens.
+  const shown = access.ready ? identity : null;
+  const [opened, setOpened] = useState<{ identity: string | null; arrival: string }>({ identity: shown, arrival: '' });
+  if (opened.identity !== shown) {
+    setOpened({ identity: shown, arrival: opened.identity === null || shown === null ? ''
+      : access.account ? `Signed in as ${access.account.email}. This account's workout library is open.`
+        : 'Signed out. The guest workout library is open.' });
+  }
   useLayoutEffect(() => {
     if (previous.current !== identity) useSessionStore.getState().reset();
     previous.current = identity;
@@ -63,7 +72,7 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
       }}>Continue as guest</button>
     </div>}
   </main>;
-  return <App key={identity} workouts={workouts} restScope={identity}
+  return <App key={identity} workouts={workouts} restScope={identity} arrival={opened.identity === shown ? opened.arrival : ''}
     accountLabel={access.account ? `Signed in · ${access.account.email}` : 'Guest mode'}
     safetyCopy={<SafetyCopyOffer key={identity} store={workouts} libraryName={libraryName} />}
     accountPanel={<AccountPanel service={access.service} account={access.account} store={workouts} guest={guest} />} />;

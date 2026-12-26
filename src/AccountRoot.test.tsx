@@ -80,6 +80,30 @@ it('signs in with a code, opens a separate library and returns to the intact gue
   await settle(() => container.textContent!.includes('Guest workout'));
   expect((await guest.load()).active?.name).toBe('Guest workout');
 });
+it('says which library opened and focuses its heading after signing in and after signing out', async () => {
+  // Each change of identity opens the other library on a fresh Workout screen; the pressed button goes with the
+  // old screen, so nothing else would tell a screen reader user what happened or where focus is.
+  const statusText = () => [...container.querySelectorAll('[role="status"]')].map(item => item.textContent).join(' | ');
+  const { api } = service(); await render(api); await click('Account and sync');
+  expect(statusText()).not.toContain('Signed in as');
+  await fill('Email address', user.email); await click('Send email code');
+  await settle(() => !!container.querySelector('input[aria-label="Email code"]'));
+  await fill('Email code', '123456'); await click('Verify email code');
+  await settle(() => statusText().includes(`Signed in as ${user.email}. This account's workout library is open.`));
+  expect(document.activeElement).toBe(container.querySelector('main h1'));
+  expect(document.activeElement?.textContent).toBe('Workout');
+  await click('Account and sync'); vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Sign out');
+  await settle(() => statusText().includes('Signed out. The guest workout library is open.'));
+  expect(document.activeElement).toBe(container.querySelector('main h1'));
+  // Opening another screen clears the message, as it does every App notice.
+  await click('Progress');
+  expect(statusText()).not.toContain('Signed out.');
+});
+it('opens the first library quietly, without moving focus or announcing a sign-in', async () => {
+  const { api } = service(user); await render(api);
+  expect([...container.querySelectorAll('[role="status"]')].some(item => item.textContent?.includes('Signed in as'))).toBe(false);
+  expect(document.activeElement).toBe(document.body);
+});
 it('previews and explicitly copies guest records into the account before manual cloud sync', async () => {
   const guest = createWorkoutRepository(factory);
   await guest.save(0, { ...emptyWorkoutData(), routines: [{ id: 'r', name: 'Guest routine', unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] }] });
