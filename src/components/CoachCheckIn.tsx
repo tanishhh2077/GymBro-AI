@@ -292,8 +292,9 @@ export function CoachCheckIn({ run = runCoachDemo }: { run?: DemoRun }) {
 
     {/* Stays on the screen between answers, so each new request is a change a screen reader announces. */}
     <LiveStatus message={outcome === null ? 'Asking the demo model…' : ''} className="text-sm text-slate-400" />
-    {outcome && 'error' in outcome && <div role="alert" className="space-y-2 text-sm text-warn">
-      <p>The demo could not run. {outcome.error}</p>
+    {/* Only the reason is the alert, so Try again is not read out as part of it. */}
+    {outcome && 'error' in outcome && <div className="space-y-2 text-sm text-warn">
+      <p role="alert">The demo could not run. {outcome.error}</p>
       <button type="button" className="btn-ghost" onClick={() => setRequest({ scenario })}>Try again</button>
     </div>}
     {outcome && 'result' in outcome && (outcome.result.status === 'accepted'

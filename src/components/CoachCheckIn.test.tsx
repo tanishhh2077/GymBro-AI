@@ -14,6 +14,7 @@ import { MODEL_RESPONSE_FORMAT, checkModelResponse, type CoachResult } from '@/c
 import App from '@/App';
 import { AppSettings } from './AppSettings';
 import { CoachCheckIn } from './CoachCheckIn';
+import { liveRegionContents } from '@/testStructure';
 import { waitUntil } from '@/testWait';
 import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 
@@ -570,7 +571,8 @@ it('reports a demo that fails to run and can try again', async () => {
     ++calls === 1 ? Promise.reject(new Error('broken fixture')) : runCoachDemo(scenario, signal);
   await act(async () => root.render(<CoachCheckIn run={run} />));
   await settle();
-  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/could not run/);
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('The demo could not run. broken fixture');
+  expect(liveRegionContents(container)).toEqual([]);
   await act(async () => button('Try again')!.click());
   await settle();
   expect(container.textContent).toContain('Written by AI · not checked for accuracy');
