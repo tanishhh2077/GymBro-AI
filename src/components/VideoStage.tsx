@@ -4,6 +4,8 @@ import type { Clip, ProcessingFailureKind } from "@/types";
 import type { AnalysisExercise } from "@/core/analysisExercises";
 import { SkeletonOverlay } from "./SkeletonOverlay";
 import { JointTimeline } from "./JointTimeline";
+import { SetFindings } from "./SetFindings";
+import { supportsRepFindings } from "@/core/repFindings";
 import { AnnotationPanel } from "./AnnotationPanel";
 import {
   AlertIcon,
@@ -313,6 +315,9 @@ function VideoStagePlayer({
         </div>
       </div>
       {clip.pose && showModel && <CoverageSummary clip={clip} />}
+      {/* Development builds only, until counts and takeaways pass a test agreed with the user. */}
+      {import.meta.env.DEV && playable && clip.pose && showModel && exercise && supportsRepFindings(exercise) &&
+        <SetFindings pose={clip.pose} onSeek={scrub} />}
       {playable && clip.pose && showModel && (exercise
         ? <JointTimeline pose={clip.pose} joint={exercise.primaryJoint} time={time} onSeek={scrub} />
         : <p className="px-4 py-3 text-sm text-slate-400">Choose an exercise to see its main joint angle.</p>)}
