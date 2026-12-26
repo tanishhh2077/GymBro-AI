@@ -7,14 +7,6 @@ import { useUnsavedChanges } from './unsavedChanges';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 
-/** Unrelated library saves get new objects; compare note content before following their revision. */
-function sameNotes(left: Readonly<Record<string, string>> | undefined, right: Readonly<Record<string, string>> | undefined) {
-  if (left === right) return true;
-  const a = left ?? {}, b = right ?? {};
-  return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([name, note]) =>
-    Object.prototype.hasOwnProperty.call(b, name) && b[name] === note);
-}
-
 export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: string }) {
   const state = useStore(store);
   const textareaId = useId();
@@ -23,7 +15,9 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
 
   const [draft, setDraft] = useState(saved);
   const [base, setBase] = useState(saved);
-  const [opened, setOpened] = useState({ revision, notes: state.data.exerciseNotes });
+  // The revision a save is checked against, and this exercise's note as it was then. Other saves, including another
+  // exercise's note, bump the revision; follow them while this note is unchanged, so only a change to it is a conflict.
+  const [opened, setOpened] = useState({ revision, note: saved });
   const [seenName, setSeenName] = useState(name);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -33,17 +27,17 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
     setSeenName(name);
     setDraft(saved);
     setBase(saved);
-    setOpened({ revision, notes: state.data.exerciseNotes });
+    setOpened({ revision, note: saved });
     setError('');
     setStatus('');
     setConflict(false);
-  } else if (draft.trim() === base || sameNotes(opened.notes, state.data.exerciseNotes)) {
+  } else if (draft.trim() === base || opened.note === saved) {
     if (saved !== base) {
       setBase(saved);
       setDraft(saved);
     }
     if (opened.revision !== revision) {
-      setOpened({ revision, notes: state.data.exerciseNotes });
+      setOpened({ revision, note: saved });
     }
   }
 
@@ -56,7 +50,7 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
     const latest = exerciseNoteFor(store.getState().data, name) ?? '';
     setDraft(latest);
     setBase(latest);
-    setOpened({ revision: store.getState().data.revision, notes: store.getState().data.exerciseNotes });
+    setOpened({ revision: store.getState().data.revision, note: latest });
     setConflict(false);
     setError('');
     setStatus('');
@@ -72,7 +66,7 @@ export function ExerciseNoteField({ store, name }: { store: WorkoutStore; name: 
       const stored = exerciseNoteFor(store.getState().data, name) ?? '';
       setBase(stored);
       setDraft(stored);
-      setOpened({ revision: store.getState().data.revision, notes: store.getState().data.exerciseNotes });
+      setOpened({ revision: store.getState().data.revision, note: stored });
       setStatus(stored ? 'Note saved.' : 'Note removed.');
     } else {
       // App's page alert already shows a store failure; keep only refusals it does not show (busy or not loaded).
