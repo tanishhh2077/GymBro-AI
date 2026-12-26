@@ -200,3 +200,23 @@ it('routine import: clears the refusal after the reload', async () => {
   await reload();
   expect(shown()).not.toContain(STALE);
 });
+
+it('routine import: keeps a problem with the chosen file after the reload, since it is still true', async () => {
+  await start();
+  await act(async () => root.render(<RoutineShare store={store} />));
+  // A read finishing while a reload is needed: another tab's save refused one of ours just before.
+  await anotherTabSaves();
+  expect((await store.getState().addBodyEntry({ date: 2 * 86_400_000, weight: 81, unit: 'kg' })).ok).toBe(false);
+  expect(store.getState().needsReload).toBe(true);
+  const picker = container.querySelector<HTMLInputElement>('#routine-share-file-input')!;
+  await act(async () => {
+    Object.defineProperty(picker, 'files', { value: [new File(['not a routine'], 'notes.json')], configurable: true });
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  const problem = container.querySelector('[role="alert"]')?.textContent ?? '';
+  expect(problem).not.toBe('');
+  expect(problem).not.toContain('Reload');
+  await reload();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(problem);
+});

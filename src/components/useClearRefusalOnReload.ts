@@ -17,7 +17,8 @@ export function useAfterReload(store: WorkoutStore | undefined, onReload: (state
  * values, and Reload saved workouts reloads in place, so the message would stay until the next save while no longer
  * being true. Wrap a message the store returned in the returned function when showing it: it is remembered only when
  * the store needs a reload, and after the reload succeeds `clear` receives it, to remove it only if the form still
- * shows exactly that message. Typed values are untouched.
+ * shows exactly that message. Typed values are untouched. Do not wrap a message that stays true after a reload, such
+ * as a problem with a chosen file.
  */
 export function useClearRefusalOnReload(store: WorkoutStore | undefined, clear: (message: string) => void) {
   const refused = useRef<string | null>(null);

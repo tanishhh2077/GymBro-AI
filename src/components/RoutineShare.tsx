@@ -10,6 +10,8 @@ import { plannedTarget } from './plannedTarget';
 import { supersetNames } from './trainingDetailText';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
+const RELOAD_FIRST = 'Reload saved workouts, then choose the routine file again.';
+
 export interface RoutineShareProps {
   store: WorkoutStore;
   routine?: WorkoutRoutine;
@@ -122,14 +124,16 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
       if (controller.signal.aborted) throw new DOMException('Routine selection cancelled', 'AbortError');
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) {
-        throw new WorkoutError('validation', 'Reload saved workouts, then choose the routine file again.');
+        throw new WorkoutError('validation', RELOAD_FIRST);
       }
       setPreview({ routine: parsed, filename: file.name, source: current.data });
       setFocusTo({ target: 'preview', ifLost: true });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) {
-        setError(refused(failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.'));
+        const message = failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.';
+        // Only the reload refusal is withdrawn by a reload; a problem with the chosen file is still true after one.
+        setError(message === RELOAD_FIRST ? refused(message) : message);
         setFocusTo({ target: 'input', ifLost: true });
       } else if (watched.current === store) {
         // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same
