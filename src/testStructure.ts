@@ -139,8 +139,32 @@ export function auditStructure(h1: string | RegExp | null, scope: ParentNode = d
     const outer = region.parentElement?.closest(LIVE);
     if (outer && politeness(outer) !== 'off') problems.push(`live region ${describe(region)} is inside live region ${describe(outer)}`);
   }
+  problems.push(...liveRegionContents(scope));
 
   return { headings, landmarks: landmarks.map(([element, role]) => `${role} ${labelOf(element)}`.trim()), problems };
+}
+
+const CONTROL = 'a[href], button, input, select, textarea, summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"]), '
+  + ['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'option', 'slider', 'spinbutton', 'combobox', 'textbox']
+    .map(role => `[role="${role}"]`).join(', ');
+const HEADING = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+
+/**
+ * Controls and headings inside a live region. A screen reader speaks a region's whole text when it changes, so a
+ * button inside is read out as part of the message ("…try again. Reload app") and a heading is said as plain words.
+ * The message belongs in the region and its actions and title beside it. An <output> is a status region too.
+ */
+export function liveRegionContents(scope: ParentNode = document.body) {
+  const problems: string[] = [];
+  for (const region of scope.querySelectorAll(`${LIVE}, output`)) {
+    if (!isExposed(region)) continue;
+    for (const inside of region.querySelectorAll(`${CONTROL}, ${HEADING}`)) {
+      if (!isExposed(inside)) continue;
+      const kind = inside.matches(HEADING) ? 'heading' : 'control';
+      problems.push(`${kind} ${describe(inside)} is inside live region ${describe(region)}`);
+    }
+  }
+  return problems;
 }
 
 export interface Announcement { region: string; text: string; inserted: boolean }

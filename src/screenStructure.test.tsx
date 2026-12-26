@@ -237,6 +237,33 @@ it('gives Progress records their own heading and says a period change briefly', 
   expect(spoken(check('Progress, period changed', 'Progress').heard)).toEqual(['Records for Last month']);
 });
 
+it('keeps each Progress empty state to its message, with its title and actions beside it', async () => {
+  const bench = (id: string, finishedAt: number, kind?: 'warmup') => ({ id, name: 'Synthetic old', unit: 'kg' as const, startedAt: finishedAt - 3_600_000, finishedAt,
+    exercises: [{ id: `${id}-e`, name: 'Bench press', sets: [{ id: `${id}-s`, reps: 5, weight: 60, ...(kind ? { kind } : {}) }] }] });
+  const setHistory = (history: WorkoutData['history']) => act(async () => store.setState({ data: { ...store.getState().data, history, goals: [] } }));
+  await render({ ...library(), history: [], goals: [] });
+  await press('Progress');
+  check('Progress, no workouts', 'Progress');
+  expect(container.textContent).toContain('No workouts logged yet');
+  await setHistory([bench('w1', day(10), 'warmup')]);
+  check('Progress, only warm-ups', 'Progress');
+  expect(container.textContent).toContain('No regular sets logged yet');
+  // Records older than the shortest period leave that period empty, on the list and in the detail view.
+  await setHistory([bench('w1', Date.UTC(2020, 0, 6, 18))]);
+  choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'month'); await tick();
+  check('Progress, empty period', 'Progress');
+  expect(container.textContent).toContain('No regular sets in this period');
+  await press(/^Open details for Bench press/);
+  check('Progress detail, empty period', 'Bench press (kg)');
+  expect(container.textContent).toContain('No regular sets in this period');
+  await setHistory([bench('w1', day(10), 'warmup')]);
+  check('Progress detail, only warm-ups', 'Bench press (kg)');
+  expect(container.textContent).toContain('Log a regular set of this exercise');
+  await setHistory([]);
+  check('Progress detail, no workouts left', 'Bench press (kg)');
+  expect(container.textContent).toContain('No completed workouts left for this exercise');
+});
+
 it('keeps the body log form under Entries', async () => {
   await render(library());
   await press('Body log');
