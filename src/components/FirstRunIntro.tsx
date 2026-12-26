@@ -55,7 +55,7 @@ export function FirstRunIntro({ onClose }: { onClose: () => void }) {
   return <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-950/80 p-4 sm:items-center"
     onMouseDown={event => { if (event.target === event.currentTarget) event.preventDefault(); }}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`}
-      tabIndex={-1} onKeyDown={keyDown} className="card w-full max-w-md space-y-4 p-5 outline-none">
+      tabIndex={-1} onKeyDown={keyDown} className="card max-h-full w-full max-w-md space-y-4 overflow-y-auto p-5 outline-none">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id={`${id}-title`} className="font-display text-2xl text-white">Welcome to GymBro AI</h2>
         <p className="text-xs text-slate-400">Step {step + 1} of {STEPS.length}</p>

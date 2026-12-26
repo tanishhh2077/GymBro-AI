@@ -43,3 +43,12 @@ it('keeps focus in the intro after a tap beside it or on its text', async () => 
   await act(async () => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
   expect(close).toHaveBeenCalledOnce();
 });
+
+// At 320 x 640 with Larger text the third step is taller than the screen. The intro sits at the bottom, so its title
+// rose above the top edge where nothing could scroll to it. It now scrolls inside the screen instead (checked in Chromium).
+it('lets an intro taller than the screen scroll inside it', async () => {
+  await act(async () => root.render(<FirstRunIntro onClose={() => {}} />));
+  const classes = container.querySelector('[role="dialog"]')!.classList;
+  expect(classes.contains('max-h-full')).toBe(true);
+  expect(classes.contains('overflow-y-auto')).toBe(true);
+});
