@@ -12,6 +12,7 @@ import { groupLabel, weightParts } from './weightText';
 import { nameSpellings } from './nameSpellings';
 import { unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
@@ -187,6 +188,7 @@ function GoalForm({ store, editing, onReopen, onClose }: {
   const refused = useClearRefusalOnReload(store, message => setError(current => current === message ? '' : current));
   const dropped = useDroppedInput();
   const flagged = dropped.flagged('weight');
+  const repsFlagged = dropped.flagged('reps');
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(editing.draft), [draft, editing.draft]);
   useUnsavedChanges(dirty);
   const disabled = !state.loaded || state.busy || state.needsReload;
@@ -198,9 +200,12 @@ function GoalForm({ store, editing, onReopen, onClose }: {
 
   async function save(event: FormEvent) {
     event.preventDefault(); setError('');
-    if (dropped.blocked('weight')) {
-      setError('Goal not saved. Retype the flagged weight first.');
-      document.getElementById(`${id}-weight`)?.focus();
+    // A dropped comma or space turns a rep range "8,12" into 812 reps, which passes the limit, so reps are watched
+    // like the weight. The weight comes first on screen, so it is named first.
+    const blockedField = (['weight', 'reps'] as const).find(field => dropped.blocked(field));
+    if (blockedField) {
+      setError(`Goal not saved. Retype the flagged ${blockedField} first.`);
+      document.getElementById(`${id}-${blockedField}`)?.focus();
       return;
     }
     const input: WorkoutGoalInput = { name: draft.name, unit: draft.unit, bodyweight: draft.bodyweight,
@@ -239,8 +244,11 @@ function GoalForm({ store, editing, onReopen, onClose }: {
             className={inputClass} value={draft.weight} onChange={e => change('weight', e.target.value)} /></div>
         <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Goal reps</label>
           <input id={`${id}-reps`} type="number" inputMode="numeric" min={1} max={1000} step={1}
+            ref={dropped.watch('reps')} aria-invalid={repsFlagged || undefined} aria-describedby={repsFlagged ? `${id}-reps-dropped` : undefined}
             className={inputClass} value={draft.reps} onChange={e => change('reps', e.target.value)} /></div>
         {flagged && <p id={`${id}-weight-dropped`} role="alert" className="mt-1 text-xs text-warn">{DROPPED_TEXT}</p>}
+        {/* The second column, under the reps, whether or not the weight's alert sits beside it. */}
+        {repsFlagged && <p id={`${id}-reps-dropped`} role="alert" className="col-start-2 mt-1 text-xs text-warn">{REPS_DROPPED_TEXT}</p>}
       </div>
       <div className="flex flex-wrap gap-3">
         <button type="submit" className="btn-primary">Save goal</button>
