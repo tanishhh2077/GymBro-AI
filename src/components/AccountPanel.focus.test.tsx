@@ -104,3 +104,28 @@ it.each(['Send email code', 'Verify email code'] as const)('returns focus to %s 
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('The request was refused.');
   expect(document.activeElement).toBe(button(label));
 });
+
+it('moves focus once, to the code field, when an email code is sent', async () => {
+  // The pressed Send email code button survives the request as Verify email code. Focusing it first and then the code
+  // field would have a phone screen reader start to say "Verify email code, button".
+  const request = gate();
+  const accounts = service({ read: vi.fn(), write: vi.fn() }, { sendCode: async () => { await request.open; } });
+  await act(async () => root.render(<AccountPanel service={accounts} account={null} store={store}
+    guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  const email = container.querySelector<HTMLInputElement>('input[type="email"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(email, account.email);
+    email.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const focused: string[] = [];
+  const record = (event: FocusEvent) => focused.push((event.target as HTMLElement).getAttribute('aria-label') ?? (event.target as HTMLElement).textContent ?? '');
+  await act(async () => { const target = button('Send email code'); target.focus(); target.click(); });
+  await act(nextFocusFixup);
+  document.addEventListener('focusin', record);
+  try {
+    request.release();
+    await settle();
+  } finally { document.removeEventListener('focusin', record); }
+  expect(focused).toEqual(['Email code']);
+  expect(document.activeElement).toBe(container.querySelector('input[aria-label="Email code"]'));
+});

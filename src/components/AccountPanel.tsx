@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
 import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type GoalSyncConflict, type SyncChoice, type SyncConflict, type SyncConflictLists,
@@ -182,7 +182,9 @@ export function AccountPanel({ service, account, store, guest }: Props) {
 
   useEffect(() => () => { operation.current++; pendingFocus.current = null; }, []);
 
-  useEffect(() => {
+  // A layout effect declared before useKeepFocusThroughSave runs first, so the hook finds focus placed and leaves it:
+  // the pressed button survives a sent code as Verify email code, and focusing it first would be announced.
+  useLayoutEffect(() => {
     if (sentTo && !prevSentTo.current) {
       codeInputRef.current?.focus();
     } else if (!sentTo && prevSentTo.current) {
