@@ -154,6 +154,31 @@ describe("VideoStage", () => {
     expect(alert()?.textContent).toContain("Remove the clip to try another.");
   });
 
+  // PoseEngine puts the SDK's own error text into every init message, for example
+  // "Failed to create PoseLandmarker: TypeError: Failed to fetch" when the model file is blocked.
+  it("leads a model start-up failure with a plain sentence and keeps the raw error under Details", () => {
+    const raw = "Failed to create PoseLandmarker: TypeError: Failed to fetch";
+    render({ ...clip("error", "init"), pose: undefined, errorKind: "init", errorStage: "initialization", error: raw });
+    const failure = find('[role="alert"]');
+    const details = failure.querySelector("details");
+    expect(details).not.toBeNull();
+    expect(details!.open).toBe(false);
+    expect(details!.querySelector("summary")?.textContent).toBe("Details");
+    expect(details!.textContent).toContain(raw);
+    // Outside the collapsed disclosure, only plain language and no guessed cause such as a network fault.
+    const headline = failure.cloneNode(true) as HTMLElement;
+    headline.querySelector("details")!.remove();
+    const visible = headline.textContent!;
+    expect(visible).toContain("No part of this video was analyzed.");
+    expect(visible).not.toMatch(/PoseLandmarker|TypeError|fetch|network|connection|internet/i);
+  });
+
+  it("keeps showing a plain engine message directly for other failure kinds", () => {
+    render({ ...clip("error", "bad"), pose: undefined, errorKind: "video-load", error: "The video could not be decoded." });
+    expect(alert()?.querySelector("details")).toBeNull();
+    expect(alert()?.textContent).toContain("The video could not be decoded.");
+  });
+
   it("advises retrying the same video when the pose model did not start in time", () => {
     render({
       ...clip("error", "slow-start"), pose: undefined, errorKind: "timeout", errorStage: "initialization",
