@@ -7,10 +7,14 @@ import { ExercisePicker } from './ExercisePicker';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { exerciseBlocks, supersetNames } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { TARGET_COUNT_DROPPED_TEXT } from './routineTargetText';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 interface Row { key: string; name: string; sets: string; reps: string; weight: string; superset?: string; bodyweight: boolean }
 function blankRow(key: string): Row { return { key, name: '', sets: '', reps: '', weight: '', bodyweight: false }; }
+// Fields that watch for a dropped character, in screen order. The weight keeps the row key it has always used.
+const COUNT_FIELDS = ['sets', 'reps'] as const;
+function droppedKey(row: Row, field: 'sets' | 'reps' | 'weight') { return field === 'weight' ? row.key : `${row.key}:${field}`; }
 function withoutGroup(row: Row): Row { const copy = { ...row }; delete copy.superset; return copy; }
 /** Index range of the superset holding `index`, or just that row; mirrors how the store moves active exercises. */
 function blockAt(rows: readonly Row[], index: number): [number, number] {
@@ -106,11 +110,13 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   }
   async function save(event: FormEvent) {
     event.preventDefault(); setError('');
-    // Only exercises still in the routine count; a removed one takes its flagged weight with it.
-    const flagged = rows.find(row => dropped.blocked(row.key));
-    if (flagged) {
-      setError('Routine not saved. Retype the flagged weight first.');
-      document.getElementById(`${id}-${flagged.key}-weight`)?.focus();
+    // Only exercises still in the routine count; a removed one takes its flagged targets with it. A dropped comma or
+    // space turns a rep range "8,12" into 812 reps, which passes every limit, so sets and reps are watched like weight.
+    for (const row of rows) {
+      const field = [...COUNT_FIELDS, 'weight' as const].find(name => dropped.blocked(droppedKey(row, name)));
+      if (!field) continue;
+      setError(`Routine not saved. Retype the flagged ${field === 'weight' ? 'weight' : 'target'} first.`);
+      document.getElementById(`${id}-${row.key}-${field}`)?.focus();
       return;
     }
     const input: RoutineInput = { name, unit, exercises: rows.map(row => ({ name: row.name,
@@ -142,12 +148,15 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
           Select exercise {index + 1} for superset</label>}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <div><label htmlFor={`${id}-${row.key}-sets`} className="text-xs text-slate-400">Target sets for exercise {index + 1}</label>
-          <input id={`${id}-${row.key}-sets`} type="number" inputMode="numeric" min={1} max={100} step={1} placeholder="Optional"
-            className={inputClass} value={row.sets} onChange={e => change(row.key, 'sets', e.target.value)} /></div>
-        <div><label htmlFor={`${id}-${row.key}-reps`} className="text-xs text-slate-400">Target reps for exercise {index + 1}</label>
-          <input id={`${id}-${row.key}-reps`} type="number" inputMode="numeric" min={1} max={1000} step={1} placeholder="Optional"
-            className={inputClass} value={row.reps} onChange={e => change(row.key, 'reps', e.target.value)} /></div>
+        {COUNT_FIELDS.map(field => {
+          const countFlagged = dropped.flagged(droppedKey(row, field));
+          return <div key={field}><label htmlFor={`${id}-${row.key}-${field}`} className="text-xs text-slate-400">Target {field} for exercise {index + 1}</label>
+            <input id={`${id}-${row.key}-${field}`} type="number" inputMode="numeric" min={1} max={field === 'sets' ? 100 : 1000} step={1} placeholder="Optional"
+              className={inputClass} ref={dropped.watch(droppedKey(row, field))} aria-invalid={countFlagged || undefined}
+              aria-describedby={countFlagged ? `${id}-${row.key}-${field}-dropped` : undefined}
+              value={row[field]} onChange={e => change(row.key, field, e.target.value)} />
+            {countFlagged && <p id={`${id}-${row.key}-${field}-dropped`} role="alert" className="mt-1 text-xs text-warn">{TARGET_COUNT_DROPPED_TEXT}</p>}</div>;
+        })}
         <div className="col-span-2"><label htmlFor={`${id}-${row.key}-weight`} className="text-xs text-slate-400">Target {row.bodyweight ? 'added weight' : 'weight'} for exercise {index + 1} ({unit})</label>
           <input id={`${id}-${row.key}-weight`} type="number" inputMode="decimal" min={row.bodyweight ? -1000 : 0} max={10000} step="any" placeholder="Optional"
             className={inputClass} ref={dropped.watch(row.key)} aria-invalid={flagged || undefined}

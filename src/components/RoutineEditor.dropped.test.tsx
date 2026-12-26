@@ -5,8 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { waitUntil } from '@/testWait';
-import { DROPPED_COMMA, RETYPED, keys, keysThenSubmit } from '@/testDropped';
+import { DROPPED_COMMA, RETYPED, keys, keysThenSubmit, type Keystroke } from '@/testDropped';
 import { DROPPED_TEXT } from './useDroppedInput';
+import { TARGET_COUNT_DROPPED_TEXT } from './routineTargetText';
 import { RoutineEditor } from './RoutineEditor';
 
 // A dropped comma turns a 22,5 kg target into 225 kg; the routine must not save until the weight is retyped.
@@ -90,3 +91,47 @@ it.each([['102.5', [['1', '1'], ['0', '10'], ['2', '102'], ['.', '102'], ['5', '
     await save();
     expect(routines()[0].exercises[0].targetWeight).toBe(saved);
   });
+
+// Chromium drops the comma or space of a rep range "8,12" and keeps 812, and of "3,5" sets keeps 35; both pass the limits.
+const COUNT_DROPPED: readonly Keystroke[] = [['8', '8'], [',', null], ['1', '81'], ['2', '812']];
+const SETS_DROPPED: readonly Keystroke[] = [['3', '3'], [',', null], ['5', '35']];
+const COUNT_RETYPED: readonly Keystroke[] = [['1', '1'], ['0', '10']];
+it.each([['sets', 'Target sets for exercise 1', 'targetSets', SETS_DROPPED, '35'],
+  ['reps', 'Target reps for exercise 1', 'targetReps', COUNT_DROPPED, '812']] as const)(
+  'flags target %s that dropped a character and saves nothing until they are retyped', async (_, label, key, typed, kept) => {
+    const target = field(label);
+    await keys(target, typed);
+    expect(target.value).toBe(kept);
+    expect(alerts()).toContain(TARGET_COUNT_DROPPED_TEXT);
+    expect(target.getAttribute('aria-invalid')).toBe('true');
+    expect(target.getAttribute('aria-describedby')).toBe(container.querySelector('[role=alert]')!.id);
+    await save();
+    expect(routines()).toEqual([]);
+    expect(close).not.toHaveBeenCalled();
+    expect(alerts()).toContain('Routine not saved. Retype the flagged target first.');
+    expect(document.activeElement).toBe(target);
+    await keys(target, COUNT_RETYPED);
+    expect(alerts()).not.toContain(TARGET_COUNT_DROPPED_TEXT);
+    expect(target.getAttribute('aria-invalid')).toBeNull();
+    await save();
+    expect(close).toHaveBeenCalledWith(true);
+    expect(routines()[0].exercises[0][key]).toBe(10);
+  });
+
+it('refuses a dropped character in the reps when Save follows the last key with no timer turn in between', async () => {
+  await keysThenSubmit(field('Target reps for exercise 1'), COUNT_DROPPED);
+  await waitUntil(() => !store.getState().busy, 'the save settles');
+  expect(routines()).toEqual([]);
+});
+
+it('focuses the first flagged field in screen order and keeps the weight wording for a weight', async () => {
+  await keys(weight(1), DROPPED_COMMA);
+  await keys(field('Target reps for exercise 1'), COUNT_DROPPED);
+  await save();
+  expect(alerts()).toContain('Routine not saved. Retype the flagged target first.');
+  expect(document.activeElement).toBe(field('Target reps for exercise 1'));
+  await keys(field('Target reps for exercise 1'), COUNT_RETYPED);
+  await save();
+  expect(alerts()).toContain('Routine not saved. Retype the flagged weight first.');
+  expect(document.activeElement).toBe(weight(1));
+});
