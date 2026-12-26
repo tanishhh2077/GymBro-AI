@@ -256,6 +256,8 @@ describe('WorkoutProgress empty and loading states', () => {
       getState: () => ({
         load: vi.fn(),
       }),
+      // The goal form and list listen for a successful reload to withdraw a refused save's message.
+      subscribe: () => () => {},
     } as unknown as WorkoutStore;
 
     await act(async () => {

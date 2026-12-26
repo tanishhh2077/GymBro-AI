@@ -1,11 +1,12 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { WeightUnit } from '@/types/workout';
-import type { AddResult } from '@/store/useWorkoutStore';
+import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import { suggestWarmupRamp } from '@/core/warmupRamp';
 import { WorkoutError } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { useUnsavedChanges } from './unsavedChanges';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 // `id` is the set ID this row's save uses, so retrying a row whose unconfirmed save landed adds nothing.
@@ -15,8 +16,10 @@ interface Row { readonly key: number; readonly id: string; readonly reps: string
  * Optional helper that proposes an editable ramp of lighter sets before the working weight. The numbers are only
  * a starting point; each row can be changed or removed, and nothing is saved until "Add these warm-up sets".
  */
-export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarmup }: {
-  name: string; unit: WeightUnit; prefill?: number; disabled?: boolean; newId: () => string;
+export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarmup }: {
+  name: string; unit: WeightUnit; prefill?: number; disabled?: boolean;
+  /** Draws each row's set ID, and withdraws a refusal once saved workouts reload. */
+  store: WorkoutStore;
   addWarmup: (reps: number, weight: number, id: string) => Promise<AddResult>;
 }) {
   const id = useId();
@@ -24,6 +27,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarm
   const [working, setWorking] = useState('');
   const [rows, setRows] = useState<readonly Row[]>([]);
   const [message, setMessage] = useState('');
+  const refused = useClearRefusalOnReload(store, text => setMessage(current => current === text ? '' : current));
   const [status, setStatus] = useState('');
   const [adding, setAdding] = useState(false);
   const [counter, setCounter] = useState(0);
@@ -47,7 +51,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarm
     if (typed && dropped.blocked('working')) return;
     try {
       const steps = suggestWarmupRamp(text.trim() ? Number(text) : NaN, unit);
-      setRows(steps.map((step, index) => ({ key: counter + index, id: newId(), reps: String(step.reps), weight: plainNumber(step.weight) })));
+      setRows(steps.map((step, index) => ({ key: counter + index, id: store.getState().newId(), reps: String(step.reps), weight: plainNumber(step.weight) })));
       setCounter(counter + steps.length);
       if (!steps.length) setMessage('This working weight is too light for a ramp. Log the set directly.');
     } catch (error) {
@@ -76,7 +80,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarm
       const result = await addWarmup(row.reps.trim() ? Number(row.reps) : NaN, row.weight.trim() ? Number(row.weight) : NaN, row.id);
       if (!result.ok) {
         // The failed row follows the ID its save was written under, which may have landed (see AddResult).
-        setMessage(result.message);
+        setMessage(refused(result.message));
         setRows(current => current.slice(done).map((left, at) => at === 0 && result.id ? { ...left, id: result.id } : left));
         if (done) setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'} before the problem.`);
         setAdding(false); return;

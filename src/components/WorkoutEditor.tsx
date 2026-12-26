@@ -19,6 +19,7 @@ import { plannedTargetParts } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
 import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames, unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 function numeric(value: string) { return value.trim() ? Number(value) : NaN; }
@@ -187,16 +188,18 @@ function FinishWorkout({ store, workout, disabled, confirmLeave, onFinished }: {
   const current = raised?.revision === revision ? raised.text : '';
   const problem = current && (current !== storeError || empty.length > 0) ? current : '';
   const setProblem = (text: string) => setRaised(text ? { text, revision: store.getState().data.revision } : null);
+  // A reload that leaves the revision unchanged (a write that never landed) would otherwise show the refusal again.
+  const refused = useClearRefusalOnReload(store, message => setRaised(current => current?.text === message ? null : current));
   const finish = async () => {
     const result = await store.getState().finishWorkout();
-    if (result.ok) onFinished(workout.id); else setProblem(result.message);
+    if (result.ok) onFinished(workout.id); else setProblem(refused(result.message));
   };
   const removeEmptyAndFinish = async () => {
     if (!cleanup || !confirmLeave()) return;
     const result = await store.getState().finishWorkoutRemovingEmptyExercises(cleanup.workoutId, cleanup.revision);
     setCleanup(null);
     if (result.ok) { setProblem(''); onFinished(cleanup.workoutId); }
-    else setProblem(result.message);
+    else setProblem(refused(result.message));
   };
   return <fieldset disabled={disabled} className="finish-panel space-y-3">
     {/* Only the problem is the alert, so the button that fixes it is not read out as part of the message. */}
@@ -240,6 +243,8 @@ function ActiveWorkoutNote({ store, workoutId, note }: { store: WorkoutStore; wo
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  // Hidden beside the page's own copy of a store message, which a reload removes; this copy must go with it.
+  const refused = useClearRefusalOnReload(store, message => setError(current => current === message ? '' : current));
   if (saved !== base && draft.trim() === base) { setBase(saved); setDraft(saved); setOpened(revision); }
   else if (saved === base && opened !== revision) setOpened(revision);
   const dirty = draft.trim() !== saved;
@@ -261,7 +266,7 @@ function ActiveWorkoutNote({ store, workoutId, note }: { store: WorkoutStore; wo
       const stored = store.getState().data.active?.note ?? '';
       setBase(stored); setOpened(store.getState().data.revision);
       focusStatus.current = true; setStatus(stored ? 'Note saved.' : 'Note removed.');
-    } else { setError(result.message); setConflict(saved !== base); }
+    } else { setError(refused(result.message)); setConflict(saved !== base); }
   }}>
     <WorkoutNoteField id={id} value={draft} dirty={dirty} onChange={value => { setDraft(value); setStatus(''); }} />
     <div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn-ghost" disabled={!dirty}>Save note</button>
@@ -300,6 +305,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const [bodyweightError, setBodyweightError] = useState('');
   const [pendingBodyweight, setPendingBodyweight] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'saving' | 'saved' | 'error'; text: string } | null>(null);
+  const refusedSet = useClearRefusalOnReload(store, message => setFeedback(current => current?.kind === 'error' && current.text === message ? null : current));
+  const refusedBodyweight = useClearRefusalOnReload(store, message => setBodyweightError(current => current === message ? '' : current));
   // Values last saved or loaded into the entry form; typing away from them is unsaved input.
   const [base, setBase] = useState({ reps: '', weight: '', rpe: '', kind: 'regular' as SetKind });
   const entryDirty = reps !== base.reps || weight !== base.weight || rpe !== base.rpe || kind !== base.kind;
@@ -374,7 +381,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       } else {
         // A failed Log set follows the ID it was written under, which may have landed (see AddResult).
         if (!editing && result.id) setNewSetId(result.id);
-        setFeedback({ kind: 'error', text: result.message });
+        setFeedback({ kind: 'error', text: refusedSet(result.message) });
       }
     }}>
       <div className="grid grid-cols-2 gap-3">
@@ -405,7 +412,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           setFeedback({ kind: 'saving', text: 'Saving set…' });
           const result = await state.addSet(exercise.id, lastSet.reps, lastSet.weight, lastSet.kind ?? 'regular');
           if (result.ok) { onSetLogged?.(workoutId, exercise.name, restSeconds); confirmSavedSet(); }
-          else setFeedback({ kind: 'error', text: result.message });
+          else setFeedback({ kind: 'error', text: refusedSet(result.message) });
         }}>Repeat last set</button>}
         {editing && <button type="button" className="text-sm text-slate-400 underline" onClick={() => {
           if (!confirmDiscard(entryDirty)) return;
@@ -465,7 +472,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           setBodyweightError(''); setPendingBodyweight(on);
           const result = await state.setExerciseBodyweight(exercise.id, on);
           setPendingBodyweight(null);
-          if (!result.ok) setBodyweightError(result.message);
+          if (!result.ok) setBodyweightError(refusedBodyweight(result.message));
         }} />Bodyweight exercise</label>
       {onSelect && <label className="flex min-w-0 items-center gap-2" htmlFor={`${id}-select`}>
         <input id={`${id}-select`} type="checkbox" className="shrink-0" checked={!!selected} onChange={event => onSelect(event.target.checked)} />
@@ -496,7 +503,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       startedAt={state.data.active.startedAt} />}
     {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
       prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
-      newId={() => store.getState().newId()}
+      store={store}
       addWarmup={(warmupReps, warmupWeight, setId) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup', undefined, setId)} />}
     </details>
   </section>;

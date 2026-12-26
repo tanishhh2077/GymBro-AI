@@ -8,6 +8,7 @@ import type { WorkoutData } from '@/types/workout';
 import type { RoutineExerciseInput, RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import { plannedTarget } from './plannedTarget';
 import { supersetNames } from './trainingDetailText';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 export interface RoutineShareProps {
   store: WorkoutStore;
@@ -38,6 +39,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   const [exporting, setExporting] = useState(false);
   const exportPending = useRef(false);
   const [error, setError] = useState('');
+  const refused = useClearRefusalOnReload(store, message => setError(current => current === message ? '' : current));
   const [notice, setNotice] = useState('');
 
   const reader = useRef<AbortController | null>(null);
@@ -127,7 +129,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.');
+        setError(refused(failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.'));
         setFocusTo({ target: 'input', ifLost: true });
       } else if (watched.current === store) {
         // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same
@@ -163,7 +165,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         setNotice(`Routine "${importedName}" imported successfully.`);
         setFocusTo({ target: 'notice' });
       } else {
-        setError(result.message);
+        setError(refused(result.message));
         setFocusTo({ target: 'heading' });
       }
     } catch (failure) {

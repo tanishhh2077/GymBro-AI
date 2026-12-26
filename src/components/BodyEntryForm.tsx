@@ -7,6 +7,7 @@ import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from 
 import type { WeightUnit } from '@/types/workout';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 /** Measurement placeholders name the unit in words; "in" before the abbreviation read "in in" for inches. */
 const LENGTH_UNIT_NAMES: Record<LengthUnit, string> = { in: 'inches', cm: 'centimeters' };
@@ -158,6 +159,7 @@ export function BodyEntryForm({
   const [newEntryId, setNewEntryId] = useState(() => editing.id ? undefined : store.getState().newId());
   const initialDraft = useMemo(() => initialDraftFrom(editing.entry), [editing.entry]);
   const [error, setError] = useState('');
+  const refused = useClearRefusalOnReload(store, message => setError(current => current === message ? '' : current));
   const dropped = useDroppedInput();
   const weightFlagged = dropped.flagged('weight');
   const measurementsFlagged = BODY_MEASUREMENT_KEYS.filter(key => dropped.flagged(key));
@@ -204,7 +206,7 @@ export function BodyEntryForm({
       onClose(true);
     } else {
       if (result.id) setNewEntryId(result.id);
-      setError(result.message);
+      setError(refused(result.message));
     }
   }
 
