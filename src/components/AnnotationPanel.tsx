@@ -171,6 +171,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "SELECT" ||
         (target.tagName === "INPUT" && (target as HTMLInputElement).type !== "range"))) return;
+      // A sheet such as Settings covers the player, so its keys must not mark the video behind it.
+      if (target?.closest?.('[role="dialog"], [role="alertdialog"]')) return;
       const choice = SHORTCUTS[e.key.toLowerCase()];
       if (!choice) return;
       e.preventDefault();

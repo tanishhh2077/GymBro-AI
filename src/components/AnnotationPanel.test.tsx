@@ -79,6 +79,22 @@ describe("AnnotationPanel", () => {
     expect(marks()).toEqual([]);
   });
 
+  // In Chromium, S and B pressed on the Settings sheet's Close button marked a rep behind the sheet.
+  it("ignores shortcut letters pressed inside a dialog open over the player", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const close = document.createElement("button");
+    dialog.append(close);
+    document.body.append(dialog);
+    at(1); key("s", close); key("b", close);
+    dialog.remove();
+    expect(marks()).toEqual([]);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("");
+    // The player's own buttons still take shortcuts.
+    key("s", button("Undo last mark"));
+    expect(marks()).toHaveLength(1);
+  });
+
   it("alternates the hidden key between the start and end of a hidden stretch", async () => {
     at(3); key("h");
     expect(button("Can label again")).toBeTruthy();
