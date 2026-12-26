@@ -59,6 +59,21 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
     if (document.activeElement && document.activeElement !== document.body) return;
     (addButton.current ?? toggleButton.current)?.focus();
   }, [adding]);
+  // Remove takes the pressed button away with its row, which drops focus to the page. Focus the row now in that
+  // place (or the one before it), or Build suggestion once no row is left, as removing a routine exercise does.
+  const buildButton = useRef<HTMLButtonElement>(null);
+  const focusAfterRemove = useRef<{ key?: number } | null>(null);
+  useLayoutEffect(() => {
+    const next = focusAfterRemove.current;
+    if (!next) return;
+    focusAfterRemove.current = null;
+    (next.key === undefined ? buildButton.current : document.getElementById(`${id}-reps-${next.key}`))?.focus();
+  }, [rows, id]);
+  function remove(key: number) {
+    const at = rows.findIndex(row => row.key === key);
+    focusAfterRemove.current = { key: (rows[at + 1] ?? rows[at - 1])?.key };
+    setRows(current => current.filter(item => item.key !== key));
+  }
 
   function build(text: string, typed = true) {
     setStatus(''); setMessage('');
@@ -116,7 +131,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
         <div className="min-w-[5.5rem] flex-1"><label htmlFor={`${id}-working`} className="text-sm text-slate-300">Working weight ({unit})</label>
           <input id={`${id}-working`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
             ref={dropped.watch('working')} aria-invalid={dropped.flagged('working') || undefined} value={working} onChange={event => setWorking(event.target.value)} /></div>
-        <button type="submit" className="btn-ghost">{rows.length ? 'Rebuild suggestion' : 'Build suggestion'}</button>
+        <button type="submit" ref={buildButton} className="btn-ghost">{rows.length ? 'Rebuild suggestion' : 'Build suggestion'}</button>
       </div>
       {rows.length > 0 && <ol role="list" className="space-y-2">{rows.map((row, index) => <li key={row.key} className="flex flex-wrap items-end gap-2">
         <span className="w-6 pb-2 text-sm text-slate-300">{index + 1}.</span>
@@ -127,7 +142,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
           <input id={`${id}-weight-${row.key}`} type="number" inputMode="decimal" min={0} max={10000} step="any" className={inputClass}
             ref={dropped.watch(`weight-${row.key}`)} aria-invalid={dropped.flagged(`weight-${row.key}`) || undefined} value={row.weight} onChange={event => change(row.key, 'weight', event.target.value)} /></div>
         <button type="button" className="px-2 py-2 text-slate-400" aria-label={`Remove warm-up row ${index + 1} for ${name}`}
-          onClick={() => setRows(current => current.filter(item => item.key !== row.key))}>Remove</button>
+          onClick={() => remove(row.key)}>Remove</button>
       </li>)}</ol>}
       {droppedAny && <p role="alert" className="text-sm text-warn">{DROPPED_TEXT}</p>}
       {droppedReps && <p role="alert" className="text-sm text-warn">{REPS_DROPPED_TEXT}</p>}

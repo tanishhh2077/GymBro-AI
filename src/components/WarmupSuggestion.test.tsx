@@ -140,3 +140,20 @@ it('is not offered for bodyweight exercises', async () => {
   await open([{ id: 'e', name: 'Pull-up', bodyweight: true, sets: [] }]);
   expect(container.textContent).not.toContain('Suggest warm-up sets');
 });
+
+it('keeps keyboard focus in the ramp when Remove takes its row away', async () => {
+  await open(bench(), [past]);
+  await click('Suggest warm-up sets for Bench press');
+  // The pressed Remove goes with its row; focus the row now in that place, then the one before it.
+  btn('Remove warm-up row 2 for Bench press').focus();
+  await click('Remove warm-up row 2 for Bench press');
+  expect(document.activeElement).toBe(input('Warm-up 2 reps'));
+  expect(input('Warm-up 2 weight (lb)').value).toBe('180');
+  btn('Remove warm-up row 2 for Bench press').focus();
+  await click('Remove warm-up row 2 for Bench press');
+  expect(document.activeElement).toBe(input('Warm-up 1 reps'));
+  // The last row takes Add these warm-up sets with it; Build suggestion is the next step.
+  btn('Remove warm-up row 1 for Bench press').focus();
+  await click('Remove warm-up row 1 for Bench press');
+  expect(document.activeElement).toBe(btn('Build suggestion'));
+});
