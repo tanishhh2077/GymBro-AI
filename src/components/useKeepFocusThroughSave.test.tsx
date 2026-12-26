@@ -1,7 +1,7 @@
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { emulateChromiumDisabledBlur } from '@/testFocus';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emulateChromiumDisabledBlur, emulateWebKitDisabledBlur, nextFocusFixup, runFocusFixup } from '@/testFocus';
 import { useKeepFocusThroughSave } from './useKeepFocusThroughSave';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -143,21 +143,15 @@ it('leaves focus where the person moved it instead of Reload', async () => {
   expect(document.activeElement).toBe(outside);
 });
 
-// Chromium blurs a control in a disabled fieldset at once, but one disabled itself only at its next rendering step.
-// These tests leave focus on such a control, as jsdom does, and run that step where Chromium would.
-function focusFixup() {
-  const focused = document.activeElement as HTMLElement;
-  const stand = document.createElement('input');
-  document.body.append(stand); stand.focus(); stand.remove();
-  focused.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-}
+// Chromium blurs a control in a disabled fieldset at once, but one disabled itself only after its next frame, which
+// may come during the save or after it. Run that step during the save, or let it come after.
 async function ownSave(after: Parameters<typeof Form>[0], fixupDuringSave: boolean) {
-  vi.restoreAllMocks();
   await render({ busy: false, own: true }); control('Delete').focus();
   await render({ busy: true, own: true });
   expect(document.activeElement).toBe(control('Delete'));
-  if (fixupDuringSave) focusFixup();
+  if (fixupDuringSave) await act(async () => runFocusFixup());
   await render({ ...after, own: true });
+  await act(() => nextFocusFixup());
 }
 
 it.each([[true], [false]])('offers Reload for a button disabled itself (focus dropped during the save: %s)', async during => {
@@ -168,4 +162,43 @@ it.each([[true], [false]])('offers Reload for a button disabled itself (focus dr
 it('returns focus to a button disabled itself that lost it during a save that worked', async () => {
   await ownSave({ busy: false }, true);
   expect(document.activeElement).toBe(control('Delete'));
+});
+
+// iOS's WebKit blurs a control in a disabled fieldset only after the next frame too, during or after the save.
+describe.each([['during', true], ['after', false]])('in WebKit, with focus dropped %s the save', (_, during) => {
+  beforeEach(() => { vi.restoreAllMocks(); emulateWebKitDisabledBlur(); });
+  async function webKitSave(focused: string, after: Parameters<typeof Form>[0] = { busy: false }) {
+    await render({ busy: false }); control(focused).focus();
+    await render({ busy: true });
+    expect(document.activeElement).toBe(control(focused));
+    if (during) await act(async () => runFocusFixup());
+    await render(after);
+    await act(() => nextFocusFixup());
+  }
+
+  it('ends a save that worked on the pressed button', async () => {
+    await webKitSave('Log set');
+    expect(document.activeElement).toBe(control('Log set'));
+  });
+
+  it('leaves a text field blurred only if the save blurred it', async () => {
+    await webKitSave('Reps');
+    expect(document.activeElement).toBe(during ? document.body : control('Reps'));
+  });
+
+  it('offers Reload when a save leaves the pressed control disabled, and returns once the reload enables it', async () => {
+    await webKitSave('Log set', refused);
+    expect(document.activeElement).toBe(control('Reload saved workouts'));
+    await act(async () => control('Reload saved workouts').focus());
+    await render({ busy: true });
+    if (during) await act(async () => runFocusFixup());
+    await render({ busy: false });
+    await act(() => nextFocusFixup());
+    expect(document.activeElement).toBe(control('Log set'));
+  });
+
+  it('offers Reload after a refused save submitted from a text field', async () => {
+    await webKitSave('Reps', refused);
+    expect(document.activeElement).toBe(control('Reload saved workouts'));
+  });
 });
