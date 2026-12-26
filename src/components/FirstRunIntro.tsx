@@ -42,16 +42,20 @@ export function FirstRunIntro({ onClose }: { onClose: () => void }) {
     const buttons = [...dialog.current!.querySelectorAll('button')];
     const first = buttons[0];
     const end = buttons[buttons.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === heading.current)) {
+    const start: (HTMLElement | null)[] = [first, heading.current, dialog.current];
+    if (event.shiftKey && start.includes(document.activeElement as HTMLElement)) {
       event.preventDefault(); end.focus();
     } else if (!event.shiftKey && document.activeElement === end) {
       event.preventDefault(); first.focus();
     }
   }
   // The welcome is the dialog's title and each step a heading under it (DESIGN.md: no eyebrow labels).
-  return <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-950/80 p-4 sm:items-center">
+  // A tap on the backdrop keeps focus where it was, and a tap on the intro's text focuses the dialog itself. Either
+  // would otherwise leave focus on the page body, where Escape does nothing and Shift+Tab reaches the hidden page.
+  return <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-950/80 p-4 sm:items-center"
+    onMouseDown={event => { if (event.target === event.currentTarget) event.preventDefault(); }}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`}
-      onKeyDown={keyDown} className="card w-full max-w-md space-y-4 p-5">
+      tabIndex={-1} onKeyDown={keyDown} className="card w-full max-w-md space-y-4 p-5 outline-none">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id={`${id}-title`} className="font-display text-2xl text-white">Welcome to GymBro AI</h2>
         <p className="text-xs text-slate-400">Step {step + 1} of {STEPS.length}</p>
