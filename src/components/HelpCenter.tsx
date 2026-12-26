@@ -66,6 +66,9 @@ const TOPICS = [
   },
 ];
 
+// An iPhone keyboard types a curly apostrophe and most Android keyboards a straight one, and the text has both.
+const searchable = (text: string) => text.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'");
+
 export function HelpCenter({ onClose }: { onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -74,9 +77,9 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
   }, []);
   const searchId = useId();
   const [query, setQuery] = useState('');
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = searchable(query).trim().split(/\s+/).filter(Boolean);
   const matches = TOPICS.filter(topic => {
-    const text = `${topic.title} ${topic.paragraphs.join(' ')}`.toLowerCase();
+    const text = searchable(`${topic.title} ${topic.paragraphs.join(' ')}`);
     return terms.every(term => text.includes(term));
   });
   return <section aria-label="Help center" className="mx-auto w-full max-w-3xl space-y-5">
