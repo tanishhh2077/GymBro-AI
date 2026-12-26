@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { SetKind, WeightUnit, Workout, WorkoutExercise, WorkoutSet } from '@/types/workout';
 import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
@@ -19,6 +19,7 @@ import { plannedTargetParts } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
 import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames, unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { useAfterReload, useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
@@ -305,10 +306,11 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
 }) {
   const id = useId();
   const confirmLeave = useConfirmLeave();
-  const [reps, setReps] = useState('');
+  const [reps, setTypedReps] = useState('');
   const [weight, setTypedWeight] = useState('');
   const dropped = useDroppedInput();
   // Values the app fills in replace whatever the field dropped.
+  function setReps(value: string) { setTypedReps(value); dropped.clear('reps'); }
   function setWeight(value: string) { setTypedWeight(value); dropped.clear('weight'); }
   const [rpe, setRpe] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -338,7 +340,12 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     setNewSetId(store.getState().newId()); setBase(pending!.values);
     setFeedback({ kind: 'saved', text: `Set ${at + 1} was saved: ${setText(current!.sets[at], current!.bodyweight === true)}.` });
   });
-  const repsInput = useRef<HTMLInputElement>(null);
+  const repsInput = useRef<HTMLInputElement | null>(null);
+  // A dropped comma or space turns a rep range "8,12" into 812 reps, which passes the limit, so reps are watched like
+  // the weight. The ref must stay stable, or each render would detach the watch's listeners mid-keystroke.
+  const watchReps = dropped.watch('reps');
+  const repsRef = useCallback((element: HTMLInputElement | null) => { repsInput.current = element; watchReps(element); }, [watchReps]);
+  const repsFlagged = dropped.flagged('reps');
   useLayoutEffect(() => {
     if (feedback?.kind !== 'saved') return;
     // Blur after React re-enables the form and restores its selection.
@@ -400,7 +407,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     </p>}
     <form aria-label={`Log a set for ${exercise.name}`} aria-busy={feedback?.kind === 'saving'} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
-      if (dropped.blocked('weight')) { setFeedback({ kind: 'error', text: 'Set not saved. Retype the weight first.' }); return; }
+      const flagged = (['reps', 'weight'] as const).find(field => dropped.blocked(field));
+      if (flagged) { setFeedback({ kind: 'error', text: `Set not saved. Retype the ${flagged} first.` }); return; }
       setFeedback({ kind: 'saving', text: 'Saving set…' });
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
       const rating = rpe.trim() ? Number(rpe) : undefined;
@@ -422,7 +430,10 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       }
     }}>
       <div className="grid grid-cols-2 gap-3">
-        <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Reps</label><input ref={repsInput} id={`${id}-reps`} type="number" inputMode="numeric" required min={1} max={1000} step={1} className={inputClass} value={reps} onChange={e => { setReps(e.target.value); setFeedback(null); }} /></div>
+        <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Reps</label><input ref={repsRef} id={`${id}-reps`} type="number" inputMode="numeric" required min={1} max={1000} step={1} className={inputClass}
+          aria-invalid={repsFlagged || undefined} aria-describedby={repsFlagged ? `${id}-reps-dropped` : undefined}
+          value={reps} onChange={e => { setTypedReps(e.target.value); setFeedback(null); }} />
+          {repsFlagged && <p id={`${id}-reps-dropped`} role="alert" className="mt-1 text-xs text-warn">{REPS_DROPPED_TEXT}</p>}</div>
         <div><label htmlFor={`${id}-weight`} className="text-sm text-slate-300">{bodyweight ? `Added weight (${unit})` : `Weight (${unit})`}</label>
           <input id={`${id}-weight`} type="number" inputMode="decimal" required min={bodyweight ? -1000 : 0} max={10000} step="any" className={inputClass}
             ref={dropped.watch('weight')} aria-invalid={dropped.flagged('weight') || undefined}
