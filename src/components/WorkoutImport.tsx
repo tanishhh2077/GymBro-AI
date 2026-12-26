@@ -8,12 +8,27 @@ import type { WeightUnit, WorkoutData } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { LiveStatus } from './LiveStatus';
 import { countOf } from './trainingDetailText';
+import { useDroppedInput } from './useDroppedInput';
+
+// The offset is a whole number of minutes, often negative. Typing "-" over a selected offset leaves the field empty,
+// which the watch cannot tell from a retype, so the advice is to delete the offset rather than type over it.
+const OFFSET_DROPPED_TEXT = 'A typed character was not accepted, so this offset may be wrong. Delete it and type it again as a whole number of minutes.';
 
 interface Preview { result: ImportResult; source: WorkoutData; merge: BackupMerge; filename: string }
 export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose: () => void }) {
   const state = useStore(store);
   const [unit, setUnit] = useState<WeightUnit | ''>('');
   const [offset, setOffset] = useState('');
+  // A dropped comma turns "-3,60" into -360, which passes the whole-number check; a dropped character raises no input
+  // event, so it can also follow a preview without clearing it.
+  const dropped = useDroppedInput();
+  const offsetFlagged = dropped.flagged('offset');
+  function offsetRefused(action: string) {
+    if (!dropped.blocked('offset')) return false;
+    setError(`${action}. Retype the flagged UTC offset first.`);
+    document.getElementById('workout-import-offset')?.focus();
+    return true;
+  }
   const [preview, setPreview] = useState<Preview | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [reading, setReading] = useState(false);
@@ -54,6 +69,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   }, [store]);
   async function choose(file: File) {
     clear(); setError(''); setNotice('');
+    if (offsetRefused('CSV not read')) return;
     if (offset.trim() === '' || !/^-?\d+$/.test(offset)) { setError('Enter the source UTC offset in minutes before choosing a file. For UTC use 0; Chicago standard time is -360.'); return; }
     const controller = new AbortController(); reader.current = controller; setReading(true);
     try {
@@ -76,6 +92,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   }
   async function save() {
     if (!preview || blocked || !acknowledged) return;
+    if (offsetRefused('Import not saved')) return;
     const current = store.getState();
     if (current.data !== preview.source || current.busy || current.needsReload) {
       clear(); setError('Saved records changed. Choose the CSV again.'); setFocusTo({ target: 'heading' }); return;
@@ -103,9 +120,11 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       </select>
     </label>
     <label className="block text-sm">Source UTC offset in minutes
-      <input aria-label="Source UTC offset in minutes" className="mt-2 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white disabled:opacity-60" type="number" min={-840} max={840} step={1} value={offset} disabled={state.busy}
+      <input id="workout-import-offset" aria-label="Source UTC offset in minutes" className="mt-2 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white disabled:opacity-60" type="number" min={-840} max={840} step={1} value={offset} disabled={state.busy}
+        ref={dropped.watch('offset')} aria-invalid={offsetFlagged || undefined} aria-describedby={offsetFlagged ? 'workout-import-offset-dropped' : undefined}
         onChange={event => { clear(); setOffset(event.target.value); }} />
     </label>
+    {offsetFlagged && <p id="workout-import-offset-dropped" role="alert" className="text-xs text-warn">{OFFSET_DROPPED_TEXT}</p>}
     <p className="text-xs text-slate-400">For example, UTC is 0 and Chicago standard time is -360. A fixed offset cannot recover daylight-saving changes across a long export. FitNotes date-only rows use midnight at this offset and have unknown duration.</p>
     <label htmlFor="workout-import-file" className="block text-sm">Choose workout CSV file</label>
     {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the backup file picker. */}
