@@ -73,6 +73,39 @@ it('withdraws the flag when a paste over the whole weight keeps the number it me
   expect(await blocked()).toBe(false);
 });
 
+// Chromium 156 and WebKit 27.2 (Playwright, en-US): "-" typed over a selected value raises beforeinput and input with
+// data "-", and the field then reports an empty value, as it does for any lone "-"; "5" next gives -5.
+it('withdraws the flag when a negative number is retyped over the whole value', async () => {
+  await keys(input(), DROPPED_COMMA);
+  expect(await blocked()).toBe(true);
+  await keys(input(), [['-', '']]);
+  expect(await blocked()).toBe(false);
+  await keys(input(), [['5', '-5']]);
+  expect(await blocked()).toBe(false);
+});
+
+it('keeps the flag when a "-" typed into the flagged value leaves a number', async () => {
+  // Home, then "-": the field holds -225, which still carries the lost comma.
+  await keys(input(), DROPPED_COMMA);
+  await keys(input(), [['-', '-225']]);
+  expect(await blocked()).toBe(true);
+});
+
+it('keeps the flag when a "-" follows a character dropped from an empty field', async () => {
+  // Nothing was there to retype, so ",-5" still lost its comma.
+  await keys(input(), [[',', null], ['-', ''], ['5', '-5']]);
+  expect(await blocked()).toBe(true);
+});
+
+it('cannot tell a "-" typed after the flagged value from one typed over it', async () => {
+  // Chromium reports "225-" exactly as it reports "-" over the selected 225, so the flag goes; the field then holds
+  // no number, and reaching one again takes a delete or a retype, which withdraw the flag anyway.
+  await keys(input(), DROPPED_COMMA);
+  await keys(input(), [['-', '']]);
+  expect(input().value).toBe('');
+  expect(await blocked()).toBe(false);
+});
+
 it('keeps the flag when a paste over the whole weight loses part of the pasted number', async () => {
   await keys(input(), DROPPED_COMMA);
   await paste([['22,5', '225']]);

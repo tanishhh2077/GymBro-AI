@@ -86,7 +86,11 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     // text fields, so text longer than one keystroke from any keyboard or tool is checked as a paste is. WebKit
     // strips what it drops from that event's data first, so there such a loss cannot be seen.
     const keystroke = inputType === 'insertText' && (data ?? '').length < 2;
-    if (keystroke) { lost = () => !data; retyped = replacing && data ? () => element.value === data : null; }
+    // A lone "-" typed over the value starts a negative retype, which the field reports as an empty value.
+    if (keystroke) {
+      lost = () => !data;
+      retyped = replacing && data ? () => element.value === data || (data === '-' && element.value === '') : null;
+    }
     else if (inputType === 'insertText' || inputType === 'insertFromPaste') {
       // Inserted text arrives whole, so it was kept when it sits intact between a start and an end of the earlier
       // value; a comma the field read shows as a point. Digits already in the field must not stand in for lost ones.
