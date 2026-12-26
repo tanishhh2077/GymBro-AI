@@ -62,10 +62,13 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
           const fraction = Math.max(0, Math.min(1, (e.clientX - bounds.left) / bounds.width));
           onSeek(fraction * series.duration);
         }}>
-        {[0, 52, 104].map(y => <line key={y} x1="0" x2="580" y1={y} y2={y} stroke="currentColor" className="text-white/10" />)}
-        {plot.traces.map((t, i) => t.singleton ? <circle key={i} cx={t.x} cy={t.y} r="2.5" fill="rgb(var(--accent-rgb))" />
-          : <polyline key={i} points={t.points} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="2" />)}
-        {cursor !== null && <line x1={cursor} x2={cursor} y1="0" y2="104" stroke="currentColor" className="text-slate-200" />}
+        {/* The drawing stretches to the chart's width without keeping its shape, so strokes keep a fixed
+            screen width and a lone sample is a zero-length round-capped line: a circle would stretch. */}
+        {[0, 52, 104].map(y => <line key={y} x1="0" x2="580" y1={y} y2={y} stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-white/10" />)}
+        {plot.traces.map((t, i) => t.singleton
+          ? <line key={i} data-lone-sample x1={t.x} x2={t.x} y1={t.y} y2={t.y} stroke="rgb(var(--accent-rgb))" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          : <polyline key={i} points={t.points} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+        {cursor !== null && <line x1={cursor} x2={cursor} y1="0" y2="104" stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-slate-200" />}
       </svg>
       <div /><div className="flex justify-between"><span>0 s</span><span>{series.duration.toFixed(2)} s</span></div>
     </div>
