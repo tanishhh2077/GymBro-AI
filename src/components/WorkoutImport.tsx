@@ -19,6 +19,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
   const [reading, setReading] = useState(false);
   const [error, setError] = useState(''); const [notice, setNotice] = useState('');
   const reader = useRef<AbortController | null>(null), mounted = useRef(false), watched = useRef(store);
+  // Import additions places focus itself once its save ends.
+  const previewBox = useRef<HTMLDivElement>(null), saving = useRef(false);
   const available = state.loaded && !state.needsReload;
   const noticeMessage = reading ? 'Reading CSV…' : notice;
   const blocked = !available || state.busy || reading;
@@ -40,6 +42,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     mounted.current = true; watched.current = store;
     const unsubscribe = store.subscribe((next, previous) => {
       if (next.busy || next.needsReload || next.data !== previous.data) {
+        // Closing the preview takes away its focused heading or button, which would leave focus on the page.
+        if (!saving.current && previewBox.current?.contains(document.activeElement)) setFocusTo({ target: 'heading' });
         reader.current?.abort(); reader.current = null; setReading(false); setPreview(null); setAcknowledged(false);
       }
     });
@@ -76,7 +80,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     if (current.data !== preview.source || current.busy || current.needsReload) {
       clear(); setError('Saved records changed. Choose the CSV again.'); setFocusTo({ target: 'heading' }); return;
     }
-    const result = await current.restoreBackup(preview.result.backup, preview.source.revision, 'csv');
+    saving.current = true;
+    const result = await current.restoreBackup(preview.result.backup, preview.source.revision, 'csv').finally(() => { saving.current = false; });
     if (!mounted.current) return;
     if (result.ok) { clear(); setNotice('Imported workout additions saved on this device.'); }
     // A store failure already shows in the page alert; repeat only a refusal the store did not report.
@@ -113,7 +118,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="break-words text-warn">{error}</p>}
-    {preview && <div className="card space-y-3 p-4">
+    {preview && <div ref={previewBox} className="card space-y-3 p-4">
       <h2 ref={previewHeading} tabIndex={-1} className="font-semibold outline-none">Import preview</h2>
       <p className="break-all">{preview.filename} — {preview.result.format}</p>
       <p>{countOf(preview.merge.addedWorkouts, 'completed workout')} to add; {countOf(preview.merge.duplicates, 'identical workout')} skipped; {countOf(preview.result.sets, 'set')} in file.</p>

@@ -128,6 +128,27 @@ it('leaves focus where the person moved it while the file was read', async () =>
   expect(document.activeElement).toBe(unit);
 });
 
+// Saved records changing (another screen's save, or a reload) take the preview away, and with it a focused heading.
+it('moves focus to the section heading when a change of saved records closes a focused preview', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await choose(backup('restored'), 'synthetic-backup.json');
+  expect(focused()).toBe('H2 Restore preview');
+  await act(async () => { await store.getState().startWorkout('Synthetic push', 'kg'); });
+  expect(container.textContent).not.toContain('Restore preview');
+  expect(focused()).toBe('H2 Restore from a file');
+  await act(async () => { await store.getState().discardWorkout(); });
+  await openImporter();
+  await field('select[aria-label="Strong file weight unit"]', 'kg');
+  await field('input[aria-label="Source UTC offset in minutes"]', '0');
+  container.querySelector<HTMLInputElement>('#workout-import-file')!.focus();
+  await choose(csv, 'synthetic.csv');
+  // A control inside the preview, not only its heading.
+  await act(async () => button('Cancel import preview').focus());
+  await act(async () => { await store.getState().startWorkout('Synthetic push', 'kg'); });
+  expect(container.textContent).not.toContain('Import preview');
+  expect(focused()).toBe('H1 Import workout CSV');
+});
+
 it('leaves focus on the file field when the chosen file is refused', async () => {
   container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
   await choose('{', 'synthetic-backup.json');

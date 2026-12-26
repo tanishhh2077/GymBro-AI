@@ -27,6 +27,9 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   const mounted = useRef(false);
   const watched = useRef(store);
   const exportPending = useRef(false);
+  const previewBox = useRef<HTMLElement>(null);
+  // Restore additions places focus itself once its save ends.
+  const restoring = useRef(false);
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || exporting;
   const noticeMessage = reading ? 'Reading backup…' : notice;
@@ -54,6 +57,8 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     const unsubscribe = store.subscribe((next, previous) => {
       if (next.busy || next.needsReload || next.data !== previous.data) {
         reader.current?.abort(); reader.current = null;
+        // Closing the preview takes away its focused heading or button, which would leave focus on the page.
+        if (!restoring.current && previewBox.current?.contains(document.activeElement)) setFocusTo({ target: 'restore' });
         setReading(false); setPreview(null);
       }
     });
@@ -118,7 +123,8 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     if (store.getState().data !== preview.source) {
       setPreview(null); setError('Saved records changed. Choose the backup again.'); setFocusTo({ target: 'restore' }); return;
     }
-    const result = await store.getState().restoreBackup(preview.backup, preview.source.revision);
+    restoring.current = true;
+    const result = await store.getState().restoreBackup(preview.backup, preview.source.revision).finally(() => { restoring.current = false; });
     if (!mounted.current) return;
     if (result.ok) { setPreview(null); setNotice('Backup additions saved on this device.'); }
     else if (!store.getState().error) setError(result.message);
@@ -180,7 +186,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'text-sm text-accent outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="break-words text-sm text-warn">{error}</p>}
-    {preview && <section aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
+    {preview && <section ref={previewBox} aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
       <div>
         <h2 ref={previewHeading} id="backup-preview-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore preview</h2>
         <p className="mt-1 break-all text-sm text-slate-300">{preview.filename}</p>
