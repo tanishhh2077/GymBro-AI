@@ -278,14 +278,14 @@ export function AccountPanel({ service, account, store, guest }: Props) {
         <section className="space-y-3 rounded-xl border border-white/10 p-4">
           <h2 className="break-words font-semibold text-white">Signed in as {account.email}</h2>
           <p className="text-sm text-slate-400">Workout edits save locally. Use Preview sync, review any conflicts, then Confirm sync to transfer records.</p>
-          <button ref={previewBtnRef} type="button" className="btn-primary" disabled={disabled} onClick={() => { void run(async () => {
+          <div className="flex flex-wrap gap-3"><button ref={previewBtnRef} type="button" className="btn-primary" disabled={disabled} onClick={() => { void run(async () => {
             setPreview(null); setCopy(null); setChoices({}); const value = await store.getState().previewSync(service.cloud(account.id));
             setPreview(value); return 'Sync preview ready. Review the records before confirming.';
           }); }}>Preview sync</button>
-          <button type="button" className="btn-ghost ml-2" disabled={disabled} onClick={() => {
+          <button type="button" className="btn-ghost" disabled={disabled} onClick={() => {
             if (!window.confirm('Sign out and open the guest library? Account workouts stay saved on this device. Unsaved form fields will be cleared.')) return;
             void run(async () => { await service.signOut(); return 'Signed out.'; });
-          }}>Sign out</button>
+          }}>Sign out</button></div>
         </section>
         {/* Both stale-preview notices stay on the page, empty and out of the layout, so a change is announced. */}
         <LiveStatus message={preview && !current ? 'Workouts changed after the preview. Preview sync again.' : ''} className="text-sm text-warn" />
