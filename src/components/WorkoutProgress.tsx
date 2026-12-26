@@ -293,6 +293,20 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
 }) {
   const [visibleWorkouts, setVisibleWorkouts] = useState(20);
   const [visibleWeights, setVisibleWeights] = useState(20);
+  // The last page removes its Show more button, which would leave focus on the page, so the first row it revealed
+  // takes focus instead, as in History. The row's View button is its only control.
+  const details = useRef<HTMLDivElement>(null);
+  const focusRow = useRef<{ table: string; index: number } | null>(null);
+  useEffect(() => {
+    const next = focusRow.current;
+    if (!next) return;
+    focusRow.current = null;
+    details.current?.querySelectorAll(`table[aria-label="${next.table}"] tbody tr`)[next.index]?.querySelector('button')?.focus();
+  }, [visibleWorkouts, visibleWeights]);
+  const showMore = (table: string, visible: number, total: number, show: (next: number) => void) => {
+    if (total <= visible + 20) focusRow.current = { table, index: visible };
+    show(visible + 20);
+  };
   const recentWorkouts = [...group.workouts].reverse();
   const bodyweight = group.bodyweight === true;
   const weight = (value: number) => weightParts(value, group.unit, bodyweight).text;
@@ -301,7 +315,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
   const label = groupLabel(group, spelling);
   const qualifiers = [bodyweight ? 'bodyweight' : '', spelling ? `spelling ${spelling}` : ''].filter(Boolean).join(', ');
 
-  return <div className="space-y-6">
+  return <div ref={details} className="space-y-6">
     <div>
       {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{qualifiers ? `${group.name} (${qualifiers})` : group.name}</h2>}
       <p className="mt-1 text-sm text-slate-400">{countOf(group.workouts.length, 'completed workout')} with {countOf(group.loggedSetCount, 'regular set')} in {group.unit}.
@@ -349,7 +363,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
           </tr>)}</tbody>
         </table>
       </div>
-      {visibleWorkouts < recentWorkouts.length && <button type="button" className="btn-ghost" onClick={() => setVisibleWorkouts(current => current + 20)}>Show more workouts</button>}
+      {visibleWorkouts < recentWorkouts.length && <button type="button" className="btn-ghost" onClick={() => showMore('Workout progress history', visibleWorkouts, recentWorkouts.length, setVisibleWorkouts)}>Show more workouts</button>}
     </section>
     <section aria-labelledby="progress-weights-title" className="space-y-3">
       <h3 id="progress-weights-title" className="font-semibold text-white">Rep records by weight</h3>
@@ -369,7 +383,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
           </tr>)}</tbody>
         </table>
       </div>
-      {visibleWeights < group.repRecords.length && <button type="button" className="btn-ghost" onClick={() => setVisibleWeights(current => current + 20)}>Show more weight records</button>}
+      {visibleWeights < group.repRecords.length && <button type="button" className="btn-ghost" onClick={() => showMore('Rep records by weight', visibleWeights, group.repRecords.length, setVisibleWeights)}>Show more weight records</button>}
     </section>
   </div>;
 }
