@@ -311,6 +311,14 @@ in the app. Videos are never uploaded.
    adds an exercise (the page body now, so the keyboard closes); the
    tab bar's place in Tab order (before the content now) or a skip link;
    Escape in inline set and body-entry editors.
+17. From the 2026-12-25 STATUS entry: focus after a reopened intro goes
+   to the Settings gear (or the Home heading); the Analyze h1 is the
+   tagline; save confirmations can be announced twice; the no-pose
+   notice may be announced twice or not at all; where the body form's
+   alert sits when its fields stack; Progress while a reload is needed
+   (hidden now, or read-only); refusal text repeated in the top alert
+   and inline; the correction editor fully disabled after a conflict;
+   Cancel disabled in the goal and body forms while the store refuses.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -319,8 +327,9 @@ in the app. Videos are never uploaded.
   Playwright's WebKit on Windows found no iPhone-relevant defect, but it
   cannot decode H.264 or play Web Audio, so it says nothing about media.
   `npm run test:browser:webkit` runs the suite there without `@h264` tests.
-- The first browser spec (accounts) can time out on a cold dev server
-  when other work loads the PC; it passes when run again.
+- The browser suite warms the dev server before the first spec (up to
+  3 minutes); a slower PC or Linux CI may need a longer limit, and the
+  restart after Vite's 504 is checked only against a synthetic server.
 - Sync treats a cloud library at a lower revision, or at the same revision
   with other contents, as reset: preview adds and deletes nothing, so this
   device's deletions since its last sync can return. A replacement at a
@@ -345,12 +354,17 @@ in the app. Videos are never uploaded.
   Chromium and the Android WebView (emulator-checked with DevTools); in
   WebKit the event's data is already stripped, so "22,5" can save 225
   there. No real keyboard path into a number field is known.
-- Small leftovers (2026-12-23 STATUS entries): the Body log unit menu
-  cuts "Pounds (lb)" at 320 px with Larger text; `ui-button` buttons
-  show a 1 px focus ring where the rest show 2 px; the Progress chart's
-  1 px ring also shows on a tap; closing a reopened intro focuses the
-  Home heading, not the Settings gear; the disabled drop-area video icon
-  is 1.9-2.1:1 (decorative).
+- Small leftovers (2026-12-23 and 2026-12-25 STATUS entries): the
+  disabled drop-area video icon is 1.9-2.1:1 (decorative); the sheet
+  Close button's ring also shows after a click; Progress's own Reload
+  button gets no focus back after a refusal; the test helper that
+  imitates Chromium's late blur on disabled buttons is optimistic; a
+  timed-out body entry write that still landed may be saved twice
+  (pre-existing); some alerts contain their action buttons and the
+  Progress empty states are status regions holding headings and
+  buttons; the active workout has many landmarks and the Rest timer h2
+  comes last; at 320 px with Larger text the rep records table scrolls
+  10 px and the Set type menu is tight.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

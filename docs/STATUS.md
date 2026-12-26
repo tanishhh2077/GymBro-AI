@@ -10,6 +10,55 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-25 - Focus ring consistency, headings and live regions, Larger text reflow, storage refusal states, browser cold start
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and integrated one linear stack on the 2026-12-23 work. Each
+behaviour change has a test that failed first. The storage refusal
+branch changes what screens do when the store refuses a save, so it had
+a fresh independent review; no branch changes saved data, import or
+network behaviour.
+
+- Focus rings: `ui-button` buttons now draw the app's 2 px accent
+  outline instead of a 1 px ring, the Progress chart's ring shows only
+  for keyboard focus, and closing an intro reopened from Settings
+  returns focus to the Settings gear (Android smoke case 7 now expects
+  the gear).
+- Headings and live regions: the CSV import screen has an h1 and the
+  records list a heading. Live regions now announce only what the
+  person asked about: the storage line stays silent while the app opens
+  and still reports saves, Progress announces only the period line, not
+  every record, and History's match count keeps its own status region
+  apart from the date error. New `src/screenStructure.test.tsx` checks
+  heading order and region names on each screen.
+- Larger text reflow (320 px, Larger text): Add exercise wraps below a
+  narrow exercise name field, a plate row's Remove button wraps before
+  its fields shrink, the body weight unit moves under the weight (the
+  menu no longer cuts "Pounds (lb)"), and the Analyze clip file name
+  wraps instead of truncating.
+- Storage refusals: a refused save that leaves a form disabled moves
+  focus to Reload (or the screen heading), also when the button loses
+  focus late; a failed reload refocuses Reload, never a text field. A
+  typed Progress goal survives a save that needs a reload, and goal and
+  body log actions are disabled while the store would refuse them.
+  `src/App.store-refusals.test.tsx` sweeps 82 save paths. Review: no
+  lost or doubled data; one Medium (the "opening" group waited out a
+  10 s timeout and tested the wrong state) and three Lows, fixed in
+  b316414 and d65f3d2.
+- Browser cold start: a second global setup requests each app module
+  once before the first spec (159 modules, six at a time, 180 s limit,
+  `/node_modules/.vite/` left to the browser), and the webServer start
+  limit is 120 s. Under Vitest plus 14 busy loops with an empty Vite
+  cache, the first spec failed 5 of 5 cold runs before and passed 5 of
+  5 after. No test timeout, retry or skip changed.
+- Checks on the stack tip, Node 22.23.2: `npm test` 253 files,
+  3759 passed, 3 skipped (a first run that spanned a PC sleep failed
+  24 tests; the rerun with the PC awake passed); lint and build pass;
+  `npm run test:browser` 89 passed, 2 skipped;
+  `npm run test:browser:webkit` 77 passed, 3 skipped. Android smoke
+  `--only-input` on emulator-5556: cases 1 and 7 pass, 2-6 not run.
+  Not checked: real phones, screen readers, Linux CI for the warm-up.
+
 ### 2026-12-23 - Whole-text insertion guard, focus fixes, contrast, keyboard focus, field alignment
 
 Claude Code (Opus 5.5) coordinated six Opus 5.5 agents in separate
