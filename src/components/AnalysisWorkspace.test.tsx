@@ -90,6 +90,8 @@ it('says the search count in a region that was already on the screen before the 
   expect(container.querySelector('[role="status"]')).toBe(region);
   expect(region.textContent).toBe('3 matching exercises.');
   expect(region.className).toBe('mb-2 text-xs text-slate-400');
+  search('legs squat');
+  expect(region.textContent).toBe('1 matching exercise.');
   search('');
   expect(container.querySelector('[role="status"]')).toBe(region);
   expect(region.textContent).toBe('');

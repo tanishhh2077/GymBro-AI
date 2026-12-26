@@ -134,7 +134,7 @@ export function AnalysisWorkspace({
           </div>
           {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
           <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
-            (matches.length ? `${matches.length} matching exercises.` : 'No matching exercises. Try another name or clear the search.')
+            (matches.length ? `${countOf(matches.length, 'matching exercise')}.` :'No matching exercises. Try another name or clear the search.')
             + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
           <label className="mb-4 block text-sm text-slate-300">
             <span className="mb-1 block">Exercise for this analysis</span>
