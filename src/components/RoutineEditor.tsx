@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
-import type { WorkoutStore } from '@/store/useWorkoutStore';
+import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import { plainNumber } from '@/core/weightDisplay';
 import { ExercisePicker } from './ExercisePicker';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
@@ -43,7 +43,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [opened] = useState(() => JSON.stringify({ name, unit, rows }));
   // One ID for this form's new routine, so saving the same plan again after an unconfirmed save that landed adds nothing.
-  const [newRoutineId] = useState(() => routine ? undefined : store.getState().newId());
+  // A failed save follows the ID it was written under, which may have landed too (see AddResult).
+  const [newRoutineId, setNewRoutineId] = useState(() => routine ? undefined : store.getState().newId());
   const dirty = JSON.stringify({ name, unit, rows }) !== opened;
   useUnsavedChanges(dirty);
   const [error, setError] = useState('');
@@ -117,7 +118,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
       // Blank stays absent: the store rejects an explicit undefined target.
       ...(row.weight.trim() ? { targetWeight: Number(row.weight) } : {}),
       ...(row.superset !== undefined ? { superset: row.superset } : {}), ...(row.bodyweight ? { bodyweight: true as const } : {}) })) };
-    const result = routine ? await state.updateRoutine(routine.id, expectedRevision, input) : await state.createRoutine(input, newRoutineId);
+    const result: AddResult = routine ? await state.updateRoutine(routine.id, expectedRevision, input) : await state.createRoutine(input, newRoutineId);
+    if (!result.ok && result.id) setNewRoutineId(result.id);
     // App already shows a message the store reports, with its Reload button, and clears it after a reload or the next
     // save; a copy kept here would still ask for a reload after one.
     if (result.ok) onClose(true); else if (result.message !== store.getState().error) setError(result.message);

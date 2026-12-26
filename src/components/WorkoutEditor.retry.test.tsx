@@ -129,3 +129,24 @@ it('adds the same exercise name twice as two exercises after confirmed adds', as
   for (let add = 0; add < 2; add++) { await type(input('Exercise name'), 'Curl'); await addExercise(store); }
   expect(await storedNames()).toEqual(['Curl', 'Curl']);
 });
+
+it('logs a changed warm-up row once after its fresh-ID save timed out too', async () => {
+  const store = await open();
+  await act(async () => { btn('Suggest warm-up sets for Bench press').click(); });
+  await type(input('Working weight (kg)'), '100');
+  await act(async () => { btn('Build suggestion').click(); });
+  const rows = container.querySelectorAll('ol li').length;
+  nextSaveLandsUnconfirmed();
+  await act(async () => { btn('Add these warm-up sets').click(); await idle(store); });
+  await act(async () => { await store.getState().load(); });
+  // Changed reps go under a fresh ID, and that save lands unconfirmed too; the row must follow that ID.
+  await type(input('Warm-up 1 reps'), '9');
+  nextSaveLandsUnconfirmed();
+  await act(async () => { btn('Add these warm-up sets').click(); await idle(store); });
+  await act(async () => { await store.getState().load(); });
+  await act(async () => { btn('Add these warm-up sets').click(); });
+  await settle(store);
+  const reps = (await repository.load()).active!.exercises[0].sets.map(set => set.reps);
+  expect(reps).toHaveLength(rows + 1);
+  expect(reps.filter(count => count === 9)).toHaveLength(1);
+});

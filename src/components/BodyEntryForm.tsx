@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useStore } from 'zustand';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
-import type { WorkoutStore } from '@/store/useWorkoutStore';
+import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
@@ -154,7 +154,8 @@ export function BodyEntryForm({
 
   const [draft, setDraft] = useState<BodyEntryDraft>(() => initialDraftFrom(editing.entry));
   // One ID for this form's new entry, so resaving the same values after an unconfirmed save that landed adds nothing.
-  const [newEntryId] = useState(() => editing.id ? undefined : store.getState().newId());
+  // A failed save that went under a fresh ID (changed values) moves the form to that ID, which may have landed too.
+  const [newEntryId, setNewEntryId] = useState(() => editing.id ? undefined : store.getState().newId());
   const initialDraft = useMemo(() => initialDraftFrom(editing.entry), [editing.entry]);
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
@@ -195,13 +196,14 @@ export function BodyEntryForm({
     }
 
     const input = draftToInput(draft);
-    const result = editing.id
+    const result: AddResult = editing.id
       ? await store.getState().updateBodyEntry(editing.id, editing.revision, input)
       : await store.getState().addBodyEntry(input, newEntryId);
 
     if (result.ok) {
       onClose(true);
     } else {
+      if (result.id) setNewEntryId(result.id);
       setError(result.message);
     }
   }

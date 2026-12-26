@@ -80,9 +80,9 @@ export interface WorkoutState {
   /**
    * Blank weight or measurements drop their unit selector; at most 1000 entries. Pass the ID the add form took from
    * `newId` when it opened: after a save that could not be confirmed but did land, saving the same values again then
-   * writes nothing. A stored entry is never replaced; changed values are added under a fresh ID.
+   * writes nothing. A stored entry is never replaced; changed values are added under a fresh ID (see `AddResult`).
    */
-  addBodyEntry: (input: BodyEntryInput, id?: string) => Promise<WorkoutResult>;
+  addBodyEntry: (input: BodyEntryInput, id?: string) => Promise<AddResult>;
   /** Replaces every field but the ID. Pass the revision the editor opened with. */
   updateBodyEntry: (id: string, expectedRevision: number, input: BodyEntryInput) => Promise<WorkoutResult>;
   deleteBodyEntry: (id: string) => Promise<WorkoutResult>;
@@ -511,17 +511,16 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (JSON.stringify(updated) === JSON.stringify(source)) return data;
         return { ...data, goals: data.goals!.map(g => g.id === id ? updated : g) };
       }),
-      addBodyEntry: (input, id) => commit(data => {
-        if (id !== undefined && typeof id !== 'string') invalid('The body log entry ID is invalid. Reopen the form and try again.');
+      addBodyEntry: (input, id) => commitAdd(id, 'body log entry', (data, choose) => {
         // An entry with this ID is this form's earlier save, stored although the app was told it failed. Identical
         // values are that entry already. Changed values are added as a new entry rather than replacing it, because the
         // person may have reused the open form for another day: a visible duplicate can be deleted, a lost entry cannot.
         const landed = id === undefined ? undefined : data.bodyLog?.find(e => e.id === id);
-        if (landed && JSON.stringify(preparedBodyEntry(landed.id, input)) === JSON.stringify(landed)) return data;
+        if (landed && JSON.stringify(preparedBodyEntry(landed.id, input)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if ((data.bodyLog?.length ?? 0) >= MAX_BODY_ENTRIES) {
           invalid(`Your body log already has ${MAX_BODY_ENTRIES} entries. Delete an old entry before adding another.`);
         }
-        return { ...data, bodyLog: [...(data.bodyLog ?? []), preparedBodyEntry(id === undefined || landed ? deps.id() : id, input)] };
+        return { ...data, bodyLog: [...(data.bodyLog ?? []), preparedBodyEntry(choose(id === undefined || landed ? deps.id() : id), input)] };
       }),
       updateBodyEntry: (id, expectedRevision, input) => commit(data => {
         if (data.revision !== expectedRevision) invalid('Body log changed. Reopen this entry before saving your edits.');

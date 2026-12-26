@@ -149,7 +149,9 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
       </div>}
       <form aria-label="Add an exercise" className="border-t border-white/10 pt-5" onSubmit={async event => {
         event.preventDefault();
-        if ((await state.addExercise(exerciseName, newExerciseId)).ok) { setExerciseName(''); setNewExerciseId(store.getState().newId()); }
+        // A failed add follows the ID it was written under, which may have landed (see AddResult).
+        const result = await state.addExercise(exerciseName, newExerciseId);
+        if (result.ok) { setExerciseName(''); setNewExerciseId(store.getState().newId()); } else if (result.id) setNewExerciseId(result.id);
       }}>
         <ExercisePicker id="exercise-name" label="Exercise name" value={exerciseName} onChange={setExerciseName} data={state.data}>
           <button type="submit" className="btn-ghost">Add exercise</button>
@@ -369,7 +371,11 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         // A retry that found its landed set names that set, which may not be the last one.
         confirmSavedSet(editing ?? result.id);
         setEditing(null); setBase({ reps, weight, rpe, kind });
-      } else setFeedback({ kind: 'error', text: result.message });
+      } else {
+        // A failed Log set follows the ID it was written under, which may have landed (see AddResult).
+        if (!editing && result.id) setNewSetId(result.id);
+        setFeedback({ kind: 'error', text: result.message });
+      }
     }}>
       <div className="grid grid-cols-2 gap-3">
         <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Reps</label><input ref={repsInput} id={`${id}-reps`} type="number" inputMode="numeric" required min={1} max={1000} step={1} className={inputClass} value={reps} onChange={e => { setReps(e.target.value); setFeedback(null); }} /></div>

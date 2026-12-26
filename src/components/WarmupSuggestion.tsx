@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { WeightUnit } from '@/types/workout';
-import type { WorkoutResult } from '@/types/workout';
+import type { AddResult } from '@/store/useWorkoutStore';
 import { suggestWarmupRamp } from '@/core/warmupRamp';
 import { WorkoutError } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
@@ -17,7 +17,7 @@ interface Row { readonly key: number; readonly id: string; readonly reps: string
  */
 export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarmup }: {
   name: string; unit: WeightUnit; prefill?: number; disabled?: boolean; newId: () => string;
-  addWarmup: (reps: number, weight: number, id: string) => Promise<WorkoutResult>;
+  addWarmup: (reps: number, weight: number, id: string) => Promise<AddResult>;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -75,7 +75,9 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, newId, addWarm
     for (const row of rows) {
       const result = await addWarmup(row.reps.trim() ? Number(row.reps) : NaN, row.weight.trim() ? Number(row.weight) : NaN, row.id);
       if (!result.ok) {
-        setMessage(result.message); setRows(current => current.slice(done));
+        // The failed row follows the ID its save was written under, which may have landed (see AddResult).
+        setMessage(result.message);
+        setRows(current => current.slice(done).map((left, at) => at === 0 && result.id ? { ...left, id: result.id } : left));
         if (done) setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'} before the problem.`);
         setAdding(false); return;
       }
