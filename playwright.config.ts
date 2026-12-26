@@ -46,6 +46,9 @@ export default defineConfig({
     command: 'npm run dev -- --host 127.0.0.1 --port 4179 --strictPort',
     url: 'http://127.0.0.1:4179',
     reuseExistingServer: false,
-    timeout: 30_000,
+    // A one-time start, not a test: with the PC loaded, npm and Vite took
+    // over 30 s to answer `/` in 1 of 5 runs. A server that never starts
+    // still fails here.
+    timeout: 120_000,
   },
 });
