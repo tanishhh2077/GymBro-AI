@@ -37,7 +37,8 @@ export interface WorkoutState {
    */
   dismissError: () => void;
   startWorkout: (name: string, unit: WeightUnit) => Promise<WorkoutResult>;
-  addExercise: (name: string) => Promise<WorkoutResult>;
+  /** Pass the ID the Add exercise form took from `newId`, and take a new one after each confirmed add; see `AddResult`. */
+  addExercise: (name: string, id?: string) => Promise<AddResult>;
   removeExercise: (id: string) => Promise<WorkoutResult>;
   /** Moves a superset as one unit and steps over a neighbouring superset as one unit. */
   moveExercise: (exerciseId: string, direction: 'up' | 'down') => Promise<WorkoutResult>;
@@ -307,10 +308,16 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (data.active) invalid('Finish or discard the active workout before starting another.');
         return { ...data, active: { id: deps.id(), name: cleanName(name), unit, startedAt: deps.now(), finishedAt: null, exercises: [] } };
       }),
-      addExercise: name => commit(data => {
+      addExercise: (name, id) => commitAdd(id, 'exercise', (data, choose) => {
         const draft = active(data);
+        const prepared = (exerciseId: string): WorkoutExercise => ({ id: exerciseId, name: cleanName(name), sets: [] });
+        const landed = id === undefined ? undefined : draft.exercises.find(e => e.id === id);
+        if (landed && JSON.stringify(prepared(landed.id)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if (draft.exercises.length >= 100) invalid('This workout already has 100 exercises. Remove one before adding another.');
-        return { ...data, active: { ...draft, exercises: [...draft.exercises, { id: deps.id(), name: cleanName(name), sets: [] }] } };
+        // Exercise and set IDs share one namespace within a workout.
+        const taken = id !== undefined && draft.exercises.some(e => e.id === id || e.sets.some(s => s.id === id));
+        const exercise = prepared(choose(id === undefined || taken ? deps.id() : id));
+        return { ...data, active: { ...draft, exercises: [...draft.exercises, exercise] } };
       }),
       removeExercise: id => commit(data => {
         const draft = active(data), removed = draft.exercises.find(e => e.id === id);

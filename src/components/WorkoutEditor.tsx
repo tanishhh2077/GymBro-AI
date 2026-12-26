@@ -48,6 +48,9 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
   const [name, setName] = useState('Workout');
   const [unit, setUnit] = useState<WeightUnit>('lb');
   const [exerciseName, setExerciseName] = useState('');
+  // One ID per new exercise, so adding it again after an unconfirmed save that landed adds nothing. A confirmed add
+  // takes a new ID: the same name twice in one workout is allowed.
+  const [newExerciseId, setNewExerciseId] = useState(() => store.getState().newId());
   const [selected, setSelected] = useState<readonly string[]>([]);
   const disabled = state.busy || state.needsReload || !state.loaded;
   const workout = state.data.active;
@@ -145,7 +148,8 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
         <p className="min-w-0 flex-[1_1_12rem] text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
       </div>}
       <form aria-label="Add an exercise" className="border-t border-white/10 pt-5" onSubmit={async event => {
-        event.preventDefault(); if ((await state.addExercise(exerciseName)).ok) setExerciseName('');
+        event.preventDefault();
+        if ((await state.addExercise(exerciseName, newExerciseId)).ok) { setExerciseName(''); setNewExerciseId(store.getState().newId()); }
       }}>
         <ExercisePicker id="exercise-name" label="Exercise name" value={exerciseName} onChange={setExerciseName} data={state.data}>
           <button type="submit" className="btn-ghost">Add exercise</button>

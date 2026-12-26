@@ -102,3 +102,30 @@ it('logs a warm-up row once when it is added again after an unconfirmed save tha
   expect(await storedSets()).toHaveLength(rows);
   expect((await repository.load()).active!.exercises[0].sets.every(set => set.kind === 'warmup')).toBe(true);
 });
+
+async function addExercise(store: WorkoutStore) {
+  await act(async () => { container.querySelector<HTMLFormElement>('form[aria-label="Add an exercise"]')!.requestSubmit(); await idle(store); });
+}
+const storedNames = async () => (await repository.load()).active!.exercises.map(e => e.name);
+
+it('adds an exercise once when Add exercise is pressed again after an unconfirmed save that landed', async () => {
+  const store = await open([]);
+  await type(input('Exercise name'), 'Squat');
+  nextSaveLandsUnconfirmed();
+  await addExercise(store);
+  expect(await storedNames()).toEqual(['Squat']);
+  // The failed add keeps the typed name, and the in-place reload keeps it too.
+  await act(async () => { await store.getState().load(); });
+  expect(input('Exercise name').value).toBe('Squat');
+  await addExercise(store);
+
+  expect(await storedNames()).toEqual(['Squat']);
+  expect(container.querySelectorAll('section[aria-label="Squat"]')).toHaveLength(1);
+  expect(input('Exercise name').value).toBe('');
+});
+
+it('adds the same exercise name twice as two exercises after confirmed adds', async () => {
+  const store = await open([]);
+  for (let add = 0; add < 2; add++) { await type(input('Exercise name'), 'Curl'); await addExercise(store); }
+  expect(await storedNames()).toEqual(['Curl', 'Curl']);
+});
