@@ -42,6 +42,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
     : [blankRow('draft:0')]);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [opened] = useState(() => JSON.stringify({ name, unit, rows }));
+  // One ID for this form's new routine, so saving the same plan again after an unconfirmed save that landed adds nothing.
+  const [newRoutineId] = useState(() => routine ? undefined : store.getState().newId());
   const dirty = JSON.stringify({ name, unit, rows }) !== opened;
   useUnsavedChanges(dirty);
   const [error, setError] = useState('');
@@ -115,7 +117,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
       // Blank stays absent: the store rejects an explicit undefined target.
       ...(row.weight.trim() ? { targetWeight: Number(row.weight) } : {}),
       ...(row.superset !== undefined ? { superset: row.superset } : {}), ...(row.bodyweight ? { bodyweight: true as const } : {}) })) };
-    const result = routine ? await state.updateRoutine(routine.id, expectedRevision, input) : await state.createRoutine(input);
+    const result = routine ? await state.updateRoutine(routine.id, expectedRevision, input) : await state.createRoutine(input, newRoutineId);
     // App already shows a message the store reports, with its Reload button, and clears it after a reload or the next
     // save; a copy kept here would still ask for a reload after one.
     if (result.ok) onClose(true); else if (result.message !== store.getState().error) setError(result.message);

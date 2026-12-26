@@ -67,7 +67,8 @@ export interface WorkoutState {
   /** Starts a fresh active workout with a finished workout's exercises and targets but no sets. */
   repeatWorkout: (workoutId: string) => Promise<WorkoutResult>;
   correctCompletedWorkout: (id: string, expectedRevision: number, input: CompletedWorkoutCorrection) => Promise<WorkoutResult>;
-  createRoutine: (input: RoutineInput) => Promise<WorkoutResult>;
+  /** Pass the ID the new-routine form took from `newId` when it opened; see `AddResult`. Routines may share a name. */
+  createRoutine: (input: RoutineInput, id?: string) => Promise<AddResult>;
   duplicateRoutine: (id: string) => Promise<WorkoutResult>;
   updateRoutine: (id: string, expectedRevision: number, input: RoutineInput) => Promise<WorkoutResult>;
   deleteRoutine: (id: string) => Promise<WorkoutResult>;
@@ -127,6 +128,15 @@ function preparedBodyEntry(id: string, input: BodyEntryInput): BodyEntry {
     ...(input.weight !== undefined ? { weight: input.weight, ...(input.unit !== undefined ? { unit: input.unit } : {}) } : {}),
     ...(hasMeasurements ? { measurements: measurements as BodyEntry['measurements'], ...(input.lengthUnit !== undefined ? { lengthUnit: input.lengthUnit } : {}) } : {}),
     ...(note ? { note } : {}) };
+}
+/** A routine's values without the IDs `preparedRoutine` draws afresh: exercise IDs, and superset IDs by first appearance. */
+function routineValues(routine: WorkoutRoutine): string {
+  const groups = new Map<string, number>();
+  return JSON.stringify({ ...routine, exercises: routine.exercises.map(exercise => {
+    const { superset, ...rest } = without(exercise, 'id');
+    if (superset !== undefined && !groups.has(superset)) groups.set(superset, groups.size);
+    return { ...rest, ...(superset !== undefined ? { superset: groups.get(superset) } : {}) };
+  }) });
 }
 function active(data: WorkoutData): Workout {
   if (!data.active) invalid('Start a workout first.');
@@ -461,9 +471,11 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         const corrected = note === undefined ? updated : note ? { ...updated, note } : without(updated, 'note');
         return { ...data, history: data.history.map(w => w.id === id ? corrected : w) };
       }),
-      createRoutine: input => commit(data => {
+      createRoutine: (input, id) => commitAdd(id, 'routine', (data, choose) => {
+        const landed = id === undefined ? undefined : data.routines?.find(r => r.id === id);
+        if (landed && routineValues(preparedRoutine(landed.id, input)) === routineValues(landed)) { choose(landed.id); return data; }
         if ((data.routines?.length ?? 0) >= 100) invalid('You already have 100 routines. Delete one before adding another.');
-        return { ...data, routines: [...(data.routines ?? []), preparedRoutine(deps.id(), input)] };
+        return { ...data, routines: [...(data.routines ?? []), preparedRoutine(choose(id === undefined || landed ? deps.id() : id), input)] };
       }),
       duplicateRoutine: id => commit(data => {
         const source = routine(data, id);
