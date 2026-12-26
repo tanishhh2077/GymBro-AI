@@ -474,6 +474,15 @@ describe('focus after routine share actions', () => {
     expect(focusedText()).toBe('Routine "Push Hypertrophy" imported successfully.');
   });
 
+  it('focuses the preview when the read ends before the browser takes focus off the disabled file input', async () => {
+    // Chromium leaves focus on a disabled input until its next frame and keeps it there if the input is enabled by
+    // then, as jsdom does; a read that quick was seen in real Chromium.
+    await act(async () => root.render(<RoutineShare store={store} />));
+    await act(async () => pick('routine.json', createRoutineShare(sampleRoutine())));
+    await waitUntil(() => container.textContent!.includes('Routine preview'), 'the routine preview shows');
+    expect(focusedText()).toBe('Routine preview');
+  });
+
   it('returns focus to the file input after a file it cannot read', async () => {
     emulateChromiumDisabledBlur();
     await act(async () => root.render(<RoutineShare store={store} />));

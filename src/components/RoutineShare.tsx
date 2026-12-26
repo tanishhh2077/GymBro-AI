@@ -47,13 +47,16 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   // A read disables the file input, an import disables its button and its save start closes the preview, and Cancel
   // takes itself away, which leaves focus on the page. Focus the preview once it shows, the input after a failed read,
   // the saved message after an import, and the import heading after Cancel or a failed import. A read moves focus only
-  // if it was lost, as the person may have moved on. Each request is a new object, so a repeat still runs.
+  // if it was lost, as the person may have moved on, or is still on the file input: a browser keeps focus on a disabled
+  // input until its next frame, and on the input if a quick read enabled it again by then. Each request is a new
+  // object, so a repeat still runs.
   const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'input' | 'notice' | 'preview'; ifLost?: boolean } | null>(null);
   const importHeading = useRef<HTMLHeadingElement>(null);
   const noticeText = useRef<HTMLParagraphElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    if (!focusTo || (focusTo.ifLost && document.activeElement && document.activeElement !== document.body)) return;
+    const active = document.activeElement;
+    if (!focusTo || (focusTo.ifLost && active && active !== document.body && active !== fileInputRef.current)) return;
     ({ heading: importHeading, input: fileInputRef, notice: noticeText, preview: previewHeading })[focusTo.target].current?.focus();
   }, [focusTo]);
 
