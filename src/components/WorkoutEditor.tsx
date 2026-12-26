@@ -193,8 +193,9 @@ function FinishWorkout({ store, workout, disabled, confirmLeave, onFinished }: {
     else setProblem(result.message);
   };
   return <fieldset disabled={disabled} className="finish-panel space-y-3">
-    {problem && <div role="alert" className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
-      <p>{problem}</p>
+    {/* Only the problem is the alert, so the button that fixes it is not read out as part of the message. */}
+    {problem && <div className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
+      <p role="alert">{problem}</p>
       {empty.length > 0 && <button type="button" className="btn-ghost mt-3" onClick={() => { void removeEmptyAndFinish(); }}>
         {empty.length === 1 ? 'Remove empty exercise and finish' : `Remove ${empty.length} empty exercises and finish`}
       </button>}

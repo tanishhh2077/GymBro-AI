@@ -272,6 +272,14 @@ it('keeps the storage alert and Progress reload notice to their message, with Re
   expect(container.textContent).toContain('Workout data unavailable');
 });
 
+it('keeps the finish problem to its message, with its fix beside it', async () => {
+  await render(library(true));
+  await press('Workout');
+  await press('Finish workout');
+  check('Finish refused, empty exercise', 'Synthetic push');
+  expect(container.textContent).toContain('Remove empty exercise and finish');
+});
+
 it('keeps the body log form under Entries', async () => {
   await render(library());
   await press('Body log');
