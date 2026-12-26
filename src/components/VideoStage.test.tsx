@@ -395,6 +395,13 @@ describe("VideoStage", () => {
     expect(alert.querySelector(".rounded-full, [class*='bg-danger']")).toBeNull();
   });
 
+  // The video is processed on the device and never uploaded, so its name must not say otherwise.
+  it("names the video without calling it uploaded", () => {
+    render();
+    expect(video().getAttribute("aria-label")).toBe("Selected video");
+    expect(container.innerHTML).not.toMatch(/upload/i);
+  });
+
   // A 160 x 240 portrait clip at 320 px with Larger text: an overlay sized to the
   // video's own box cut the icon off above the video and ran the advice over Play.
   it("lets a failure message widen and grow the stage instead of overflowing the video's box", () => {

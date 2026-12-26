@@ -174,7 +174,7 @@ function VideoStagePlayer({
             playsInline
             muted
             preload="auto"
-            aria-label="Uploaded video"
+            aria-label="Selected video"
             style={{ objectFit: "contain" }}
             className={`block max-h-[70vh] max-w-full ${playable ? "cursor-pointer" : ""}`}
             onClick={playable ? togglePlay : undefined}
