@@ -14,7 +14,7 @@ let root: Root; let container: HTMLDivElement;
 const seek = vi.fn();
 const reps = Array.from({ length: 8 }, (_, i) => ({ start: i * 2, bottom: i * 2 + 1, end: i * 2 + 2 }));
 const counted = (over: Partial<Extract<RepFindings, { status: 'counted' }>> = {}): RepFindings =>
-  ({ status: 'counted', version: 'squat-rep-findings-v1', side: 'left', reps, cutOffAtClipEdge: 0, standouts: [], ...over });
+  ({ status: 'counted', version: 'squat-rep-findings-v1', side: 'left', reps, cutOffAtClipEdge: false, standouts: [], ...over });
 const standout = (rep: number, direction: 'shallower' | 'deeper') => ({ rep, direction, kneeDegreesFromMedian: 20, hipLegShareFromMedian: .2 });
 function show(findings: RepFindings) { answer.value = findings; act(() => root.render(<SetFindings pose={{} as PoseResult} onSeek={seek} />)); }
 beforeEach(() => { seek.mockClear(); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
@@ -31,7 +31,7 @@ it('shows the count and seeks to the bottom of the chosen rep', () => {
   expect(labelInNameMismatches(container)).toEqual([]);
 });
 it('names reps that clearly differ, separately for each direction', () => {
-  show(counted({ standouts: [standout(2, 'shallower'), standout(4, 'deeper'), standout(6, 'shallower')], cutOffAtClipEdge: 1 }));
+  show(counted({ standouts: [standout(2, 'shallower'), standout(4, 'deeper'), standout(6, 'shallower')], cutOffAtClipEdge: true }));
   expect(container.textContent).toContain('Reps 2 and 6 were clearly shallower than your usual rep in this set.');
   expect(container.textContent).toContain('Rep 4 was clearly deeper than your usual rep in this set.');
   expect(container.textContent).toContain('cut off at the start or end');

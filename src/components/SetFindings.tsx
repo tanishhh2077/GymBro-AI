@@ -10,8 +10,8 @@ const REASONS: Record<NotCountedReason, string> = {
   'legs-implausible': 'Your lower legs couldn\u2019t be followed. Film from the side with your feet in frame.',
   'tracking-gap': 'Your legs were lost for part of the video. Use even light and keep other people out of the way.',
   'signals-disagree': 'Your knees and hips gave different answers, so any number would be a guess. A steady side view with your whole body in frame can help.',
-  'half-reps': 'Some reps were too shallow next to the others to tell whether they count.',
-  'no-full-reps': 'No full squats from standing to standing were found.',
+  'unclear-reps': 'Some reps couldn\u2019t be told apart clearly. They were much shallower than the rest, didn\u2019t come all the way up, or were hard to follow.',
+  'no-full-reps': 'No clear squats from standing to standing were found.',
   'invalid-pose': 'The body tracking for this video can\u2019t be used.',
 };
 const BUTTON = 'min-h-11 rounded-md bg-white/5 px-3 py-2 text-left text-xs tabular-nums text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
@@ -36,7 +36,7 @@ export function SetFindings({ pose, onSeek }: SetFindingsProps) {
         const text = describe(findings.standouts, direction);
         return text && <p key={direction} className="mt-1 text-sm text-slate-200">{text}</p>;
       })}
-      {findings.cutOffAtClipEdge > 0 && <p className="mt-1 text-sm text-slate-300">A rep cut off at the start or end of the video isn&rsquo;t counted.</p>}
+      {findings.cutOffAtClipEdge && <p className="mt-1 text-sm text-slate-300">A rep cut off at the start or end of the video isn&rsquo;t counted.</p>}
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
         {findings.reps.map((rep, i) => <button key={rep.start} type="button" className={BUTTON} onClick={() => onSeek(rep.bottom)}>
           Rep {i + 1} at {rep.bottom.toFixed(1)} s

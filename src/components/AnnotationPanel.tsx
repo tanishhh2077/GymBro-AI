@@ -360,8 +360,8 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
           <input type="checkbox" checked={independent} onChange={(e) => setIndependent(e.target.checked)} className="h-5 w-5 shrink-0" />
           <span>I have not seen anyone else's labels for this video.</span>
         </label>
-        <div role="radiogroup" aria-label="Did you watch the pose overlay or angle chart for this video before labeling?" className="sm:col-span-2">
-          <p>Did you watch the pose overlay or angle chart for this video before labeling?</p>
+        <div role="radiogroup" aria-label="Did you see the pose overlay, angle chart or squat count for this video before labeling?" className="sm:col-span-2">
+          <p>Did you see the pose overlay, angle chart or squat count for this video before labeling?</p>
           <label className={CHOICE}><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "yes"} onChange={() => setSawOverlayBefore("yes")} className="h-5 w-5" /> Yes</label>
           <label className={CHOICE}><input type="radio" name="saw-overlay" checked={sawOverlayBefore === "no"} onChange={() => setSawOverlayBefore("no")} className="h-5 w-5" /> No</label>
         </div>
