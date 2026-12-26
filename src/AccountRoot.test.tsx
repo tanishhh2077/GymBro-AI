@@ -99,6 +99,38 @@ it('says which library opened and focuses its heading after signing in and after
   await click('Progress');
   expect(statusText()).not.toContain('Signed out.');
 });
+/** Stores a record that fails validation, so opening that library fails as a damaged one does. */
+async function damage(name: string) {
+  await new Promise<void>((resolve, reject) => {
+    const request = factory.open(name, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('library');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result; const transaction = database.transaction('library', 'readwrite');
+      transaction.objectStore('library').put({ broken: true }, 'current');
+      transaction.oncomplete = () => { database.close(); resolve(); }; transaction.onerror = () => reject(transaction.error);
+    };
+  });
+}
+it.each(['sign-in', 'sign-out'] as const)('says the library could not be opened after a %s and offers Reload', async step => {
+  // The alert says the library could not be opened, so the arrival message must not say it is open, and focus goes to
+  // Reload, the one control that can help, rather than to the heading of a screen that cannot be used.
+  const statusText = () => [...container.querySelectorAll('[role="status"]')].map(item => item.textContent).join(' | ');
+  const fake = service(step === 'sign-in' ? null : user);
+  await damage(step === 'sign-in' ? `gymbro-account:test:${user.id}` : 'gymbro-workouts');
+  await render(fake.api); await click('Account and sync');
+  if (step === 'sign-in') {
+    await fill('Email address', user.email); await click('Send email code');
+    await settle(() => !!container.querySelector('input[aria-label="Email code"]'));
+    await fill('Email code', '123456'); await click('Verify email code');
+  } else { vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Sign out'); }
+  const message = step === 'sign-in' ? `Signed in as ${user.email}. This account's workout library could not be opened.`
+    : 'Signed out. The guest workout library could not be opened.';
+  await settle(() => statusText().includes(message));
+  expect(statusText()).not.toContain('library is open');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Saved workouts could not be opened');
+  expect(document.activeElement).toBe(button('Reload saved workouts'));
+});
 it('opens the first library quietly, without moving focus or announcing a sign-in', async () => {
   const { api } = service(user); await render(api);
   expect([...container.querySelectorAll('[role="status"]')].some(item => item.textContent?.includes('Signed in as'))).toBe(false);

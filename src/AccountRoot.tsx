@@ -49,11 +49,11 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
   // A new identity opens its library on a fresh App, so the screen the person acted on (and its message) is gone.
   // The first library shown opens quietly; each later change is announced by the App it opens.
   const shown = access.ready ? identity : null;
-  const [opened, setOpened] = useState<{ identity: string | null; arrival: string }>({ identity: shown, arrival: '' });
+  const [opened, setOpened] = useState<{ identity: string | null; arrival?: { opened: string; failed: string } }>({ identity: shown });
   if (opened.identity !== shown) {
-    setOpened({ identity: shown, arrival: opened.identity === null || shown === null ? ''
-      : access.account ? `Signed in as ${access.account.email}. This account's workout library is open.`
-        : 'Signed out. The guest workout library is open.' });
+    const step = access.account ? `Signed in as ${access.account.email}. This account's workout library` : 'Signed out. The guest workout library';
+    setOpened({ identity: shown, arrival: opened.identity === null || shown === null ? undefined
+      : { opened: `${step} is open.`, failed: `${step} could not be opened.` } });
   }
   useLayoutEffect(() => {
     if (previous.current !== identity) useSessionStore.getState().reset();
@@ -72,7 +72,7 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
       }}>Continue as guest</button>
     </div>}
   </main>;
-  return <App key={identity} workouts={workouts} restScope={identity} arrival={opened.identity === shown ? opened.arrival : ''}
+  return <App key={identity} workouts={workouts} restScope={identity} arrival={opened.identity === shown ? opened.arrival : undefined}
     accountLabel={access.account ? `Signed in · ${access.account.email}` : 'Guest mode'}
     safetyCopy={<SafetyCopyOffer key={identity} store={workouts} libraryName={libraryName} />}
     accountPanel={<AccountPanel service={access.service} account={access.account} store={workouts} guest={guest} />} />;
