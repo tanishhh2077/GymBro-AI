@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
-import type { SetKind, WeightUnit, Workout, WorkoutExercise } from '@/types/workout';
+import type { SetKind, WeightUnit, Workout, WorkoutExercise, WorkoutSet } from '@/types/workout';
 import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import { findPreviousExercise } from '@/core/previousWorkout';
 import { heaviestWeight } from '@/core/warmupRamp';
@@ -19,7 +19,7 @@ import { plannedTargetParts } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
 import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames, unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
-import { useClearRefusalOnReload } from './useClearRefusalOnReload';
+import { useAfterReload, useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 function numeric(value: string) { return value.trim() ? Number(value) : NaN; }
@@ -49,9 +49,20 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
   const [name, setName] = useState('Workout');
   const [unit, setUnit] = useState<WeightUnit>('lb');
   const [exerciseName, setExerciseName] = useState('');
-  // One ID per new exercise, so adding it again after an unconfirmed save that landed adds nothing. A confirmed add
-  // takes a new ID: the same name twice in one workout is allowed.
+  // One ID per new exercise. A confirmed add, or a reload that finds a landed one, takes a new ID: the same name twice
+  // in one workout is allowed.
   const [newExerciseId, setNewExerciseId] = useState(() => store.getState().newId());
+  const [exerciseNotice, setExerciseNotice] = useState({ text: '' });
+  // An add whose save failed may have landed. When a reload succeeds and shows it, the add is done: clear the field,
+  // say so and take a new ID. If it is not there, the write never landed and the retry adds under the same ID.
+  const pendingExercise = useRef<string | null>(null);
+  useAfterReload(store, next => {
+    const pending = pendingExercise.current;
+    pendingExercise.current = null;
+    const added = pending === null ? undefined : next.data.active?.exercises.find(e => e.id === pending);
+    if (!added) return;
+    setExerciseName(''); setNewExerciseId(store.getState().newId()); setExerciseNotice({ text: `${added.name} was added.` });
+  });
   const [selected, setSelected] = useState<readonly string[]>([]);
   const disabled = state.busy || state.needsReload || !state.loaded;
   const workout = state.data.active;
@@ -149,14 +160,17 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
         <p className="min-w-0 flex-[1_1_12rem] text-xs text-slate-400">Select two or more neighbouring exercises to group them. A superset moves as one block.</p>
       </div>}
       <form aria-label="Add an exercise" className="border-t border-white/10 pt-5" onSubmit={async event => {
-        event.preventDefault();
+        event.preventDefault(); setExerciseNotice({ text: '' });
         // A failed add follows the ID it was written under, which may have landed (see AddResult).
         const result = await state.addExercise(exerciseName, newExerciseId);
+        pendingExercise.current = result.ok ? null : result.id ?? newExerciseId;
         if (result.ok) { setExerciseName(''); setNewExerciseId(store.getState().newId()); } else if (result.id) setNewExerciseId(result.id);
       }}>
-        <ExercisePicker id="exercise-name" label="Exercise name" value={exerciseName} onChange={setExerciseName} data={state.data}>
+        <ExercisePicker id="exercise-name" label="Exercise name" value={exerciseName} data={state.data}
+          onChange={value => { setExerciseName(value); setExerciseNotice({ text: '' }); }}>
           <button type="submit" className="btn-ghost">Add exercise</button>
         </ExercisePicker>
+        <LiveStatus message={exerciseNotice.text} repeat={exerciseNotice} className="mt-2 text-sm text-accent" />
       </form>
       <PlateCalculator key={`calculator:${workout.id}`} unit={workout.unit} />
       <button type="button" className="btn-ghost text-danger" onClick={async () => {
@@ -299,8 +313,8 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const [rpe, setRpe] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [kind, setKind] = useState<SetKind>('regular');
-  // One set ID per new set: retrying after an unconfirmed save that landed adds nothing. A confirmed save takes a new
-  // ID, because logging the same values again (3 x 8 at 60 kg) is a new set.
+  // One set ID per new set. Any confirmed write to this exercise's sets, or a reload that finds a landed set, takes a
+  // new ID, because logging the same values again (3 x 8 at 60 kg) is a new set.
   const [newSetId, setNewSetId] = useState(() => store.getState().newId());
   const [bodyweightError, setBodyweightError] = useState('');
   const [pendingBodyweight, setPendingBodyweight] = useState<boolean | null>(null);
@@ -311,6 +325,19 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const [base, setBase] = useState({ reps: '', weight: '', rpe: '', kind: 'regular' as SetKind });
   const entryDirty = reps !== base.reps || weight !== base.weight || rpe !== base.rpe || kind !== base.kind;
   useUnsavedChanges(entryDirty);
+  // A Log set whose save failed may have landed. Identical values cannot tell a retry from the next set (3 x 8 at
+  // 60 kg), so settle it when a reload succeeds: if the set is stored, say so and take a new ID, and any later press
+  // is the next set. If it is not, the write never landed and the retry adds under the same ID.
+  const pendingSet = useRef<{ id: string; values: { reps: string; weight: string; rpe: string; kind: SetKind } } | null>(null);
+  useAfterReload(store, next => {
+    const pending = pendingSet.current;
+    pendingSet.current = null;
+    const current = next.data.active?.exercises.find(item => item.id === exercise.id);
+    const at = pending === null ? -1 : current?.sets.findIndex(set => set.id === pending.id) ?? -1;
+    if (at < 0) return;
+    setNewSetId(store.getState().newId()); setBase(pending!.values);
+    setFeedback({ kind: 'saved', text: `Set ${at + 1} was saved: ${setText(current!.sets[at], current!.bodyweight === true)}.` });
+  });
   const repsInput = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (feedback?.kind !== 'saved') return;
@@ -346,11 +373,17 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   const lastSet = exercise.sets[exercise.sets.length - 1];
   const restSeconds = restSettings?.getDuration(exercise.name) ?? 90;
   function focusReps() { repsInput.current?.focus(); repsInput.current?.select(); }
+  function setText(set: WorkoutSet, onBodyweight: boolean) {
+    return `${countOf(set.reps, 'rep')} at ${formatWeight(set.weight, unit, { bodyweight: onBodyweight, inSentence: true })}`;
+  }
+  // Any confirmed write that adds or changes this exercise's sets takes a new Log set ID, so a set ID is never reused
+  // after its set could have changed.
   function confirmSavedSet(setId?: string) {
+    setNewSetId(store.getState().newId());
     const current = store.getState().data.active?.exercises.find(item => item.id === exercise.id);
     const index = setId ? current?.sets.findIndex(set => set.id === setId) : (current?.sets.length ?? 0) - 1;
     const saved = index !== undefined && index >= 0 ? current?.sets[index] : undefined;
-    setFeedback({ kind: 'saved', text: saved ? `Set ${index! + 1} saved: ${countOf(saved.reps, 'rep')} at ${formatWeight(saved.weight, unit, { bodyweight: current?.bodyweight === true, inSentence: true })}.` : 'Set saved.' });
+    setFeedback({ kind: 'saved', text: saved ? `Set ${index! + 1} saved: ${setText(saved, current?.bodyweight === true)}.` : 'Set saved.' });
   }
   return <section className="exercise-workspace" aria-label={exercise.name}>
     <div className="mb-3 flex items-start justify-between gap-3"><div className="min-w-0">
@@ -374,13 +407,17 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       const result: AddResult = editing ? await state.updateSet(exercise.id, editing, numeric(reps), numeric(weight), kind, rating ?? null)
         : await state.addSet(exercise.id, numeric(reps), numeric(weight), kind, rating, newSetId);
       if (result.ok) {
-        if (!editing) { onSetLogged?.(workoutId, exercise.name, restSeconds); setNewSetId(store.getState().newId()); }
+        pendingSet.current = null;
+        if (!editing) onSetLogged?.(workoutId, exercise.name, restSeconds);
         // A retry that found its landed set names that set, which may not be the last one.
         confirmSavedSet(editing ?? result.id);
         setEditing(null); setBase({ reps, weight, rpe, kind });
       } else {
         // A failed Log set follows the ID it was written under, which may have landed (see AddResult).
-        if (!editing && result.id) setNewSetId(result.id);
+        if (!editing) {
+          pendingSet.current = { id: result.id ?? newSetId, values: { reps, weight, rpe, kind } };
+          if (result.id) setNewSetId(result.id);
+        }
         setFeedback({ kind: 'error', text: refusedSet(result.message) });
       }
     }}>
@@ -504,7 +541,11 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
       prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
       store={store}
-      addWarmup={(warmupReps, warmupWeight, setId) => state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup', undefined, setId)} />}
+      addWarmup={async (warmupReps, warmupWeight, setId) => {
+        const result = await state.addSet(exercise.id, warmupReps, warmupWeight, 'warmup', undefined, setId);
+        if (result.ok) setNewSetId(store.getState().newId());
+        return result;
+      }} />}
     </details>
   </section>;
 }

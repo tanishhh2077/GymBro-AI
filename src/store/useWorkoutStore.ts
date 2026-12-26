@@ -37,7 +37,7 @@ export interface WorkoutState {
    */
   dismissError: () => void;
   startWorkout: (name: string, unit: WeightUnit) => Promise<WorkoutResult>;
-  /** Pass the ID the Add exercise form took from `newId`, and take a new one after each confirmed add; see `AddResult`. */
+  /** Pass the ID the Add exercise form took from `newId`; take a new one after a confirmed add or a reload that shows it. */
   addExercise: (name: string, id?: string) => Promise<AddResult>;
   removeExercise: (id: string) => Promise<WorkoutResult>;
   /** Moves a superset as one unit and steps over a neighbouring superset as one unit. */
@@ -49,8 +49,8 @@ export interface WorkoutState {
   setExerciseBodyweight: (exerciseId: string, on: boolean) => Promise<WorkoutResult>;
   /**
    * rpe is optional; omitted means no rating. Pass the ID the Log set form took from `newId`, and take a new one after
-   * each confirmed save: two identical sets in a row are normal, so only a retry under the same ID can be skipped.
-   * See `AddResult` for what happens when that ID is already stored.
+   * each confirmed save and after a reload that shows the set stored: two identical sets in a row are normal, so only
+   * a retry under the same ID can be skipped. See `AddResult` for what happens when that ID is already stored.
    */
   addSet: (exerciseId: string, reps: number, weight: number, kind?: SetKind, rpe?: number, id?: string) => Promise<AddResult>;
   /** Omitted kind or rpe keeps the saved value; rpe null clears the rating. */

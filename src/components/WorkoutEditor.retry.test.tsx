@@ -57,22 +57,62 @@ async function logSet(store: WorkoutStore) {
 }
 const storedSets = async () => (await repository.load()).active!.exercises[0].sets.map(({ reps, weight }) => [reps, weight]);
 
-it('logs a set once when Log set is pressed again after an unconfirmed save that landed and an in-place reload', async () => {
-  const store = await open();
+const status = () => container.querySelector('section[aria-label="Bench press"] [role="status"]')?.textContent ?? '';
+const alertText = () => container.querySelector('form[aria-label="Log a set for Bench press"] [role="alert"]')?.textContent ?? '';
+/** Logs 8 x 60 with a save that lands but reports failure, then reloads in place as the Reload button does. */
+async function landedSetThenReload(store: WorkoutStore) {
   await type(input('Reps'), '8'); await type(input('Weight (kg)'), '60');
   nextSaveLandsUnconfirmed();
   await logSet(store);
-  expect(container.querySelector('form[aria-label="Log a set for Bench press"] [role="alert"]')?.textContent).toContain('could not be confirmed');
+  expect(alertText()).toContain('could not be confirmed');
   expect(await storedSets()).toEqual([[8, 60]]);
-
-  // The app's Reload saved workouts button reloads in place, so the typed values stay in the form.
   await act(async () => { await store.getState().load(); });
-  expect(input('Reps').value).toBe('8');
-  await logSet(store);
+}
 
+it('says a landed set was saved when the reload succeeds, and logs the next identical set as a new set', async () => {
+  const store = await open();
+  await landedSetThenReload(store);
+  // The reload settles the unconfirmed save: the set is in the table, so the form says so and takes a new ID.
+  const afterReload = { alert: alertText(), status: status(), reps: input('Reps').value };
+  // The next set has the same values; it must be stored, not taken for a retry.
+  await logSet(store);
+  expect(await storedSets()).toEqual([[8, 60], [8, 60]]);
+  expect(status()).toContain('Set 2 saved');
+  expect(afterReload).toEqual({ alert: '', status: 'Set 1 was saved: 8 reps at 60 kg.', reps: '8' });
+});
+
+it('logs a third identical set after a landed set, a reload and Repeat last set', async () => {
+  const store = await open();
+  await landedSetThenReload(store);
+  await act(async () => { btn('Repeat last set for Bench press').click(); await idle(store); });
+  expect(await storedSets()).toEqual([[8, 60], [8, 60]]);
+  await logSet(store);
+  expect(await storedSets()).toEqual([[8, 60], [8, 60], [8, 60]]);
+});
+
+it('logs a set equal to the edited landed set as a new set', async () => {
+  const store = await open();
+  await landedSetThenReload(store);
+  // Accept a discard prompt, so the edit opens whether or not the form counts its typed values as saved.
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await act(async () => { btn('Edit set 1 for Bench press').click(); });
+  await type(input('Weight (kg)'), '62');
+  await logSet(store);
+  expect(await storedSets()).toEqual([[8, 62]]);
+  // The form still holds 8 x 62, the values set 1 now has; logging them is the next set.
+  await logSet(store);
+  expect(await storedSets()).toEqual([[8, 62], [8, 62]]);
+});
+
+it('keeps the set ID when the reload shows the write never landed, and logs the set once', async () => {
+  const store = await open();
+  await type(input('Reps'), '8'); await type(input('Weight (kg)'), '60');
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
+  await logSet(store);
+  await act(async () => { await store.getState().load(); });
+  expect(status()).not.toContain('was saved');
+  await logSet(store);
   expect(await storedSets()).toEqual([[8, 60]]);
-  expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
-  expect(container.textContent).toContain('Set 1 saved: 8 reps at 60 kg.');
 });
 
 it('logs the same values again as a new set after a confirmed Log set', async () => {
@@ -83,7 +123,7 @@ it('logs the same values again as a new set after a confirmed Log set', async ()
   expect(container.textContent).toContain('Set 3 saved');
 });
 
-it('logs a warm-up row once when it is added again after an unconfirmed save that landed', async () => {
+it('drops a landed warm-up row from the panel when the reload succeeds and adds the rest once', async () => {
   const store = await open();
   await act(async () => { btn('Suggest warm-up sets for Bench press').click(); });
   await type(input('Working weight (kg)'), '100');
@@ -92,11 +132,13 @@ it('logs a warm-up row once when it is added again after an unconfirmed save tha
   expect(rows).toBeGreaterThan(1);
   nextSaveLandsUnconfirmed();
   await act(async () => { btn('Add these warm-up sets').click(); await idle(store); });
-  // The first row landed but reported a failure, so every row stays in the panel.
+  // The first row landed but reported a failure, so every row stays in the panel until the reload.
   expect(container.querySelectorAll('ol li')).toHaveLength(rows);
   expect(await storedSets()).toHaveLength(1);
 
   await act(async () => { await store.getState().load(); });
+  expect(container.querySelectorAll('ol li')).toHaveLength(rows - 1);
+  expect(container.textContent).toContain('The unconfirmed warm-up set was saved.');
   await act(async () => { btn('Add these warm-up sets').click(); });
   await settle(store);
   expect(await storedSets()).toHaveLength(rows);
@@ -108,20 +150,23 @@ async function addExercise(store: WorkoutStore) {
 }
 const storedNames = async () => (await repository.load()).active!.exercises.map(e => e.name);
 
-it('adds an exercise once when Add exercise is pressed again after an unconfirmed save that landed', async () => {
+it('says a landed exercise was added when the reload succeeds, and adds the same name again as a new one', async () => {
   const store = await open([]);
   await type(input('Exercise name'), 'Squat');
   nextSaveLandsUnconfirmed();
   await addExercise(store);
   expect(await storedNames()).toEqual(['Squat']);
-  // The failed add keeps the typed name, and the in-place reload keeps it too.
-  await act(async () => { await store.getState().load(); });
   expect(input('Exercise name').value).toBe('Squat');
-  await addExercise(store);
-
-  expect(await storedNames()).toEqual(['Squat']);
+  // The reload settles the unconfirmed add: the exercise is on screen, so the field clears and says so.
+  await act(async () => { await store.getState().load(); });
+  const afterReload = { field: input('Exercise name').value,
+    status: container.querySelector('form[aria-label="Add an exercise"] [role="status"]')?.textContent };
   expect(container.querySelectorAll('section[aria-label="Squat"]')).toHaveLength(1);
-  expect(input('Exercise name').value).toBe('');
+  // A second Squat (another variation, or a split session) is a new exercise.
+  await type(input('Exercise name'), 'Squat');
+  await addExercise(store);
+  expect(await storedNames()).toEqual(['Squat', 'Squat']);
+  expect(afterReload).toEqual({ field: '', status: 'Squat was added.' });
 });
 
 it('adds the same exercise name twice as two exercises after confirmed adds', async () => {
@@ -130,7 +175,7 @@ it('adds the same exercise name twice as two exercises after confirmed adds', as
   expect(await storedNames()).toEqual(['Curl', 'Curl']);
 });
 
-it('logs a changed warm-up row once after its fresh-ID save timed out too', async () => {
+it('settles a landed warm-up row at each reload, also after a row was changed', async () => {
   const store = await open();
   await act(async () => { btn('Suggest warm-up sets for Bench press').click(); });
   await type(input('Working weight (kg)'), '100');
@@ -139,14 +184,15 @@ it('logs a changed warm-up row once after its fresh-ID save timed out too', asyn
   nextSaveLandsUnconfirmed();
   await act(async () => { btn('Add these warm-up sets').click(); await idle(store); });
   await act(async () => { await store.getState().load(); });
-  // Changed reps go under a fresh ID, and that save lands unconfirmed too; the row must follow that ID.
+  // The next row, changed, lands unconfirmed as well, and the next reload settles it too.
   await type(input('Warm-up 1 reps'), '9');
   nextSaveLandsUnconfirmed();
   await act(async () => { btn('Add these warm-up sets').click(); await idle(store); });
   await act(async () => { await store.getState().load(); });
+  expect(container.querySelectorAll('ol li')).toHaveLength(rows - 2);
   await act(async () => { btn('Add these warm-up sets').click(); });
   await settle(store);
   const reps = (await repository.load()).active!.exercises[0].sets.map(set => set.reps);
-  expect(reps).toHaveLength(rows + 1);
+  expect(reps).toHaveLength(rows);
   expect(reps.filter(count => count === 9)).toHaveLength(1);
 });

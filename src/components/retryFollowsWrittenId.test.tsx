@@ -66,17 +66,30 @@ it('body log: saves the changed entry once after it too timed out', async () => 
   expect((await repository.load()).bodyLog?.map(entry => entry.weight)).toEqual([190, 191]);
 });
 
-it('Log set: logs the changed set once after it too timed out', async () => {
+// Log set and Add exercise settle a landed save at the reload instead (see WorkoutEditor.retry.test.tsx): after it
+// the form takes a new ID, so a later press is the next record and there is nothing to follow.
+async function landsThenReload(form: string) { nextSaveLandsUnconfirmed(); await submit(form); await reload(); }
+
+it('Log set: settles each of two unconfirmed sets at its reload', async () => {
   await activeWorkout();
-  await type('Weight (kg)', '60');
-  await twoTimeoutsThenRetry('Log a set for Bench press', 'Reps', '8', '6');
+  await type('Weight (kg)', '60'); await type('Reps', '8');
+  await landsThenReload('Log a set for Bench press');
+  expect(container.textContent).toContain('Set 1 was saved: 8 reps at 60 kg.');
+  await type('Reps', '6');
+  await landsThenReload('Log a set for Bench press');
+  expect(container.textContent).toContain('Set 2 was saved: 6 reps at 60 kg.');
   expect((await repository.load()).active!.exercises[0].sets.map(set => set.reps)).toEqual([8, 6]);
-  expect(container.textContent).toContain('Set 2 saved: 6 reps at 60 kg.');
 });
 
-it('Add exercise: adds the changed name once after it too timed out', async () => {
+it('Add exercise: settles each of two unconfirmed adds at its reload', async () => {
   await activeWorkout([]);
-  await twoTimeoutsThenRetry('Add an exercise', 'Exercise name', 'Squat', 'Front squat');
+  await type('Exercise name', 'Squat');
+  await landsThenReload('Add an exercise');
+  expect(control('Exercise name').value).toBe('');
+  await type('Exercise name', 'Front squat');
+  await landsThenReload('Add an exercise');
+  expect(control('Exercise name').value).toBe('');
+  expect(container.textContent).toContain('Front squat was added.');
   expect((await repository.load()).active!.exercises.map(e => e.name)).toEqual(['Squat', 'Front squat']);
 });
 

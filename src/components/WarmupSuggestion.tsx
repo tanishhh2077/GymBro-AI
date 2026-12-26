@@ -6,7 +6,7 @@ import { WorkoutError } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { useUnsavedChanges } from './unsavedChanges';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
-import { useClearRefusalOnReload } from './useClearRefusalOnReload';
+import { useAfterReload, useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 // `id` is the set ID this row's save uses, so retrying a row whose unconfirmed save landed adds nothing.
@@ -31,6 +31,17 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
   const [status, setStatus] = useState('');
   const [adding, setAdding] = useState(false);
   const [counter, setCounter] = useState(0);
+  // The row whose add failed may have landed. When a reload succeeds and shows it, drop it from the panel and say so,
+  // so Add these warm-up sets adds only the rows still missing. If it is not there, the row stays under its ID.
+  const pendingRow = useRef<string | null>(null);
+  useAfterReload(store, next => {
+    const pending = pendingRow.current;
+    pendingRow.current = null;
+    if (pending === null || !next.data.active?.exercises.some(e => e.sets.some(set => set.id === pending))) return;
+    const left = rows.filter(row => row.id !== pending);
+    setRows(left); setStatus('The unconfirmed warm-up set was saved.');
+    if (!left.length) { setWorking(''); setOpen(false); }
+  });
   const dropped = useDroppedInput();
   const droppedAny = dropped.flagged('working') || rows.some(row => dropped.flagged(`weight-${row.key}`));
   useUnsavedChanges(open && rows.length > 0);
@@ -81,6 +92,7 @@ export function WarmupSuggestion({ name, unit, prefill, disabled, store, addWarm
       if (!result.ok) {
         // The failed row follows the ID its save was written under, which may have landed (see AddResult).
         setMessage(refused(result.message));
+        pendingRow.current = result.id ?? row.id;
         setRows(current => current.slice(done).map((left, at) => at === 0 && result.id ? { ...left, id: result.id } : left));
         if (done) setStatus(`Added ${done} warm-up ${done === 1 ? 'set' : 'sets'} before the problem.`);
         setAdding(false); return;
