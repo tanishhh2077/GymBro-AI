@@ -104,6 +104,31 @@ describe('transactional workout repository', () => {
     await expect(repository.save(1, { ...next('changed'), revision: 1 })).rejects.toMatchObject({ kind: 'storage' });
     expect((await repository.load()).active?.id).toBe('original');
   });
+  // Chromium aborts the write transaction with a QuotaExceededError when the device has no room (measured with a
+  // CDP quota override on port 4184); fake-indexeddb has no quota, so the abort is applied by hand.
+  it('says the device is out of space when the engine aborts a save for lack of room, and keeps the old value', async () => {
+    const repository = createWorkoutRepository(factory); await repository.save(0, next('original'));
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+      const request = put.apply(this, args);
+      (this.transaction as unknown as { _abort(name: string): void })._abort('QuotaExceededError');
+      return request;
+    });
+    const failure = repository.save(1, { ...next('changed'), revision: 1 });
+    await expect(failure).rejects.toMatchObject({ kind: 'storage', message: expect.stringMatching(/out of storage space/) });
+    await expect(failure).rejects.toMatchObject({ message: expect.stringMatching(/was not saved/) });
+    expect((await repository.load()).active?.id).toBe('original');
+  });
+  it('says the device is out of space when a write is refused at once for lack of room', async () => {
+    const repository = createWorkoutRepository(factory); await repository.save(0, next('original'));
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('quota', 'QuotaExceededError'); });
+    await expect(repository.save(1, { ...next('changed'), revision: 1 })).rejects.toMatchObject({ message: expect.stringMatching(/out of storage space/) });
+  });
+  it('keeps the unconfirmed-save message for other failed writes', async () => {
+    const repository = createWorkoutRepository(factory); await repository.save(0, next('original'));
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('io', 'UnknownError'); });
+    await expect(repository.save(1, { ...next('changed'), revision: 1 })).rejects.toMatchObject({ message: expect.stringMatching(/could not be confirmed/) });
+  });
   it('reports unavailable storage without creating a memory-only success', async () => {
     const repository = createWorkoutRepository(undefined);
     await expect(repository.load()).rejects.toMatchObject({ kind: 'storage' });

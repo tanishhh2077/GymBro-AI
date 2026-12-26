@@ -245,8 +245,8 @@ const refusals = {
       expect((await other.getState().addBodyEntry({ date: DAY + 86_400_000, weight: 81, unit: 'kg' })).ok).toBe(true);
     },
   },
-  'IndexedDB refused the write': {
-    message: 'could not be confirmed',
+  'IndexedDB refused the write for lack of room': {
+    message: 'This device is out of storage space, so this change was not saved.',
     cause: async () => {
       vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('Synthetic quota', 'QuotaExceededError'); });
     },
