@@ -10,6 +10,52 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-26 - Defect hunts: backup and import, History, timer and routines, reps fields, Analyze, accounts
+
+Claude Code (Opus 5.5) ran five Opus 5.5 defect-hunting agents, one per
+area, and a sixth on number fields one hunt found unwatched. Each fix
+was reproduced first and has a test that failed before it. Backup and
+import, Analyze and accounts had fresh independent reviews; no branch
+changes the saved data format, backup, sync, revision rules, the model
+or the analysis code.
+
+- Backup and CSV import: the restore preview says records are "to add"
+  (it said "added" before saving), no longer calls differing goals and
+  notes "already on this device", says when a backup has no records,
+  and labels an imported workout's time as its local start (it showed
+  UTC, so the next day). A ready preview takes focus only if focus was
+  still on the file field; a preview closed by a save refocuses the
+  section heading. Review: no High or Medium; its Low and two focus
+  concerns were fixed.
+- History: a saved correction no longer flashes a false "Saved workouts
+  changed" alert; search matches names that read the same on screen
+  (double spaces, decomposed accents, invisible characters).
+- Rest timer and routines: focus stays in the timer after Reset or a
+  rest that ends; routine sharing scrolls into view when it opens; the
+  100th exercise takes focus; routine set and rep targets flag a dropped
+  character ("8,12" saved 812).
+- Reps fields: Log set, warm-up rows, the correction editor and goal
+  reps flag a dropped character and refuse the save, and so does the
+  CSV import's UTC offset (each saved 812 or a wrong offset before).
+- Analyze: a processing failure message grows the player and paints
+  above the video (the first fix hid it under the frame; review High,
+  fixed in 3c159cf and checked with elementFromPoint on three fixtures);
+  chart dots stay round; "1 matching exercise"; the video is "Selected
+  video", not "Uploaded video"; mark keys are ignored while any modal
+  is open.
+- Accounts (stubbed network only): focus returns to the pressed button
+  after each request; a sign-in or sign-out says which library opened,
+  or that it could not be opened; an offline or 5xx code check says to
+  verify the same code again instead of requesting a new one; Sign out
+  lines up at 320 px; a successful sync no longer flashes a false stale
+  warning. Review: no High or Medium; two Lows fixed.
+- Checks on the stack tip, Node 22.23.2: `npm test` 267 files, 3903
+  passed, 3 skipped; lint and build pass; `npm run test:browser`
+  89 passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3
+  skipped. Android smoke not run (the drop watch itself is unchanged).
+  Not checked: phones, real Supabase or email, screen readers, iOS
+  WKWebView.
+
 ### 2026-12-25 - Retried sets, exercises and routines saved once, stale reload refusals cleared
 
 Claude Code (Opus 5.5) ran one Opus 5.5 agent on the retry pattern from

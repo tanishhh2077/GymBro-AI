@@ -335,6 +335,16 @@ in the app. Videos are never uploaded.
    imports again); whether Repeat last set should guard a retry (a
    second press means one more copy); whether a goal retry that matches
    the landed goal should succeed instead of "You already have a goal".
+20. From the 2026-12-26 defect hunt STATUS entry: whether a backup
+   conflict with the active workout should advise discarding it (it
+   says "Choose another backup"); whether History search should ignore
+   accents; calendar week start by locale, arrow keys across months and
+   jumping to a typed date; the conflict text after another tab deleted
+   the workout; while labeling blind, the pose-file controls show
+   whether a pose was found (hide them, allow them for no-pose clips, or
+   accept); after sign-in the app opens Workout, not Account; a failed
+   Confirm after another tab saved does not say the cloud was updated;
+   the sync preview does not list cloud records this phone deleted.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -376,6 +386,16 @@ in the app. Videos are never uploaded.
   (body log, routines). Routine file imports and Repeat last set are not
   guarded (decision 19). How often a commit outlasts 10 s on a phone is
   unmeasured.
+- Defect-hunt leftovers (2026-12-26 STATUS entry): re-importing a
+  Strong CSV with the other unit adds every workout again (by design of
+  its IDs); the exported CSV has no BOM, so Windows Excel may garble
+  non-ASCII names (unchecked); routine names with accents or non-Latin
+  letters export with shortened file names; the rest timer follows the
+  device clock, so a clock change shortens or holds a rest; with timer
+  controls open at 320 x 568 Larger text the docked timer covers most
+  of the page; a model-start failure shows the raw technical error;
+  typing "-" over a selected negative number keeps its dropped flag;
+  Android's picker may grey out .json files (needs a phone).
 - Small leftovers (2026-12-23 and 2026-12-25 STATUS entries): the
   disabled drop-area video icon is 1.9-2.1:1 (decorative); the active
   workout has many landmarks and the Rest timer h2 comes last; the rep
