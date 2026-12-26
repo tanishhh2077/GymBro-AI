@@ -169,7 +169,9 @@ export function BodyTrendChart({
       ) : (
         <div className="space-y-3">
           <p className="text-xs text-slate-400">
-            {single ? `${label} (${unit}), 1 entry.` : `${label} (${unit}) across ${countOf(trend.points.length, 'entry', 'entries')}, oldest to newest.`}
+            {/* The x axis shows only the first and last dates, so without this a jump after months away would read as a
+                change between neighbouring days. */}
+            {single ? `${label} (${unit}), 1 entry.` : `${label} (${unit}) across ${countOf(trend.points.length, 'entry', 'entries')}, oldest to newest. Points are evenly spaced, so gaps between dates do not show.`}
           </p>
 
           <div className="flex items-start gap-3">
