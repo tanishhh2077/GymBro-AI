@@ -112,8 +112,9 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       <p className="break-all">{preview.filename} — {preview.result.format}</p>
       <p>{countOf(preview.merge.addedWorkouts, 'completed workout')} to add; {countOf(preview.merge.duplicates, 'identical workout')} skipped; {countOf(preview.result.sets, 'set')} in file.</p>
       <ul role="list" className="list-disc space-y-2 pl-5 text-sm">{preview.result.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+      {/* Local time, as History shows the workout: a UTC instant can fall on another day than the source recorded. */}
       <details><summary>Review all imported workouts and sets</summary>
-        {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — {new Date(workout.startedAt).toISOString()} ({workout.unit})</p>
+        {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — {new Date(workout.startedAt).toLocaleString()} ({workout.unit})</p>
           {workout.exercises.map(exercise => <p key={exercise.id}>{exercise.name}: {exercise.sets.map(set => `${formatWeight(set.weight, workout.unit)} × ${set.reps}${set.kind === 'warmup' ? ' (warm-up)' : ''}${set.rpe ? ` RPE ${set.rpe}` : ''}`).join('; ')}</p>)}
         </div>)}
       </details>

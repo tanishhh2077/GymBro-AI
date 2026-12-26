@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 import { waitUntil } from '@/testWait';
 import { WorkoutImport } from './WorkoutImport';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,6 +53,22 @@ it('previews all imported records without writing, then saves once after acknowl
   await acknowledgeAndSave(); expect(store.getState().data.history).toHaveLength(1);
   expect(container.textContent).toContain('Imported workout additions saved');
   await choose(); expect(container.textContent).toContain('already on this device'); expect(save).toHaveBeenCalledTimes(1);
+});
+it('shows an imported start in the phone time zone, as History will, rather than as a UTC instant', async () => {
+  // 18:00 at the source's -360 offset is midnight UTC on the next day, which the preview used to show.
+  setTimeZone('America/Chicago');
+  try {
+    await act(async () => {
+      const input = container.querySelector('input[type="number"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '-360'); input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await choose();
+    const start = Date.UTC(2025, 0, 3);
+    expect(container.textContent).toContain(`Synthetic upper — ${new Date(start).toLocaleString()} (kg)`);
+    // In Chicago that instant is 6 PM on 2 January, the date and time the source app recorded.
+    expect([new Date(start).getDate(), new Date(start).getHours()]).toEqual([2, 18]);
+    expect(container.textContent).not.toContain('2025-01-03T00:00:00.000Z');
+  } finally { restoreTimeZone(); }
 });
 it('writes a tiny imported weight in the preview as History writes it, not in exponent notation', async () => {
   await choose(text.replace(',60,8', ',0.0000001,8'));
