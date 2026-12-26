@@ -231,7 +231,7 @@ async function refusedGoalSaveFromKeyboard() {
   await act(idle);
   expect(store.getState().needsReload).toBe(true);
   // App's own Reload takes focus first; the person then moves to the one on Progress.
-  expect(document.activeElement).toBe(container.querySelector('main > [role="alert"] button'));
+  expect(document.activeElement).toBe(container.querySelector('main > [data-store-error] > button'));
 }
 async function unavailableProgress() {
   vi.spyOn(repository, 'load').mockRejectedValueOnce(new Error('Unavailable'));

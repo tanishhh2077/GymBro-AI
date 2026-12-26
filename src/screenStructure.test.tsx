@@ -264,6 +264,14 @@ it('keeps each Progress empty state to its message, with its title and actions b
   expect(container.textContent).toContain('No completed workouts left for this exercise');
 });
 
+it('keeps the storage alert and Progress reload notice to their message, with Reload beside them', async () => {
+  await render(library());
+  await press('Progress');
+  await act(async () => store.setState({ needsReload: true, loadFailed: true, error: 'Synthetic saved workouts could not be read.' }));
+  check('Progress, reload needed', 'Progress');
+  expect(container.textContent).toContain('Workout data unavailable');
+});
+
 it('keeps the body log form under Entries', async () => {
   await render(library());
   await press('Body log');

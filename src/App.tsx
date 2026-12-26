@@ -54,8 +54,8 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <div role="alert" className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
-      <p>{this.props.screen ?? 'Video analysis'} could not be opened. Reload the app to try again.</p>
+    return <div className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
+      <p role="alert">{this.props.screen ?? 'Video analysis'} could not be opened. Reload the app to try again.</p>
       <button type="button" className="mt-3 underline underline-offset-4" onClick={() => window.location.reload()}>Reload app</button>
     </div>;
   }
@@ -243,8 +243,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     </nav>
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
       <div className="storage-status" role="status" aria-live={storageSpeaks ? 'polite' : 'off'}>{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
-      {state.error && <div role="alert" className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
-        <p>{state.error}</p>{state.needsReload && <button ref={reloadButton} type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
+      {/* Only the message is the alert: a screen reader says an alert's whole text, so Reload and the rescue offer
+          beside it would be read out as words of the error. */}
+      {state.error && <div data-store-error className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
+        <p role="alert">{state.error}</p>{state.needsReload && <button ref={reloadButton} type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
         {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
       </div>}
       {safetyCopy}

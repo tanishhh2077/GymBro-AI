@@ -126,8 +126,8 @@ async function openHistoryWorkout() {
   const row = [...container.querySelectorAll<HTMLButtonElement>('ul button')].find(el => el.querySelector('span')?.textContent === 'Upper')!;
   await act(async () => { row.click(); });
 }
-/** App's page alert, the only alert placed directly in <main>. */
-const banner = () => container.querySelector('main > [role="alert"]');
+/** App's storage error box, placed directly in <main>: its alert message and the Reload button beside it. */
+const banner = () => container.querySelector('main > [data-store-error]');
 const reload = () => banner()?.querySelector('button');
 const data = () => store.getState().data;
 
@@ -278,7 +278,7 @@ for (const [refusal, { message, cause }] of Object.entries(refusals)) {
         // Focus is never left on the page body, where a keyboard or screen-reader user would start again from the top.
         await check('focus on Reload after the refusal', () => {
           expect(document.activeElement).not.toBe(document.body);
-          if (document.activeElement?.closest('main > [role="alert"]')) expect(document.activeElement).toBe(reload());
+          if (document.activeElement?.closest('main > [data-store-error]')) expect(document.activeElement).toBe(reload());
         });
 
         await act(async () => { reload()!.focus(); reload()!.click(); }); await act(idle); await tick();

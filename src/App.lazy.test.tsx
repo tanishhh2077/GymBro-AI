@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
 import { prepareNavigation } from './testNavigation';
+import { liveRegionContents } from './testStructure';
 
 const analysis = vi.hoisted(() => ({ loads: 0 }));
 vi.mock('@/components/AnalysisWorkspace', async importOriginal => {
@@ -68,6 +69,9 @@ it('shows reload recovery when analysis cannot load and keeps other screens usab
   await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('Video analysis could not be opened') ?? false);
   expect(container.textContent).toContain('Reload the app to try again.');
   expect([...container.querySelectorAll('button')].some(el => el.textContent?.trim() === 'Reload app')).toBe(true);
+  // The alert says the message alone; Reload app sits beside it rather than being read out as part of it.
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Video analysis could not be opened. Reload the app to try again.');
+  expect(liveRegionContents(container)).toEqual([]);
   await nav('Home');
   expect(container.textContent).toContain('Start workout');
 });
