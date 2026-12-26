@@ -153,6 +153,8 @@ export function BodyEntryForm({
   const id = useId();
 
   const [draft, setDraft] = useState<BodyEntryDraft>(() => initialDraftFrom(editing.entry));
+  // One ID for this form's new entry, so resaving the same values after an unconfirmed save that landed adds nothing.
+  const [newEntryId] = useState(() => editing.id ? undefined : store.getState().newId());
   const initialDraft = useMemo(() => initialDraftFrom(editing.entry), [editing.entry]);
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
@@ -195,7 +197,7 @@ export function BodyEntryForm({
     const input = draftToInput(draft);
     const result = editing.id
       ? await store.getState().updateBodyEntry(editing.id, editing.revision, input)
-      : await store.getState().addBodyEntry(input);
+      : await store.getState().addBodyEntry(input, newEntryId);
 
     if (result.ok) {
       onClose(true);

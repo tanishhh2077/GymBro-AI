@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyWorkoutData } from '@/core/workouts';
+import { emptyWorkoutData, WorkoutError } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry } from '@/types/body';
@@ -312,6 +312,68 @@ describe('BodyLog', () => {
     expect(container.querySelector('form')).toBeNull();
     expect(container.textContent).toContain('Body log entry saved.');
     expect(store.getState().data.bodyLog?.length).toBe(1);
+  });
+
+  it('saves a new entry once when the first save landed but could not be confirmed', async () => {
+    await store.getState().load();
+    // The write is stored, but the app hears a failure, as when the commit finishes after the 10 s bound.
+    const save = repository.save;
+    vi.spyOn(repository, 'save').mockImplementationOnce(async (revision, next) => {
+      await save(revision, next);
+      throw new WorkoutError('storage', 'The save or read could not be confirmed. Reload saved workouts before trying again.');
+    });
+    await act(async () => {
+      root.render(<BodyLog store={store} onHome={() => {}} />);
+    });
+    await act(async () => {
+      [...container.querySelectorAll('button')].find(b => /add entry/i.test(b.textContent ?? ''))!.click();
+    });
+    const weightInput = container.querySelector('input[type="number"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(weightInput, '190');
+      weightInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector<HTMLFormElement>('form')!.requestSubmit();
+      await idle();
+    });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('could not be confirmed');
+    expect((await repository.load()).bodyLog).toHaveLength(1);
+
+    // The app's Reload saved workouts button reloads in place, so the form and its values stay.
+    await act(async () => { await store.getState().load(); });
+    expect(container.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('190');
+    await act(async () => {
+      container.querySelector<HTMLFormElement>('form')!.requestSubmit();
+      await idle();
+    });
+
+    expect(container.querySelector('form')).toBeNull();
+    expect(container.textContent).toContain('Body log entry saved.');
+    expect((await repository.load()).bodyLog?.map(entry => entry.weight)).toEqual([190]);
+    expect(container.querySelectorAll('article')).toHaveLength(1);
+  });
+
+  it('gives each newly opened add form its own entry', async () => {
+    await store.getState().load();
+    await act(async () => {
+      root.render(<BodyLog store={store} onHome={() => {}} />);
+    });
+    for (const weight of ['190', '191']) {
+      await act(async () => {
+        [...container.querySelectorAll('button')].find(b => /add entry/i.test(b.textContent ?? ''))!.click();
+      });
+      const weightInput = container.querySelector('input[type="number"]') as HTMLInputElement;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(weightInput, weight);
+        weightInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => {
+        container.querySelector<HTMLFormElement>('form')!.requestSubmit();
+        await idle();
+      });
+    }
+    expect((await repository.load()).bodyLog?.map(entry => entry.weight)).toEqual([190, 191]);
   });
 
   it('opens edit form, updates entry, and refreshes the row and chart', async () => {

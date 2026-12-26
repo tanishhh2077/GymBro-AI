@@ -60,11 +60,17 @@ export interface WorkoutState {
   /** Pass the revision the goal editor opened with so a newer goal is never overwritten. */
   updateGoal: (id: string, expectedRevision: number, input: WorkoutGoalInput) => Promise<WorkoutResult>;
   deleteGoal: (id: string) => Promise<WorkoutResult>;
-  /** Blank weight or measurements drop their unit selector; at most 1000 entries. */
-  addBodyEntry: (input: BodyEntryInput) => Promise<WorkoutResult>;
+  /**
+   * Blank weight or measurements drop their unit selector; at most 1000 entries. Pass the ID the add form took from
+   * `newId` when it opened: after a save that could not be confirmed but did land, saving the same values again then
+   * writes nothing. A stored entry is never replaced; changed values are added under a fresh ID.
+   */
+  addBodyEntry: (input: BodyEntryInput, id?: string) => Promise<WorkoutResult>;
   /** Replaces every field but the ID. Pass the revision the editor opened with. */
   updateBodyEntry: (id: string, expectedRevision: number, input: BodyEntryInput) => Promise<WorkoutResult>;
   deleteBodyEntry: (id: string) => Promise<WorkoutResult>;
+  /** A fresh record ID, so a form can keep one identity for its new record across retried saves. */
+  newId: () => string;
   /** Note for one exact (trimmed) exercise name; blank removes it, same text is a no-op. */
   setExerciseNote: (name: string, note: string, expectedRevision?: number) => Promise<WorkoutResult>;
   /** `source` names where the records came from in a refusal; a chosen backup file by default. */
@@ -450,11 +456,17 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (JSON.stringify(updated) === JSON.stringify(source)) return data;
         return { ...data, goals: data.goals!.map(g => g.id === id ? updated : g) };
       }),
-      addBodyEntry: input => commit(data => {
+      addBodyEntry: (input, id) => commit(data => {
+        if (id !== undefined && typeof id !== 'string') invalid('The body log entry ID is invalid. Reopen the form and try again.');
+        // An entry with this ID is this form's earlier save, stored although the app was told it failed. Identical
+        // values are that entry already. Changed values are added as a new entry rather than replacing it, because the
+        // person may have reused the open form for another day: a visible duplicate can be deleted, a lost entry cannot.
+        const landed = id === undefined ? undefined : data.bodyLog?.find(e => e.id === id);
+        if (landed && JSON.stringify(preparedBodyEntry(landed.id, input)) === JSON.stringify(landed)) return data;
         if ((data.bodyLog?.length ?? 0) >= MAX_BODY_ENTRIES) {
           invalid(`Your body log already has ${MAX_BODY_ENTRIES} entries. Delete an old entry before adding another.`);
         }
-        return { ...data, bodyLog: [...(data.bodyLog ?? []), preparedBodyEntry(deps.id(), input)] };
+        return { ...data, bodyLog: [...(data.bodyLog ?? []), preparedBodyEntry(id === undefined || landed ? deps.id() : id, input)] };
       }),
       updateBodyEntry: (id, expectedRevision, input) => commit(data => {
         if (data.revision !== expectedRevision) invalid('Body log changed. Reopen this entry before saving your edits.');
@@ -468,6 +480,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (!data.bodyLog?.some(e => e.id === id)) invalid('This body log entry is no longer available.');
         return { ...data, bodyLog: data.bodyLog.filter(e => e.id !== id) };
       }),
+      newId: () => deps.id(),
       setExerciseNote: (name, note, expectedRevision) => commit(data => {
         if (expectedRevision !== undefined && data.revision !== expectedRevision) invalid('Exercise notes changed. Reopen the note before saving.');
         const exercise = cleanName(typeof name === 'string' ? name : '');
