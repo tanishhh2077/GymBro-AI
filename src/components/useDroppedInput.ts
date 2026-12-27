@@ -64,12 +64,17 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
   // a field that was already empty when a character dropped (",5" gives 5). `retyped` says whether the current
   // insertion replaced the whole value when it can withdraw the flag; the keystroke that raised the flag cannot.
   let retyped: (() => boolean) | null = null;
+  // A keystroke over the whole value can leave only the start of a number ("-" or "."), which the field reports as
+  // empty, exactly as it reports a "-" typed beside the old digits. `typed` then holds the kept keystrokes since, and
+  // the flag goes only once the field holds exactly those characters, so no old digit remains.
+  let typed: string | null = null;
   /** Settles the waiting insertion; true when it was lost and the field is now flagged. */
   function settle(kept: boolean, inserted?: string | null) {
     if (!pending) return false;
     window.clearTimeout(pending.timer);
     const { lost } = pending; pending = null;
     if (kept && !lost(inserted)) return false;
+    typed = null;
     report(true);
     return true;
   }
@@ -79,6 +84,7 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     const flagged = settle(false);
     retyped = null;
     const replacing = !flagged && element.value !== '';
+    const since = typed; typed = null;
     if (rewrites(inputType)) { report(false); return; }
     let lost: ((inserted?: string | null) => boolean) | undefined;
     // When one insertText carries "22,5", as DevTools Input.insertText sends it, Chromium and the Android WebView
@@ -86,10 +92,14 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     // text fields, so text longer than one keystroke from any keyboard or tool is checked as a paste is. WebKit
     // strips what it drops from that event's data first, so there such a loss cannot be seen.
     const keystroke = inputType === 'insertText' && (data ?? '').length < 2;
-    // A lone "-" typed over the value starts a negative retype, which the field reports as an empty value.
     if (keystroke) {
       lost = inserted => !data || inserted === '';
-      retyped = replacing && data ? () => element.value === data || (data === '-' && element.value === '') : null;
+      const text = !data ? null : replacing ? data : since === null ? null : since + data;
+      retyped = text === null ? null : () => {
+        if (element.value === text) return true;
+        if (element.value === '') typed = text;
+        return false;
+      };
     }
     else if (inputType === 'insertText' || inputType === 'insertFromPaste') {
       // Inserted text arrives whole, so it was kept when it sits intact between a start and an end of the earlier

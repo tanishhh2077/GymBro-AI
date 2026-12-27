@@ -75,12 +75,24 @@ it('withdraws the flag when a paste over the whole weight keeps the number it me
 
 // Chromium 156 and WebKit 27.2 (Playwright, en-US): "-" typed over a selected value raises beforeinput and input with
 // data "-", and the field then reports an empty value, as it does for any lone "-"; "5" next gives -5.
-it('withdraws the flag when a negative number is retyped over the whole value', async () => {
+it('withdraws the flag once a negative number is retyped over the whole value', async () => {
   await keys(input(), DROPPED_COMMA);
   expect(await blocked()).toBe(true);
+  // A lone "-" is not yet a number, so nothing shows the old value has gone.
   await keys(input(), [['-', '']]);
-  expect(await blocked()).toBe(false);
+  expect(await blocked()).toBe(true);
   await keys(input(), [['5', '-5']]);
+  expect(await blocked()).toBe(false);
+});
+
+it.each([
+  ['"-5"', [['-', ''], ['5', '-5']]],
+  ['"-22.5"', [['-', ''], ['2', '-2'], ['2', '-22'], ['.', '-22'], ['5', '-22.5']]],
+  ['"-.5"', [['-', ''], ['.', ''], ['5', '-.5']]],
+  ['".5"', [['.', ''], ['5', '.5']]],
+] as const)('withdraws the flag when %s is retyped over the whole value', async (_label, strokes) => {
+  await keys(input(), DROPPED_COMMA);
+  await keys(input(), strokes);
   expect(await blocked()).toBe(false);
 });
 
@@ -97,13 +109,27 @@ it('keeps the flag when a "-" follows a character dropped from an empty field', 
   expect(await blocked()).toBe(true);
 });
 
-it('cannot tell a "-" typed after the flagged value from one typed over it', async () => {
-  // Chromium reports "225-" exactly as it reports "-" over the selected 225, so the flag goes; the field then holds
-  // no number, and reaching one again takes a delete or a retype, which withdraw the flag anyway.
+it('keeps the flag when a character drops during a negative retype', async () => {
+  // "-2,5" over the selection: Chromium raises no input event for the comma and keeps -25.
   await keys(input(), DROPPED_COMMA);
-  await keys(input(), [['-', '']]);
-  expect(input().value).toBe('');
-  expect(await blocked()).toBe(false);
+  await keys(input(), [['-', ''], ['2', '-2'], [',', null], ['5', '-25']]);
+  expect(await blocked()).toBe(true);
+});
+
+// Chromium reports a "-" typed after or inside the flagged 225 exactly as it reports "-" over the selected 225, and
+// no event shows a caret move or selection. Rows replay Chromium 156 from the flagged 225: the later keystroke lands
+// beside digits that still carry the lost comma, so the field never holds only what was typed since the "-".
+it.each([
+  ['"-" at the end, Shift+ArrowLeft, "0"', [['-', ''], ['0', '2250']]],
+  ['"-" at the end, Shift+ArrowLeft, "."', [['-', ''], ['.', '225']]],
+  ['ArrowLeft, "-", Shift+ArrowLeft, "5"', [['-', ''], ['5', '2255']]],
+  ['ArrowLeft, "-", ArrowLeft, "e"', [['-', ''], ['e', '22e-5']]],
+  ['"-" at the end, ArrowLeft, "e", End, "2"', [['-', ''], ['e', ''], ['2', '225e-2']]],
+  ['"-" at the end alone', [['-', '']]],
+] as const)('keeps the flag after %s', async (_label, strokes) => {
+  await keys(input(), DROPPED_COMMA);
+  await keys(input(), strokes);
+  expect(await blocked()).toBe(true);
 });
 
 /** One keystroke over a selection, whose input event can carry other data than its beforeinput, as Chromium's does. */
