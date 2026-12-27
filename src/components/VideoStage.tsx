@@ -315,7 +315,7 @@ function VideoStagePlayer({
         </div>
       </div>
       {clip.pose && showModel && <CoverageSummary clip={clip} />}
-      {/* Development builds only, until counts and takeaways pass a test agreed with the user. */}
+      {/* Development builds only, until counts pass a test agreed with the user. */}
       {import.meta.env.DEV && playable && clip.pose && showModel && exercise && supportsRepFindings(exercise) &&
         <SetFindings pose={clip.pose} onSeek={scrub} />}
       {playable && clip.pose && showModel && (exercise

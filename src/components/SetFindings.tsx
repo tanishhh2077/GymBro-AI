@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { PoseResult } from '@/types';
-import { findSquatReps, type NotCountedReason, type RepStandout } from '@/core/repFindings';
+import { findSquatReps, type NotCountedReason } from '@/core/repFindings';
 
 interface SetFindingsProps { pose: PoseResult; onSeek: (time: number) => void }
 
@@ -16,14 +16,7 @@ const REASONS: Record<NotCountedReason, string> = {
 };
 const BUTTON = 'min-h-11 rounded-md bg-white/5 px-3 py-2 text-left text-xs tabular-nums text-slate-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
-function describe(standouts: readonly RepStandout[], direction: RepStandout['direction']): string | null {
-  const reps = standouts.filter(s => s.direction === direction).map(s => s.rep);
-  if (!reps.length) return null;
-  const names = reps.length === 1 ? `Rep ${reps[0]} was` : `Reps ${reps.slice(0, -1).join(', ')} and ${reps[reps.length - 1]} were`;
-  return `${names} clearly ${direction} than your usual rep in this set.`;
-}
-
-/** Squat rep count and large depth differences, or a plain refusal. The replay never depends on it. */
+/** Squat rep count, or a plain refusal. The replay never depends on it. */
 export function SetFindings({ pose, onSeek }: SetFindingsProps) {
   const findings = useMemo(() => findSquatReps(pose), [pose]);
   return <section aria-label="Squat reps" className="border-t border-white/10 px-4 py-4">
@@ -32,10 +25,6 @@ export function SetFindings({ pose, onSeek }: SetFindingsProps) {
       <p className="mt-1 text-sm text-slate-300">{REASONS[findings.reason]}</p>
     </> : <>
       <h3 className="figure text-2xl text-white">{findings.reps.length} {findings.reps.length === 1 ? 'rep' : 'reps'}</h3>
-      {(['shallower', 'deeper'] as const).map(direction => {
-        const text = describe(findings.standouts, direction);
-        return text && <p key={direction} className="mt-1 text-sm text-slate-200">{text}</p>;
-      })}
       {findings.cutOffAtClipEdge && <p className="mt-1 text-sm text-slate-300">A rep cut off at the start or end of the video isn&rsquo;t counted.</p>}
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
         {findings.reps.map((rep, i) => <button key={rep.start} type="button" className={BUTTON} onClick={() => onSeek(rep.bottom)}>
