@@ -1,5 +1,9 @@
 # GymBro AI visual design
 
+> **To be replaced.** On 2026-12-26 the user chose black with ivory light and a
+> metallic body. The app still uses the look below until that is built. See
+> D-next-7 in [DECISIONS.md](DECISIONS.md#d-next-7-black-with-ivory-light-and-a-landing-page).
+
 This page records the visual identity chosen for the phone app and the rules
 that keep it consistent. The general standards every screen follows are in
 [AGENTS.md](../AGENTS.md#visual-design); the user's product and interaction goals
