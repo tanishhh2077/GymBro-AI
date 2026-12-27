@@ -6,8 +6,8 @@ Before any product, design or feature work, read
 [Read this first](docs/DECISIONS.md#read-this-first-direction-since-2026-12-23)
 in the decision record. The user changed the product in December 2026, including
 its platforms, accounts, coach, Home, look and names. Where a product rule below
-is older and disagrees, the later decision wins. Apart from the names and a first
-clean-up (D-082), those changes are not built, so the code still shows the
+is older and disagrees, the later decision wins. Apart from the names, a first
+clean-up (D-082) and storage and sign-up (D-083), those changes are not built, so the code still shows the
 earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 
@@ -149,7 +149,7 @@ task. They must not interfere with one another:
   exact-name exercise rest defaults. Schema3 preserves strict v1/v2 reads without
   writes or size growth. Carry kinds through backup/sync and apply both Supabase
   migrations in order. Progress records use Regular sets. Summary volume includes
-  all logged sets. Rest defaults are device-local and guest/account scoped, with
+  all logged sets. Rest defaults are device-local and account scoped, with
   session-only fallback. Timer clocks and auto-start remain session-only.
 
 - D-042 adds System/Light/Dark appearance and a device-local preference in
@@ -174,13 +174,13 @@ task. They must not interfere with one another:
   targets and starting fresh empty-set workouts. Follow the Task16 design/plan:
   preserve strict legacy data, atomic revisions and target/actual separation.
 
-- D-031/D-032 select guest access with optional workout-record sync only; videos
-  must not be uploaded. D-044 authorizes Task25's optional Supabase email-code
-  accounts and explicit manual workout/routine sync. Follow its plan and
-  `supabase/README.md`. Preserve per-account local libraries, explicit guest copy,
-  three-way conflicts, revision checks and atomic library/baseline commits.
-  Cloud project/email configuration belongs to the user. Service deployment,
-  real email delivery and physical-device sync need their own verification.
+- D-083 selects sign-up first, Supabase emailed codes and automatic sync of
+  workouts, routines, goals, notes and training answers. Videos, pose data, the
+  body log and personal details never leave the device. A merge asks nothing,
+  drops no logged set and must converge on every device. Follow
+  `supabase/README.md`. Preserve per-account local libraries, revision checks and
+  atomic library/baseline commits. Email setup belongs to the user. Real email
+  delivery and physical-device sync need their own verification.
 - D-033 authorizes Task15's session-only rest timer. D-040 adds opt-in automatic
   rest after successful new-set saves and previous-workout/quick-entry controls.
   The timer's original design describes the earlier manual-only behavior;
@@ -289,7 +289,7 @@ it only when the identity itself changes.
   emulator; read the [suite guide](tests/android/README.md) first.
 - Current counts and hosted/device evidence live in
   [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-27):
-  `npm test` 253 files, 3619 passed, 3 skipped; `npm run test:browser` 84
+  `npm test` 252 files, 3611 passed, 2 skipped; `npm run test:browser` 84
   passed.
 - Offline ML tooling: from `ml/`, `.venv/Scripts/python -m pytest` and
   `.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo`

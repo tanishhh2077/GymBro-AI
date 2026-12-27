@@ -14,8 +14,8 @@ update docs once per task (D-036).
 
 Narova ("Your second set of eyes", called GymBro AI until 2026-12-27) ships only as iOS and Android apps
 (D-065); PC and browser runs are developer checks. It is a manual workout log
-(workouts, routines, progress, body log, backup/restore, optional Supabase
-account sync) plus on-device video analysis: the user picks one exercise from
+(workouts, routines, progress, body log, backup/restore, sign-up and automatic
+workout sync through Supabase) plus on-device video analysis: the user picks one exercise from
 the fixed 31-entry catalog (`ml/gymbro_ml/exercises.py`, mirrored in the app)
 and one local video; MediaPipe pose estimation (body landmark positions per
 frame) runs on the phone and the app draws a skeleton overlay and the main
@@ -81,8 +81,14 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   screen's development-only effect replay aborted now ends instead of
   staying on "Reading...", and starting a workout switches view without
   a frame of the old screen.
-  Supabase still needs the user's dashboard setup and all five migrations in
-  order ([guide](../supabase/README.md)).
+- **Accounts and sync (D-083):** with a configured service the app opens on
+  sign-up by emailed code, syncs workouts by itself and can delete the account.
+  Body data and videos stay on the device. Records use schema 7. The user's
+  Supabase project has the final database structure, but sign-up cannot work
+  there until it has its own email sender and code templates
+  ([guide](../supabase/README.md)). No build is connected to it yet.
+  Records on a device are out of reach until the first sign-in, which needs
+  a connection.
 - **Rep labeling and the pilot kit (D-063, D-067):** in development builds only
   (D-082), on Analysis, "Label reps"
   (offered while a clip is still processing) hides model output, takes marks
@@ -169,9 +175,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    such as "Training", or no label); whether a clip's blind-labeling
    choice survives leaving Analyze (now results show on return and the
    annotator's answer alone decides "model-assisted"); whether pose-data
-   save controls always show while labeling blind; whether the sync
-   preview's replaced list also shows the cloud's new name and uses one
-   date style; where focus goes after Mark as done on Home.
+   save controls always show while labeling blind; where focus goes after Mark as done on Home.
 10. From the History, Progress and sync fixes (fourth 2026-12-15 STATUS
    entry): how a weight typed with a decimal comma ("72,5") should be
    read, since Chromium turns it into 725 today; whether Progress lists
@@ -199,9 +203,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    note); whether closing Workout warns about edited warm-up rows left
    in a closed panel (no warning now); whether the Analyze overlay fade,
    processing layer fade and progress ring motion stay.
-13. From the 2026-12-17 STATUS entry: the guest-copy and safety-copy
-   conflict wording (delete or discard one version; "Signing out opens
-   the guest library"); "Analyze video" under each set in History
+13. From the 2026-12-17 STATUS entry: the safety-copy conflict
+   wording (delete or discard one version); "Analyze video" under each set in History
    detail (taller rows) or an icon-only button; History calendar days
    are 31-40 px at 320-360 px (below 44 px).
 14. From the 2026-12-23 STATUS entry: whether the labeling step buttons
@@ -250,13 +253,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    jumping to a typed date; the conflict text after another tab deleted
    the workout; while labeling blind, the pose-file controls show
    whether a pose was found (hide them, allow them for no-pose clips, or
-   accept); after sign-in the app opens Workout, not Account; a failed
-   Confirm after another tab saved does not say the cloud was updated;
-   the sync preview does not list cloud records this phone deleted.
-21. From the 2026-12-27 defect hunt STATUS entry: whether a signed-in
-   account's own library may open offline from a saved session that
-   cannot be verified (today an expired token offline offers only
-   guest use); Add goal in an exercise that already has one; body trend
+   accept).
+21. From the 2026-12-27 defect hunt STATUS entry: Add goal in an exercise that already has one; body trend
    points placed by date; future-dated body entries in "Last month";
    Help search treating "warmup" and "warm-up" alike; the wording of
    the out-of-space and safety copy outcome lines.
@@ -272,11 +270,11 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   3 minutes); a slower PC or Linux CI may need a longer limit, and the
   restart after Vite's 504 is checked only against a synthetic server.
 - Sync treats a cloud library at a lower revision, or at the same revision
-  with other contents, as reset: preview adds and deletes nothing, so this
+  with other contents, as reset: it adds and deletes nothing, so this
   device's deletions since its last sync can return. A replacement at a
   higher revision is undetectable without a server-side library id (a
-  migration); the preview names what Confirm deletes from this phone and
-  the records it replaces with the cloud's version. Codex's `a70374b`
+  migration). If a write's answer was lost and another device saved right
+  after it, a record discarded in between can return once. Codex's `a70374b`
   (LF line endings for Vega sample fixtures) is still only on
   `chore/vega-ci-followups`.
 - Still open from the bug hunt and the fixes that followed (2026-12-14

@@ -6,8 +6,8 @@ Narova (called GymBro AI until December 2026) is a phone app for people who lift
 It has two halves:
 
 - **A workout log.** Log exercises, sets, reps and weights; save routines; see
-  progress and personal records; back up and restore your data. It works with
-  no account. An optional account syncs your workout records between devices.
+  progress and personal records; back up and restore your data. You
+  sign up with an emailed code, and your workouts sync between your devices.
 - **On-device video analysis.** Pick one exercise from a fixed catalog of 31 and
   one video of yourself doing it. The app estimates your body's joint positions
   in every frame, draws a skeleton over the video, and charts the exercise's main
@@ -34,8 +34,8 @@ npm ci --no-audit --no-fund
 npm run dev
 ```
 
-Open the printed address (by default http://localhost:5173). The workout log
-works straight away as a guest.
+Open the printed address (by default http://localhost:5173). Without an
+account service configured, the workout log works on that device alone.
 
 ### Checks
 
@@ -68,12 +68,12 @@ GitHub Actions builds both when a push to `master` changes the app
 ([workflows](.github/workflows/README.md)). See the [iOS](ios/README.md) and
 [Android](android/README.md) guides.
 
-### Optional accounts
+### Accounts
 
 Accounts use [Supabase](https://supabase.com) email sign-in codes and sync only
-workout records, never videos or pose data. They need your own Supabase project:
+workout records, never videos, pose data or body measurements. They need your own Supabase project:
 follow [supabase/README.md](supabase/README.md) and copy `.env.example` to
-`.env`. Without that, the app runs in guest mode.
+`.env`. Without that, the app keeps workouts on the device.
 
 ## How the code is organized
 
@@ -120,8 +120,8 @@ cp node_modules/@mediapipe/tasks-vision/wasm/* public/wasm/
 - Workout records are stored locally in the browser's or app's database
   (IndexedDB). Clearing app data removes them, so use Backup.
 - With an account configured, sign-in sends your email to Supabase, and sync
-  sends your workout records (routines, goals, body entries, exercise notes) to
-  your account. Videos are never included.
+  sends your workouts, routines, goals, exercise notes and training answers to
+  your account. Videos, body entries and personal details are never included.
 - Fonts, the pose model and its runtime load locally.
 
 ## Working on the project

@@ -50,12 +50,12 @@ build in iOS/Android projects under D-022. Both native wrappers now compile in
 cloud CI; run3 also verifies visible iPhone-simulator startup after earlier
 blank/home-screen captures exposed weak test readiness. Neither is verified on
 physical devices or native video inference.
-Task25 adds optional Supabase accounts/manual sync under D-044. Task14 supplies a local IndexedDB
+Accounts and automatic sync follow D-083. Task14 supplies a local IndexedDB
 repository for manual workouts under D-030. Its transaction compares revisions
 before writing and exposes saved state only after completion; failed/unknown
 reads and uncertain writes require recovery without overwriting old data.
 
-AccountRoot selects the guest or authenticated account library. Root App owns
+AccountRoot selects sign-up, the account library or the device-only library. Root App owns
 Home/Workout/Analyze navigation and native lifecycle registration.
 Manual contracts in `types/workout.ts` stay independent of pose/media types.
 `WorkoutHome`, `WorkoutEditor` and `WorkoutHistory` use the separate workout
@@ -267,12 +267,12 @@ acceptable performance.
 Record the tested device, OS, runtime, model, delegate, clip characteristics, processing time, failure/cancellation behavior, and available resource measurements. Do not choose the processing architecture from an App Store target alone. Prototype evidence determines whether local processing remains suitable or another implementation/service is justified.
 
 Python/NumPy may support evaluation or a later analysis implementation. Task25's
-Supabase/PostgreSQL backend serves manual workout accounts/sync under D-044.
+Supabase/PostgreSQL backend serves workout accounts/sync under D-044 and D-083.
 Saving measurements and retaining/uploading raw videos remain separate decisions.
 
 ## Saved routines and library schema2 (Task16)
 
-Historical Task16 introduction; current schema6 behavior is summarized above.
+Historical Task16 introduction; current schema7 behavior is summarized above.
 
 The same local IndexedDB document/revision now includes optional routines.
 Database version remains1; document schema is2. Strict v1 records normalize in
@@ -343,41 +343,37 @@ content URIs require a fresh export after upgrade. Native recipients retain acce
 to successful cache files, managed by the OS. Export messages report admission/handoff. Actual
 file saving, picker behavior and performance need physical-device verification.
 
-## Optional accounts and workout sync (Task25)
+## Accounts and automatic workout sync (Task25, D-083)
 
-`main` mounts `AccountRoot`. Missing configuration opens the established guest
-store. Configured accounts load the Supabase SDK on demand and restore email-code
-sessions. Guest uses `gymbro-workouts`; an account uses
-`gymbro-account:<service-host>:<user-uuid>`. Identity changes remount App and reset
-the video session, links and timer. A session subscription event supersedes the
-initial account lookup, including a late lookup failure. Startup errors offer
-reload or explicit guest recovery only before any session event arrives.
-Guest copying uses the existing additive,
-revision-bound backup merge and leaves the guest source available.
+`main` mounts `AccountRoot`. Without configuration it opens the device-only
+`gymbro-workouts` library. With it, the remembered account
+(`store/rememberedAccount`) opens at once, also offline, and `SignUp` shows when
+there is none. An account's library is `gymbro-account:<service-host>:<user-uuid>`.
+A change of account remounts App and resets the video session, links and timer.
+Losing a sign-in never closes the library: sync reports it, and only the person
+signs out. `KeepWorkouts` offers earlier device records after a first sign-in,
+and `store/deviceLibrary` moves or erases whole libraries.
 
-`core/workoutSync` compares workout/routine/goal/body-entry/exercise-note records
-against the previous shared snapshot. Independent changes merge; unchanged-side
-deletions propagate,
-and concurrent edits/deletes require a device/cloud choice. Active-to-finished
-transitions retain the workout ID. Two distinct active workouts block merging.
-`previewSync` captures local/cloud revisions. `confirmSync` owns the store busy
-flag, checks the local preview and writes through a cloud compare-and-swap RPC.
-The repository then commits `current` and `shared` together. A failed remote save
-allows continued logging. Uncertain local commits require reload. Retrying reads
-the server again against the previous local baseline, preserving explicit conflicts.
+`store/autoSync` runs `store/syncPass` after saves, on opening and on
+reconnecting. A pass reads the cloud, merges with `core/workoutSync`, writes
+through a compare-and-swap RPC and commits the merged library and the `shared`
+baseline together. The merge is three-way by record ID, needs no choices and
+must give every device the same result. When both sides hold sets that cannot
+share an exercise (reps and seconds), it keeps two exercises. `syncSnapshot`
+strips body data before anything is compared or sent. Before a write, its
+payload is kept under `pending`, so a write that landed without an answer is
+recognized as this device's own on the next pass.
 
-`accountService` validates public configuration, email/code inputs and manual
+`accountService` validates public configuration, email/code inputs and
 snapshots. Every database request pins the checked session's bearer token, then
 checks identity again before accepting its result. Fetch has a 20-second abort
-deadline. SDK authentication owns its persisted session/refresh lifecycle.
-The backend migrations restrict reads to `auth.uid()`, revoke direct writes and
-expose one owner-bound, validated, revision-checked RPC with a fixed search path.
-`supabase/README.md` owns setup and verification boundaries. Cloud configuration,
-hosted email/API behavior and physical-device sync still require observation.
+deadline. The migrations restrict reads to `auth.uid()`, revoke direct writes
+and expose owner-bound RPCs with fixed search paths for the checked write and
+account deletion. `supabase/README.md` owns setup and verification boundaries.
 
 ## Workout summaries, set kinds and rest defaults (Task26)
 
-Task26 introduced schema3; current writes use schema6. At that stage, strict
+Task26 introduced schema3; current writes use schema7. At that stage, strict
 v1/v2 validation read only the original fields, then changed the version digit
 without writes or added defaults.
 An optional `kind` marks Regular/Warm-up sets, with missing kind interpreted as
