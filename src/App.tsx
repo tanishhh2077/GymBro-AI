@@ -34,6 +34,7 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 // Progress and Backup are opened rarely, so they load on demand and keep the first screen small.
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
+const BodyFigure = lazy(() => import('@/components/BodyFigure').then(module => ({ default: module.BodyFigure })));
 // History (with its calendar and correction editor) and Routines (with the routine editor) are
 // opened from the first screen, not shown on it; the active-workout editor stays in the startup bundle.
 const WorkoutHistory = lazy(() => import('@/components/WorkoutHistory').then(module => ({ default: module.WorkoutHistory })));
@@ -72,7 +73,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help';
+type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -323,6 +324,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'body' && <AnalysisBoundary screen="Body log"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening body log…</p>}>
         <BodyLog store={workouts} onHome={() => navigate('home', true)} />
         <ScreenReady onReady={() => screenAppeared('body')} />
+      </Suspense></AnalysisBoundary>}
+      {view === 'figure' && <AnalysisBoundary screen="3D body"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening 3D body…</p>}>
+        <BodyFigure onHome={() => navigate('home')} />
+        <ScreenReady onReady={() => screenAppeared('figure')} />
       </Suspense></AnalysisBoundary>}
       {/* AccountRoot loads the panel and its sync code on demand. */}
       {view === 'account' && <AnalysisBoundary screen="Account and sync"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
