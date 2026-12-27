@@ -53,7 +53,8 @@ export function BodyFigure({ onHome }: { onHome: () => void }) {
       } catch (error) {
         if (stop.signal.aborted) return;
         console.warn('3D body', error);
-        setStatus('failed');
+        // Refused before it ever worked, trying again won't help. After it has worked, it may only be short of memory.
+        setStatus(!woken.current && error instanceof Error && error.name === 'CannotDraw' ? 'unsupported' : 'failed');
       }
     })();
     return () => { stop.abort(); view.current?.dispose(); view.current = null; };
@@ -65,13 +66,15 @@ export function BodyFigure({ onHome }: { onHome: () => void }) {
 
   function down(event: PointerEvent<HTMLDivElement>) {
     if (finger.current || !event.isPrimary || event.button !== 0) return;
+    // Letting go outside the figure must still end the press.
+    event.currentTarget.setPointerCapture(event.pointerId);
     finger.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: [event.clientX, event.clientY], at: event.timeStamp, dragging: false };
   }
   function move(event: PointerEvent<HTMLDivElement>) {
     const f = finger.current;
     if (!f || f.id !== event.pointerId) return;
     if (!f.dragging && Math.abs(event.clientX - f.from[0]) < TAP_DISTANCE) return;
-    if (!f.dragging) { f.dragging = true; event.currentTarget.setPointerCapture(event.pointerId); }
+    f.dragging = true;
     view.current?.drag(event.clientX - f.x, (event.timeStamp - f.at) / 1000);
     f.x = event.clientX; f.y = event.clientY; f.at = event.timeStamp;
   }

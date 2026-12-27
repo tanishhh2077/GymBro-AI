@@ -4,12 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BodyFigure } from './BodyFigure';
 
 // jsdom has no WebGL, so the drawing itself is covered by tests/browser/body-figure.spec.ts.
-const opened = vi.hoisted(() => ({ calls: [] as Array<{ figure: string; wake: boolean; onLost: () => void }>, fail: false, views: [] as Array<{ show: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; muscleAt: ReturnType<typeof vi.fn>; drag: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; turnBy: ReturnType<typeof vi.fn> }> }));
+const opened = vi.hoisted(() => ({ calls: [] as Array<{ figure: string; wake: boolean; onLost: () => void }>, fail: null as Error | null, views: [] as Array<{ show: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; muscleAt: ReturnType<typeof vi.fn>; drag: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; turnBy: ReturnType<typeof vi.fn> }> }));
 vi.mock('@/body3d/bodyView', () => ({
   BodyView: {
     open: async (_canvas: unknown, _bones: unknown, figure: string, options: { wake: boolean; onLost: () => void }) => {
       opened.calls.push({ figure, wake: options.wake, onLost: options.onLost });
-      if (opened.fail) throw new Error('offline');
+      if (opened.fail) throw opened.fail;
       const view = { show: vi.fn(), dispose: vi.fn(), muscleAt: vi.fn(() => 'chest'), drag: vi.fn(), release: vi.fn(), turnBy: vi.fn() };
       opened.views.push(view);
       return view;
@@ -20,7 +20,7 @@ vi.mock('@/body3d/bodyView', () => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
-  opened.calls = []; opened.views = []; opened.fail = false;
+  opened.calls = []; opened.views = []; opened.fail = null;
   vi.stubGlobal('WebGL2RenderingContext', function () {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
@@ -71,7 +71,10 @@ it('tells a tap from a drag', async () => {
   await render();
   const view = opened.views[0];
   stage().setPointerCapture = vi.fn();
-  await pointer('pointerdown', 50, 50); await pointer('pointermove', 90, 52); await pointer('pointerup', 90, 52);
+  await pointer('pointerdown', 50, 50);
+  // Held from the press, so letting go outside the figure still reaches it.
+  expect(stage().setPointerCapture).toHaveBeenCalledWith(1);
+  await pointer('pointermove', 90, 52); await pointer('pointerup', 90, 52);
   expect(view.drag).toHaveBeenCalledWith(40, expect.any(Number));
   expect(view.release).toHaveBeenCalledOnce();
   expect(view.muscleAt).not.toHaveBeenCalled();
@@ -86,16 +89,28 @@ it('turns with the arrow keys', async () => {
 });
 
 it('says when the figure did not load or was closed by the device, and opens it again', async () => {
-  opened.fail = true;
+  opened.fail = new Error('offline');
   await render();
   expect(container.querySelector('[role="status"]')!.textContent).toContain('didn’t load');
-  opened.fail = false;
+  opened.fail = null;
   await press('Show the 3D body again');
   expect(button('Show the 3D body again')).toBeUndefined();
   await act(async () => opened.calls.at(-1)!.onLost());
   expect(container.textContent).toContain('closed the 3D body to free up memory');
   await press('Show the 3D body again');
   expect(opened.calls).toHaveLength(3);
+});
+
+it('offers no useless retry when the device will not start drawing, but does once it has worked', async () => {
+  const refused = Object.assign(new Error('no'), { name: 'CannotDraw' });
+  opened.fail = refused;
+  await render();
+  expect(container.textContent).toContain('can’t draw the 3D body');
+  expect(button('Show the 3D body again')).toBeUndefined();
+  await act(async () => root.render(null));
+  opened.fail = null; await render(); opened.fail = refused; await press('Woman');
+  expect(container.textContent).toContain('didn’t load');
+  expect(button('Show the 3D body again')).toBeDefined();
 });
 
 it('explains a device without WebGL 2 and offers no dead controls', async () => {

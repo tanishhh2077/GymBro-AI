@@ -1,5 +1,6 @@
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
+import { screenBeat } from './pace';
 import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type Camera, type MuscleGroup } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
@@ -53,24 +54,43 @@ export class BodyView {
   private mode: BodyMode = 'standing';
   private muscle: MuscleGroup | null = null;
   private resized: ResizeObserver;
+  private closed = new AbortController();
+  private measuring = false;
 
   constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true) {
     this.stage = stage;
     this.wake = wake && !still ? 0 : WAKE_LENGTH;
     this.resized = new ResizeObserver(() => this.refresh());
     this.resized.observe(canvas);
+    document.addEventListener('visibilitychange', this.returned);
     this.refresh();
   }
 
   static async open(canvas: HTMLCanvasElement, bones: HTMLCanvasElement, figure: Figure, options: { still: boolean; wake: boolean; signal: AbortSignal; onLost: () => void }) {
-    const [body, organs] = await Promise.all([loadPacked<FigureHead>(figure, options.signal), loadPacked<OrganHead>('organs', options.signal)]);
+    const [body, organs, beat] = await Promise.all([loadPacked<FigureHead>(figure, options.signal), loadPacked<OrganHead>('organs', options.signal), screenBeat(options.signal)]);
     if (options.signal.aborted) throw new DOMException('Closed before it opened.', 'AbortError');
     const stage = new BodyStage(canvas, bones, figure, body, organs);
     stage.onLost = options.onLost;
+    stage.pace.begin(beat);
     return new BodyView(canvas, stage, options.still, options.wake);
   }
 
-  dispose() { cancelAnimationFrame(this.request); this.resized.disconnect(); this.stage.dispose(); }
+  // Low Power Mode may have been switched while the app was out of sight, so watch the screen again before drawing on.
+  private returned = () => {
+    if (document.hidden || this.measuring) return;
+    this.measuring = true;
+    cancelAnimationFrame(this.request); this.request = 0;
+    void screenBeat(this.closed.signal).then(beat => {
+      this.measuring = false;
+      if (this.closed.signal.aborted) return;
+      this.stage.pace.begin(beat); this.refresh();
+    });
+  };
+
+  dispose() {
+    this.closed.abort(); document.removeEventListener('visibilitychange', this.returned);
+    cancelAnimationFrame(this.request); this.resized.disconnect(); this.stage.dispose();
+  }
 
   /** What to show. A change moves the camera there and forgets how far the figure was turned. */
   show(mode: BodyMode, muscle: MuscleGroup | null) {
@@ -96,12 +116,12 @@ export class BodyView {
 
   muscleAt(x: number, y: number) { return this.mode === 'standing' ? this.stage.muscleAt(x, y) : null; }
 
-  private refresh() { if (!this.request) { this.last = 0; this.stage.restPace(); this.request = requestAnimationFrame(this.frame); } }
+  private refresh() { if (!this.request && !this.measuring) { this.last = 0; this.stage.pace.rest(); this.request = requestAnimationFrame(this.frame); } }
 
   private frame = (now: number) => {
     const gap = this.last ? now - this.last : 0, dt = Math.min(.05, gap / 1000);
     this.last = now; this.request = 0;
-    if (gap) this.stage.pace(gap);
+    if (gap) this.stage.pace.add(gap);
     const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
     if (!width || !height) return;
 

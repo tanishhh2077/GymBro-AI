@@ -26,7 +26,11 @@ credits are in Help. Reduced motion shows the figure without waking or repeating
 - Checks: `npm run test:browser` 86 passed; lint; build; `npm test` 256 files, 3642 passed, 3 skipped.
   The new browser tests also pass in WebKit on Windows. The screen was looked at
   in Dark and Light at 390 x 844.
-- Limits: self-reviewed. The changes since the third run are not timed on a
+- Another Claude session read the code for pull request 8. Its three findings were
+  fixed: a phone held to 30 frames a second (Low Power Mode) keeps full quality, a
+  mouse press let go outside the figure ends, and a device that refuses to start
+  drawing is told so without a useless retry.
+- Limits: the changes since the third run are not timed on a
   phone, and the body has not run inside the installed app on any phone. A
   five-minute heat run was never done. Bench and deadlift figures exist outside
   the repository; the deadlift bar passes through the legs and must be fixed

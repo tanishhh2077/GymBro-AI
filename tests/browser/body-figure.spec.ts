@@ -39,6 +39,23 @@ test('the 3D body opens from Settings, lights a muscle, squats and changes figur
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('a press let go outside the figure does not keep turning it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: '3D body', exact: true }).click();
+  await expect(page.locator('.body-stage canvas[data-ready="true"]')).toBeVisible({ timeout: 60_000 });
+  const stage = page.locator('.body-stage'), box = (await stage.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 3); await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y - 20); await page.mouse.up();
+  await page.mouse.move(box.x + 60, box.y + 40);
+  await expect.poll(async () => (await look(page)).bright).toBeGreaterThan(.02);
+  const before = await look(page);
+  await page.mouse.move(box.x + 200, box.y + 40, { steps: 5 });
+  await page.waitForTimeout(300);
+  expect(await look(page)).toEqual(before);
+});
+
 test('a figure file that cannot be read is said plainly and can be tried again', async ({ page }) => {
   await page.goto('/');
   await page.route('**/models/body/*.body', route => route.fulfill({ status: 503 }));

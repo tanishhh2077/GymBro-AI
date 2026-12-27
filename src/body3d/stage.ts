@@ -2,6 +2,7 @@ import type { Figure, FigureArray, FigureHead, Opened, OrganHead, Stretch, Vec3 
 import { buildGym, type Solid } from './gym';
 import { HairSpring } from './hair';
 import { clamp, easeOut, lookAt, mix, multiply, orthographic, perspective, span, turnY, type Mat4 } from './matrix';
+import { Pace } from './pace';
 import * as shaders from './shaders';
 
 /** What the camera sees: half the height of the frame in metres, the height it looks at, where the middle sits, and the turn. */
@@ -29,10 +30,14 @@ const LIMBS: Array<[string, string]> = [['Spine_Upper', 'Neck'], ['Neck', 'Head'
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const between = (a: Vec3, b: Vec3, k: number): Vec3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 
+/** The device has WebGL 2 but would not start it. */
+export class CannotDraw extends Error { override name = 'CannotDraw'; }
+
 /** Draws one figure with WebGL 2. It owns the graphics chip's memory until dispose. */
 export class BodyStage {
   onLost?: () => void;
   readonly hair = new HairSpring();
+  readonly pace = new Pace();
   /** Drawn pixels for each CSS pixel. */
   sharp = Math.min(2.5, Math.max(window.devicePixelRatio || 1, 1.5));
   private gl: WebGL2RenderingContext;
@@ -48,16 +53,12 @@ export class BodyStage {
   private shadowFrame: WebGLFramebuffer;
   private view: Mat4 = new Float32Array(16);
   private lost = false;
-  private ease = 1;
-  private spare = 0;
-  private slow = 0;
-  private late: { frames: number; time: number } | null = null;
   // Kept for finding what is under a finger.
   private skin: { places: FigureArray; muscle: FigureArray };
 
   constructor(private canvas: HTMLCanvasElement, private bones: HTMLCanvasElement, private figure: Figure, body: Opened<FigureHead>, organs: Opened<OrganHead>) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('WebGL 2 is not available.');
+    if (!gl) throw new CannotDraw('WebGL 2 did not start.');
     this.gl = gl;
     this.overlay = bones.getContext('2d');
     this.head = body.head;
@@ -169,32 +170,11 @@ export class BodyStage {
     }
   }
 
-  /**
-   * Keeps the movement even. When pictures keep coming late, this first draws a lighter figure in the closer views, then
-   * draws a little less finely, and stays there: a softer edge is far harder to notice than a stutter.
-   * gap is the time since the last picture, in milliseconds.
-   */
-  pace(gap: number) {
-    if (gap > 250) { this.late = null; return; }
-    const late = this.late ??= { frames: 0, time: 0 };
-    late.frames++; late.time += gap;
-    if (late.time < 700) return;
-    const behind = 1 - late.frames * (1000 / 60) / late.time;
-    this.late = null;
-    if (behind < .04) { this.slow = 0; return; }
-    if (++this.slow < 2 && behind < .15) return;
-    this.slow = 0;
-    if (!this.spare) this.spare = 1; else this.ease = Math.max(.7, this.ease * .9);
-  }
-
-  /** Forget the running count after a pause, so the wait is not read as slowness. */
-  restPace() { this.late = null; }
-
   /** Fits the canvas to its box; false when there is nothing to draw on. */
   private fit(): { w: number; h: number } | null {
     const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
     if (!width || !height || this.lost) return null;
-    const w = Math.round(width * this.sharp * this.ease), h = Math.round(height * this.sharp * this.ease);
+    const w = Math.round(width * this.sharp * this.pace.ease), h = Math.round(height * this.sharp * this.pace.ease);
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     return { w, h };
   }
@@ -204,7 +184,7 @@ export class BodyStage {
     gl.enable(gl.CULL_FACE); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, start * 2); gl.disable(gl.CULL_FACE);
   }
 
-  private listFor(camera: Camera) { return !this.spare && this.canvas.clientHeight * this.sharp / 2 / camera.half > 1050 ? 'half' : 'whole'; }
+  private listFor(camera: Camera) { return !this.pace.lighter && this.canvas.clientHeight * this.sharp / 2 / camera.half > 1050 ? 'half' : 'whole'; }
 
   private intoShadowMap(draw: () => void) {
     const gl = this.gl;
