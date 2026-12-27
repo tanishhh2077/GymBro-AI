@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { DROPPED_COMMA, keys, type Keystroke } from '@/testDropped';
+import { DROPPED_COMMA, keys, RETYPED, type Keystroke } from '@/testDropped';
 import { useDroppedInput } from './useDroppedInput';
 
 // Unless a row is marked synthetic, pastes replay what real Chromium and WebKit (Playwright, en-US) did with each
@@ -155,6 +155,55 @@ it('allows a "-" Chromium keeps while it replaces a selection', async () => {
   await keys(input(), [['5', '5']]);
   await typeOver('-', '', '-');
   await keys(input(), [['5', '-5']]);
+  expect(await blocked()).toBe(false);
+});
+
+/**
+ * One step by ArrowUp/ArrowDown or a spin button. Chromium 156 raises beforeinput as insertText with the whole stepped
+ * value as data (from an empty field the value reads "0" at that moment), WebKit 27.2 with inputType "" and no data;
+ * both then raise input as a plain Event, not an InputEvent. Neither engine raised anything for PageUp or PageDown.
+ */
+async function step(engine: 'Chromium' | 'WebKit', before: string, after: string) {
+  await act(async () => {
+    const set = (value: string) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value);
+    if (engine === 'Chromium' && before === '') set('0');
+    input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true,
+      ...(engine === 'Chromium' ? { inputType: 'insertText', data: after } : { inputType: '' }) }));
+    set(after);
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+    for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve, 0));
+  });
+}
+
+it.each(['Chromium', 'WebKit'] as const)('keeps the flag when %s steps the flagged value away and back', async engine => {
+  await keys(input(), DROPPED_COMMA);
+  await step(engine, '225', '226');
+  expect(await blocked()).toBe(true);
+  await step(engine, '226', '225');
+  expect(input().value).toBe('225');
+  expect(await blocked()).toBe(true);
+});
+
+it.each(['Chromium', 'WebKit'] as const)('keeps the flag when %s steps an empty field that dropped a character', async engine => {
+  await keys(input(), [[',', null]]);
+  await step(engine, '', '1');
+  expect(await blocked()).toBe(true);
+});
+
+it.each(['Chromium', 'WebKit'] as const)('raises no flag when %s steps a value', async engine => {
+  await keys(input(), TYPED_22_5);
+  await step(engine, '22.5', '23.5');
+  expect(await blocked()).toBe(false);
+  await step(engine, '23.5', '22.5');
+  await keys(input(), [['', '']], 'deleteContentBackward');
+  await step(engine, '', '1');
+  expect(await blocked()).toBe(false);
+});
+
+it('still withdraws the flag for a retype after a step', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await step('Chromium', '225', '226');
+  await keys(input(), RETYPED);
   expect(await blocked()).toBe(false);
 });
 

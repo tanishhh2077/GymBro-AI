@@ -114,8 +114,15 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     if (lost) pending = { lost, timer: window.setTimeout(() => settle(false)) };
   }
   function input(event: Event) {
-    const flagged = settle(true, (event as InputEvent).data);
-    if (!flagged && (rewrites((event as InputEvent).inputType ?? '') || retyped?.())) report(false);
+    // Stepping by arrow keys or spin buttons ends with a plain Event, never an InputEvent; Chromium's beforeinput
+    // carries the stepped value as inserted text, which would read as a retype. A step neither drops nor retypes.
+    if (!(event instanceof InputEvent)) {
+      if (pending) window.clearTimeout(pending.timer);
+      pending = null; retyped = null;
+      return;
+    }
+    const flagged = settle(true, event.data);
+    if (!flagged && (rewrites(event.inputType) || retyped?.())) report(false);
     retyped = null;
   }
   element.addEventListener('beforeinput', before);
