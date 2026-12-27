@@ -112,11 +112,14 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
                   if (current.revision !== expectedRevision) throw new WorkoutError('conflict',
                     'Saved workouts changed in another tab. Reload saved workouts before editing.');
                   result = candidate; confirmed = candidate;
+                  // WebKit refuses for space on the request itself, before the transaction records any error, so the
+                  // request's error is passed on: fail()'s own abort leaves the transaction's error empty. fail() aborts the
+                  // transaction itself, so the error event's default abort is cancelled rather than run a second time.
                   const write = store.put(candidate, 'current');
-                  write.onerror = () => fail();
+                  write.onerror = event => { event.preventDefault(); fail(write.error); };
                   if (sharedCandidate) {
                     const baseline = store.put(sharedCandidate, 'shared');
-                    baseline.onerror = () => fail();
+                    baseline.onerror = event => { event.preventDefault(); fail(baseline.error); };
                   }
                 } else { result = current; if (read.result !== undefined) confirmed = current; }
                 if (readShared) {
