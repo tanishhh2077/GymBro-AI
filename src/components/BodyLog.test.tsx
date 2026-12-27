@@ -280,6 +280,31 @@ describe('BodyLog', () => {
     expect(store.getState().data.bodyLog?.length ?? 0).toBe(1);
   });
 
+  it('tells entries on the same date apart by what they record, in their names and the delete question', async () => {
+    const day = new Date(2026, 11, 24).getTime();
+    await repository.save(0, { ...emptyWorkoutData(), revision: 0, bodyLog: [
+      { id: 'b1', date: day, weight: 81.9, unit: 'kg' },
+      { id: 'b2', date: day, measurements: { waist: 33.5, chest: 40 }, lengthUnit: 'in' },
+      { id: 'b3', date: new Date(2026, 11, 20).getTime(), weight: 82, unit: 'kg' },
+    ] });
+    await store.getState().load();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await act(async () => { root.render(<BodyLog store={store} onHome={() => {}} />); });
+
+    const names = (selector: string) => [...container.querySelectorAll(selector)].map(el => el.getAttribute('aria-label'));
+    expect(names('article')).toEqual(['Body log entry for 2026-12-24, chest 40 in, waist 33.5 in',
+      'Body log entry for 2026-12-24, 81.9 kg', 'Body log entry for 2026-12-20']);
+    expect(names('button[data-entry-action="edit"]')).toEqual(['Edit entry for 2026-12-24, chest 40 in, waist 33.5 in',
+      'Edit entry for 2026-12-24, 81.9 kg', 'Edit entry for 2026-12-20']);
+    const deletes = [...container.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Delete');
+    expect(deletes.map(b => b.getAttribute('aria-label'))).toEqual(['Delete entry for 2026-12-24, chest 40 in, waist 33.5 in',
+      'Delete entry for 2026-12-24, 81.9 kg', 'Delete entry for 2026-12-20']);
+    await act(async () => deletes[1].click());
+    expect(confirm).toHaveBeenLastCalledWith('Delete body log entry for 2026-12-24, 81.9 kg?');
+    await act(async () => deletes[2].click());
+    expect(confirm).toHaveBeenLastCalledWith('Delete body log entry for 2026-12-20?');
+  });
+
   it('opens add form, creates an entry, and closes form with success notice', async () => {
     await store.getState().load();
 

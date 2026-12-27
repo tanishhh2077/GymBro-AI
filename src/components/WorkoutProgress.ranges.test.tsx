@@ -112,3 +112,34 @@ it('keeps the period cutoff time with its AM or PM', async () => {
   // A narrow phone could end a line with "12:00:00" and start the next with "PM.".
   expect(container.querySelector('#progress-period + p')?.textContent).toContain(` through ${localDateTime(now)}. Rolling`);
 });
+
+it('moves focus to the first revealed row when the last Show more takes its button away', async () => {
+  await render(vi.fn(), { ...data, history: Array.from({ length: 25 }, (_, index) => workout(`w${index}`, 10, index)) });
+  for (const [label, table] of [['Show more workouts', 'Workout progress history'], ['Show more weight records', 'Rep records by weight']]) {
+    const button = [...container.querySelectorAll('button')].find(item => item.textContent === label)!;
+    button.focus();
+    await act(async () => button.click());
+    expect(button.isConnected).toBe(false);
+    // Row 21 is the first one the press revealed; its View button is the row's only control.
+    expect(document.activeElement).toBe(rows(table)[20].querySelector('button'));
+  }
+});
+
+it('moves focus to the period control when Show all time replaces the empty period', async () => {
+  await render();
+  await select('progress-exercise', JSON.stringify(['Row', 'lb']));
+  await select('progress-period', 'month');
+  const button = [...container.querySelectorAll('button')].find(item => item.textContent === 'Show all time')!;
+  button.focus();
+  await act(async () => button.click());
+  expect(container.querySelector<HTMLSelectElement>('#progress-period')?.value).toBe('all');
+  expect(document.activeElement).toBe(container.querySelector('#progress-period'));
+  // The exercise detail view has its own empty period.
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Open details for Row (lb)"]')!.click());
+  expect(container.querySelector('h1')?.textContent).toBe('Row (lb)');
+  await select('progress-period', 'month');
+  const inDetail = [...container.querySelectorAll('button')].find(item => item.textContent === 'Show all time')!;
+  inDetail.focus();
+  await act(async () => inDetail.click());
+  expect(document.activeElement).toBe(container.querySelector('#progress-period'));
+});

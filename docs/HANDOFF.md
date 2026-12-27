@@ -253,6 +253,13 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    accept); after sign-in the app opens Workout, not Account; a failed
    Confirm after another tab saved does not say the cloud was updated;
    the sync preview does not list cloud records this phone deleted.
+21. From the 2026-12-27 defect hunt STATUS entry: whether a signed-in
+   account's own library may open offline from a saved session that
+   cannot be verified (today an expired token offline offers only
+   guest use); Add goal in an exercise that already has one; body trend
+   points placed by date; future-dated body entries in "Last month";
+   Help search treating "warmup" and "warm-up" alike; the wording of
+   the out-of-space and safety copy outcome lines.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -302,8 +309,17 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   device clock, so a clock change shortens or holds a rest; with timer
   controls open at 320 x 568 Larger text the docked timer covers most
   of the page; a model-start failure shows the raw technical error;
-  typing "-" over a selected negative number keeps its dropped flag;
   Android's picker may grey out .json files (needs a phone).
+- From the 2026-12-27 hunts: every load failure says "try reloading",
+  even with no IndexedDB or a newer database; a "detect" failure still
+  shows the raw error; warm-up loads can fall below the bar; the picker
+  offers a look-alike custom exercise differing only in accents or
+  case; rest defaults changed in another tab show only after a reload;
+  weekly consistency bars shrink to stubs at 320 px Larger text; body
+  entry dates are stored as local midnight, so travel can shift a day.
+- Typed numbers: the dropped-character guard now checks IME-composed
+  and dragged text (2026-12-27); a real keyboard's composition (Gboard,
+  iOS) is unmeasured, and WebKit's order is taken from its source.
 - Small leftovers (2026-12-23 and 2026-12-25 STATUS entries): the
   disabled drop-area video icon is 1.9-2.1:1 (decorative); the active
   workout has many landmarks and the Rest timer h2 comes last; the rep

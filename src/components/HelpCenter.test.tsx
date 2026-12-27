@@ -55,6 +55,13 @@ function searchHelp(value: string) {
   return [...container.querySelectorAll('article')].map(article => article.textContent).join('\n');
 }
 
+// An iPhone keyboard types a curly apostrophe and most Android keyboards a straight one; Help's text has both.
+it('finds a word with an apostrophe whichever apostrophe the keyboard types', () => {
+  expect(searchHelp("exercise's default rest")).toContain('Default rest, in Exercise settings');
+  expect(searchHelp('exercise’s recommended camera view')).toContain('Filming an exercise video');
+  expect(searchHelp("timer's custom minutes")).toContain('take whole numbers');
+});
+
 it('explains bodyweight loads, finished-workout corrections and the rest timer options', () => {
   // Words of the Workout editor's Exercise settings and the timer's options, so a reader can find each control.
   const text = searchHelp('bodyweight');

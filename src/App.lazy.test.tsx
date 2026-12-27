@@ -197,3 +197,32 @@ async function renderAccountRoot() {
   await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
   await until(() => container.textContent!.includes('Start workout'));
 }
+
+// A screen that crashes takes the focused control with it; Reload app is the one control left that can help.
+it('moves focus to Reload app when an opened screen crashes after a press', async () => {
+  vi.doMock('@/components/WorkoutHistory', async () => {
+    const { useState } = await import('react');
+    return { WorkoutHistory: () => {
+      const [pressed, setPressed] = useState(false);
+      if (pressed) throw new Error('render failure after a press');
+      return <><h1>History</h1><button type="button" onClick={() => setPressed(true)}>Synthetic press</button></>;
+    } };
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await renderApp();
+  await nav('History');
+  await until(() => container.textContent!.includes('Synthetic press'));
+  const press = [...container.querySelectorAll('button')].find(el => el.textContent === 'Synthetic press')!;
+  await act(async () => { press.focus(); press.click(); });
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('History could not be opened');
+  expect(document.activeElement?.textContent).toBe('Reload app');
+});
+
+it('leaves focus on the screen when a screen cannot be loaded at all', async () => {
+  vi.doMock('@/components/WorkoutHistory', () => { throw new Error('chunk unavailable'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await renderApp();
+  await nav('History');
+  await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('History could not be opened') ?? false);
+  expect(document.activeElement).toBe(container.querySelector('main'));
+});

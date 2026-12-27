@@ -20,8 +20,9 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => {
-  await act(async () => root.unmount()); container.remove(); localStorage.clear();
-  delete document.documentElement.dataset.textSize; vi.restoreAllMocks();
+  await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks();
+  // A refused size is kept for the session; a saved one ends that, so the next test starts from storage.
+  writeTextSize('normal'); localStorage.clear(); delete document.documentElement.dataset.textSize;
 });
 const render = () => act(async () => root.render(<AppearanceControl settings={settings} />));
 function textSizeSelect() {
@@ -72,6 +73,19 @@ it('keeps the chosen size for the session and says so when storage refuses it', 
   await choose('larger');
   expect(document.documentElement.dataset.textSize).toBe('larger');
   expect(container.textContent).toContain('Text size applies for this session');
+});
+
+// The control lives in the Settings sheet, which unmounts it on every close.
+it('keeps a size the device refused to save after Settings closes and opens again', async () => {
+  localStorage.setItem(TEXT_SIZE_KEY, 'normal');
+  await render();
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Full', 'QuotaExceededError'); });
+  await choose('larger');
+  await act(async () => root.unmount()); root = createRoot(container);
+  await render();
+  expect(document.documentElement.dataset.textSize).toBe('larger');
+  expect(textSizeSelect().value).toBe('larger');
+  expect(container.textContent).toContain(TEXT_SIZE_NOTICE);
 });
 
 it('reports unreadable storage with a notice and stays on Normal', async () => {

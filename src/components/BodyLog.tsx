@@ -32,6 +32,22 @@ function toDateInputValue(epochMs: number): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * The name an entry's row, buttons and delete question use. Entries may share a date, and then the date alone would
+ * give two rows' Edit buttons one name and ask "Delete ... for 2026-12-24?" without saying which, so a shared date
+ * also names what the entry records.
+ */
+function entryName(entry: BodyEntry, sharedDate: boolean): string {
+  const date = toDateInputValue(entry.date);
+  if (!sharedDate) return date;
+  const values = [
+    entry.weight !== undefined && entry.unit !== undefined ? weightParts(entry.weight, entry.unit).text : '',
+    ...BODY_MEASUREMENT_KEYS.filter(k => entry.measurements?.[k] !== undefined)
+      .map(k => `${BODY_MEASUREMENT_LABELS[k].toLowerCase()} ${plainNumber(entry.measurements![k]!)} ${entry.lengthUnit}`),
+  ].filter(Boolean);
+  return [date, ...values].join(', ');
+}
+
 export function BodyLog({
   store,
   onHome,
@@ -57,6 +73,15 @@ export function BodyLog({
     () => bodyLogNewestFirst(state.data.bodyLog ?? []),
     [state.data.bodyLog]
   );
+  const sharedDates = useMemo(() => {
+    const seen = new Set<string>(), shared = new Set<string>();
+    for (const entry of entries) {
+      const date = toDateInputValue(entry.date);
+      if (seen.has(date)) shared.add(date); else seen.add(date);
+    }
+    return shared;
+  }, [entries]);
+  const nameOf = (entry: BodyEntry) => entryName(entry, sharedDates.has(toDateInputValue(entry.date)));
 
   // Opening or closing the form and deleting an entry take away the pressed button, which leaves focus on the page.
   // Closing returns focus to the button that opened the form (the entry's Edit, or Add entry). Deleting focuses the
@@ -87,8 +112,7 @@ export function BodyLog({
   }
 
   async function remove(entry: BodyEntry) {
-    const dateStr = toDateInputValue(entry.date);
-    if (!window.confirm(`Delete body log entry for ${dateStr}?`)) return;
+    if (!window.confirm(`Delete body log entry for ${nameOf(entry)}?`)) return;
     // Asked before the save, because the list can render without the entry before the await resumes.
     const at = entries.findIndex(e => e.id === entry.id);
     focusNext.current = { to: 'row', id: (entries[at + 1] ?? entries[at - 1])?.id };
@@ -178,6 +202,7 @@ export function BodyLog({
               <li key={entry.id}>
                 <BodyEntryRow
                   entry={entry}
+                  name={nameOf(entry)}
                   disabled={!writable}
                   onEdit={!editing ? () => open(entry) : undefined}
                   onDelete={!editing ? () => void remove(entry) : undefined}
@@ -195,16 +220,18 @@ export default BodyLog;
 
 function BodyEntryRow({
   entry,
+  name,
   disabled,
   onEdit,
   onDelete,
 }: {
   readonly entry: BodyEntry;
+  /** The date, and what the entry records when another entry shares its date. */
+  readonly name: string;
   readonly disabled?: boolean;
   readonly onEdit?: () => void;
   readonly onDelete?: () => void;
 }) {
-  const dateStr = toDateInputValue(entry.date);
   const formattedDate = new Date(entry.date).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'short',
@@ -225,7 +252,7 @@ function BodyEntryRow({
     : [];
 
   return (
-    <article aria-label={`Body log entry for ${dateStr}`} data-entry-id={entry.id} tabIndex={-1}
+    <article aria-label={`Body log entry for ${name}`} data-entry-id={entry.id} tabIndex={-1}
       className="min-w-0 space-y-2 rounded-lg py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
       <div className="flex items-start justify-between gap-3">
         <h3 className="shrink-0 pt-1 font-semibold text-white">{formattedDate}</h3>
@@ -265,7 +292,7 @@ function BodyEntryRow({
             <button
               type="button"
               className="rounded-lg px-2 text-sm font-medium text-accent transition-colors hover:bg-white/5 active:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
-              aria-label={`Edit entry for ${dateStr}`}
+              aria-label={`Edit entry for ${name}`}
               data-entry-action="edit"
               disabled={disabled}
               onClick={onEdit}
@@ -277,7 +304,7 @@ function BodyEntryRow({
             <button
               type="button"
               className="rounded-lg px-2 text-sm font-medium text-slate-400 transition-colors hover:bg-white/5 active:bg-white/10 disabled:pointer-events-none disabled:opacity-40"
-              aria-label={`Delete entry for ${dateStr}`}
+              aria-label={`Delete entry for ${name}`}
               disabled={disabled}
               onClick={onDelete}
             >

@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, createRef, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
@@ -46,11 +46,17 @@ const HelpCenter = lazy(() => import('@/components/HelpCenter').then(module => (
 class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  private reload = createRef<HTMLButtonElement>();
+  // A screen that crashed took the focused control with it; Reload app is the one control here that can help.
+  componentDidUpdate(_: unknown, previous: { failed: boolean }) {
+    const active = document.activeElement;
+    if (!previous.failed && this.state.failed && (!active || active === document.body)) this.reload.current?.focus();
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     return <div className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
       <p role="alert">{this.props.screen ?? 'Video analysis'} could not be opened. Reload the app to try again.</p>
-      <button type="button" className="mt-3 underline underline-offset-4" onClick={() => window.location.reload()}>Reload app</button>
+      <button ref={this.reload} type="button" className="mt-3 underline underline-offset-4" onClick={() => window.location.reload()}>Reload app</button>
     </div>;
   }
 }

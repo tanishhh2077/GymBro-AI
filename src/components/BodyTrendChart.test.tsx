@@ -191,6 +191,19 @@ describe('BodyTrendChart', () => {
     expect(dates.lastElementChild!.className).toContain('ml-auto');
   });
 
+  it('says its points are evenly spaced, so a long gap between dates is not drawn as one', async () => {
+    const day = 86_400_000;
+    const entries: BodyEntry[] = [
+      { id: 'b1', date: 1_700_000_000_000, weight: 180, unit: 'lb' },
+      { id: 'b2', date: 1_700_000_000_000 + day, weight: 181, unit: 'lb' },
+      { id: 'b3', date: 1_700_000_000_000 + 300 * day, weight: 170, unit: 'lb' },
+    ];
+    await act(async () => { root.render(<BodyTrendChart entries={entries} />); });
+    // One day, then ten months, at equal steps across the plot.
+    expect(plotted().map(point => point.x)).toEqual([4, 50, 96]);
+    expect(container.textContent).toContain('Body weight (lb) across 3 entries, oldest to newest. Points are evenly spaced, so gaps between dates do not show.');
+  });
+
   it('spans a varied series from its lowest to its highest logged value', async () => {
     const entries: BodyEntry[] = [
       { id: 'b1', date: 1_700_000_000_000, weight: 180, unit: 'lb' },

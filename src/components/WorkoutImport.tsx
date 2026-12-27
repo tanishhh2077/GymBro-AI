@@ -10,8 +10,7 @@ import { LiveStatus } from './LiveStatus';
 import { countOf } from './trainingDetailText';
 import { useDroppedInput } from './useDroppedInput';
 
-// The offset is a whole number of minutes, often negative. Typing "-" over a selected offset leaves the field empty,
-// which the watch cannot tell from a retype, so the advice is to delete the offset rather than type over it.
+// The offset is a whole number of minutes, often negative, so the weight fields' advice about a point would mislead.
 const OFFSET_DROPPED_TEXT = 'A typed character was not accepted, so this offset may be wrong. Delete it and type it again as a whole number of minutes.';
 
 interface Preview { result: ImportResult; source: WorkoutData; merge: BackupMerge; filename: string }

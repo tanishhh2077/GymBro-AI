@@ -428,6 +428,9 @@ function ErrorLayer({ clip }: { clip: Clip }) {
   const advice = clip.errorKind === "init" || modelStartTimedOut
     ? "Remove the clip, then choose the same video again to retry."
     : "Remove the clip to try another.";
+  // Every init message carries the SDK's own error text, which names no cause a lifter
+  // can act on, so it moves under Details; other kinds' messages are already plain.
+  const technical = clip.errorKind === "init";
   return (
     // Positioned like the video's box and after it, so it paints above the video's frame.
     <div
@@ -437,8 +440,18 @@ function ErrorLayer({ clip }: { clip: Clip }) {
       <AlertIcon width={24} className="shrink-0 text-danger" aria-hidden="true" />
       <div className="max-w-sm text-sm">
         <div className="font-semibold text-white">{title}</div>
-        <div className="mt-1 text-slate-300">{clip.error}</div>
+        <div className="mt-1 text-slate-300">
+          {technical
+            ? "The pose-estimation files could not be loaded or started on this device. No part of this video was analyzed."
+            : clip.error}
+        </div>
         <div className="mt-2 text-xs text-slate-400">{advice}</div>
+        {technical && clip.error && (
+          <details className="mt-2 text-xs text-slate-400">
+            <summary className="cursor-pointer text-slate-300">Details</summary>
+            <p className="[overflow-wrap:anywhere]">{clip.error}</p>
+          </details>
+        )}
       </div>
     </div>
   );

@@ -31,6 +31,12 @@ function sameData(known: unknown, stored: unknown): boolean {
   return keys.every(key => Object.prototype.hasOwnProperty.call(stored, key) &&
     sameData((known as Record<string, unknown>)[key], (stored as Record<string, unknown>)[key]));
 }
+/** True when the engine refused a write for lack of room: on the write itself, or by aborting its transaction. */
+function outOfSpace(error: unknown, transaction: IDBTransaction | null): boolean {
+  try {
+    return [error, transaction?.error].some(item => (item as { name?: unknown } | null | undefined)?.name === 'QuotaExceededError');
+  } catch { return false; }
+}
 export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gymbro-workouts'): SyncedWorkoutRepository {
   // The last library this repository loaded or committed. It is a validated, deep-frozen snapshot.
   let known: WorkoutData | undefined;
@@ -47,8 +53,10 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
         settled = true; clearTimeout(timer);
         try { transaction?.abort(); } catch { /* It may already have completed. */ }
         database?.close();
-        reject(error instanceof WorkoutError ? error : new WorkoutError('storage',
-          'The save or read could not be confirmed. Reload saved workouts before trying again.'));
+        reject(error instanceof WorkoutError ? error : new WorkoutError('storage', outOfSpace(error, transaction)
+          // The engine aborted the transaction, so nothing was written; reloading alone would only repeat the refusal.
+          ? 'This device is out of storage space, so this change was not saved. Free up space on the device, then reload saved workouts and try again.'
+          : 'The save or read could not be confirmed. Reload saved workouts before trying again.'));
       };
       const timer = setTimeout(() => fail(), 10_000);
       try {
@@ -104,11 +112,14 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
                   if (current.revision !== expectedRevision) throw new WorkoutError('conflict',
                     'Saved workouts changed in another tab. Reload saved workouts before editing.');
                   result = candidate; confirmed = candidate;
+                  // WebKit refuses for space on the request itself, before the transaction records any error, so the
+                  // request's error is passed on: fail()'s own abort leaves the transaction's error empty. fail() aborts the
+                  // transaction itself, so the error event's default abort is cancelled rather than run a second time.
                   const write = store.put(candidate, 'current');
-                  write.onerror = () => fail();
+                  write.onerror = event => { event.preventDefault(); fail(write.error); };
                   if (sharedCandidate) {
                     const baseline = store.put(sharedCandidate, 'shared');
-                    baseline.onerror = () => fail();
+                    baseline.onerror = event => { event.preventDefault(); fail(baseline.error); };
                   }
                 } else { result = current; if (read.result !== undefined) confirmed = current; }
                 if (readShared) {

@@ -143,7 +143,13 @@ through a CDP (Chrome DevTools Protocol) session on the same WebView page. The
 field must see one `beforeinput` insertText "22,5" and read 225; the warning must
 appear, Log set must be refused, and no 225 kg set may exist. Inserting "22.5"
 the same way over the whole selected value must clear the warning and save one
-more 22.5 kg set. The event logs are kept in the report.
+more 22.5 kg set. Last, the case clears the field and composes "22,5" as an IME
+(a keyboard that composes text before committing it) would, with DevTools
+`Input.imeSetComposition` and then `Input.insertText` to commit. The field must
+see a `compositionend` carrying "22,5" and read 225, the warning must appear, Log
+set must be refused, and no 225 kg set may exist. Composing "22.5" over the whole
+selected value must clear the warning and save one more 22.5 kg set. The event
+logs, composition events included, are kept in the report.
 Manual checks on the same build found that Gboard's numeric pad has comma, point
 and minus keys and no suggestion strip, so it has no clipboard chip. Its comma key
 behaved like `input text`, and long-press Paste reported `insertFromPaste`; the

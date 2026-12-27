@@ -5,6 +5,7 @@ import { Share } from '@capacitor/share';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkoutError } from '@/core/workouts';
+import { emulateChromiumDisabledBlur, emulateWebKitDisabledBlur, nextFocusFixup } from '@/testFocus';
 import { LibraryRescue } from './LibraryRescue';
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Cache: 'CACHE' }, Encoding: { UTF8: 'utf8' },
   Filesystem: { writeFile: vi.fn(), deleteFile: vi.fn() } }));
@@ -77,5 +78,35 @@ describe('LibraryRescue', () => {
     await act(async () => finish());
     expect(host.querySelector('[role="status"]')).toBe(region);
     expect(region.textContent).toContain('Download requested.');
+  });
+
+  // Saving disables the button, and Chromium then drops keyboard focus to the page body (measured on port 4184).
+  it.each(['chromium', 'webkit'] as const)('gives focus back to the button once a save it started ends (%s)', async engine => {
+    (engine === 'chromium' ? emulateChromiumDisabledBlur : emulateWebKitDisabledBlur)();
+    let finish!: () => void;
+    const save = vi.fn(() => new Promise<'download'>(resolve => { finish = () => resolve('download'); }));
+    await act(async () => root.render(<LibraryRescue read={async () => ({ revision: 'bad' })} save={save} />));
+    const button = host.querySelector('button')!;
+    button.focus();
+    await click();
+    await act(async () => { await nextFocusFixup(); });
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => finish());
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('leaves focus where the person moved it while the file was being saved', async () => {
+    emulateChromiumDisabledBlur();
+    let finish!: () => void;
+    const save = vi.fn(() => new Promise<'download'>(resolve => { finish = () => resolve('download'); }));
+    const other = document.createElement('button'); document.body.append(other);
+    try {
+      await act(async () => root.render(<LibraryRescue read={async () => ({ revision: 'bad' })} save={save} />));
+      host.querySelector('button')!.focus();
+      await click();
+      other.focus();
+      await act(async () => finish());
+      expect(document.activeElement).toBe(other);
+    } finally { other.remove(); }
   });
 });

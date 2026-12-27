@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { liveRegionContents } from "@/testStructure";
@@ -43,4 +43,22 @@ it("reloads the app from its button", async () => {
   await act(async () => { button!.click(); });
   expect(reload).toHaveBeenCalledOnce();
   vi.unstubAllGlobals();
+});
+
+// A crash removes every control, so focus falls to the page body; Reload app is the one control left that can help.
+it("moves focus to Reload app when a crash removes the focused control", async () => {
+  function CrashOnPress() {
+    const [pressed, setPressed] = useState(false);
+    if (pressed) throw new Error("render failure after a press");
+    return <button type="button" onClick={() => setPressed(true)}>Log set</button>;
+  }
+  await act(async () => root.render(<AppErrorBoundary><CrashOnPress /></AppErrorBoundary>));
+  const pressed = container.querySelector("button")!;
+  await act(async () => { pressed.focus(); pressed.click(); });
+  expect(document.activeElement).toBe([...container.querySelectorAll("button")].find((el) => el.textContent === "Reload app"));
+});
+
+it("moves focus to Reload app when the first render crashes", async () => {
+  await act(async () => root.render(<AppErrorBoundary><Crash /></AppErrorBoundary>));
+  expect(document.activeElement?.textContent).toBe("Reload app");
 });

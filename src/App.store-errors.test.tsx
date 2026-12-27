@@ -109,8 +109,8 @@ const noteForm = () => container.querySelector('form[aria-label="Exercise note f
 it('shows a refused exercise note once and keeps the load offer beside the note', async () => {
   await openActiveWorkout();
   await fill('Exercise note', 'My typed cue');
-  // Simulates a sync or another screen changing the saved notes while this draft is open.
-  await act(async () => { await store.getState().setExerciseNote('Row', 'Keep back flat.'); });
+  // Simulates a sync or another screen changing this saved note while the draft is open.
+  await act(async () => { await store.getState().setExerciseNote('Bench press', 'Keep back flat.'); });
   await submit('Exercise note for Bench press');
   expect(store.getState().error).toContain('Exercise notes changed');
   expect(banner()).not.toBeNull();
@@ -119,7 +119,7 @@ it('shows a refused exercise note once and keeps the load offer beside the note'
   const load = [...noteForm().querySelectorAll('button')].find(el => el.textContent?.trim() === 'Load current note')!;
   expect(field('Exercise note').value).toBe('My typed cue');
   await act(async () => { load.click(); });
-  expect(field('Exercise note').value).toBe('');
+  expect(field('Exercise note').value).toBe('Keep back flat.');
 });
 
 it('shows an unconfirmed exercise note once and does not bring it back after Reload', async () => {

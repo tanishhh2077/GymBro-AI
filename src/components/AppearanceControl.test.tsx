@@ -3,13 +3,17 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppearanceControl } from './AppearanceControl';
 import { REPEAT_GAP_MS } from './LiveStatus';
-import { TEXT_SIZE_NOTICE } from './textSizePreference';
+import { TEXT_SIZE_NOTICE, writeTextSize } from './textSizePreference';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
-afterEach(async () => { await act(async () => root.unmount()); container.remove(); localStorage.clear(); });
+afterEach(async () => {
+  await act(async () => root.unmount()); container.remove();
+  // A refused text size is kept for the session; a saved one ends that, so the next test starts from storage.
+  vi.restoreAllMocks(); writeTextSize('normal'); localStorage.clear();
+});
 
 const settings = { preference: 'system', resolved: 'dark', notice: '', setPreference: () => {} } as const;
 /** The name a screen reader reads for a group or region labelled by other elements. */

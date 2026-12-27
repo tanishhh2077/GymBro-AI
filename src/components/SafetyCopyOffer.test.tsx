@@ -11,6 +11,7 @@ import type { WorkoutData } from '@/types/workout';
 import { SafetyCopyOffer } from './SafetyCopyOffer';
 import { REPEAT_GAP_MS } from './LiveStatus';
 import { waitUntil } from '@/testWait';
+import { emulateChromiumDisabledBlur } from '@/testFocus';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Library: 'LIBRARY' }, Encoding: { UTF8: 'utf8' }, Filesystem: {} }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -90,7 +91,7 @@ describe('SafetyCopyOffer', () => {
     await act(async () => { button('Restore from safety copy')!.click(); });
     await waitUntil(() => slotsHold(3), 'both copy files hold the restored library');
     expect(store.getState().data.history).toHaveLength(3);
-    expect(host.textContent).toBe('');
+    expect(host.textContent).toBe('Safety copy additions saved on this device.');
     // Both slots now hold the restored library, so the old copy cannot be offered again.
     for (const slot of [slotA, slotB]) expect(parseSafetyCopy(files.get(slot)!).backup.data.history).toHaveLength(3);
   });
@@ -155,7 +156,7 @@ describe('SafetyCopyOffer', () => {
     expect(host.querySelector('[role="status"]')).toBe(region);
     expect(region.textContent).toContain('could not be updated');
     expect(region.className).toBe('text-warn');
-    expect(region.parentElement!.className).toBe('mb-4 text-sm');
+    expect(region.parentElement!.className).toBe('mb-4 text-sm outline-none');
   });
 
   it('names the safety copy, not a chosen file, when its records do not pass the checks', async () => {
@@ -186,6 +187,63 @@ describe('SafetyCopyOffer', () => {
     expect(host.textContent).toContain(`The safety copy holds a different version of workout "Legs" dated ${date} than the records open now, ` +
       "so it cannot be restored. Nothing was changed. To restore the safety copy's version, first delete the version open now.");
     expect(button('Restore from safety copy')).toBeUndefined();
+  });
+
+  // Each of these buttons goes away when pressed, which leaves keyboard focus on the page body.
+  it('moves focus to the paused line on Not now, and to the offer\'s title on Review', async () => {
+    files.set(slotA, createSafetyCopy(library(40, 3), 1));
+    await mount();
+    await act(async () => { button('Not now')!.focus(); button('Not now')!.click(); });
+    expect(document.activeElement).toBe(button('Review safety copy'));
+    await act(async () => { button('Review safety copy')!.click(); });
+    expect(document.activeElement).toBe(host.querySelector('#safety-copy-title'));
+    expect(document.activeElement!.textContent).toBe('Restore from this phone’s safety copy?');
+  });
+
+  it('says a restore was saved and moves focus to that message as the offer closes', async () => {
+    emulateChromiumDisabledBlur();
+    files.set(slotA, createSafetyCopy(library(40, 3), 1));
+    await mount();
+    const restore = button('Restore from safety copy')!;
+    await act(async () => { restore.focus(); restore.click(); });
+    await waitUntil(() => !host.querySelector('section'), 'the offer closes');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement!.textContent).toBe('Safety copy additions saved on this device.');
+    expect(host.contains(document.activeElement)).toBe(true);
+    expect(host.querySelector('[role="status"]')!.className).toBe('text-accent');
+    // The message sits above every screen, so it goes once focus moves on from it.
+    const other = document.createElement('button'); document.body.append(other);
+    try { await act(async () => { other.focus(); }); } finally { other.remove(); }
+    expect(host.textContent).toBe('');
+  });
+
+  it('says what Replace will do and moves focus to that message as the offer closes', async () => {
+    for (const copy of [createSafetyCopy(library(40, 3), 1), '{"broken']) {
+      files = new Map([[slotA, copy]]);
+      await act(async () => root.unmount()); root = createRoot(host);
+      store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
+      await mount();
+      vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+      await act(async () => { button('Replace safety copy')!.focus(); button('Replace safety copy')!.click(); });
+      expect(host.querySelector('section')).toBeNull();
+      expect(document.activeElement!.textContent).toBe('The safety copy will be replaced with the workouts on this phone.');
+      // The unreadable file is still in place until the first write replaces it.
+      await waitUntil(() => { try { return slotsHold(0); } catch { return false; } }, 'both copy files hold the current library');
+    }
+  });
+
+  // A copy newer than the library can still hold only records the library already has; restoring would write nothing.
+  it('offers no restore, and says why, when the copy holds nothing the library lacks', async () => {
+    files.set(slotA, createSafetyCopy(library(40, 3), 1));
+    const repository = createWorkoutRepository(new IDBFactory());
+    await repository.save(0, library(0, 3));
+    store = createWorkoutStore(repository);
+    await mount();
+    expect(host.textContent).toContain('Restore from this phone’s safety copy?');
+    expect(button('Restore from safety copy')).toBeUndefined();
+    expect(host.textContent).not.toContain('Restoring adds');
+    expect(host.textContent).toContain('These records are already on this device.');
+    expect(button('Replace safety copy')).toBeDefined();
   });
 
   it('says a refused restore in the offer\'s region, and again when the next try is refused the same way', async () => {

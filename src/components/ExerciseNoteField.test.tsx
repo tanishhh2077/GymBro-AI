@@ -202,9 +202,9 @@ describe('ExerciseNoteField', () => {
     // User types an unsaved draft
     await typeNote('My custom draft.');
 
-    // Another process updates the store in the background, bumping the revision
+    // Another note field for Pull-up (the exercise added twice) saves this note in the background
     await act(async () => {
-      await store.getState().setExerciseNote('Row', 'Keep back flat.');
+      await store.getState().setExerciseNote('Pull-up', 'Changed elsewhere.');
     });
 
     // Saving now triggers revision mismatch error
@@ -377,4 +377,16 @@ it('keeps a refusal beside the note when the store sets no page alert for it', a
   expect(store.getState().error).toBeNull();
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Wait for the current save or load to finish.');
   expect(textarea().value).toBe('My typed cue');
+});
+
+it('saves a typed note after another exercise\'s note is saved, since this note did not change', async () => {
+  // A workout shows one note field per exercise: Row's note saved there must not trap Bench press's typed draft, where
+  // Load current note would be the only way out and would replace the draft with the same old note.
+  await render('Bench press', { 'Bench press': 'Old cue' }); await typeNote('My typed cue');
+  await act(async () => { await store.getState().setExerciseNote('Row', 'Squeeze at the top'); });
+  await submitForm();
+  expect((await repository.load()).exerciseNotes).toEqual({ 'Bench press': 'My typed cue', Row: 'Squeeze at the top' });
+  expect(store.getState().error).toBeNull();
+  expect(container.textContent).not.toContain('Your typed note is kept above.');
+  expect(unsaved.forms.size).toBe(0);
 });

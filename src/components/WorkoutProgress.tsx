@@ -67,30 +67,42 @@ export function WorkoutProgress({
   const [detail, setDetail] = useState<DetailTarget | null>(null);
   const returnKey = useRef<string | null>(null);
   const exerciseList = useRef<HTMLUListElement>(null);
+  const screenHeading = useRef<HTMLHeadingElement>(null);
   const selected = groups.find(group => group.key === selectedKey) ?? groups[0];
   const periodLabel = PROGRESS_PERIODS.find(option => option.value === period)!.label;
   const periodGroups = useMemo(() => period === 'all' ? groups :
     buildWorkoutProgress(filterProgressHistory(data.history, period, now)), [data.history, groups, period, now]);
   const periodGroup = periodGroups.find(group => group.key === selected?.key);
   const choosePeriod = (value: ProgressPeriod) => setRange({ period: value, now: Date.now() });
+  // Show all time replaces the empty period it sits in, which would leave focus on the page, so the period control
+  // it changed takes focus.
+  const screenRoot = useRef<HTMLDivElement>(null);
+  const focusPeriod = useRef(false);
+  const showAllTime = () => { focusPeriod.current = true; choosePeriod('all'); };
+  useEffect(() => {
+    if (!focusPeriod.current) return;
+    focusPeriod.current = false;
+    screenRoot.current?.querySelector<HTMLSelectElement>('#progress-period')?.focus();
+  }, [period, now]);
 
-  // Return keyboard focus to the exercise that opened the detail view.
+  // Return keyboard focus to the exercise that opened the detail view. Its workouts may have been deleted or renamed
+  // meanwhile, which removes its row, so the screen heading takes focus instead of the page.
   useEffect(() => {
     if (detail || returnKey.current === null) return;
     const key = returnKey.current;
     returnKey.current = null;
-    [...exerciseList.current?.querySelectorAll<HTMLButtonElement>('button[data-group-key]') ?? []]
-      .find(item => item.dataset.groupKey === key)?.focus();
+    ([...exerciseList.current?.querySelectorAll<HTMLButtonElement>('button[data-group-key]') ?? []]
+      .find(item => item.dataset.groupKey === key) ?? screenHeading.current)?.focus();
   }, [detail]);
 
   const showDetail = !!detail && !loading;
   // While saved workouts need a reload the records stay hidden, but mounted: a goal typed before a refused save,
   // or the exercise detail view it was typed in, is still there after Reload.
-  return <div className={showDetail && available ? undefined : 'space-y-6'}>
+  return <div ref={screenRoot} className={showDetail && available ? undefined : 'space-y-6'}>
     {!(showDetail && available) && <>
       <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Workout</button>
       <div>
-        <h1 className="text-3xl font-bold text-white">Progress</h1>
+        <h1 ref={screenHeading} tabIndex={-1} className="text-3xl font-bold text-white">Progress</h1>
         <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>
       </div>
       {loading && (
@@ -117,7 +129,7 @@ export function WorkoutProgress({
     </>}
     {!loading && <div hidden={!available} className={showDetail ? undefined : 'space-y-6'}>{detail && showDetail ?
       <ExerciseDetail target={detail} spelling={spellings.get(detail.name)} data={data} groups={groups} period={period} now={now} periodLabel={periodLabel}
-        onPeriod={choosePeriod} onHistory={onHistory} store={store} onBack={() => {
+        onPeriod={choosePeriod} onAllTime={showAllTime} onHistory={onHistory} store={store} onBack={() => {
           if (!confirmLeave()) return;
           returnKey.current = detail.key; setDetail(null);
         }}
@@ -173,7 +185,7 @@ export function WorkoutProgress({
           <p aria-live="polite" className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
           {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} spelling={spellings.get(periodGroup.name)} onHistory={onHistory} /> : (
             // Every listed exercise has all-time records, so only a shorter period can leave this empty.
-            <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={() => choosePeriod('all')} />
+            <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={showAllTime} />
           )}
         </div>
       </>}
@@ -194,7 +206,7 @@ function PeriodControl({ period, now, onChange }: { period: ProgressPeriod; now:
   </div>;
 }
 
-function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onHistory, store, onBack, onWorkout }: {
+function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onAllTime, onHistory, store, onBack, onWorkout }: {
   target: DetailTarget;
   spelling?: number;
   data: WorkoutData;
@@ -203,6 +215,7 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
   now: number;
   periodLabel: string;
   onPeriod: (period: ProgressPeriod) => void;
+  onAllTime: () => void;
   onHistory: (id: string) => void;
   store?: WorkoutStore;
   onBack: () => void;
@@ -253,7 +266,7 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
       <div className="space-y-3">
         <p aria-live="polite" className="text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`} from regular sets. Warm-ups are excluded.</p>
         {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} spelling={spelling} onHistory={onHistory} showTitle={false} /> :
-          hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={() => onPeriod('all')} /> : (
+          hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={onAllTime} /> : (
             // Only warm-ups remain, so a longer period would show nothing more.
             <div data-progress-status className="space-y-3 py-2">
               <div role="status" className="space-y-3">
@@ -293,6 +306,20 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
 }) {
   const [visibleWorkouts, setVisibleWorkouts] = useState(20);
   const [visibleWeights, setVisibleWeights] = useState(20);
+  // The last page removes its Show more button, which would leave focus on the page, so the first row it revealed
+  // takes focus instead, as in History. The row's View button is its only control.
+  const details = useRef<HTMLDivElement>(null);
+  const focusRow = useRef<{ table: string; index: number } | null>(null);
+  useEffect(() => {
+    const next = focusRow.current;
+    if (!next) return;
+    focusRow.current = null;
+    details.current?.querySelectorAll(`table[aria-label="${next.table}"] tbody tr`)[next.index]?.querySelector('button')?.focus();
+  }, [visibleWorkouts, visibleWeights]);
+  const showMore = (table: string, visible: number, total: number, show: (next: number) => void) => {
+    if (total <= visible + 20) focusRow.current = { table, index: visible };
+    show(visible + 20);
+  };
   const recentWorkouts = [...group.workouts].reverse();
   const bodyweight = group.bodyweight === true;
   const weight = (value: number) => weightParts(value, group.unit, bodyweight).text;
@@ -301,7 +328,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
   const label = groupLabel(group, spelling);
   const qualifiers = [bodyweight ? 'bodyweight' : '', spelling ? `spelling ${spelling}` : ''].filter(Boolean).join(', ');
 
-  return <div className="space-y-6">
+  return <div ref={details} className="space-y-6">
     <div>
       {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{qualifiers ? `${group.name} (${qualifiers})` : group.name}</h2>}
       <p className="mt-1 text-sm text-slate-400">{countOf(group.workouts.length, 'completed workout')} with {countOf(group.loggedSetCount, 'regular set')} in {group.unit}.
@@ -349,7 +376,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
           </tr>)}</tbody>
         </table>
       </div>
-      {visibleWorkouts < recentWorkouts.length && <button type="button" className="btn-ghost" onClick={() => setVisibleWorkouts(current => current + 20)}>Show more workouts</button>}
+      {visibleWorkouts < recentWorkouts.length && <button type="button" className="btn-ghost" onClick={() => showMore('Workout progress history', visibleWorkouts, recentWorkouts.length, setVisibleWorkouts)}>Show more workouts</button>}
     </section>
     <section aria-labelledby="progress-weights-title" className="space-y-3">
       <h3 id="progress-weights-title" className="font-semibold text-white">Rep records by weight</h3>
@@ -369,7 +396,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
           </tr>)}</tbody>
         </table>
       </div>
-      {visibleWeights < group.repRecords.length && <button type="button" className="btn-ghost" onClick={() => setVisibleWeights(current => current + 20)}>Show more weight records</button>}
+      {visibleWeights < group.repRecords.length && <button type="button" className="btn-ghost" onClick={() => showMore('Rep records by weight', visibleWeights, group.repRecords.length, setVisibleWeights)}>Show more weight records</button>}
     </section>
   </div>;
 }

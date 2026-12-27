@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PROFILE_KEY, saveProfiles } from '@/core/localUtilities';
+import { emulateChromiumDisabledBlur, runFocusFixup } from '@/testFocus';
 import { PlateCalculator } from './PlateCalculator';
 import { REPEAT_GAP_MS } from './LiveStatus';
 import { WorkoutEditor } from './WorkoutEditor';
@@ -206,4 +207,34 @@ it('gives each plate row field a starting width so the remove button wraps inste
     expect(Number(basis), input.id).toBeGreaterThanOrEqual(5.6);
     expect(input.parentElement!.className).toContain('min-w-0');
   }
+});
+it('keeps keyboard focus in the calculator when a row, a profile or the Add button goes away', async () => {
+  emulateChromiumDisabledBlur();
+  localStorage.clear(); await render('kg');
+  const button = (name: string) => [...container.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? b.textContent) === name)!;
+  const field = (label: string) => [...container.querySelectorAll('input')].find(el => el.labels?.[0]?.textContent === label);
+  const press = async (name: string) => { button(name).focus(); await act(async () => button(name).click()); await act(async () => runFocusFixup()); };
+  // The removed row's Remove goes with it: focus the plate weight now in that place, or the one before the end.
+  await press('Remove plate denomination 2');
+  expect(document.activeElement).toBe(field('Plate weight 2 (kg)')); expect(field('Plate weight 2 (kg)')!.value).toBe('15');
+  await press('Remove plate denomination 5');
+  expect(document.activeElement).toBe(field('Plate weight 4 (kg)'));
+  for (let row = 4; row >= 1; row--) await press('Remove plate denomination 1');
+  expect(document.activeElement).toBe(button('Add denomination'));
+  // The twelfth row disables Add denomination, which drops focus; focus the new row's weight instead.
+  for (let row = 1; row <= 11; row++) await press('Add denomination');
+  expect(document.activeElement).toBe(button('Add denomination'));
+  await press('Add denomination');
+  expect(button('Add denomination').disabled).toBe(true);
+  expect(document.activeElement).toBe(field('Plate weight 12 (kg)'));
+  // Delete takes the profile's buttons away: focus the next profile's Load, the one before it, or Save.
+  for (let row = 12; row >= 2; row--) await press(`Remove plate denomination ${row}`);
+  await input('Plate weight 1 (kg)', '20'); await input('Available pairs 1', '1');
+  for (const name of ['Home', 'Gym', 'Club']) { await input('Equipment profile name', name); await press('Save equipment profile'); }
+  await press('Delete Home');
+  expect(document.activeElement).toBe(button('Load Gym'));
+  await press('Delete Club');
+  expect(document.activeElement).toBe(button('Load Gym'));
+  await press('Delete Gym');
+  expect(document.activeElement).toBe(button('Save equipment profile'));
 });
