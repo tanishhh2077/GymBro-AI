@@ -19,8 +19,8 @@ account sync) plus on-device video analysis: the user picks one exercise from
 the fixed 31-entry catalog (`ml/gymbro_ml/exercises.py`, mirrored in the app)
 and one local video; MediaPipe pose estimation (body landmark positions per
 frame) runs on the phone and the app draws a skeleton overlay and the main
-joint's 2D angle chart. There is no rep counting, score or technique verdict
-in the app. Videos are never uploaded.
+joint's 2D angle chart. Development builds also count back squats (D-081).
+There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## How to start
 
@@ -403,8 +403,8 @@ in the app. Videos are never uploaded.
 
 - Private videos, frames and pose traces stay outside Git; human data only in
   ignored `ml/private/` or `ml/runs/`. Tests use synthetic data only.
-- No rep counting, scores, technique findings, medical claims or learned-model
-  app integration without a new decision. No real-data training of shipped
+- No rep counting beyond D-081, scores, technique findings, medical claims or
+  learned-model app integration without a new decision. No real-data training of shipped
   models, media transmission, spending or deployment is approved.
 - Phone work over the PC (ports 5195/5196 on a trusted private connection)
   needs the user present; firewall, VPN, router, account and repository

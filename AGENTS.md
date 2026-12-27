@@ -131,6 +131,10 @@ task. They must not interfere with one another:
   model-assisted and blind answers honestly, save only on explicit taps through
   the local export path, and never persist, upload or score these files.
 
+- D-081 adds a back squat count to development builds only. It refuses when
+  tracking is unclear and notes movement it left out. Naming uneven reps, other
+  exercises and release need their own decision.
+
 - D-071 makes Endurance an optional phone feature through Vega (`vega/`):
   watch import, training log and one-activity insight only, separate Vega
   accounts, watch files sent only after per-file confirmation, AI-labelled
