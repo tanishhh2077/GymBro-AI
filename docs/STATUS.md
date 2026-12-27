@@ -28,6 +28,135 @@ angle, hip height and shoulder height, and refuses when they disagree.
   naturally shallow reps, back squat only.
 - Checks: see PR 5.
 
+### 2026-12-26 - Defect hunts: backup and import, History, timer and routines, reps fields, Analyze, accounts
+
+Claude Code (Opus 5.5) ran five Opus 5.5 defect-hunting agents, one per
+area, and a sixth on number fields one hunt found unwatched. Each fix
+was reproduced first and has a test that failed before it. Backup and
+import, Analyze and accounts had fresh independent reviews; no branch
+changes the saved data format, backup, sync, revision rules, the model
+or the analysis code.
+
+- Backup and CSV import: the restore preview says records are "to add"
+  (it said "added" before saving), no longer calls differing goals and
+  notes "already on this device", says when a backup has no records,
+  and labels an imported workout's time as its local start (it showed
+  UTC, so the next day). A ready preview takes focus only if focus was
+  still on the file field; a preview closed by a save refocuses the
+  section heading. Review: no High or Medium; its Low and two focus
+  concerns were fixed.
+- History: a saved correction no longer flashes a false "Saved workouts
+  changed" alert; search matches names that read the same on screen
+  (double spaces, decomposed accents, invisible characters).
+- Rest timer and routines: focus stays in the timer after Reset or a
+  rest that ends; routine sharing scrolls into view when it opens; the
+  100th exercise takes focus; routine set and rep targets flag a dropped
+  character ("8,12" saved 812).
+- Reps fields: Log set, warm-up rows, the correction editor and goal
+  reps flag a dropped character and refuse the save, and so does the
+  CSV import's UTC offset (each saved 812 or a wrong offset before).
+- Analyze: a processing failure message grows the player and paints
+  above the video (the first fix hid it under the frame; review High,
+  fixed in 3c159cf and checked with elementFromPoint on three fixtures);
+  chart dots stay round; "1 matching exercise"; the video is "Selected
+  video", not "Uploaded video"; mark keys are ignored while any modal
+  is open.
+- Accounts (stubbed network only): focus returns to the pressed button
+  after each request; a sign-in or sign-out says which library opened,
+  or that it could not be opened; an offline or 5xx code check says to
+  verify the same code again instead of requesting a new one; Sign out
+  lines up at 320 px; a successful sync no longer flashes a false stale
+  warning. Review: no High or Medium; two Lows fixed.
+- Checks on the stack tip, Node 22.23.2: `npm test` 267 files, 3903
+  passed, 3 skipped; lint and build pass; `npm run test:browser`
+  89 passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3
+  skipped. Android smoke not run (the drop watch itself is unchanged).
+  Not checked: phones, real Supabase or email, screen readers, iOS
+  WKWebView.
+
+### 2026-12-25 - Retried sets, exercises and routines saved once, stale reload refusals cleared
+
+Claude Code (Opus 5.5) ran one Opus 5.5 agent on the retry pattern from
+the body log fix; a fresh independent reviewer checked it twice. No
+saved data format, backup, sync or revision rule changed.
+
+- Log set, Add exercise, warm-up rows and new routines keep one ID per
+  pending save (`commitAdd`, `AddResult.id` in the store). A save that
+  landed after the 10 s timeout is settled when the reload succeeds:
+  the form says "Set N was saved" or "Squat was added" and takes a
+  fresh ID, so the next identical set is a new set. A save that never
+  landed is added once under the kept ID; a changed retry that also
+  landed is settled at its own reload. Body log and routine forms close
+  on a confirmed save, so an identical retry from them writes nothing.
+- After a successful reload, forms drop their stale "Reload saved
+  workouts before editing" line and keep typed values
+  (`useClearRefusalOnReload`); a routine file error stays, since it is
+  still true.
+- Review: the first pass found one High. The form kept its pending ID
+  until its next confirmed save, so after a landed save and Reload the
+  next identical set (straight sets) was skipped with "Set 1 saved"
+  and lost. Settling on reload and renewing the ID after every
+  confirmed set write fixed it (04a8f1f); a Low (a file error cleared
+  by the reload) was fixed in cfc91b7. The re-review found no defects
+  across failed-then-successful reloads, two open exercises and changed
+  retries.
+- Real Chromium (complete events held 11 s): a landed Log set reads
+  "Set 1 was saved" after Reload and the next identical set is set 2.
+- Checks on the stack tip, Node 22.23.2: `npm test` 264 files, 3846
+  passed, 3 skipped; lint and build pass; `npm run test:browser`
+  89 passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3
+  skipped. Not checked: real phones, how often a commit outlasts 10 s.
+
+### 2026-12-25 - Retried body log saves, live region contents, sheet and Reload focus, 320 px tables, measured blur helper
+
+Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate
+worktrees and integrated one linear stack on the batch above. Each
+behaviour change has a test that failed first. The body log retry fix
+changes storage behaviour, so it had a fresh independent review and a
+re-review; no branch changes the saved data format, backup, sync or
+revision rules.
+
+- Retried body log saves: the repository gives each IndexedDB operation
+  10 s. If the transaction is already committing when that fires, the
+  write lands while the app reports it unconfirmed; after Reload the
+  open add form kept its values and Save added a second entry
+  (reproduced with fake-indexeddb and in Chromium). The add form now
+  keeps one ID from when it opens: an identical retry writes nothing, a
+  changed retry is added under a fresh ID, and a stored entry is never
+  replaced. Review: no defects; its first Low (a changed retry replaced
+  the landed entry, losing it if the form was reused for another day)
+  and an untested full-field case were fixed before integration.
+  Logging a set, adding an exercise and creating a routine have the
+  same retry pattern (follow-up branch). Existing duplicates are not
+  detected.
+- Live region contents: 12 alerts and status regions held their action
+  buttons or a heading, so a screen reader read button names and titles
+  as part of the message. Each region now holds only its text, with the
+  button beside it and no visible change; `liveRegionContents()` in
+  `src/testStructure.ts` fails any screen check that nests them again.
+  The crash screen's h1 stays inside its alert (decision 18).
+- Focus: the Settings sheet's Close button shows the app's 2 px outline
+  only for keyboard focus (no ring after a tap). After Progress's own
+  Reload succeeds, focus returns to the refused Save goal or the
+  Progress heading instead of the page body.
+- 320 px with Larger text: the rep records table no longer scrolls
+  sideways (narrower column gaps, "Body-weight" and "assist" may break,
+  278 of 280 px in the widest synthetic case), and Set type and RPE
+  stack when they do not fit side by side.
+- Disabled-blur test helper: measured in Chromium 156 and Playwright's
+  WebKit 27.2. A control that disables itself, or a hidden parent,
+  loses focus one frame and a task later with one blur and one
+  focusout; a disabled fieldset drops focus at once in Chromium. The
+  helper now matches, with `runFocusFixup`/`nextFocusFixup` and a WebKit
+  mode. It exposed one app defect: after a quick routine file read,
+  focus stayed on the file input instead of moving to the preview
+  (fixed in RoutineShare).
+- Checks on the stack tip, Node 22.23.2: `npm test` 257 files, 3798
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 89
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3 skipped.
+  Android smoke not run (no back-key or number-input change). Not
+  checked: real phones, screen readers, iOS WKWebView focus timing.
+
 ### 2026-12-25 - Focus ring consistency, headings and live regions, Larger text reflow, storage refusal states, browser cold start
 
 Claude Code (Opus 5.5) coordinated five Opus 5.5 agents in separate

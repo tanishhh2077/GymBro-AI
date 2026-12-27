@@ -8,6 +8,7 @@ import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, Workout } from '@/types/workout';
+import { emulateChromiumDisabledBlur } from './testFocus';
 import App from './App';
 // These screens load on demand. Import them with the file, which has no time limit, so tests
 // wait on rendering, not on loading; a timed hook failed when a busy machine slowed the import.
@@ -204,4 +205,79 @@ it("keeps an exercise's detail view and its typed goal through a save that needs
   expect(goalName()?.value).toBe('Bench press');
   await click('Save goal');
   expect(store.getState().data.goals?.map(goal => [goal.name, goal.weight])).toEqual([['Bench press', 60]]);
+});
+
+/**
+ * Progress's own Reload, in its unavailable state, focused first as a keyboard user's Enter would. The reload is
+ * awaited in a second act(), so the app renders the reload running and then its result, as a real disk read does.
+ */
+async function pressProgressReload(finish = () => {}) {
+  const reload = container.querySelector<HTMLButtonElement>('[data-progress-status] button')!;
+  expect(reload.textContent).toBe('Reload saved workouts');
+  await act(async () => { reload.focus(); reload.click(); });
+  expect(store.getState().busy).toBe(true);
+  await act(async () => { finish(); await idle(); });
+}
+/** Focus a keyboard or screen-reader user can carry on from: not the page body, and not a field that raises the keyboard. */
+function expectUsableFocus() {
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.matches('input:not([type="checkbox"]), textarea')).toBe(false);
+}
+/** A refused Save goal pressed from the keyboard, rendered saving and then refused, as App sees a real save. */
+async function refusedGoalSaveFromKeyboard() {
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('Synthetic quota', 'QuotaExceededError'); });
+  const save = button('Save goal');
+  await act(async () => { save.focus(); save.click(); });
+  await act(idle);
+  expect(store.getState().needsReload).toBe(true);
+  // App's own Reload takes focus first; the person then moves to the one on Progress.
+  expect(document.activeElement).toBe(container.querySelector('main > [data-store-error] > button'));
+}
+async function unavailableProgress() {
+  vi.spyOn(repository, 'load').mockRejectedValueOnce(new Error('Unavailable'));
+  await act(async () => { await store.getState().load(); });
+  expect(container.textContent).toContain('Reload saved workouts to view progress.');
+}
+
+// A successful reload removes Progress's Reload with the rest of its unavailable state.
+it("moves focus to the Progress heading when Progress's own Reload succeeds", async () => {
+  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await unavailableProgress();
+  await pressProgressReload();
+  expectUsableFocus();
+  expect(document.activeElement).toBe(container.querySelector('h1'));
+  expect(document.activeElement?.textContent).toBe('Progress');
+});
+
+it("keeps focus on Progress's own Reload when that reload fails", async () => {
+  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await unavailableProgress();
+  let fail: (error: Error) => void = error => { throw error; };
+  vi.spyOn(repository, 'load').mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  await pressProgressReload(() => fail(new Error('Still unavailable')));
+  expect(store.getState().loadFailed).toBe(true);
+  expectUsableFocus();
+  expect(document.activeElement?.textContent).toBe('Reload saved workouts');
+});
+
+it("returns focus to a refused Save goal after Progress's own Reload succeeds", async () => {
+  emulateChromiumDisabledBlur();
+  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await click('Add goal'); await fill('Exercise name', 'Back squat'); await fill('Goal weight (lb)', '140'); await fill('Goal reps', '3');
+  await refusedGoalSaveFromKeyboard();
+  await pressProgressReload();
+  expectUsableFocus();
+  expect(document.activeElement).toBe(button('Save goal'));
+});
+
+it("returns focus inside an exercise's detail view after Progress's own Reload succeeds", async () => {
+  emulateChromiumDisabledBlur();
+  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await click('Open details for Bench press (kg)');
+  await click('Add goal'); await fill('Goal weight (kg)', '60'); await fill('Goal reps', '5');
+  await refusedGoalSaveFromKeyboard();
+  await pressProgressReload();
+  expectUsableFocus();
+  expect(document.activeElement).toBe(button('Save goal'));
+  expect(container.querySelector('h1')?.textContent).toBe('Bench press (kg)');
 });

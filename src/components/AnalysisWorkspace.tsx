@@ -134,7 +134,7 @@ export function AnalysisWorkspace({
           </div>
           {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
           <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
-            (matches.length ? `${matches.length} matching exercises.` : 'No matching exercises. Try another name or clear the search.')
+            (matches.length ? `${countOf(matches.length, 'matching exercise')}.` :'No matching exercises. Try another name or clear the search.')
             + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
           <label className="mb-4 block text-sm text-slate-300">
             <span className="mb-1 block">Exercise for this analysis</span>
@@ -151,14 +151,17 @@ export function AnalysisWorkspace({
           {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
           {pendingAnalysis && (pending ? (
             // Hairlines set the pending set apart like a ledger row; accent is kept for interactive text (DESIGN.md).
-            <div role="status" className="mb-4 border-y border-white/10 py-3 text-sm text-slate-200">
-              <p>{describeSet("For your logged", pending)}</p>
-              {clips.length > 0 && <p className="mt-2 text-warn">Remove the open video to analyze set {pending.setNumber} of {pending.exercise.name}.</p>}
+            // Only the notice is live, so its button is not read out as part of it.
+            <div className="mb-4 border-y border-white/10 py-3 text-sm text-slate-200">
+              <div role="status">
+                <p>{describeSet("For your logged", pending)}</p>
+                {clips.length > 0 && <p className="mt-2 text-warn">Remove the open video to analyze set {pending.setNumber} of {pending.exercise.name}.</p>}
+              </div>
               <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
             </div>
           ) : (
-            <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
-              <p>That set is no longer available or its exercise name changed. Choose a set again, or analyze without linking.</p>
+            <div className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+              <p role="alert">That set is no longer available or its exercise name changed. Choose a set again, or analyze without linking.</p>
               <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
             </div>
           ))}

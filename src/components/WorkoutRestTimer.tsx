@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { REST_DURATIONS } from '@/store/useExerciseRest';
 import { LiveStatus } from './LiveStatus';
 import { DURATION_DROPPED_TEXT } from './restDurationText';
@@ -79,6 +79,18 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
     observer.observe(element);
     return () => { observer.disconnect(); page.style.removeProperty('--docked-rest-height'); };
   }, [docked]);
+
+  // Reset takes itself away, and a completed rest disables -15 and +15 seconds, whether a press or the clock ended it.
+  // Either leaves keyboard focus on the page, so move it to the main button, which starts the next rest. Focus
+  // anywhere else is the person's own and stays, as does a tap that never focused Reset (WebKit's buttons).
+  const action = useRef<HTMLButtonElement>(null);
+  const resetPressed = useRef(false);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const resetGone = resetPressed.current && (!active || active === document.body);
+    resetPressed.current = false;
+    if (resetGone || (active instanceof HTMLButtonElement && active.disabled && panel.current?.contains(active))) action.current?.focus();
+  }, [rest, complete]);
 
   useEffect(() => {
     if (!counting) return;
@@ -196,8 +208,8 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
         {rest.phase === 'idle' && custom && !usableCustom ? '--:--' : clock(Math.ceil(remainingMs / 1000))}
       </output>
       {/* One label span: as separate flex items, the word and its detail took the button's gap instead of a space. */}
-      <div className="rest-panel__action">{counting ? <button type="button" className="btn-ghost" onClick={pause}><span>Pause<span className="rest-action-detail"> timer</span></span></button>
-        : <button type="button" className="btn-ghost" disabled={!paused && custom && !usableCustom} onClick={start}><span>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></span></button>}</div>
+      <div className="rest-panel__action">{counting ? <button ref={action} type="button" className="btn-ghost" onClick={pause}><span>Pause<span className="rest-action-detail"> timer</span></span></button>
+        : <button ref={action} type="button" className="btn-ghost" disabled={!paused && custom && !usableCustom} onClick={start}><span>{paused ? 'Resume' : 'Start'}<span className="rest-action-detail">{paused ? ' timer' : ' rest timer'}</span></span></button>}</div>
     </div>
     <details className="timer-controls" open={!docked || controlsOpen} onToggle={event => {
       if (docked) setControlsOpen(event.currentTarget.open);
@@ -235,7 +247,9 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
             className="mt-1 block w-20 rounded-lg border border-white/10 bg-ink-950 px-3 py-2.5 text-sm text-white" />
         </label>
       </fieldset>}
-      {rest.phase !== 'idle' && <button type="button" className="btn-ghost" onClick={() => { armed.current = false; setRest({ phase: 'idle' }); }}>Reset timer</button>}
+      {rest.phase !== 'idle' && <button type="button" className="btn-ghost" onClick={event => {
+        armed.current = false; resetPressed.current = document.activeElement === event.currentTarget; setRest({ phase: 'idle' });
+      }}>Reset timer</button>}
     </div>
     {droppedText && <p id={`${id}-dropped`} role="alert" className="mt-2 text-xs text-warn">{droppedText}</p>}
     {custom && <p id={`${id}-custom-help`} role={validCustom ? undefined : 'alert'} className="mt-2 text-xs text-slate-400">

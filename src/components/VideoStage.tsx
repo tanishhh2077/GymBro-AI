@@ -166,14 +166,17 @@ function VideoStagePlayer({
 
   return (
     <div role="region" aria-label="Video player" className="overflow-hidden rounded-xl border border-white/5 bg-ink-900">
-      <div className="flex w-full justify-center bg-black">
-        <div className="relative min-h-[220px]">
+      {/* One grid cell holds the video's box and a failure message, so a message
+          bigger than a small portrait clip widens and grows the stage instead of
+          spilling over the controls. */}
+      <div className="grid w-full bg-black">
+        <div className="relative col-start-1 row-start-1 min-h-[220px] justify-self-center">
           <video
             ref={videoRef}
             playsInline
             muted
             preload="auto"
-            aria-label="Uploaded video"
+            aria-label="Selected video"
             style={{ objectFit: "contain" }}
             className={`block max-h-[70vh] max-w-full ${playable ? "cursor-pointer" : ""}`}
             onClick={playable ? togglePlay : undefined}
@@ -188,8 +191,8 @@ function VideoStagePlayer({
           )}
 
           <ProcessingLayer clip={clip} />
-          <ErrorLayer clip={clip} />
         </div>
+        <ErrorLayer clip={clip} />
       </div>
 
       {/* "No pose detected" is the model's result too, so blind labeling hides it. */}
@@ -426,9 +429,10 @@ function ErrorLayer({ clip }: { clip: Clip }) {
     ? "Remove the clip, then choose the same video again to retry."
     : "Remove the clip to try another.";
   return (
+    // Positioned like the video's box and after it, so it paints above the video's frame.
     <div
       role="alert"
-      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink-950/90 px-6 text-center"
+      className="relative col-start-1 row-start-1 flex flex-col items-center justify-center gap-3 bg-ink-950/90 px-6 py-6 text-center"
     >
       <AlertIcon width={24} className="shrink-0 text-danger" aria-hidden="true" />
       <div className="max-w-sm text-sm">

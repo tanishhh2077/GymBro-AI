@@ -8,6 +8,9 @@ import type { WorkoutData } from '@/types/workout';
 import type { RoutineExerciseInput, RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import { plannedTarget } from './plannedTarget';
 import { supersetNames } from './trainingDetailText';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
+
+const RELOAD_FIRST = 'Reload saved workouts, then choose the routine file again.';
 
 export interface RoutineShareProps {
   store: WorkoutStore;
@@ -38,6 +41,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   const [exporting, setExporting] = useState(false);
   const exportPending = useRef(false);
   const [error, setError] = useState('');
+  const refused = useClearRefusalOnReload(store, message => setError(current => current === message ? '' : current));
   const [notice, setNotice] = useState('');
 
   const reader = useRef<AbortController | null>(null);
@@ -47,13 +51,16 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
   // A read disables the file input, an import disables its button and its save start closes the preview, and Cancel
   // takes itself away, which leaves focus on the page. Focus the preview once it shows, the input after a failed read,
   // the saved message after an import, and the import heading after Cancel or a failed import. A read moves focus only
-  // if it was lost, as the person may have moved on. Each request is a new object, so a repeat still runs.
+  // if it was lost, as the person may have moved on, or is still on the file input: a browser keeps focus on a disabled
+  // input until its next frame, and on the input if a quick read enabled it again by then. Each request is a new
+  // object, so a repeat still runs.
   const [focusTo, setFocusTo] = useState<{ target: 'heading' | 'input' | 'notice' | 'preview'; ifLost?: boolean } | null>(null);
   const importHeading = useRef<HTMLHeadingElement>(null);
   const noticeText = useRef<HTMLParagraphElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
-    if (!focusTo || (focusTo.ifLost && document.activeElement && document.activeElement !== document.body)) return;
+    const active = document.activeElement;
+    if (!focusTo || (focusTo.ifLost && active && active !== document.body && active !== fileInputRef.current)) return;
     ({ heading: importHeading, input: fileInputRef, notice: noticeText, preview: previewHeading })[focusTo.target].current?.focus();
   }, [focusTo]);
 
@@ -117,14 +124,16 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
       if (controller.signal.aborted) throw new DOMException('Routine selection cancelled', 'AbortError');
       const current = store.getState();
       if (!current.loaded || current.needsReload || current.busy) {
-        throw new WorkoutError('validation', 'Reload saved workouts, then choose the routine file again.');
+        throw new WorkoutError('validation', RELOAD_FIRST);
       }
       setPreview({ routine: parsed, filename: file.name, source: current.data });
       setFocusTo({ target: 'preview', ifLost: true });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.');
+        const message = failure instanceof Error ? failure.message : 'The routine file could not be read. Choose it again.';
+        // Only the reload refusal is withdrawn by a reload; a problem with the chosen file is still true after one.
+        setError(message === RELOAD_FIRST ? refused(message) : message);
         setFocusTo({ target: 'input', ifLost: true });
       } else if (watched.current === store) {
         // Only the effect cleanup aborts and leaves this read current, and the screen is still here. With the same
@@ -160,7 +169,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         setNotice(`Routine "${importedName}" imported successfully.`);
         setFocusTo({ target: 'notice' });
       } else {
-        setError(result.message);
+        setError(refused(result.message));
         setFocusTo({ target: 'heading' });
       }
     } catch (failure) {

@@ -27,18 +27,28 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   const mounted = useRef(false);
   const watched = useRef(store);
   const exportPending = useRef(false);
+  const previewBox = useRef<HTMLElement>(null);
+  // Restore additions places focus itself once its save ends.
+  const restoring = useRef(false);
   const available = state.loaded && !state.needsReload;
   const blocked = !available || state.busy || reading || exporting;
   const noticeMessage = reading ? 'Reading backup…' : notice;
   // Cancel preview, Restore additions and the importer's Back take away the pressed button (a restore disables it
   // first), which leaves focus on the page. Focus the saved message after a restore, the restore heading after Cancel
-  // or a failed restore, and Import workout CSV after Back. Each request is a new object, so a repeat still runs.
-  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' } | null>(null);
+  // or a failed restore, and Import workout CSV after Back. A preview that is ready takes focus too: the status region
+  // only empties when the read ends, and on a phone the preview opens below the screen's edge. The other controls stay
+  // usable while a large file is read, so the preview takes focus only if focus is still on the file field or was lost.
+  // Each request is a new object, so a repeat still runs.
+  const [focusTo, setFocusTo] = useState<{ target: 'restore' | 'notice' | 'import' | 'preview'; ifLost?: boolean } | null>(null);
   const restoreHeading = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   const noticeText = useRef<HTMLParagraphElement>(null);
   const importButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (focusTo) ({ restore: restoreHeading, notice: noticeText, import: importButton })[focusTo.target].current?.focus();
+    const active = document.activeElement;
+    if (!focusTo || (focusTo.ifLost && active && active !== document.body && active !== fileInput.current)) return;
+    ({ restore: restoreHeading, notice: noticeText, import: importButton, preview: previewHeading })[focusTo.target].current?.focus();
   }, [focusTo]);
 
   useEffect(() => {
@@ -47,6 +57,8 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     const unsubscribe = store.subscribe((next, previous) => {
       if (next.busy || next.needsReload || next.data !== previous.data) {
         reader.current?.abort(); reader.current = null;
+        // Closing the preview takes away its focused heading or button, which would leave focus on the page.
+        if (!restoring.current && previewBox.current?.contains(document.activeElement)) setFocusTo({ target: 'restore' });
         setReading(false); setPreview(null);
       }
     });
@@ -71,6 +83,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         throw new WorkoutError('validation', 'Reload saved workouts, then choose the backup again.');
       }
       setPreview({ backup, source: current.data, merge: mergeWorkoutBackup(current.data, backup), filename: file.name });
+      setFocusTo({ target: 'preview', ifLost: true });
     } catch (failure) {
       if (!mounted.current || reader.current !== controller) return;
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The backup could not be opened. Choose it again.');
@@ -110,7 +123,8 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     if (store.getState().data !== preview.source) {
       setPreview(null); setError('Saved records changed. Choose the backup again.'); setFocusTo({ target: 'restore' }); return;
     }
-    const result = await store.getState().restoreBackup(preview.backup, preview.source.revision);
+    restoring.current = true;
+    const result = await store.getState().restoreBackup(preview.backup, preview.source.revision).finally(() => { restoring.current = false; });
     if (!mounted.current) return;
     if (result.ok) { setPreview(null); setNotice('Backup additions saved on this device.'); }
     else if (!store.getState().error) setError(result.message);
@@ -158,7 +172,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         {' '}If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.</p>
       <label htmlFor="workout-backup-file" className="block text-sm text-slate-300">Choose backup JSON file</label>
       {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
-      <input id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}
+      <input ref={fileInput} id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}
         className="block min-h-11 w-full min-w-0 max-w-full rounded-lg text-sm text-slate-300 disabled:opacity-40 file:mr-3 file:min-h-11 file:rounded-lg file:border file:border-solid file:border-white/[.16] file:bg-transparent file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-200 file:enabled:hover:bg-white/5 file:enabled:active:bg-white/5"
         onChange={event => {
           const files = Array.from(event.currentTarget.files ?? []);
@@ -172,9 +186,9 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'text-sm text-accent outline-none' : 'sr-only'}>{noticeMessage}</p>
     {error && <p role="alert" className="break-words text-sm text-warn">{error}</p>}
-    {preview && <section aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
+    {preview && <section ref={previewBox} aria-labelledby="backup-preview-title" className="space-y-4 border-t border-white/10 pt-5">
       <div>
-        <h2 id="backup-preview-title" className="text-lg font-semibold text-white">Restore preview</h2>
+        <h2 ref={previewHeading} id="backup-preview-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore preview</h2>
         <p className="mt-1 break-all text-sm text-slate-300">{preview.filename}</p>
         <p className="mt-1 text-xs text-slate-500">Created {new Date(preview.backup.exportedAt).toLocaleString()}</p>
       </div>
@@ -188,7 +202,11 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
       <BackupBodyNoteCounts merge={preview.merge} />
       {preview.merge.skippedGoals > 0 && <p className="text-sm text-slate-300">{preview.merge.skippedGoals === 1 ? '1 goal' : `${preview.merge.skippedGoals} goals`} skipped:
         {' '}you already have a goal for that exercise. Your saved goal is kept.</p>}
-      {preview.merge.data === preview.source && <p className="text-sm text-slate-400">These records are already on this device.</p>}
+      {/* A skipped goal or note differs from the saved one, so it is not "already on this device"; with nothing added,
+        skipped or identical, the backup holds no records. */}
+      {preview.merge.data === preview.source && <p className="text-sm text-slate-400">
+        {preview.merge.skippedGoals + preview.merge.skippedExerciseNotes > 0 ? 'Nothing in this backup can be added. Your saved records are kept.'
+          : preview.merge.duplicates === 0 ? 'This backup has no records to add.' : 'These records are already on this device.'}</p>}
       {/* A gap, not a margin on the second button, so a button that wraps onto its own line starts at the edge. */}
       <div className="flex flex-wrap gap-2">
         {preview.merge.data !== preview.source && <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void restore(); }}>Restore additions</button>}

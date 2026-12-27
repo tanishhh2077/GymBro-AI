@@ -92,3 +92,19 @@ it('labels sign-in form and moves focus to code input when email code is sent', 
   await act(async () => root.unmount());
   container.remove();
 });
+
+it('keeps Preview sync and Sign out aligned when they wrap onto two lines', async () => {
+  // At 320 px with Larger text the two buttons do not fit on one line. A left margin on Sign out indented it under
+  // Preview sync once it wrapped; a wrapping row with a gap aligns them, as the Confirm sync row does.
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
+  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory())); await store.getState().load();
+  const service: AccountService = { namespace: 'test', getAccount: async () => null, subscribe: () => () => {}, sendCode: vi.fn(),
+    verifyCode: vi.fn(), signOut: vi.fn(), cloud: vi.fn() };
+  await act(async () => root.render(<AccountPanel service={service} account={{ id: 'a', email: 'lifter@example.test' }} store={store}
+    guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
+  const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!;
+  expect(button('Sign out').classList.contains('ml-2')).toBe(false);
+  expect(button('Sign out').parentElement).toBe(button('Preview sync').parentElement);
+  expect(button('Preview sync').parentElement!.className).toBe('flex flex-wrap gap-3');
+  await act(async () => root.unmount()); container.remove();
+});

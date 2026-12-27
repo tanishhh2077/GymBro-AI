@@ -53,6 +53,8 @@ const BUTTONS: Array<{ key: string; event: MarkEvent | "hidden"; label: string }
   { key: "E", event: "rep_end", label: MARK_EVENTS.rep_end.label },
   { key: "H", event: "hidden", label: "" },
 ];
+// The first-run intro sets aria-modal; an open Radix sheet marks itself with data-state.
+const OPEN_MODAL = '[aria-modal="true"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
 // Placeholder details let the marks be checked live before the details are typed.
 const DRAFT_META: AnnotationMeta = { recordingId: "draft", annotatorId: "draft", rubricVersion: "draft", consentRef: "draft", blind: true, modelAssisted: false };
 
@@ -171,6 +173,10 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "SELECT" ||
         (target.tagName === "INPUT" && (target as HTMLInputElement).type !== "range"))) return;
+      // A sheet such as Settings or the first-run intro covers the player, so no key marks the
+      // video behind it. A tap on the intro's backdrop or text leaves focus on <body>, so an
+      // open modal anywhere counts, not only one holding the key's target.
+      if (target?.closest?.('[role="dialog"], [role="alertdialog"]') || document.querySelector(OPEN_MODAL)) return;
       const choice = SHORTCUTS[e.key.toLowerCase()];
       if (!choice) return;
       e.preventDefault();

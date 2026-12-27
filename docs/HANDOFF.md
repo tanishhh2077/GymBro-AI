@@ -323,6 +323,28 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    (hidden now, or read-only); refusal text repeated in the top alert
    and inline; the correction editor fully disabled after a conflict;
    Cancel disabled in the goal and body forms while the store refuses.
+18. From the 2026-12-25 retry and live region STATUS entry: whether to
+   find body log entries already saved twice by a retried save (two real
+   entries can share a date and values); the crash screen's title read
+   inside its alert; Progress empty states now announce only their
+   sentence, without the title; the storage alert no longer reads the
+   rescue offer; more room for the rep records table at 320 px with
+   Larger text (a shorter date or stacked rows).
+19. From the retried sets STATUS entry: whether re-choosing the same
+   routine file after an unconfirmed import counts as a retry (today it
+   imports again); whether Repeat last set should guard a retry (a
+   second press means one more copy); whether a goal retry that matches
+   the landed goal should succeed instead of "You already have a goal".
+20. From the 2026-12-26 defect hunt STATUS entry: whether a backup
+   conflict with the active workout should advise discarding it (it
+   says "Choose another backup"); whether History search should ignore
+   accents; calendar week start by locale, arrow keys across months and
+   jumping to a typed date; the conflict text after another tab deleted
+   the workout; while labeling blind, the pose-file controls show
+   whether a pose was found (hide them, allow them for no-pose clips, or
+   accept); after sign-in the app opens Workout, not Account; a failed
+   Confirm after another tab saved does not say the cloud was updated;
+   the sync preview does not list cloud records this phone deleted.
 
 ## Known limits and backlog (details in STATUS)
 
@@ -358,17 +380,28 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   Chromium and the Android WebView (emulator-checked with DevTools); in
   WebKit the event's data is already stripped, so "22,5" can save 225
   there. No real keyboard path into a number field is known.
+- A save that lands after the repository's 10 s timeout is reported
+  unconfirmed; after Reload the form says what was saved and the next
+  save is new (sets, exercises, warm-ups) or writes nothing if identical
+  (body log, routines). Routine file imports and Repeat last set are not
+  guarded (decision 19). How often a commit outlasts 10 s on a phone is
+  unmeasured.
+- Defect-hunt leftovers (2026-12-26 STATUS entry): re-importing a
+  Strong CSV with the other unit adds every workout again (by design of
+  its IDs); the exported CSV has no BOM, so Windows Excel may garble
+  non-ASCII names (unchecked); routine names with accents or non-Latin
+  letters export with shortened file names; the rest timer follows the
+  device clock, so a clock change shortens or holds a rest; with timer
+  controls open at 320 x 568 Larger text the docked timer covers most
+  of the page; a model-start failure shows the raw technical error;
+  typing "-" over a selected negative number keeps its dropped flag;
+  Android's picker may grey out .json files (needs a phone).
 - Small leftovers (2026-12-23 and 2026-12-25 STATUS entries): the
-  disabled drop-area video icon is 1.9-2.1:1 (decorative); the sheet
-  Close button's ring also shows after a click; Progress's own Reload
-  button gets no focus back after a refusal; the test helper that
-  imitates Chromium's late blur on disabled buttons is optimistic; a
-  timed-out body entry write that still landed may be saved twice
-  (pre-existing); some alerts contain their action buttons and the
-  Progress empty states are status regions holding headings and
-  buttons; the active workout has many landmarks and the Rest timer h2
-  comes last; at 320 px with Larger text the rep records table scrolls
-  10 px and the Set type menu is tight.
+  disabled drop-area video icon is 1.9-2.1:1 (decorative); the active
+  workout has many landmarks and the Rest timer h2 comes last; the rep
+  records table fits 320 px Larger text by 2 px, so a wider weight or
+  date format would scroll; the focus test helper does not model
+  Chromium's blur when a focused element is removed.
 - Model start runs on the page's main thread: one 2.6-3.8 s task on Windows
   Chromium, so a Cancel tap waited 4.8-7.0 s. Moving MediaPipe off the main
   thread changes `PoseEngine` and needs a decision; phone timing unmeasured.

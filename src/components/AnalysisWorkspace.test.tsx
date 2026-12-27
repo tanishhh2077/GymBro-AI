@@ -90,6 +90,8 @@ it('says the search count in a region that was already on the screen before the 
   expect(container.querySelector('[role="status"]')).toBe(region);
   expect(region.textContent).toBe('3 matching exercises.');
   expect(region.className).toBe('mb-2 text-xs text-slate-400');
+  search('legs squat');
+  expect(region.textContent).toBe('1 matching exercise.');
   search('');
   expect(container.querySelector('[role="status"]')).toBe(region);
   expect(region.textContent).toBe('');
@@ -244,8 +246,11 @@ it('shows the pending set between hairlines rather than in an accent-tinted box'
   act(() => root.render(<AnalysisWorkspace session={createSessionStore()} data={data} available pendingAnalysis={{ link: { workoutId: 'w', exerciseId: 'e', setId: 's' }, exerciseName: 'Bench press' }} />));
   const notice = [...container.querySelectorAll('[role="status"]')].find(region => region.textContent?.startsWith('For your logged set 1'));
   expect(notice, 'pending set notice').toBeDefined();
-  expect(notice!.className).not.toMatch(/accent|(^|\s)(rounded-\S+|bg-\S+)/);
-  expect(notice!.className).toMatch(/(^|\s)border-y(\s|$)/);
+  // The hairlines belong to the block that holds the notice and its Analyze without linking button.
+  const block = notice!.parentElement!;
+  expect(block.textContent).toContain('Analyze without linking');
+  expect(block.className).not.toMatch(/accent|(^|\s)(rounded-\S+|bg-\S+)/);
+  expect(block.className).toMatch(/(^|\s)border-y(\s|$)/);
 });
 
 // DESIGN.md: motion answers an action. The screen's shared fade already answers opening Analyze.

@@ -8,6 +8,7 @@ import type { BodyEntry, BodyMeasurementName } from '@/types/body';
 import { BodyEntryForm, type BodyEntryEditing } from './BodyEntryForm';
 import { BodyTrendChart } from './BodyTrendChart';
 import { useConfirmLeave } from './unsavedChanges';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 import { weightParts } from './weightText';
 
 const BODY_MEASUREMENT_KEYS = BODY_MEASUREMENT_NAMES;
@@ -46,6 +47,7 @@ export function BodyLog({
   const [editing, setEditing] = useState<BodyEntryEditing | null>(null);
   // `warn` marks a store failure or a dropped edit, which reads in the warning colour rather than the accent.
   const [notice, setNotice] = useState<{ text: string; warn?: boolean }>({ text: '' });
+  const refusedDelete = useClearRefusalOnReload(store, message => setNotice(current => current.text === message ? { text: '' } : current));
 
   // Before the library opens its entries are unknown, and until a failed save is reloaded the store refuses edits,
   // so a form opened then would lose what was typed. While a save runs the store refuses the next one too.
@@ -94,7 +96,7 @@ export function BodyLog({
     setNotice({ text: '' });
     const result = await store.getState().deleteBodyEntry(entry.id);
     if (!result.ok) focusNext.current = null;
-    setNotice(result.ok ? { text: 'Body log entry deleted.' } : { text: result.message, warn: true });
+    setNotice(result.ok ? { text: 'Body log entry deleted.' } : { text: refusedDelete(result.message), warn: true });
   }
 
   return (

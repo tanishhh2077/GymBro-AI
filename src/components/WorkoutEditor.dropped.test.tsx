@@ -1,10 +1,11 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { IDBFactory } from 'fake-indexeddb';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { WorkoutEditor } from './WorkoutEditor';
 
 // A number field silently drops a character its locale cannot read. In Chromium with a point locale, a typed ","
@@ -50,7 +51,7 @@ beforeEach(async () => {
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
   await act(async () => root.render(<WorkoutEditor store={store} onFinished={() => {}} />));
 });
-afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
 
 it('flags a comma the weight field dropped and refuses to log the changed number', async () => {
   const weight = field('Weight (kg)');
@@ -229,4 +230,115 @@ it('flags a dropped comma in the warm-up suggestion and adds nothing until it is
   await key(working, '1', '1001'); await key(working, ',', null);
   await submit('Warm-up suggestion for Bench');
   expect(field('Warm-up 2 weight (kg)').value).toBe('605');
+});
+
+// Chromium drops the comma or space of a rep range "8,12" and keeps 812, which passes the 1000-rep limit.
+const REPS_DROPPED = [['8', '8'], [',', null], ['1', '81'], ['2', '812']] as const;
+const REPS_RETYPED = [['1', '1'], ['0', '10']] as const;
+const click = async (label: string) => {
+  await act(async () => { container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click(); });
+  await settle();
+};
+
+it('flags reps that dropped a character and logs nothing until they are retyped', async () => {
+  const reps = field('Reps');
+  await type(field('Weight (kg)'), '60');
+  for (const [data, kept] of REPS_DROPPED) await key(reps, data, kept);
+  expect(reps.value).toBe('812');
+  expect(alerts()).toContain(REPS_DROPPED_TEXT);
+  expect(reps.getAttribute('aria-invalid')).toBe('true');
+  expect(reps.getAttribute('aria-describedby')).toBe(container.querySelector('[role=alert]')!.id);
+  await submit('Log a set for Bench');
+  expect(sets()).toEqual([]);
+  expect(alerts()).toContain('Set not saved. Retype the reps first.');
+  for (const [data, kept] of REPS_RETYPED) await key(reps, data, kept);
+  expect(alerts()).not.toContain(REPS_DROPPED_TEXT);
+  expect(reps.getAttribute('aria-invalid')).toBeNull();
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 10, weight: 60 }]);
+});
+
+it('refuses dropped reps when Log set follows the last key with no timer turn in between', async () => {
+  await type(field('Weight (kg)'), '60');
+  await typeAndSubmit(field('Reps'), REPS_DROPPED, 'Log a set for Bench');
+  expect(sets()).toEqual([]);
+});
+
+it('refuses dropped reps in an edited set and keeps the saved set', async () => {
+  await type(field('Reps'), '5'); await type(field('Weight (kg)'), '60');
+  await submit('Log a set for Bench');
+  await click('Edit set 1 for Bench');
+  for (const [data, kept] of REPS_DROPPED) await key(field('Reps'), data, kept);
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: 60 }]);
+  expect(alerts()).toContain('Set not saved. Retype the reps first.');
+});
+
+it('withdraws the reps flag when Edit fills in a saved set', async () => {
+  await type(field('Reps'), '5'); await type(field('Weight (kg)'), '60');
+  await submit('Log a set for Bench');
+  for (const [data, kept] of REPS_DROPPED) await key(field('Reps'), data, kept);
+  expect(alerts()).toContain(REPS_DROPPED_TEXT);
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  await click('Edit set 1 for Bench');
+  expect(field('Reps').value).toBe('5');
+  expect(alerts()).not.toContain(REPS_DROPPED_TEXT);
+  expect(field('Reps').getAttribute('aria-invalid')).toBeNull();
+  await submit('Log a set for Bench');
+  expect(sets()).toMatchObject([{ reps: 5, weight: 60 }]);
+  expect(alerts()).toEqual([]);
+});
+
+it('names the reps before the weight when both dropped a character', async () => {
+  for (const [data, kept] of REPS_DROPPED) await key(field('Reps'), data, kept);
+  await key(field('Weight (kg)'), '22,5', '225');
+  await submit('Log a set for Bench');
+  expect(alerts()).toContain('Set not saved. Retype the reps first.');
+  for (const [data, kept] of REPS_RETYPED) await key(field('Reps'), data, kept);
+  await submit('Log a set for Bench');
+  expect(alerts()).toContain('Set not saved. Retype the weight first.');
+  expect(sets()).toEqual([]);
+});
+
+async function buildRamp() {
+  await act(async () => { container.querySelector<HTMLButtonElement>('button[aria-label="Suggest warm-up sets for Bench"]')!.click(); });
+  await type(field('Working weight (kg)'), '100');
+  await submit('Warm-up suggestion for Bench');
+}
+const addRamp = () => [...container.querySelectorAll('button')].find(b => b.textContent === 'Add these warm-up sets')!;
+
+it('flags warm-up reps that dropped a character and adds nothing until they are retyped', async () => {
+  await buildRamp();
+  const reps = field('Warm-up 2 reps');
+  // Select all, then type "8,12" over the suggested reps.
+  for (const [data, kept] of REPS_DROPPED) await key(reps, data, kept);
+  expect(reps.value).toBe('812');
+  expect(alerts()).toContain(REPS_DROPPED_TEXT);
+  expect(alerts()).not.toContain(DROPPED);
+  expect(reps.getAttribute('aria-invalid')).toBe('true');
+  await act(async () => { addRamp().click(); });
+  await settle();
+  expect(sets()).toEqual([]);
+  for (const [data, kept] of REPS_RETYPED) await key(reps, data, kept);
+  expect(alerts()).not.toContain(REPS_DROPPED_TEXT);
+  expect(reps.getAttribute('aria-invalid')).toBeNull();
+  await act(async () => { addRamp().click(); });
+  await settle();
+  expect(sets()[1]).toMatchObject({ reps: 10, kind: 'warmup' });
+});
+
+it('refuses dropped warm-up reps when Add follows the last key with no timer turn in between', async () => {
+  await buildRamp();
+  const reps = field('Warm-up 2 reps');
+  await act(async () => {
+    for (const [data, kept] of REPS_DROPPED) {
+      reps.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data }));
+      if (kept === null) continue;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(reps, kept);
+      reps.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data }));
+    }
+    addRamp().click();
+  });
+  await settle();
+  expect(sets()).toEqual([]);
 });

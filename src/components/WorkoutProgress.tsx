@@ -32,6 +32,13 @@ interface Props {
 /** The exact name/unit group a detail view shows; kept by value so a deletion can be explained. */
 interface DetailTarget { key: string; name: string; unit: WeightUnit; bodyweight: boolean }
 
+// The rep records table must fit a 320 px phone with Larger text: "−22.5 kg assist" may break before "assist" and
+// "Bodyweight" may hyphenate, but a number never leaves its unit.
+function recordWeight(text: string): string {
+  if (text === 'Bodyweight') return 'Body\u00adweight';
+  return text.endsWith(' assist') ? `${unbroken(text.slice(0, -' assist'.length))} assist` : unbroken(text);
+}
+
 function finishedDate(record: RecordedSet): string {
   return new Date(record.finishedAt).toLocaleDateString();
 }
@@ -92,12 +99,16 @@ export function WorkoutProgress({
           <p className="text-sm text-slate-400">Loading workout history and personal records.</p>
         </div>
       )}
+      {/* In each empty state only the message is a status region: a screen reader says a region's whole text, so a
+          heading or button inside it would be read out as words of the message. */}
       {!loading && !available && (
-        <div role="status" data-progress-status className="space-y-3 py-2">
-          <p className="text-base font-semibold text-white">Workout data unavailable</p>
-          <p className="text-sm text-slate-400">Reload saved workouts to view progress.</p>
+        <div data-progress-status className="space-y-3 py-2">
+          <div role="status" className="space-y-3">
+            <p className="text-base font-semibold text-white">Workout data unavailable</p>
+            <p className="text-sm text-slate-400">Reload saved workouts to view progress.</p>
+          </div>
           {store && (
-            <button type="button" className="btn-primary" onClick={() => { void store.getState().load(); }}>
+            <button type="button" className="btn-primary" data-reloads-workouts onClick={() => { void store.getState().load(); }}>
               Reload saved workouts
             </button>
           )}
@@ -112,12 +123,12 @@ export function WorkoutProgress({
         }}
         onWorkout={handleWorkout} /> : <>
       {!selected && (
-        <div role="status" data-progress-status className="space-y-4 py-2">
+        <div data-progress-status className="space-y-4 py-2">
           <div className="space-y-1">
             <h2 className="text-xl font-semibold text-white">
               {data.history.length === 0 ? 'No workouts logged yet' : 'No regular sets logged yet'}
             </h2>
-            <p className="text-sm text-slate-400">
+            <p role="status" className="text-sm text-slate-400">
               {data.history.length === 0
                 ? 'Records and charts appear here after you complete a workout with a regular set.'
                 : 'Log a regular set, not a warm-up, in your next workout to start your records.'}
@@ -220,9 +231,9 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
     </div>
     <WorkoutGoals data={data} store={store} scope={target} onHistory={onHistory} />
     {!remaining ? (
-      <div role="status" data-progress-status className="space-y-3 py-2">
+      <div data-progress-status className="space-y-3 py-2">
         <h2 className="text-lg font-semibold text-white">No completed workouts left for this exercise</h2>
-        <p className="text-sm text-slate-400">Workouts with this exact name and unit may have been deleted or renamed.</p>
+        <p role="status" className="text-sm text-slate-400">Workouts with this exact name and unit may have been deleted or renamed.</p>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn-ghost" onClick={onBack}>Back to Progress</button>
           {onWorkout && (
@@ -244,9 +255,11 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
         {periodGroup ? <ProgressDetails key={`${data.revision}:${period}`} group={periodGroup} spelling={spelling} onHistory={onHistory} showTitle={false} /> :
           hasRecords ? <EmptyPeriod detail="Earlier records for this exercise are still saved." onAllTime={() => onPeriod('all')} /> : (
             // Only warm-ups remain, so a longer period would show nothing more.
-            <div role="status" data-progress-status className="space-y-3 py-2">
-              <p className="text-base font-semibold text-white">No regular sets logged yet</p>
-              <p className="text-sm text-slate-400">Log a regular set of this exercise, not a warm-up, to start its records.</p>
+            <div data-progress-status className="space-y-3 py-2">
+              <div role="status" className="space-y-3">
+                <p className="text-base font-semibold text-white">No regular sets logged yet</p>
+                <p className="text-sm text-slate-400">Log a regular set of this exercise, not a warm-up, to start its records.</p>
+              </div>
               {onWorkout && (
                 <button type="button" className="btn-primary" onClick={onWorkout}>
                   {data.active ? 'Resume workout' : 'Start workout'}
@@ -263,9 +276,11 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
 }
 
 function EmptyPeriod({ detail, onAllTime }: { detail: string; onAllTime: () => void }) {
-  return <div role="status" data-progress-status className="space-y-3 py-2">
-    <p className="text-base font-semibold text-white">No regular sets in this period</p>
-    <p className="text-sm text-slate-400">{detail}</p>
+  return <div data-progress-status className="space-y-3 py-2">
+    <div role="status" className="space-y-3">
+      <p className="text-base font-semibold text-white">No regular sets in this period</p>
+      <p className="text-sm text-slate-400">{detail}</p>
+    </div>
     <button type="button" className="btn-ghost" onClick={onAllTime}>Show all time</button>
   </div>;
 }
@@ -341,13 +356,15 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
       <div className="overflow-x-auto">
         <table aria-label="Rep records by weight" className="w-full text-left text-sm">
           <caption className="sr-only">Most reps logged at each weight for {label}</caption>
-          <thead className="text-slate-400"><tr><th className="py-2 pr-2 sm:pr-4">Weight</th><th className="pr-2 sm:pr-4">Best reps</th><th className="pr-2 sm:pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
+          {/* A 320 px phone at Larger text leaves 280 px for four columns, so the gaps stay narrow below sm and the
+              View button's label sits at its right: the button's spare touch width is the gap after the date. */}
+          <thead className="text-slate-400"><tr><th className="py-2 pr-1.5 sm:pr-4">Weight</th><th className="pr-1 sm:pr-4">Best reps</th><th className="sm:pr-4">Finished</th><th><span className="sr-only">Source</span></th></tr></thead>
           <tbody className="divide-y divide-white/10">{group.repRecords.slice(0, visibleWeights).map(record => <tr key={record.weight}>
-            <td className="py-3 pr-2 tabular-nums sm:pr-4">{unbroken(weight(record.weight))}
+            <td className="py-3 pr-1.5 tabular-nums sm:pr-4">{recordWeight(weight(record.weight))}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
-            <td className="pr-2 tabular-nums sm:pr-4">{record.reps}</td>
-            <td className="whitespace-nowrap pr-2 sm:pr-4">{finishedDate(record)}</td>
-            <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
+            <td className="pr-1 tabular-nums sm:pr-4">{record.reps}</td>
+            <td className="whitespace-nowrap sm:pr-4">{finishedDate(record)}</td>
+            <td className="text-right"><button type="button" className="justify-end py-2 text-accent underline underline-offset-4"
               aria-label={`View record at ${weightInSentence(record.weight)}`} onClick={() => onHistory(record.workoutId)}>View</button></td>
           </tr>)}</tbody>
         </table>

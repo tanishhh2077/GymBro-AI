@@ -39,7 +39,24 @@ it('keeps raw points and gaps and does not hold nearby values over missingness',
   expect(container.querySelector('[aria-label="Left knee angle"]')?.textContent).toBe('Unavailable');
   expect(container.textContent).toContain('No pose in this observation');
   expect(container.querySelectorAll('polyline')).toHaveLength(0);
-  expect(container.querySelectorAll('circle')).toHaveLength(2);
+  expect(container.querySelectorAll('[data-lone-sample]')).toHaveLength(2);
+});
+// The chart stretches its 580 x 104 drawing to the phone's width without keeping
+// its shape. Chromium at 390 px drew a lone sample's 2.5 radius circle as a
+// 2.4 x 6 px sliver and steep lines under 1 px wide, so strokes keep a fixed width
+// and a lone sample is a round-capped dot rather than a circle that stretches.
+it('draws lines, lone samples and the position marker at a fixed width however the chart stretches', () => {
+  const p = pose(); p.frames.push({ index: 3, time: .43, landmarks: p.frames[0].landmarks, worldLandmarks: null });
+  render(p, 'elbow', .2);
+  const svg = container.querySelector('svg')!;
+  expect(svg.getAttribute('preserveAspectRatio')).toBe('none');
+  expect(svg.querySelectorAll('circle')).toHaveLength(0);
+  const dot = svg.querySelector('[data-lone-sample]')!;
+  expect([dot.getAttribute('x1'), dot.getAttribute('y1')]).toEqual([dot.getAttribute('x2'), dot.getAttribute('y2')]);
+  expect(dot.getAttribute('stroke-linecap')).toBe('round');
+  const marks = [...svg.querySelectorAll('line, polyline')];
+  expect(marks.length).toBe(6);
+  for (const mark of marks) expect(mark.getAttribute('vector-effect')).toBe('non-scaling-stroke');
 });
 it('handles no pose and malformed dimensions without breaking playback', () => {
   const p = pose(); p.frames.forEach(f => { f.landmarks = null; }); render(p, 'knee');
@@ -85,7 +102,7 @@ it('keeps chart seeking available for a valid result with no measurable poses', 
   const p = pose(); p.frames.forEach(f => { f.landmarks = null; }); render(p);
   tap(chart(), 245);
   expect(seek.mock.calls).toEqual([[.25]]);
-  expect(container.querySelectorAll('polyline, circle')).toHaveLength(0);
+  expect(container.querySelectorAll('polyline, circle, [data-lone-sample]')).toHaveLength(0);
   render({ ...p, width: 0 });
   expect(container.querySelector('input[aria-label="Chart video position"]')).toBeNull();
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PoseResult } from "@/types";
 import { labelInNameMismatches } from "@/testNames";
 import { AnnotationPanel } from "./AnnotationPanel";
+import { FirstRunIntro } from "./FirstRunIntro";
 import { createUnsavedChanges, UnsavedChangesContext, type UnsavedChanges } from "./unsavedChanges";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -77,6 +78,49 @@ describe("AnnotationPanel", () => {
   it("ignores shortcut letters typed into a text field", () => {
     key("s", input("Recording ID"));
     expect(marks()).toEqual([]);
+  });
+
+  // In Chromium, S and B pressed on the Settings sheet's Close button marked a rep behind the sheet.
+  it("ignores shortcut letters pressed inside a dialog open over the player", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const close = document.createElement("button");
+    dialog.append(close);
+    document.body.append(dialog);
+    at(1); key("s", close); key("b", close);
+    dialog.remove();
+    expect(marks()).toEqual([]);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("");
+    // The player's own buttons still take shortcuts.
+    key("s", button("Undo last mark"));
+    expect(marks()).toHaveLength(1);
+  });
+
+  // The intro's backdrop is outside its dialog box, so a tap on it, or on the
+  // intro's text, leaves focus on <body> while the intro still covers the player.
+  it("ignores shortcut letters while a modal is open, even with focus on the page body", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const introRoot = createRoot(host);
+    act(() => introRoot.render(<FirstRunIntro onClose={() => {}} />));
+    act(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+    expect(document.activeElement).toBe(document.body);
+    at(1); key("s", document.body); key("b", document.body);
+    expect(marks()).toEqual([]);
+    act(() => introRoot.unmount());
+    // An open Radix sheet marks itself with data-state rather than aria-modal.
+    const sheet = document.createElement("div");
+    sheet.setAttribute("role", "dialog");
+    sheet.dataset.state = "open";
+    document.body.append(sheet);
+    key("s", document.body);
+    expect(marks()).toEqual([]);
+    // A sheet that is closing has given the page back.
+    sheet.dataset.state = "closed";
+    key("s", document.body);
+    expect(marks()).toHaveLength(1);
+    sheet.remove();
+    host.remove();
   });
 
   it("alternates the hidden key between the start and end of a hidden stretch", async () => {

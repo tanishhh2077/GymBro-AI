@@ -184,6 +184,7 @@ export function BodyNoteConflicts({
   );
 }
 
+/** The restore preview's body and note counts. Nothing is saved until Restore additions, so additions are "to add". */
 export function BackupBodyNoteCounts({ merge }: { merge: BackupMerge }) {
   const sentences: string[] = [];
 
@@ -194,16 +195,16 @@ export function BackupBodyNoteCounts({ merge }: { merge: BackupMerge }) {
   if (addedBody > 0) {
     sentences.push(
       addedBody === 1
-        ? '1 body entry added.'
-        : `${addedBody} body entries added.`
+        ? '1 body entry to add.'
+        : `${addedBody} body entries to add.`
     );
   }
 
   if (addedNotes > 0) {
     sentences.push(
       addedNotes === 1
-        ? '1 exercise note added.'
-        : `${addedNotes} exercise notes added.`
+        ? '1 exercise note to add.'
+        : `${addedNotes} exercise notes to add.`
     );
   }
 

@@ -414,6 +414,39 @@ describe("VideoStage", () => {
     expect(alert.querySelector(".rounded-full, [class*='bg-danger']")).toBeNull();
   });
 
+  // The video is processed on the device and never uploaded, so its name must not say otherwise.
+  it("names the video without calling it uploaded", () => {
+    render();
+    expect(video().getAttribute("aria-label")).toBe("Selected video");
+    expect(container.innerHTML).not.toMatch(/upload/i);
+  });
+
+  // A 160 x 240 portrait clip at 320 px with Larger text: an overlay sized to the
+  // video's own box cut the icon off above the video and ran the advice over Play.
+  it("lets a failure message widen and grow the stage instead of overflowing the video's box", () => {
+    render({ ...clip("error", "e"), pose: undefined, errorKind: "init", error: "Failed to create PoseLandmarker." });
+    const box = video().parentElement!;
+    const failure = find('[role="alert"]');
+    expect(box.contains(failure)).toBe(false);
+    // Both share the full-width stage's one grid cell, so the taller of the two sets its height.
+    expect(failure.parentElement).toBe(box.parentElement);
+    expect(box.parentElement!.className).toMatch(/(^|\s)grid(\s|$)/);
+    for (const element of [box, failure]) expect(element.className).toMatch(/(^|\s)col-start-1 row-start-1(\s|$)/);
+    expect(failure.className).not.toMatch(/(^|\s)absolute(\s|$)/);
+  });
+
+  // The video's box is positioned, and positioned boxes paint above unpositioned ones,
+  // so an unpositioned message sat under the video's decoded black frame in Chromium.
+  it("paints the failure message above the video that shares its grid cell", () => {
+    render({ ...clip("error", "e"), pose: undefined, errorKind: "init", error: "Failed to create PoseLandmarker." });
+    const box = video().parentElement!;
+    const failure = find('[role="alert"]');
+    expect(box.className).toMatch(/(^|\s)relative(\s|$)/);
+    expect(failure.className).toMatch(/(^|\s)relative(\s|$)/);
+    // Equal stacking levels paint in document order, so the message must come after the box.
+    expect(box.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("draws the progress ring in the theme's pink so it stays visible on the light overlay", () => {
     // The fixed dark-theme pink is about 2.5:1 on the light overlay; a progress graphic needs 3:1.
     const c = clip("processing", "ring");

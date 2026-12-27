@@ -9,6 +9,7 @@ import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeightHint } from './trainingDetail';
 import { BODYWEIGHT_HELP, RPE_HELP } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
+import { REPS_DROPPED_TEXT } from './repsDroppedText';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClose }: {
@@ -28,7 +29,11 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   useUnsavedChanges(dirty);
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
-  const stale = state.data.revision !== expectedRevision;
+  // This editor's own save raises the revision, and the store shows that before the save's result arrives and the
+  // editor closes; while it runs and once it succeeds, only another tab's change is a conflict.
+  const [saving, setSaving] = useState(false);
+  const [savedRevision, setSavedRevision] = useState(expectedRevision);
+  const stale = !saving && state.data.revision !== savedRevision;
   const disabled = state.busy || !state.loaded || state.needsReload || stale;
   function change(exerciseId: string, setId: string, field: 'reps' | 'weight' | 'kind' | 'rpe', value: string) {
     setExercises(current => current.map(exercise => exercise.id === exerciseId ? { ...exercise,
@@ -36,21 +41,27 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   }
   async function save(event: FormEvent) {
     event.preventDefault(); setError('');
-    const flagged = exercises.flatMap(e => e.sets.map(set => `${e.id}-${set.id}`)).find(key => dropped.blocked(key));
+    // A dropped comma or space turns a rep range "8,12" into 812 reps, which passes the limit, so reps are watched
+    // like the weight. The weight keeps the key it has always used.
+    const flagged = exercises.flatMap(e => e.sets.flatMap(set => (['reps', 'weight'] as const).map(field => ({ key: `${e.id}-${set.id}`, field }))))
+      .find(({ key, field }) => dropped.blocked(field === 'weight' ? key : `${key}-reps`));
     if (flagged) {
       // The alert sits under the field, which may be far below the top of a long workout.
-      setError('Corrections not saved. Retype the flagged weight first.');
-      document.getElementById(`${id}-${flagged}-weight`)?.focus();
+      setError(`Corrections not saved. Retype the flagged ${flagged.field} first.`);
+      document.getElementById(`${id}-${flagged.key}-${flagged.field}`)?.focus();
       return;
     }
     if (exercises.some(e => e.sets.some(set => !set.reps.trim() || !set.weight.trim()))) {
       setError('Enter reps and weight for every set. Use 0 for no added load.'); return;
     }
-    const result = await state.correctCompletedWorkout(workout.id, expectedRevision, { name, note,
+    setSaving(true);
+    const result = await state.correctCompletedWorkout(workout.id, savedRevision, { name, note,
       exercises: exercises.map(e => ({ id: e.id, sets: e.sets.map(set => ({ id: set.id,
         reps: Number(set.reps), weight: Number(set.weight), kind: set.kind as SetKind,
         // Blank clears a saved rating; the store rejects anything outside 1-10 in 0.5 steps.
         rpe: set.rpe.trim() ? Number(set.rpe) : null })) })) });
+    if (result.ok) setSavedRevision(store.getState().data.revision);
+    setSaving(false);
     // App's page alert already shows a store failure; keep only refusals it does not show (busy or not loaded).
     if (!result.ok) {
       setError(result.message === store.getState().error ? '' : result.message);
@@ -84,6 +95,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
             const label = `Exercise ${exerciseIndex + 1} set ${index + 1}`;
             const key = `${exercise.id}-${set.id}`;
             const flagged = dropped.flagged(key);
+            const repsFlagged = dropped.flagged(`${key}-reps`);
             return <div key={set.id} className="min-w-0 rounded-lg border border-white/10 p-3">
               <p className="text-sm text-slate-300">Set {index + 1}</p>
               {/* Each field starts wide enough for its longest usual value ("1000" reps, "0.0000001" kg) with the number
@@ -94,6 +106,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
               <div className="mt-2 flex min-w-0 flex-wrap items-end gap-3">
                 <div className="min-w-0 flex-[1_1_5rem]"><label htmlFor={`${prefix}-reps`} className="block text-xs text-slate-400">{label} reps</label>
                   <input id={`${prefix}-reps`} required type="number" inputMode="numeric" min={1} max={1000} step={1} className={inputClass}
+                    ref={dropped.watch(`${key}-reps`)} aria-invalid={repsFlagged || undefined} aria-describedby={repsFlagged ? `${prefix}-reps-dropped` : undefined}
                     value={set.reps} onChange={e => change(exercise.id, set.id, 'reps', e.target.value)} /></div>
                 <div className="min-w-0 flex-[2_1_9rem]"><label htmlFor={`${prefix}-weight`} className="block text-xs text-slate-400">{label} {exercise.bodyweight ? 'added weight' : 'weight'} ({workout.unit})</label>
                   <input id={`${prefix}-weight`} required type="number" inputMode="decimal" min={exercise.bodyweight ? -1000 : 0} max={10000} step="any"
@@ -101,6 +114,8 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
                     aria-describedby={[flagged && `${prefix}-weight-dropped`, exercise.bodyweight && `${id}-${exercise.id}-bodyweight`].filter(Boolean).join(' ') || undefined}
                     value={set.weight} onChange={e => change(exercise.id, set.id, 'weight', e.target.value)} /></div>
               </div>
+              {/* Full width: the reps column is too narrow for the advice, and the fields stay level. */}
+              {repsFlagged && <p id={`${prefix}-reps-dropped`} role="alert" className="mt-1 text-xs text-warn">{REPS_DROPPED_TEXT}</p>}
               <div className="flex min-w-0 flex-wrap gap-x-3">
                 <div aria-hidden="true" className="min-w-0 flex-[1_1_5rem]" />
                 <div className="min-w-0 flex-[2_1_9rem]">

@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { liveRegionContents } from "@/testStructure";
 import { AppErrorBoundary } from "./AppErrorBoundary";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,6 +29,10 @@ it("shows a plain recovery screen without the error details", async () => {
   expect(alert?.textContent).toContain("Workouts you already saved");
   expect(container.textContent).not.toContain("secret-internal-detail");
   expect(container.textContent).not.toContain("Foo.tsx");
+  // Reload app is not read out as part of the alert. The title is, until moving it out (which would start the alert at
+  // "Workouts you already saved") is decided.
+  expect(alert?.textContent).not.toContain("Reload app");
+  expect(liveRegionContents(container)).toEqual([expect.stringMatching(/^heading <h1> "Something went wrong" is inside live region/)]);
 });
 
 it("reloads the app from its button", async () => {

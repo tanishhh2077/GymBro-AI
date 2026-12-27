@@ -85,6 +85,36 @@ it.each([true, false])('saves all correction fields together or keeps the whole 
   } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
 });
 
+// The save raises the revision before the editor closes, and Chromium rendered that frame: a screen reader could
+// announce a second-tab conflict after every successful save.
+it('does not report its own saved correction as a change from another tab', async () => {
+  const repository = createWorkoutRepository(new IDBFactory());
+  const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,
+    exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
+  await repository.save(0, { ...emptyWorkoutData(), history: [workout] });
+  const store = createWorkoutStore(repository); await store.getState().load();
+  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container); const close = vi.fn();
+  try {
+    await act(async () => root.render(<CompletedWorkoutEditor store={store} workout={workout} expectedRevision={1} onClose={close} />));
+    await act(async () => {
+      const name = container.querySelector<HTMLInputElement>('input')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Corrected');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector<HTMLFormElement>('form')!.requestSubmit();
+      await waitUntil(() => !store.getState().busy, 'the correction is saved');
+    });
+    // close does not unmount here, so the frame between the save and the close stays on screen.
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(store.getState().data.revision).toBe(2);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    // A change from another tab after the save is still a conflict.
+    await act(async () => { store.setState({ data: { ...store.getState().data, revision: 3 } }); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Saved workouts changed');
+  } finally { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); }
+});
+
 it('fills a tiny saved set weight in ordinary decimals and saves it back unchanged', async () => {
   const repository = createWorkoutRepository(new IDBFactory());
   const workout = { id: 'w', name: 'Upper', unit: 'kg' as const, startedAt: 100, finishedAt: 200,

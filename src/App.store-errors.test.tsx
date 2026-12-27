@@ -56,8 +56,8 @@ async function submit(name: string) {
     await new Promise(resolve => setTimeout(resolve, 0)); await idle();
   });
 }
-/** App's page alert is the only alert placed directly in <main>. */
-const banner = () => container.querySelector('main > [role="alert"]');
+/** App's page alert: the message of the storage error box placed directly in <main>, with Reload beside it. */
+const banner = () => container.querySelector('main > [data-store-error] > [role="alert"]');
 const alertsWith = (text: string) => [...container.querySelectorAll('[role="alert"]')].filter(alert => alert.textContent?.includes(text));
 async function editCompleted() {
   await click('View workout history');
@@ -170,7 +170,7 @@ it('moves focus from a refused save to Reload, and back to the pressed button on
   const logSet = [...container.querySelectorAll('button')].find(el => el.textContent === 'Log set')!;
   await act(async () => { logSet.focus(); logSet.click(); });
   await act(idle);
-  const reload = banner()!.querySelector('button')!;
+  const reload = banner()!.parentElement!.querySelector('button')!;
   expect(document.activeElement).toBe(reload);
   await act(async () => { reload.click(); });
   await act(idle);
@@ -181,7 +181,7 @@ it('moves focus from a refused save to Reload, and back to the pressed button on
 it("focuses the screen's heading after Reload when no pressed control waits for it", async () => {
   vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('disk'));
   await act(async () => { await store.getState().setExerciseNote('Bench press', 'Brace.'); });
-  const reload = banner()!.querySelector('button')!;
+  const reload = banner()!.parentElement!.querySelector('button')!;
   await act(async () => { reload.focus(); reload.click(); });
   await act(idle);
   expect(document.activeElement).toBe(container.querySelector('h1'));

@@ -80,6 +80,82 @@ async function openImporter() {
   for (let tries = 0; tries < 20 && !container.querySelector('#workout-import-title'); tries++) await settle();
 }
 
+// The picker returns focus to the file field, and the status region goes from "Reading" to empty, so nothing said the
+// preview had appeared, and on a phone it opened below the screen's bottom edge.
+it('focuses the preview heading when a chosen backup or CSV is ready to review', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await choose(backup('restored'), 'synthetic-backup.json');
+  expect(focused()).toBe('H2 Restore preview');
+  await openImporter();
+  await field('select[aria-label="Strong file weight unit"]', 'kg');
+  await field('input[aria-label="Source UTC offset in minutes"]', '0');
+  container.querySelector<HTMLInputElement>('#workout-import-file')!.focus();
+  await choose(csv, 'synthetic.csv');
+  expect(focused()).toBe('H2 Import preview');
+});
+
+// A large file can take a while to read, and the other controls stay usable meanwhile.
+async function chooseHeld(contents: string, name: string, during: () => void) {
+  const input = container.querySelector('input[type="file"]')!;
+  const read = FileReader.prototype.readAsArrayBuffer;
+  let release = () => {};
+  const loaded = new Promise<void>(resolve => {
+    vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementationOnce(function (this: FileReader, file) {
+      this.addEventListener('loadend', () => resolve(), { once: true });
+      release = () => read.call(this, file);
+    });
+  });
+  await act(async () => {
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([contents], name)] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await act(async () => during());
+  await act(async () => { release(); await loaded; });
+  await settle();
+}
+it('leaves focus where the person moved it while the file was read', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await chooseHeld(backup('restored'), 'synthetic-backup.json', () => button('Back to Workout').focus());
+  expect(container.textContent).toContain('Restore preview');
+  expect(focused()).toBe('BUTTON Back to Workout');
+  await openImporter();
+  await field('select[aria-label="Strong file weight unit"]', 'kg');
+  await field('input[aria-label="Source UTC offset in minutes"]', '0');
+  container.querySelector<HTMLInputElement>('#workout-import-file')!.focus();
+  const unit = container.querySelector<HTMLSelectElement>('select[aria-label="Strong file weight unit"]')!;
+  await chooseHeld(csv, 'synthetic.csv', () => unit.focus());
+  expect(container.textContent).toContain('Import preview');
+  expect(document.activeElement).toBe(unit);
+});
+
+// Saved records changing (another screen's save, or a reload) take the preview away, and with it a focused heading.
+it('moves focus to the section heading when a change of saved records closes a focused preview', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await choose(backup('restored'), 'synthetic-backup.json');
+  expect(focused()).toBe('H2 Restore preview');
+  await act(async () => { await store.getState().startWorkout('Synthetic push', 'kg'); });
+  expect(container.textContent).not.toContain('Restore preview');
+  expect(focused()).toBe('H2 Restore from a file');
+  await act(async () => { await store.getState().discardWorkout(); });
+  await openImporter();
+  await field('select[aria-label="Strong file weight unit"]', 'kg');
+  await field('input[aria-label="Source UTC offset in minutes"]', '0');
+  container.querySelector<HTMLInputElement>('#workout-import-file')!.focus();
+  await choose(csv, 'synthetic.csv');
+  // A control inside the preview, not only its heading.
+  await act(async () => button('Cancel import preview').focus());
+  await act(async () => { await store.getState().startWorkout('Synthetic push', 'kg'); });
+  expect(container.textContent).not.toContain('Import preview');
+  expect(focused()).toBe('H1 Import workout CSV');
+});
+
+it('leaves focus on the file field when the chosen file is refused', async () => {
+  container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
+  await choose('{', 'synthetic-backup.json');
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain('not valid JSON');
+  expect(document.activeElement?.id).toBe('workout-backup-file');
+});
+
 it('focuses the restore section heading after Cancel preview', async () => {
   await choose(backup('restored'), 'synthetic-backup.json');
   await press('Cancel preview');

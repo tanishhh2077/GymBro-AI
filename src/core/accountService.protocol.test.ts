@@ -419,3 +419,25 @@ it('handles concurrent reads, writes and OTP calls correctly', async () => {
     service.sendCode('userB@example.invalid'),
   ])).resolves.toBeDefined();
 });
+
+it('tells a lifter whose code could not reach the service to check the connection, not to request a new code', async () => {
+  // A new code replaces the one already sent and is rate limited, so "request a new one" is the wrong advice when the
+  // code itself was never checked. Only a refusal by the service is about the code.
+  let answer: 'offline' | 'gateway' | 'expired' = 'offline';
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname !== '/auth/v1/verify') throw new Error(`Unexpected request: ${url.pathname}`);
+    if (answer === 'offline') throw new TypeError('Failed to fetch');
+    if (answer === 'gateway') return new Response('<html>Bad Gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } });
+    return json({ code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }, 403);
+  }));
+  const { service } = createClientService();
+  for (const failure of ['offline', 'gateway'] as const) {
+    answer = failure;
+    const error = await service.verifyCode(user.email, '123456').then(() => null, (reason: Error) => reason);
+    expect(error?.message).toBe('The code could not be verified because the account service could not be reached. '
+      + 'Check your connection, then verify the same code again.');
+  }
+  answer = 'expired';
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow('The code could not be verified. Check the code or request a new one.');
+});

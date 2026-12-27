@@ -6,6 +6,17 @@ import { mergeWorkoutBackup, stalePreviewMessage, type MergeSource, type Workout
 import type { BodyEntry, BodyEntryInput } from '@/types/body';
 import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validateSharedSnapshot, type SyncChoice, type SyncPreview, type WorkoutCloud } from '@/core/workoutSync';
 interface WorkoutDeps { id: () => string; now: () => number }
+/**
+ * The result of adding a record under the ID its form took from `newId`. A save can land although the app was told
+ * it failed (an IndexedDB commit that finishes after the repository's 10 s bound), so that ID may already be stored:
+ * - stored with identical values: it is this form's earlier save, and nothing is written;
+ * - stored with other values, or taken by another record: a stored record is never replaced, so the input is added
+ *   under a fresh ID;
+ * - not stored: the input is added under the form's ID.
+ * `id` is present when the form passed an ID and the store got as far as choosing one. It names the record the form's
+ * values are stored under, or were being written under when the save failed.
+ */
+export type AddResult = WorkoutResult & { readonly id?: string };
 export interface CompletedWorkoutCorrection {
   name: string;
   /** Omitted keeps the saved note; blank text removes it in the same correction save. */
@@ -26,7 +37,8 @@ export interface WorkoutState {
    */
   dismissError: () => void;
   startWorkout: (name: string, unit: WeightUnit) => Promise<WorkoutResult>;
-  addExercise: (name: string) => Promise<WorkoutResult>;
+  /** Pass the ID the Add exercise form took from `newId`; take a new one after a confirmed add or a reload that shows it. */
+  addExercise: (name: string, id?: string) => Promise<AddResult>;
   removeExercise: (id: string) => Promise<WorkoutResult>;
   /** Moves a superset as one unit and steps over a neighbouring superset as one unit. */
   moveExercise: (exerciseId: string, direction: 'up' | 'down') => Promise<WorkoutResult>;
@@ -35,8 +47,12 @@ export interface WorkoutState {
   ungroupSuperset: (groupId: string) => Promise<WorkoutResult>;
   /** Bodyweight sets store added load; negative weight is assistance. Switching off is refused while a set is negative. */
   setExerciseBodyweight: (exerciseId: string, on: boolean) => Promise<WorkoutResult>;
-  /** rpe is optional; omitted means no rating. */
-  addSet: (exerciseId: string, reps: number, weight: number, kind?: SetKind, rpe?: number) => Promise<WorkoutResult>;
+  /**
+   * rpe is optional; omitted means no rating. Pass the ID the Log set form took from `newId`, and take a new one after
+   * each confirmed save and after a reload that shows the set stored: two identical sets in a row are normal, so only
+   * a retry under the same ID can be skipped. See `AddResult` for what happens when that ID is already stored.
+   */
+  addSet: (exerciseId: string, reps: number, weight: number, kind?: SetKind, rpe?: number, id?: string) => Promise<AddResult>;
   /** Omitted kind or rpe keeps the saved value; rpe null clears the rating. */
   updateSet: (exerciseId: string, setId: string, reps: number, weight: number, kind?: SetKind, rpe?: number | null) => Promise<WorkoutResult>;
   removeSet: (exerciseId: string, setId: string) => Promise<WorkoutResult>;
@@ -51,7 +67,8 @@ export interface WorkoutState {
   /** Starts a fresh active workout with a finished workout's exercises and targets but no sets. */
   repeatWorkout: (workoutId: string) => Promise<WorkoutResult>;
   correctCompletedWorkout: (id: string, expectedRevision: number, input: CompletedWorkoutCorrection) => Promise<WorkoutResult>;
-  createRoutine: (input: RoutineInput) => Promise<WorkoutResult>;
+  /** Pass the ID the new-routine form took from `newId` when it opened; see `AddResult`. Routines may share a name. */
+  createRoutine: (input: RoutineInput, id?: string) => Promise<AddResult>;
   duplicateRoutine: (id: string) => Promise<WorkoutResult>;
   updateRoutine: (id: string, expectedRevision: number, input: RoutineInput) => Promise<WorkoutResult>;
   deleteRoutine: (id: string) => Promise<WorkoutResult>;
@@ -60,11 +77,17 @@ export interface WorkoutState {
   /** Pass the revision the goal editor opened with so a newer goal is never overwritten. */
   updateGoal: (id: string, expectedRevision: number, input: WorkoutGoalInput) => Promise<WorkoutResult>;
   deleteGoal: (id: string) => Promise<WorkoutResult>;
-  /** Blank weight or measurements drop their unit selector; at most 1000 entries. */
-  addBodyEntry: (input: BodyEntryInput) => Promise<WorkoutResult>;
+  /**
+   * Blank weight or measurements drop their unit selector; at most 1000 entries. Pass the ID the add form took from
+   * `newId` when it opened: after a save that could not be confirmed but did land, saving the same values again then
+   * writes nothing. A stored entry is never replaced; changed values are added under a fresh ID (see `AddResult`).
+   */
+  addBodyEntry: (input: BodyEntryInput, id?: string) => Promise<AddResult>;
   /** Replaces every field but the ID. Pass the revision the editor opened with. */
   updateBodyEntry: (id: string, expectedRevision: number, input: BodyEntryInput) => Promise<WorkoutResult>;
   deleteBodyEntry: (id: string) => Promise<WorkoutResult>;
+  /** A fresh record ID, so a form can keep one identity for its new record across retried saves. */
+  newId: () => string;
   /** Note for one exact (trimmed) exercise name; blank removes it, same text is a no-op. */
   setExerciseNote: (name: string, note: string, expectedRevision?: number) => Promise<WorkoutResult>;
   /** `source` names where the records came from in a refusal; a chosen backup file by default. */
@@ -105,6 +128,15 @@ function preparedBodyEntry(id: string, input: BodyEntryInput): BodyEntry {
     ...(input.weight !== undefined ? { weight: input.weight, ...(input.unit !== undefined ? { unit: input.unit } : {}) } : {}),
     ...(hasMeasurements ? { measurements: measurements as BodyEntry['measurements'], ...(input.lengthUnit !== undefined ? { lengthUnit: input.lengthUnit } : {}) } : {}),
     ...(note ? { note } : {}) };
+}
+/** A routine's values without the IDs `preparedRoutine` draws afresh: exercise IDs, and superset IDs by first appearance. */
+function routineValues(routine: WorkoutRoutine): string {
+  const groups = new Map<string, number>();
+  return JSON.stringify({ ...routine, exercises: routine.exercises.map(exercise => {
+    const { superset, ...rest } = without(exercise, 'id');
+    if (superset !== undefined && !groups.has(superset)) groups.set(superset, groups.size);
+    return { ...rest, ...(superset !== undefined ? { superset: groups.get(superset) } : {}) };
+  }) });
 }
 function active(data: WorkoutData): Workout {
   if (!data.active) invalid('Start a workout first.');
@@ -206,6 +238,19 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         return blocked(message);
       }
     }
+    /**
+     * Commits an add under a form's ID (see AddResult). `change` gets `choose`, which records the ID the record is
+     * stored under. An ID that is not text is refused before any write.
+     */
+    async function commitAdd(formId: unknown, what: string,
+      change: (data: WorkoutData, choose: (id: string) => string) => WorkoutData): Promise<AddResult> {
+      let chosen: string | undefined;
+      const result = await commit(data => {
+        if (formId !== undefined && typeof formId !== 'string') invalid(`The ${what} ID is invalid. Reopen the form and try again.`);
+        return change(data, id => (chosen = id));
+      });
+      return typeof formId === 'string' && chosen !== undefined ? { ...result, id: chosen } : result;
+    }
     function load(): Promise<WorkoutResult> {
       if (loading) return loading;
       if (get().busy) return Promise.resolve(blocked('Wait for the current save to finish.'));
@@ -273,10 +318,16 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (data.active) invalid('Finish or discard the active workout before starting another.');
         return { ...data, active: { id: deps.id(), name: cleanName(name), unit, startedAt: deps.now(), finishedAt: null, exercises: [] } };
       }),
-      addExercise: name => commit(data => {
+      addExercise: (name, id) => commitAdd(id, 'exercise', (data, choose) => {
         const draft = active(data);
+        const prepared = (exerciseId: string): WorkoutExercise => ({ id: exerciseId, name: cleanName(name), sets: [] });
+        const landed = id === undefined ? undefined : draft.exercises.find(e => e.id === id);
+        if (landed && JSON.stringify(prepared(landed.id)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if (draft.exercises.length >= 100) invalid('This workout already has 100 exercises. Remove one before adding another.');
-        return { ...data, active: { ...draft, exercises: [...draft.exercises, { id: deps.id(), name: cleanName(name), sets: [] }] } };
+        // Exercise and set IDs share one namespace within a workout.
+        const taken = id !== undefined && draft.exercises.some(e => e.id === id || e.sets.some(s => s.id === id));
+        const exercise = prepared(choose(id === undefined || taken ? deps.id() : id));
+        return { ...data, active: { ...draft, exercises: [...draft.exercises, exercise] } };
       }),
       removeExercise: id => commit(data => {
         const draft = active(data), removed = draft.exercises.find(e => e.id === id);
@@ -288,11 +339,19 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         }
         return { ...data, active: { ...draft, exercises } };
       }),
-      addSet: (exerciseId, reps, weight, kind = 'regular', rpe) => commit(data => editExercise(data, exerciseId, exercise => {
+      addSet: (exerciseId, reps, weight, kind = 'regular', rpe, id) => commitAdd(id, 'set', (data, choose) => {
+        const exercises = active(data).exercises, exercise = exercises.find(e => e.id === exerciseId);
+        if (!exercise) invalid('This exercise is no longer in the active workout.');
         validateSetValues(reps, weight, exercise.bodyweight === true); validateSetKind(kind);
+        const prepared = (setId: string) => setRpe({ id: setId, reps, weight, ...(kind === 'warmup' ? { kind } : {}) }, rpe);
+        const landed = id === undefined ? undefined : exercise.sets.find(s => s.id === id);
+        if (landed && JSON.stringify(prepared(landed.id)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if (exercise.sets.length >= 100) invalid('This exercise already has 100 sets. Remove one before adding another.');
-        return { ...exercise, sets: [...exercise.sets, setRpe({ id: deps.id(), reps, weight, ...(kind === 'warmup' ? { kind } : {}) }, rpe)] };
-      })),
+        // Exercise and set IDs share one namespace within a workout.
+        const taken = id !== undefined && exercises.some(e => e.id === id || e.sets.some(s => s.id === id));
+        const set = prepared(choose(id === undefined || taken ? deps.id() : id));
+        return editExercise(data, exerciseId, e => ({ ...e, sets: [...e.sets, set] }));
+      }),
       updateSet: (exerciseId, setId, reps, weight, kind, rpe) => commit(data => editExercise(data, exerciseId, exercise => {
         validateSetValues(reps, weight, exercise.bodyweight === true);
         if (kind !== undefined) validateSetKind(kind);
@@ -412,9 +471,11 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         const corrected = note === undefined ? updated : note ? { ...updated, note } : without(updated, 'note');
         return { ...data, history: data.history.map(w => w.id === id ? corrected : w) };
       }),
-      createRoutine: input => commit(data => {
+      createRoutine: (input, id) => commitAdd(id, 'routine', (data, choose) => {
+        const landed = id === undefined ? undefined : data.routines?.find(r => r.id === id);
+        if (landed && routineValues(preparedRoutine(landed.id, input)) === routineValues(landed)) { choose(landed.id); return data; }
         if ((data.routines?.length ?? 0) >= 100) invalid('You already have 100 routines. Delete one before adding another.');
-        return { ...data, routines: [...(data.routines ?? []), preparedRoutine(deps.id(), input)] };
+        return { ...data, routines: [...(data.routines ?? []), preparedRoutine(choose(id === undefined || landed ? deps.id() : id), input)] };
       }),
       duplicateRoutine: id => commit(data => {
         const source = routine(data, id);
@@ -450,11 +511,16 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (JSON.stringify(updated) === JSON.stringify(source)) return data;
         return { ...data, goals: data.goals!.map(g => g.id === id ? updated : g) };
       }),
-      addBodyEntry: input => commit(data => {
+      addBodyEntry: (input, id) => commitAdd(id, 'body log entry', (data, choose) => {
+        // An entry with this ID is this form's earlier save, stored although the app was told it failed. Identical
+        // values are that entry already. Changed values are added as a new entry rather than replacing it, because the
+        // person may have reused the open form for another day: a visible duplicate can be deleted, a lost entry cannot.
+        const landed = id === undefined ? undefined : data.bodyLog?.find(e => e.id === id);
+        if (landed && JSON.stringify(preparedBodyEntry(landed.id, input)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if ((data.bodyLog?.length ?? 0) >= MAX_BODY_ENTRIES) {
           invalid(`Your body log already has ${MAX_BODY_ENTRIES} entries. Delete an old entry before adding another.`);
         }
-        return { ...data, bodyLog: [...(data.bodyLog ?? []), preparedBodyEntry(deps.id(), input)] };
+        return { ...data, bodyLog: [...(data.bodyLog ?? []), preparedBodyEntry(choose(id === undefined || landed ? deps.id() : id), input)] };
       }),
       updateBodyEntry: (id, expectedRevision, input) => commit(data => {
         if (data.revision !== expectedRevision) invalid('Body log changed. Reopen this entry before saving your edits.');
@@ -468,6 +534,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (!data.bodyLog?.some(e => e.id === id)) invalid('This body log entry is no longer available.');
         return { ...data, bodyLog: data.bodyLog.filter(e => e.id !== id) };
       }),
+      newId: () => deps.id(),
       setExerciseNote: (name, note, expectedRevision) => commit(data => {
         if (expectedRevision !== undefined && data.revision !== expectedRevision) invalid('Exercise notes changed. Reopen the note before saving.');
         const exercise = cleanName(typeof name === 'string' ? name : '');

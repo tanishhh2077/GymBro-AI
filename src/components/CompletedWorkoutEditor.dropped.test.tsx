@@ -6,9 +6,10 @@ import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository, type WorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { waitUntil } from '@/testWait';
-import { DROPPED_COMMA, RETYPED, keys, keysThenSubmit } from '@/testDropped';
+import { DROPPED_COMMA, RETYPED, keys, keysThenSubmit, type Keystroke } from '@/testDropped';
 import type { Workout } from '@/types/workout';
 import { DROPPED_TEXT } from './useDroppedInput';
+import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
 
 // A dropped comma turns a corrected 22,5 kg into 225 kg; the correction must not save until the weight is retyped.
@@ -75,3 +76,53 @@ it.each([['102.5', [['1', '1'], ['0', '10'], ['2', '102'], ['.', '102'], ['5', '
     await save();
     expect(close).toHaveBeenCalledTimes(1);
   });
+
+// Chromium drops the comma or space of a rep range "8,12" and keeps 812, which passes the 1000-rep limit.
+const REPS_DROPPED: readonly Keystroke[] = [['8', '8'], [',', null], ['1', '81'], ['2', '812']];
+const REPS_RETYPED: readonly Keystroke[] = [['1', '1'], ['0', '10']];
+const reps = (set: number) => {
+  const label = [...container.querySelectorAll('label')].find(l => l.textContent === `Exercise 1 set ${set} reps`)!;
+  return document.getElementById(label.htmlFor) as HTMLInputElement;
+};
+const savedReps = async () => (await repository.load()).history[0].exercises[0].sets.map(set => set.reps);
+
+it('flags corrected reps that dropped a character and keeps the draft unsaved until they are retyped', async () => {
+  const field = reps(2);
+  // Select all, then type "8,12" over the saved 8.
+  await keys(field, REPS_DROPPED);
+  expect(field.value).toBe('812');
+  expect(alerts()).toContain(REPS_DROPPED_TEXT);
+  expect(alerts()).not.toContain(DROPPED_TEXT);
+  expect(field.getAttribute('aria-invalid')).toBe('true');
+  expect(field.getAttribute('aria-describedby')).toBe(container.querySelector('[role=alert]')!.id);
+  await save();
+  expect(close).not.toHaveBeenCalled();
+  expect(await savedReps()).toEqual([8, 8]);
+  expect(alerts()).toContain('Corrections not saved. Retype the flagged reps first.');
+  expect(document.activeElement).toBe(field);
+  await keys(field, REPS_RETYPED);
+  expect(alerts()).not.toContain(REPS_DROPPED_TEXT);
+  expect(field.hasAttribute('aria-invalid')).toBe(false);
+  await save();
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(await savedReps()).toEqual([8, 10]);
+});
+
+it('refuses dropped reps when Save follows the last key with no timer turn in between', async () => {
+  await keysThenSubmit(reps(1), REPS_DROPPED);
+  await waitUntil(() => !store.getState().busy, 'the save settles');
+  expect(close).not.toHaveBeenCalled();
+  expect(await savedReps()).toEqual([8, 8]);
+});
+
+it('focuses the first flagged field in screen order and keeps the weight wording for a weight', async () => {
+  await keys(weight(1), DROPPED_COMMA);
+  await keys(reps(2), REPS_DROPPED);
+  await save();
+  expect(alerts()).toContain('Corrections not saved. Retype the flagged weight first.');
+  expect(document.activeElement).toBe(weight(1));
+  await keys(weight(1), RETYPED);
+  await save();
+  expect(alerts()).toContain('Corrections not saved. Retype the flagged reps first.');
+  expect(document.activeElement).toBe(reps(2));
+});

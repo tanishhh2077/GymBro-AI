@@ -54,8 +54,8 @@ class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string 
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <div role="alert" className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
-      <p>{this.props.screen ?? 'Video analysis'} could not be opened. Reload the app to try again.</p>
+    return <div className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
+      <p role="alert">{this.props.screen ?? 'Video analysis'} could not be opened. Reload the app to try again.</p>
       <button type="button" className="mt-3 underline underline-offset-4" onClick={() => window.location.reload()}>Reload app</button>
     </div>;
   }
@@ -73,9 +73,11 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
 }
 
 type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help' | 'endurance' | 'coach';
-export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy }:
+export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
-    /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode } = {}) {
+    /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
+    /** Said once as this App opens a library after a sign-in or sign-out (AccountRoot), by whether it opened; absent for the first one. */
+    arrival?: { opened: string; failed: string } } = {}) {
   const appearance = useAppearance();
   useNativeAppearance(appearance.resolved);
   const keyboardVisible = useNativeKeyboard();
@@ -133,6 +135,20 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     target?.focus();
     if (!row && document.scrollingElement) document.scrollingElement.scrollTop = 0;
   }
+  // A sign-in or sign-out replaced the screen the person acted on, focus included. Once the library's first load has
+  // settled, say which library it is and whether it opened, and place focus unless it has been placed since: on this
+  // screen's heading, or on Reload when the library could not be opened, as Reload is the one control that can help.
+  const arrived = useRef(arrival);
+  useEffect(() => {
+    const message = arrived.current;
+    if (!settled || !message) return;
+    arrived.current = undefined;
+    setNotice({ text: state.loaded ? message.opened : message.failed });
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const reload = reloadButton.current;
+    if (!state.loaded && reload && !reload.disabled) reload.focus();
+    else focusScreen();
+  }, [settled, state.loaded]);
   // A refused action's message belongs to the screen it happened on; a reload-needed message stays.
   // This runs for every way of changing screens, before paint, so the old message never shows on the new one.
   const dismissedFor = useRef(view);
@@ -243,8 +259,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     </nav>
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
       <div className="storage-status" role="status" aria-live={storageSpeaks ? 'polite' : 'off'}>{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
-      {state.error && <div role="alert" className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
-        <p>{state.error}</p>{state.needsReload && <button ref={reloadButton} type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
+      {/* Only the message is the alert: a screen reader says an alert's whole text, so Reload and the rescue offer
+          beside it would be read out as words of the error. */}
+      {state.error && <div data-store-error className="mb-5 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn">
+        <p role="alert">{state.error}</p>{state.needsReload && <button ref={reloadButton} type="button" disabled={state.busy} className="mt-3 underline underline-offset-4" onClick={() => { void state.load(); }}>Reload saved workouts</button>}
         {state.loadFailed && <LibraryRescue read={state.readStoredRecord} />}
       </div>}
       {safetyCopy}

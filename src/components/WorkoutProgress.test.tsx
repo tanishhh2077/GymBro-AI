@@ -75,8 +75,10 @@ describe('WorkoutProgress empty and loading states', () => {
       );
     });
 
-    const status = container.querySelector('[role="status"]');
+    const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
+    // Only the message is the status region; the heading and button sit beside it.
+    expect(status?.querySelector('[role="status"]')?.textContent).toBe('Records and charts appear here after you complete a workout with a regular set.');
     expect(status?.querySelector('h2')?.textContent).toBe('No workouts logged yet');
     expect(status?.querySelector('p')?.textContent).toBe('Records and charts appear here after you complete a workout with a regular set.');
     expect(occurrences('No workouts logged yet')).toBe(1);
@@ -146,7 +148,7 @@ describe('WorkoutProgress empty and loading states', () => {
 
     const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
-    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.querySelector('[role="status"]')?.textContent).toBe('No regular sets in this periodEarlier records for Bench press (kg) are still saved.');
     expect([...status!.querySelectorAll('p')].map(item => item.textContent)).toEqual([
       'No regular sets in this period',
       'Earlier records for Bench press (kg) are still saved.',
@@ -203,7 +205,7 @@ describe('WorkoutProgress empty and loading states', () => {
 
     const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
-    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.querySelector('[role="status"]')?.textContent).toBe('Workouts with this exact name and unit may have been deleted or renamed.');
     expect(status?.querySelector('h2')?.textContent).toBe('No completed workouts left for this exercise');
     expectInPage(status);
     expect(status?.querySelector('p')?.textContent).toBe('Workouts with this exact name and unit may have been deleted or renamed.');
@@ -254,6 +256,8 @@ describe('WorkoutProgress empty and loading states', () => {
       getState: () => ({
         load: vi.fn(),
       }),
+      // The goal form and list listen for a successful reload to withdraw a refused save's message.
+      subscribe: () => () => {},
     } as unknown as WorkoutStore;
 
     await act(async () => {
@@ -271,8 +275,7 @@ describe('WorkoutProgress empty and loading states', () => {
 
     const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
-    expect(status?.getAttribute('role')).toBe('status');
-    expect(status?.textContent).toContain('Reload saved workouts to view progress.');
+    expect(status?.querySelector('[role="status"]')?.textContent).toBe('Workout data unavailableReload saved workouts to view progress.');
     expectInPage(status);
     const reloadBtn = status?.querySelector<HTMLButtonElement>('button');
     expect(reloadBtn?.textContent).toBe('Reload saved workouts');

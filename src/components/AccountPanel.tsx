@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useStore } from 'zustand';
 import type { Account, AccountService } from '@/core/accountService';
 import { hasSyncConflicts, mergeWorkoutSync, syncRemovalCount, syncRemovals, syncReplacementList, type GoalSyncConflict, type SyncChoice, type SyncConflict, type SyncConflictLists,
@@ -14,6 +14,7 @@ import { distinctTitles, reuseLastTitles } from './distinctTitles';
 import { countOf, unbroken } from './trainingDetailText';
 import { groupLabel, weightParts } from './weightText';
 import { LiveStatus } from './LiveStatus';
+import { useKeepFocusThroughSave } from './useKeepFocusThroughSave';
 
 interface Props { service: AccountService | null; account: Account | null; store: WorkoutStore; guest: WorkoutRepository }
 const inputClass = 'mt-2 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white disabled:opacity-60';
@@ -181,7 +182,9 @@ export function AccountPanel({ service, account, store, guest }: Props) {
 
   useEffect(() => () => { operation.current++; pendingFocus.current = null; }, []);
 
-  useEffect(() => {
+  // A layout effect declared before useKeepFocusThroughSave runs first, so the hook finds focus placed and leaves it:
+  // the pressed button survives a sent code as Verify email code, and focusing it first would be announced.
+  useLayoutEffect(() => {
     if (sentTo && !prevSentTo.current) {
       codeInputRef.current?.focus();
     } else if (!sentTo && prevSentTo.current) {
@@ -199,6 +202,9 @@ export function AccountPanel({ service, account, store, guest }: Props) {
     catch (failure) { if (operation.current === token) setError(failure instanceof Error ? failure.message : 'The action could not be completed. Try again.'); }
     finally { running.current = false; if (operation.current === token) setBusy(false); }
   }
+  // App returns focus after a workout store save; a sign-in, preview or guest read disables the pressed button too, but
+  // only this panel knows it is busy, so a button that survives its request gets focus back here.
+  useKeepFocusThroughSave(busy);
   const disabled = busy || state.busy || !state.loaded || state.needsReload;
   // Wait for React to commit both the panel and store busy states before focusing.
   useEffect(() => {
@@ -274,17 +280,19 @@ export function AccountPanel({ service, account, store, guest }: Props) {
         <section className="space-y-3 rounded-xl border border-white/10 p-4">
           <h2 className="break-words font-semibold text-white">Signed in as {account.email}</h2>
           <p className="text-sm text-slate-400">Workout edits save locally. Use Preview sync, review any conflicts, then Confirm sync to transfer records.</p>
-          <button ref={previewBtnRef} type="button" className="btn-primary" disabled={disabled} onClick={() => { void run(async () => {
+          <div className="flex flex-wrap gap-3"><button ref={previewBtnRef} type="button" className="btn-primary" disabled={disabled} onClick={() => { void run(async () => {
             setPreview(null); setCopy(null); setChoices({}); const value = await store.getState().previewSync(service.cloud(account.id));
             setPreview(value); return 'Sync preview ready. Review the records before confirming.';
           }); }}>Preview sync</button>
-          <button type="button" className="btn-ghost ml-2" disabled={disabled} onClick={() => {
+          <button type="button" className="btn-ghost" disabled={disabled} onClick={() => {
             if (!window.confirm('Sign out and open the guest library? Account workouts stay saved on this device. Unsaved form fields will be cleared.')) return;
             void run(async () => { await service.signOut(); return 'Signed out.'; });
-          }}>Sign out</button>
+          }}>Sign out</button></div>
         </section>
-        {/* Both stale-preview notices stay on the page, empty and out of the layout, so a change is announced. */}
-        <LiveStatus message={preview && !current ? 'Workouts changed after the preview. Preview sync again.' : ''} className="text-sm text-warn" />
+        {/* Both stale-preview notices stay on the page, empty and out of the layout, so a change is announced. Neither
+            speaks while this panel works: its own Confirm sync or guest copy changes the revision a render before it
+            drops the preview it saved, which would warn falsely between "Working…" and the success message. */}
+        <LiveStatus message={preview && !current && !busy ? 'Workouts changed after the preview. Preview sync again.' : ''} className="text-sm text-warn" />
         {current && <section aria-label="Sync preview" className="space-y-4 rounded-xl border border-white/10 p-4">
           <h2 className="font-semibold text-white">Sync preview</h2>
           <p className="text-sm text-slate-400">This device has {counts(state.data)}.
@@ -390,7 +398,7 @@ export function AccountPanel({ service, account, store, guest }: Props) {
               if (operation.current === token) pendingFocus.current = { token, target: 'guest' };
               if (!result.ok) throw new Error(result.message); return 'Guest records copied into this account’s local library.';
             }); }}>Copy guest records</button>
-            <LiveStatus message={copy.revision !== state.data.revision ? 'Workouts changed. Preview the guest copy again.' : ''} className="text-sm text-warn" />
+            <LiveStatus message={copy.revision !== state.data.revision && !busy ? 'Workouts changed. Preview the guest copy again.' : ''} className="text-sm text-warn" />
           </div>}
         </section>
       </>}

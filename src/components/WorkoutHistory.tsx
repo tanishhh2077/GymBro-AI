@@ -8,6 +8,7 @@ import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
 import { WorkoutCalendar } from './WorkoutCalendar';
 import { RpeText, WeightText } from './trainingDetail';
 import { countOf, supersetNames, unbroken } from './trainingDetailText';
+import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
 const inputClass = 'w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 
@@ -25,6 +26,8 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
   const [editing, setEditing] = useState<{ workout: Workout; revision: number } | null>(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const [repeatError, setRepeatError] = useState('');
+  // Hidden beside the page's own copy of a store message, which a reload removes; this copy must go with it.
+  const refused = useClearRefusalOnReload(store, message => setRepeatError(current => current === message ? '' : current));
   const search = useRef<HTMLInputElement>(null);
   // A tap that swaps History's view unmounts the pressed button and drops focus to the page. Move focus to the new
   // view's heading, or back to the workout's row in the list; mounting History leaves App's own focus alone.
@@ -71,7 +74,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
     {onWorkout && <button type="button" className="btn-ghost" disabled={state.busy || state.needsReload || !state.loaded} onClick={async () => {
       setRepeatError('');
       const result = await state.repeatWorkout(selected.id);
-      if (result.ok) onWorkout(); else setRepeatError(result.message);
+      if (result.ok) onWorkout(); else setRepeatError(refused(result.message));
     }}>Repeat workout</button>}
     {repeatError && <div className="rounded-xl border border-accent/20 bg-accent/5 p-4 text-sm text-slate-300">
       {repeatError !== state.error && <p role="alert">{repeatError}</p>}

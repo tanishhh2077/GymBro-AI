@@ -392,8 +392,8 @@ describe('BackupBodyNoteCounts', () => {
     });
 
     const text = container.textContent ?? '';
-    expect(text).toContain('3 body entries added.');
-    expect(text).toContain('2 exercise notes added.');
+    expect(text).toContain('3 body entries to add.');
+    expect(text).toContain('2 exercise notes to add.');
     expect(text).toContain(
       '2 exercise notes skipped: you already have a different note for those exercises. Your saved notes are kept.'
     );
@@ -418,8 +418,8 @@ describe('BackupBodyNoteCounts', () => {
     });
 
     const text = container.textContent ?? '';
-    expect(text).toContain('1 body entry added.');
-    expect(text).toContain('1 exercise note added.');
+    expect(text).toContain('1 body entry to add.');
+    expect(text).toContain('1 exercise note to add.');
     expect(text).toContain(
       '1 exercise note skipped: you already have a different note for that exercise. Your saved note is kept.'
     );
