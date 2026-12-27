@@ -24,6 +24,8 @@ export const REP_FINDINGS_PARAMS = {
   seedShare: .2,
   // Dip sizes relative to the typical dip: full enough to count, large enough to notice.
   fullDip: .5, weakDip: .3,
+  // Far below a repetition, but never passed over in silence: 6 of 135 counted clips had one this size between two squats.
+  smallDip: .12,
   // At the edges of the video a repetition must also start and end this close to standing.
   wholeDip: .75,
   // The same movement in two signals: bottoms this close, and overlapping by half.
@@ -32,7 +34,7 @@ export const REP_FINDINGS_PARAMS = {
   minVisibility: .5, minSeenShare: .8, maxAnkleAboveKneeShare: .1, maxGapSeconds: 1, clipEdgeSeconds: .6,
   maxStrayShare: .25, maxTwoSignalShare: .34, minShareOfMedianInterval: .5, maxShareOfMedianInterval: 1.6,
   // Partial dips up to three beats from the set count against it: tired lifters rest before a last, shallow repetition.
-  edgeIntervalShares: [.6, 3], minSecondsApart: 1.2, maxGapShareOfInterval: .5,
+  edgeIntervalShares: [.3, 3], minSecondsApart: 1.2, maxGapShareOfInterval: .5,
 } as const;
 const P = REP_FINDINGS_PARAMS;
 
@@ -94,13 +96,9 @@ export interface Dip extends Rep {
   /** Climb from the bottom to the next high, on the same scale. */
   rise: number;
 }
-/** Falls and rises of at least `seedShare` of the range. Null when the signal barely moves. */
-export function findDips(times: readonly number[], values: Signal, minRange: number): { dips: Dip[]; cutOff: boolean } | null {
-  const sorted = present(values).sort((a, b) => a - b);
-  if (!sorted.length) return null;
-  const range = sorted[Math.floor(sorted.length * .98)] - sorted[Math.floor(sorted.length * .02)];
-  if (range < minRange) return null;
-  const step = P.seedShare * range, dips: Dip[] = [];
+/** Every fall and rise of at least `step`, in the signal's own unit. */
+function splitDips(times: readonly number[], values: Signal, step: number): Dip[] {
+  const dips: Dip[] = [];
   let high = -Infinity, highTime = 0, low = Infinity, lowTime = 0, falling = false;
   values.forEach((value, i) => {
     if (value === null) return;
@@ -117,21 +115,31 @@ export function findDips(times: readonly number[], values: Signal, minRange: num
       falling = false; high = value; highTime = t;
     }
   });
+  return dips;
+}
+/** Dips worth counting, and separately every dip down to `smallDip`. Null when the signal barely moves. */
+export function findDips(times: readonly number[], values: Signal, minRange: number): { dips: Dip[]; small: Dip[]; cutOff: boolean } | null {
+  const sorted = present(values).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const range = sorted[Math.floor(sorted.length * .98)] - sorted[Math.floor(sorted.length * .02)];
+  if (range < minRange) return null;
+  const dips = splitDips(times, values, P.seedShare * range);
   if (!dips.length) return null;
   // Setup movements are usually small, so the larger half says what a typical dip is.
   const sizes = dips.map(d => d.size).sort((a, b) => b - a), typical = median(sizes.slice(0, Math.ceil(sizes.length / 2)));
   // Low at either end: the video began or stopped partway through a repetition.
   const standing = median(dips.map(d => d.low + d.size)), ends = present(values);
   const cutOff = [ends[0], ends[ends.length - 1]].some(v => standing - v >= P.fullDip * typical);
-  return { cutOff, dips: dips.map((d, i) => ({ ...d, end: dips[i + 1]?.start ?? times[times.length - 1], size: d.size / typical, rise: d.rise / typical })) };
+  const scaled = (found: readonly Dip[]) => found.map((d, i) => ({ ...d, end: found[i + 1]?.start ?? times[times.length - 1], size: d.size / typical, rise: d.rise / typical }));
+  return { cutOff, dips: scaled(dips), small: scaled(splitDips(times, values, P.smallDip * typical)) };
 }
 
 type Movement = Partial<Record<SignalName, Dip>> & { bottom: number };
 const shownBy = (m: Movement, atLeast: number) => SIGNALS.filter(name => m[name] && m[name].size >= atLeast).length;
 
 /** Groups dips from different signals that are the same movement. */
-function groupDips(found: Record<SignalName, Dip[]>): Movement[] {
-  const all = SIGNALS.flatMap(name => found[name].filter(d => d.size >= P.weakDip).map(dip => ({ name, dip }))).sort((a, b) => a.dip.bottom - b.dip.bottom);
+function groupDips(found: Record<SignalName, Dip[]>, atLeast: number): Movement[] {
+  const all = SIGNALS.flatMap(name => found[name].filter(d => d.size >= atLeast).map(dip => ({ name, dip }))).sort((a, b) => a.dip.bottom - b.dip.bottom);
   const groups: Movement[] = [];
   const overlaps = (a: Dip, b: Dip) => Math.min(a.end, b.end) - Math.max(a.start, b.start) > P.minOverlap * Math.min(a.end - a.start, b.end - b.start);
   for (const { name, dip } of all) {
@@ -150,7 +158,7 @@ function isCutOff(m: Movement, first: number, last: number): boolean {
 }
 
 /** The set without its setup, or why it cannot be counted. */
-function findSet(movements: readonly Movement[]): Movement[] | NotCountedReason {
+function findSet(movements: readonly Movement[], small: readonly Movement[]): Movement[] | NotCountedReason {
   const sure = movements.filter(m => shownBy(m, P.fullDip) === SIGNALS.length);
   if (!sure.length) return 'signals-disagree';
   const from = sure[0].bottom, to = sure[sure.length - 1].bottom;
@@ -159,6 +167,10 @@ function findSet(movements: readonly Movement[]): Movement[] | NotCountedReason 
   if (stray > P.maxStrayShare * sure.length) return 'signals-disagree';
   if (set.some(m => shownBy(m, P.fullDip) < 2)) return 'unclear-reps';
   if (set.length - sure.length > P.maxTwoSignalShare * set.length) return 'signals-disagree';
+
+  // A dip too small to count may still be a very shallow repetition. Leaving it out would make the total wrong without a word.
+  const extra = small.filter(m => shownBy(m, 0) > 1 && set.every(rep => Math.abs(rep.bottom - m.bottom) >= P.maxBottomGapSeconds));
+  if (extra.some(m => m.bottom > from && m.bottom < to)) return 'unclear-reps';
 
   const outside = movements.filter(m => m.bottom < from || m.bottom > to);
   // With one sure repetition there is no beat to judge anything else by.
@@ -173,7 +185,7 @@ function findSet(movements: readonly Movement[]): Movement[] | NotCountedReason 
     // A pause with any dip in it, or a partial one near the set, may be a repetition that was much shallower or half lost.
     if (intervals.some((gap, i) => gap > long && inside.some(m => !set.includes(m) && m.bottom > set[i].bottom && m.bottom < set[i + 1].bottom))) return 'unclear-reps';
     const [near, far] = P.edgeIntervalShares;
-    const partial = outside.filter(m => shownBy(m, P.fullDip) > 0 || (m.shoulder && shownBy(m, 0) > 1));
+    const partial = [...outside.filter(m => shownBy(m, P.fullDip) > 0), ...extra.filter(m => m.shoulder)];
     if (partial.some(m => [from - m.bottom, m.bottom - to].some(gap => gap > near * usual && gap < far * usual))) return 'signals-disagree';
   }
   // Farther away, a dip the shoulders share is still squat-sized. One in the knees and hips alone is a step or a lean into the bar.
@@ -210,9 +222,11 @@ export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
   if (!found.knee || !found.hip || !found.shoulder) return refuse('no-full-reps');
 
   const first = times[0], last = times[times.length - 1];
-  const all = groupDips({ knee: found.knee.dips, hip: found.hip.dips, shoulder: found.shoulder.dips });
-  const movements = all.filter(m => !isCutOff(m, first, last));
-  const set = findSet(movements);
+  const all = groupDips({ knee: found.knee.dips, hip: found.hip.dips, shoulder: found.shoulder.dips }, P.weakDip);
+  const small = groupDips({ knee: found.knee.small, hip: found.hip.small, shoulder: found.shoulder.small }, 0);
+  const whole = (m: Movement) => !isCutOff(m, first, last);
+  const movements = all.filter(whole);
+  const set = findSet(movements, small.filter(whole));
   if (typeof set === 'string') return refuse(set);
   const reps = set.map((m): Rep => {
     const dips = SIGNALS.flatMap(name => m[name] ? [m[name]] : []);
@@ -225,5 +239,5 @@ export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
   const marks = [first, ...seen.map(i => times[i]), last];
   if (marks.some((t, i) => i > 0 && missed(marks[i - 1], t) && t > reps[0].start && marks[i - 1] < reps[reps.length - 1].end)) return refuse('tracking-gap');
 
-  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, cutOffAtClipEdge: movements.length < all.length || SIGNALS.filter(name => found[name]?.cutOff).length >= 2 };
+  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, cutOffAtClipEdge: all.some(m => !whole(m)) || small.some(m => m.shoulder && shownBy(m, 0) > 1 && !whole(m)) || SIGNALS.filter(name => found[name]?.cutOff).length >= 2 };
 }

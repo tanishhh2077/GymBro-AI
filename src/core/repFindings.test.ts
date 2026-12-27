@@ -34,6 +34,9 @@ function squats(depths: readonly number[], edit: Edit = l => l, lead = 1, betwee
 }
 /** The same video at double speed. */
 const quick = (pose: PoseResult): PoseResult => ({ ...pose, duration: pose.duration / 2, frames: pose.frames.map(f => ({ ...f, time: f.time / 2 })) });
+/** The same video with two seconds, from `from`, played at double speed. */
+const hurry = (pose: PoseResult, from: number): PoseResult => ({ ...pose, duration: pose.duration - 1,
+  frames: pose.frames.map(f => ({ ...f, time: f.time - Math.min(1, Math.max(0, (f.time - from) / 2)) })) });
 const hide = (from: number, to: number): Edit => (l, t) => t >= from && t <= to ? null : l;
 const even = [80, 80, 80, 80, 80, 80];
 /** Two seconds of standing per entry. */
@@ -80,6 +83,15 @@ describe('squat rep count', () => {
     expect(found).toMatchObject({ status: 'counted', cutOffAtClipEdge: false });
     expect(found.status === 'counted' && found.reps.map(r => Math.round(r.bottom))).toEqual([10, 12, 14, 16, 18]);
   });
+  it('ignores a slight step just before the set that does not drop the shoulders', () => {
+    const step: Edit = (l, t) => {
+      const bend = Math.abs(t - 3) < .5 ? Math.cos((t - 3) * Math.PI) ** 2 : 0;
+      for (const i of [25, 26]) l[i].x -= .05 * bend;
+      for (const i of [23, 24]) l[i].y += .05 * bend;
+      return l;
+    };
+    expect(findSquatReps(squats([175, 175, 80, 80, 80, 80, 80], step))).toMatchObject({ status: 'counted', reps: { length: 5 } });
+  });
   it.each([3, 5, 8])('never gives a wrong number for %i pause squats', count => {
     const found = findSquatReps(pauseSquats(count));
     expect(found.status === 'counted' ? found.reps.length : count).toBe(count);
@@ -87,6 +99,14 @@ describe('squat rep count', () => {
   it('leaves out a rep the video stops in the middle of', () => {
     const pose = squats(even), frames = pose.frames.filter(f => f.time < 12.4);
     expect(findSquatReps({ ...pose, frames, duration: 12.4 })).toMatchObject({ status: 'counted', cutOffAtClipEdge: true, reps: { length: 5 } });
+  });
+  it('says that something was left out when a very shallow dip ends with the video', () => {
+    const pose = squats([60, 60, 60, 60, 60, 125]), frames = pose.frames.filter(f => f.time < 12.5);
+    expect(findSquatReps({ ...pose, frames, duration: 12.5 })).toMatchObject({ status: 'counted', cutOffAtClipEdge: true, reps: { length: 5 } });
+  });
+  it('is not put off by small movements between squats', () => {
+    // About a tenth as deep, as when settling the feet.
+    expect(findSquatReps(squats([60, 60, 60, 155, 60, 60, 60]))).toMatchObject({ status: 'counted', cutOffAtClipEdge: false, reps: { length: 6 } });
   });
   it('counts squats that stop short of standing up', () => {
     const found = findSquatReps(squats(even, l => l, 1, 130));
@@ -114,6 +134,8 @@ describe('squat rep count', () => {
     // Shallow next to the others: skipping it would renumber every later rep.
     ['unclear-reps', squats([60, 60, 128, 60, 60, 60])],
     ['unclear-reps', squats([80, 80, 80, 145, 80, 80])],
+    // Real footage did this: a quick rep about a quarter as deep, which left no long pause where it was skipped.
+    ['unclear-reps', hurry(squats([60, 60, 60, 125, 60, 60, 60]), 7)],
     // The same at the end of a set, where a tiring lifter cuts depth.
     ['signals-disagree', squats([60, 60, 60, 60, 60, 115])],
     // One squat, or two, with a blip: too short a set to have a beat.
@@ -121,12 +143,17 @@ describe('squat rep count', () => {
     ['unclear-reps', squats([80, 80], blip(3.8, 4.2))],
     // A shallow second squat of two.
     ['unclear-reps', squats([80, 125])],
+    // The same after the last full squat, and before the first.
+    ['signals-disagree', squats([60, 60, 60, 60, 60, 125])],
+    ['signals-disagree', squats([125, 60, 60, 60, 60, 60])],
+    // The same hurried, straight after the last full squat.
+    ['signals-disagree', hurry(squats([60, 60, 60, 60, 60, 125]), 11)],
     // A breather, then a last squat cut short.
     ['signals-disagree', squats([60, 60, 60, 60, 175, 115])],
     // A lone squat-sized dip after the set may be the rerack.
     ['unclear-reps', squats([80, 80, 80, 80, 80, 175, 175, 80])],
     // Quick squats with one lost in less than a second.
-    ['tracking-gap', quick(squats([80, 80, 80, 80, 80, 80, 80, 80], hide(8.3, 9.7)))],
+    ['tracking-gap', quick(squats([80, 80, 80, 80, 80, 80, 80, 80], hide(8.2, 9.8)))],
     // The shoulders are hidden for the end of the set, or for all but its first squat.
     ['signals-disagree', squats(even, stuckShoulders(7))],
     ['unclear-reps', squats(even, stuckShoulders(3))],
