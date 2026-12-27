@@ -30,8 +30,9 @@ begin
     if value->'version' = '2'::jsonb and jsonb_path_exists(value, '$.**.kind') then return false; end if;
     if value->'version' in ('2'::jsonb, '3'::jsonb)
       and (jsonb_path_exists(value, '$.**.note') or jsonb_path_exists(value, '$.**.targetWeight')) then return false; end if;
-    if value->'version' <> '7'::jsonb and (jsonb_path_exists(value, '$.**.timed') or jsonb_path_exists(value, '$.**.seconds')
-      or jsonb_path_exists(value, '$.**.targetSeconds')) then return false; end if;
+    if value->'version' <> '7'::jsonb and (jsonb_path_exists(value - 'exerciseNotes', '$.**.timed')
+      or jsonb_path_exists(value - 'exerciseNotes', '$.**.seconds') -- note keys are exercise names, which can be any word
+      or jsonb_path_exists(value - 'exerciseNotes', '$.**.targetSeconds')) then return false; end if;
     if value->'version' not in ('5'::jsonb, '6'::jsonb, '7'::jsonb) and (jsonb_path_exists(value, '$.**.rpe') or jsonb_path_exists(value, '$.**.superset')
       or jsonb_path_exists(value, '$.**.bodyweight')) then return false; end if;
     if value->'active' <> 'null'::jsonb then
