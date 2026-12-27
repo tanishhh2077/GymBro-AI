@@ -9,7 +9,7 @@ const REASONS: Record<NotCountedReason, string> = {
   'legs-hidden': 'Your hip, knee and ankle weren\u2019t visible for enough of the video. Film from the side with your whole body and feet in frame.',
   'legs-implausible': 'Your lower legs couldn\u2019t be followed. Film from the side with your feet in frame.',
   'tracking-gap': 'Your legs were lost for part of the video. Use even light and keep other people out of the way.',
-  'signals-disagree': 'Your knees and hips gave different answers, so any number would be a guess. A steady side view with your whole body in frame can help.',
+  'signals-disagree': 'Your knees, hips and shoulders gave different answers, so any number would be a guess. A steady side view with your whole body in frame can help.',
   'unclear-reps': 'Some reps couldn\u2019t be told apart clearly. They were much shallower than the rest, didn\u2019t come all the way up, or were hard to follow.',
   'no-full-reps': 'No clear squats from standing to standing were found.',
   'invalid-pose': 'The body tracking for this video can\u2019t be used.',
