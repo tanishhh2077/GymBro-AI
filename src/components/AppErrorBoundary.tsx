@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, createRef, type ReactNode } from "react";
 
 /**
  * Last-resort screen for an unexpected render error, so the user sees a way
@@ -9,6 +9,15 @@ import { Component, type ReactNode } from "react";
 export class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  private reload = createRef<HTMLButtonElement>();
+  // The crash removed every control, focus included, so a keyboard or screen-reader user would start again from the
+  // page body. Reload app is the one control left that can help; focus placed anywhere else is left alone.
+  private focusReload() {
+    const active = document.activeElement;
+    if (this.state.failed && (!active || active === document.body)) this.reload.current?.focus();
+  }
+  componentDidMount() { this.focusReload(); }
+  componentDidUpdate(_: unknown, previous: { failed: boolean }) { if (!previous.failed) this.focusReload(); }
 
   render() {
     if (!this.state.failed) return this.props.children;
@@ -23,7 +32,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { faile
             Anything you were typing and had not saved may be lost.
           </p>
         </div>
-        <button type="button" className="btn-primary mt-5" onClick={() => window.location.reload()}>Reload app</button>
+        <button ref={this.reload} type="button" className="btn-primary mt-5" onClick={() => window.location.reload()}>Reload app</button>
       </div>
     );
   }
