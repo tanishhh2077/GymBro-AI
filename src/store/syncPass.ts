@@ -58,6 +58,13 @@ export function createSyncPass<T extends SyncableState>(repository: WorkoutRepos
     // revision, or the same one with other contents, means the cloud library was replaced or reset, so the baseline is
     // not a common ancestor: an empty base adds records and deletes none.
     const replaced = remote.revision < shared.revision || (remote.revision === shared.revision && !sameSyncData(remote.data, shared.data));
+    if (!sent && !replaced && remote.revision > shared.revision) {
+      // A write that landed although its answer was lost is this device's own. Without this, a workout discarded since
+      // would return from the cloud as if another device had added it. If someone saved after it, nothing shows whether
+      // it landed; the older baseline then brings such a record back, but never loses one.
+      const pending = await repo.loadPending();
+      if (pending?.sent.revision === remote.revision && sameSyncData(pending.sent.data, remote.data)) sent = { revision: remote.revision, data: pending.local };
+    }
     const base = replaced ? emptyWorkoutData() : sent && remote.revision >= sent.revision ? sent.data : shared.data;
     const merged = mergeWorkoutSync(base, local, remote.data);
     const changesHere = !sameSyncData(merged.data, local);
@@ -65,9 +72,11 @@ export function createSyncPass<T extends SyncableState>(repository: WorkoutRepos
 
     let confirmed: SharedWorkoutSnapshot = remote;
     if (!sameSyncData(merged.data, remote.data)) {
-      const data = syncSnapshot(merged.data);
+      const data = syncSnapshot(merged.data), before = syncSnapshot(local);
+      // A full device is when a copy in the cloud matters most, so a failure here does not stop the write.
+      await repo.savePending({ sent: { revision: remote.revision + 1, data }, local: before }).catch(() => {});
       confirmed = { revision: await cloud.write(remote.revision, data), data };
-      sent = { revision: confirmed.revision, data: syncSnapshot(local) };
+      sent = { revision: confirmed.revision, data: before };
     }
     compared = confirmed.revision;
     if (!changesHere) {

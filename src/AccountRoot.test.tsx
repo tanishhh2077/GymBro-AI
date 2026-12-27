@@ -167,10 +167,18 @@ it('deletes the account and everything this device holds for it', async () => {
   expect(readRememberedAccount()).toBeNull();
   expect((await factory.databases()).map(item => item.name)).not.toContain(libraryOf(user.id));
 });
+it('marks the deletion before ending the sign-in, so closing the app in between cannot reopen the account', async () => {
+  const fake = service(user); fake.api.signOut = vi.fn(() => new Promise<void>(() => {}));
+  await mount(fake.api); await homeIsOpen();
+  await click('Account'); await click('Delete account'); await confirmIn('Delete');
+  await settle(() => readRememberedAccount()?.erase === true);
+});
 it('finishes a deletion that the app closed on', async () => {
+  localStorage.setItem('gymbro-ai:sign-in', '{}');
   await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
   writeRememberedAccount({ ...user, namespace: 'test', ask: [], left: [], erase: true });
-  await mount(service().api); await says('Your account was deleted.');
+  await mount(service(user).api); await says('Your account was deleted.');
+  expect(localStorage.getItem('gymbro-ai:sign-in')).toBeNull();
   expect((await factory.databases()).map(item => item.name)).not.toContain(libraryOf(user.id));
 });
 it('names a workout that sync closed because a newer one is open here', async () => {

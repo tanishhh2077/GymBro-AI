@@ -14,10 +14,12 @@ export interface AccountPanelProps {
   sync: SyncView;
   /** Records saved on this device before the sign-in that the person left out. */
   onAddLeft?: () => void;
+  /** Some of those are not known to be this person's, so deleting the account leaves them. */
+  keepsLeft?: boolean;
   onSignOut: () => Promise<void>;
   onDelete: () => Promise<void>;
 }
-export function AccountPanel({ service, account, sync, onAddLeft, onSignOut, onDelete }: AccountPanelProps) {
+export function AccountPanel({ service, account, sync, onAddLeft, keepsLeft, onSignOut, onDelete }: AccountPanelProps) {
   const status = useSyncStatus(sync);
   const [asking, setAsking] = useState<'out' | 'delete' | null>(null);
   const [working, setWorking] = useState(false); const [error, setError] = useState('');
@@ -56,7 +58,8 @@ export function AccountPanel({ service, account, sync, onAddLeft, onSignOut, onD
     <Sheet open={asking !== null} onOpenChange={open => { if (!open && !working) { setAsking(null); setError(''); } }}>
       <SheetContent side="bottom" className="settings-sheet">
         <SheetHeader><SheetTitle>{deleting ? 'Delete account?' : 'Sign out?'}</SheetTitle>
-          <SheetDescription>{deleting ? "This removes your workouts and details from your account and this device. It can't be undone."
+          <SheetDescription>{deleting ? `This removes your workouts and details from your account and this device. It can't be undone.${
+            keepsLeft ? ' Workouts from before you signed in stay on this device.' : ''}`
             : 'Your workouts stay on this device and open again when you sign back in.'}</SheetDescription></SheetHeader>
         <p role="alert" className="mt-3 text-sm text-warn">{error}</p>
         <div className="mt-4 grid grid-cols-2 gap-3">

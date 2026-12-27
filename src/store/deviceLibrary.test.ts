@@ -54,3 +54,14 @@ it('erases one account\'s library and rest defaults only, and can be repeated', 
   expect(localStorage.getItem(`gymbro-ai:exercise-rest:test:${account.id}`)).toBeNull();
   expect(localStorage.getItem('gymbro-ai:exercise-rest:guest')).toBe('{}');
 });
+it('leaves nothing of an earlier account behind, neither after moving it nor after deleting the new account', async () => {
+  const { factory, store } = await setup({ history: [workout('guest', 2_000)] });
+  const earlier = accountLibrary({ namespace: 'test', id: '22222222-2222-4222-8222-222222222222' });
+  const old = createWorkoutRepository(factory, earlier), data = { ...emptyWorkoutData(), history: [workout('earlier', 2_000)] };
+  await old.saveSync(0, data, { revision: 3, data });
+  await moveLibrary(factory, earlier, store);
+  expect((await factory.databases()).map(item => item.name)).not.toContain(earlier);
+  await old.saveSync(0, data, { revision: 3, data });
+  await eraseAccountLibrary(factory, { ...account, left: [GUEST_LIBRARY, earlier] });
+  expect((await factory.databases()).map(item => item.name)).toEqual([GUEST_LIBRARY]);
+});

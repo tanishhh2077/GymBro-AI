@@ -3,6 +3,20 @@ import type { Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutRoutine
 import { emptyWorkoutData, requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
 export interface SharedWorkoutSnapshot { readonly revision: number; readonly data: WorkoutData }
+/**
+ * A write whose answer may never arrive: the server can save it and the phone lose the signal. Kept until the baseline
+ * records the write, so a later pass can tell that this device's own records came back, not another device's.
+ */
+export interface PendingWrite {
+  /** What the cloud holds, at this revision, if the write was saved. */
+  readonly sent: SharedWorkoutSnapshot;
+  /** This device's library at the time: the ancestor of anything changed here since. */
+  readonly local: WorkoutData;
+}
+export function validatePendingWrite(value: unknown): PendingWrite {
+  const item = (value ?? {}) as Partial<PendingWrite>;
+  return { sent: validateSharedSnapshot(item.sent), local: syncSnapshot(item.local as WorkoutData) };
+}
 /** Why the cloud refused, so the sync engine can wait, retry or ask for a sign-in. */
 export type CloudProblem = 'offline' | 'stale' | 'signed-out' | 'busy' | 'full' | 'other';
 export class CloudError extends WorkoutError {
@@ -109,13 +123,27 @@ function repairSupersets(exercises: readonly WorkoutExercise[]): WorkoutExercise
   });
 }
 const mergeExercise: Combine<WorkoutExercise> = (base, device, cloud) => {
-  // Reps and seconds never convert, and the switch is refused once a set exists, so the side with sets is the real one.
+  // Reps and seconds never convert. splitTimed has separated two sides that both hold sets, so the side with sets is the real one.
   if (device.timed !== cloud.timed) return device.sets.length || !cloud.sets.length ? device : cloud;
   // A set is one observation: mixing one device's reps with the other's weight would record a set nobody did.
   const sets = mergeOrdered<WorkoutSet>(base?.sets ?? [], device.sets, cloud.sets, (_before, mine) => mine);
   const merged = { ...mergeFields<WorkoutExercise>(base, device, cloud), sets };
   return sets.some(set => set.weight < 0) ? { ...merged, bodyweight: true } : merged;
 };
+/**
+ * One device can switch an exercise to timed while the other logs reps on it. Its sets cannot share one exercise, so the
+ * timed one becomes a second exercise, under an ID that every device derives alike.
+ */
+function splitTimed(base: readonly WorkoutExercise[], device: readonly WorkoutExercise[], cloud: readonly WorkoutExercise[]) {
+  const theirs = byId(cloud);
+  const split = new Set(device.filter(({ id, timed, sets }) => {
+    const other = theirs.get(id);
+    return other && other.timed !== timed && sets.length > 0 && other.sets.length > 0;
+  }).map(({ id }) => id));
+  const separate = (exercises: readonly WorkoutExercise[]) => split.size === 0 ? exercises
+    : exercises.map(exercise => exercise.timed && split.has(exercise.id) ? { ...exercise, id: `${exercise.id.slice(0, 74)}-timed` } : exercise);
+  return [separate(base), separate(device), separate(cloud)] as const;
+}
 /** Keeps only what History may hold: exercises with logged sets. Null when nothing was logged. */
 export function finishWorkout(workout: Workout, finishedAt: number): Workout | null {
   const exercises = repairSupersets(workout.exercises.filter(exercise => exercise.sets.length > 0));
@@ -133,7 +161,7 @@ const mergeWorkout: Combine<Workout> = (base, device, cloud) => {
   if (device.unit !== cloud.unit) return device;
   const finishedAt = device.finishedAt === null ? cloud.finishedAt : cloud.finishedAt === null ? device.finishedAt
     : pick(base?.finishedAt ?? null, device.finishedAt, cloud.finishedAt);
-  const exercises = repairSupersets(mergeOrdered(base?.exercises ?? [], device.exercises, cloud.exercises, mergeExercise));
+  const exercises = repairSupersets(mergeOrdered(...splitTimed(base?.exercises ?? [], device.exercises, cloud.exercises), mergeExercise));
   const open = { ...mergeFields<Workout>(base, device, cloud), finishedAt: null, exercises };
   const merged = finishedAt === null ? open : finishWorkout(open, finishedAt);
   return merged && isValidWorkout(merged) ? merged : device;

@@ -25,6 +25,8 @@ export function SignUp({ service, notice }: { service: Pick<AccountService, 'sen
     onBack={() => { clearError(); setStep('join'); }}>
     <form noValidate onSubmit={async (event: FormEvent) => {
       event.preventDefault();
+      // The code just sent is still good, and another one is refused within the minute.
+      if (wait > 0 && email.trim() === sentTo) { setStep('code'); return; }
       if (looksLikeEmail(email) && await send(email)) { setCode(''); setResent(false); setStep('code'); }
     }}>
       <input className="entry-field" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} autoFocus

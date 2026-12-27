@@ -13,7 +13,7 @@ export interface AccountService {
   verifyCode: (email: string, token: string) => Promise<Account>;
   /** Ends the sign-in on this device, also without a connection. */
   signOut: () => Promise<void>;
-  /** Deletes the account and its synced library for good, then ends the sign-in here. */
+  /** Deletes the account and its synced library for good. The sign-in here is then useless; `signOut` ends it. */
   deleteAccount: (accountId: string) => Promise<void>;
   cloud: (accountId: string) => WorkoutCloud;
 }
@@ -75,7 +75,9 @@ export const deadlineFetch: typeof fetch = (input, init) => {
 };
 const SESSION_KEY = 'gymbro-ai:sign-in';
 /** For signing out while the service itself could not be opened. */
-export function forgetStoredSignIn(): void { window.localStorage.removeItem(SESSION_KEY); }
+export function forgetStoredSignIn(): void {
+  try { window.localStorage.removeItem(SESSION_KEY); } catch { /* Without device storage there was nothing to forget. */ }
+}
 export async function openAccountService(config: AccountConfiguration): Promise<AccountService> {
   const { createClient } = await import('@supabase/supabase-js');
   return createAccountService(createClient(config.url, config.key, {
@@ -132,7 +134,6 @@ export function createAccountService(client: SupabaseClient, namespace: string, 
       const token = await requireAccount(id);
       checkCloud(await client.rpc('delete_account').setHeader('Authorization', `Bearer ${token}`),
         'We could not confirm the deletion. Check your connection and try again.');
-      await signOut();
     },
     cloud: id => ({
       read: async knownRevision => {

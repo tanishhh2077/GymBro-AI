@@ -5,7 +5,7 @@ import type { WorkoutBackup } from '@/core/workoutBackup';
 import { finishWorkout } from '@/core/workoutSync';
 import { eraseSafetyCopy } from '@/mobile/safetyCopyKeeper';
 import { exerciseRestKey } from './useExerciseRest';
-import { accountLibrary, accountScope, type RememberedAccount } from './rememberedAccount';
+import { accountLibrary, GUEST_LIBRARY, LIBRARY_PREFIX, type RememberedAccount } from './rememberedAccount';
 import type { WorkoutData } from '@/types/workout';
 import { createWorkoutRepository } from './workoutRepository';
 import type { WorkoutStore } from './useWorkoutStore';
@@ -13,16 +13,24 @@ import type { WorkoutStore } from './useWorkoutStore';
 async function eraseCopy(libraryName: string) {
   if (Capacitor.isNativePlatform()) await eraseSafetyCopy(Filesystem, libraryName);
 }
-/** Removes everything this device holds for one account. Safe to repeat after an interruption. */
-export async function eraseAccountLibrary(factory: IDBFactory, account: RememberedAccount): Promise<void> {
+/** Removes everything this device holds for one account's library. */
+async function eraseLibrary(factory: IDBFactory, libraryName: string): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const request = factory.deleteDatabase(accountLibrary(account));
+    const request = factory.deleteDatabase(libraryName);
     // Another tab finishes its read or save first; the deletion then completes by itself.
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error ?? new Error('The library could not be removed.'));
   });
-  await eraseCopy(accountLibrary(account));
-  try { window.localStorage.removeItem(exerciseRestKey(accountScope(account))); } catch { /* Nothing was stored. */ }
+  await eraseCopy(libraryName);
+  try { window.localStorage.removeItem(exerciseRestKey(libraryName.slice(LIBRARY_PREFIX.length))); } catch { /* Nothing was stored. */ }
+}
+/**
+ * Removes a deleted account from this device, with any earlier library of the same person that was still waiting to be
+ * added. Workouts saved without an account may be someone else's, so they stay. Safe to repeat after an interruption.
+ */
+export async function eraseAccountLibrary(factory: IDBFactory, account: RememberedAccount): Promise<void> {
+  const own = [...account.ask, ...account.left].filter(name => name !== GUEST_LIBRARY);
+  for (const name of [...own, accountLibrary(account)]) await eraseLibrary(factory, name);
 }
 export async function readLibrary(factory: IDBFactory, libraryName: string): Promise<WorkoutBackup> {
   return { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: Date.now(), data: await createWorkoutRepository(factory, libraryName).load() };
@@ -53,6 +61,7 @@ export async function moveLibrary(factory: IDBFactory, libraryName: string, stor
   if (!result.ok) throw new Error(result.message);
   const revision = source.data.revision;
   await createWorkoutRepository(factory, libraryName).save(revision, { ...emptyWorkoutData(), revision });
-  // The account already has the records, so a safety copy that stays behind is no reason to report a failure.
-  await eraseCopy(libraryName).catch(() => {});
+  // The account already has the records, so a copy that stays behind is no reason to report a failure. An earlier
+  // account's database also holds what it last synced, so it goes entirely.
+  await (libraryName === GUEST_LIBRARY ? eraseCopy(libraryName) : eraseLibrary(factory, libraryName)).catch(() => {});
 }

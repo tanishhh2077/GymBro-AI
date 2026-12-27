@@ -17,7 +17,8 @@ export interface RememberedAccount extends Account {
   readonly erase?: true;
 }
 export const accountScope = (account: { namespace: string; id: string }) => `${account.namespace}:${account.id}`;
-export const accountLibrary = (account: { namespace: string; id: string }) => `gymbro-account:${accountScope(account)}`;
+export const LIBRARY_PREFIX = 'gymbro-account:';
+export const accountLibrary = (account: { namespace: string; id: string }) => LIBRARY_PREFIX + accountScope(account);
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 400;
 const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 10 && value.every(isText);

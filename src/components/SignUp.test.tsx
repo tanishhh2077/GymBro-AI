@@ -36,6 +36,14 @@ it('sends a code only to something that looks like an address, and keeps the add
   expect(field().autocomplete).toBe('one-time-code');
   await press('Back'); expect(field().value).toBe('lifter@example.invalid');
 });
+it('returns to the code that is still good instead of asking for one the service would refuse', async () => {
+  await press('Continue with email'); await type('lifter@example.invalid'); await press('Send code');
+  await press('Back'); await press('Send code');
+  expect(heading().textContent).toBe('Enter the code');
+  expect(service.sendCode).toHaveBeenCalledOnce();
+  await press('Back'); await type('other@example.invalid'); await press('Send code');
+  expect(service.sendCode).toHaveBeenLastCalledWith('other@example.invalid');
+});
 it('keeps digits only, explains a refused code and clears the message while it is corrected', async () => {
   await press('Continue with email'); await type('lifter@example.invalid'); await press('Send code');
   await type('12 34-56'); expect(field().value).toBe('123456');

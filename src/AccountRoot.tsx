@@ -43,9 +43,8 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
   const [arrived, setArrived] = useState(false);
   const [notice, setNotice] = useState('');
   const current = useRef(account);
-  const remember = useCallback((next: RememberedAccount | null) => {
-    current.current = next; writeRememberedAccount(next); setAccount(next);
-  }, []);
+  const store = useCallback((next: RememberedAccount | null) => { current.current = next; writeRememberedAccount(next); }, []);
+  const remember = useCallback((next: RememberedAccount | null) => { store(next); setAccount(next); }, [store]);
   useEffect(() => onRememberedAccountChange(next => { current.current = next; setAccount(next); }), []);
 
   useEffect(() => {
@@ -101,9 +100,12 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
   }, [identity]);
 
   if (account?.erase) return <Erasing account={account} factory={factory}
-    onDone={() => { setNotice('Your account was deleted.'); remember(null); }} />;
+    onDone={() => {
+      // The app may have closed before the sign-in was ended, and it would open the deleted account again.
+      forgetStoredSignIn(); setNotice('Your account was deleted.'); remember(null);
+    }} />;
   if (account) return <SignedIn key={identity} account={account} service={opening.state === 'ready' ? opening.service : null}
-    signIns={signIns} arrived={arrived} factory={factory} remember={remember} onSignedOut={() => { setNotice('You are signed out.'); remember(null); }} />;
+    signIns={signIns} arrived={arrived} factory={factory} store={store} remember={remember} onSignedOut={() => { setNotice('You are signed out.'); remember(null); }} />;
   if (opening.state === 'ready') return opening.service ? <SignUp service={opening.service} notice={notice} /> : <DeviceOnly factory={factory} />;
   return opening.state === 'opening' ? <main className="entry" aria-busy="true"><p role="status" className="sr-only">Opening…</p></main>
     : <Stopped message="Sign-in could not be opened. Check your connection, then try again." action="Try again"
@@ -138,10 +140,12 @@ function Erasing({ account, factory, onDone }: { account: RememberedAccount; fac
     : <main className="entry" aria-busy="true"><p role="status" className="sr-only">Removing your workouts from this device…</p></main>;
 }
 
-function SignedIn({ account, service, signIns, arrived, factory, remember, onSignedOut }: {
+function SignedIn({ account, service, signIns, arrived, factory, store, remember, onSignedOut }: {
   account: RememberedAccount; service: AccountService | null; signIns: number;
   /** The person has just signed in, rather than opened the app again. */ arrived: boolean;
-  factory: IDBFactory; remember: (account: RememberedAccount) => void; onSignedOut: () => void;
+  factory: IDBFactory;
+  /** `store` saves without changing the screen. */
+  store: (account: RememberedAccount) => void; remember: (account: RememberedAccount) => void; onSignedOut: () => void;
 }) {
   const libraryName = accountLibrary(account), { id, email } = account;
   const [workouts] = useState(() => createWorkoutStore(createWorkoutRepository(factory, libraryName)));
@@ -166,6 +170,7 @@ function SignedIn({ account, service, signIns, arrived, factory, remember, onSig
     safetyCopy={<SafetyCopyOffer store={workouts} libraryName={libraryName} />}
     accountPanel={<AccountPanel service={service} account={account} sync={sync}
       onAddLeft={account.left.length ? () => { setArrival(undefined); remember({ ...account, ask: account.left, left: [] }); } : undefined}
+      keepsLeft={account.left.includes(GUEST_LIBRARY)}
       onSignOut={async () => {
         if (service) await service.signOut(); else forgetStoredSignIn();
         onSignedOut();
@@ -173,7 +178,11 @@ function SignedIn({ account, service, signIns, arrived, factory, remember, onSig
       onDelete={async () => {
         if (!service) throw new Error('Connect to the internet to delete your account.');
         await service.deleteAccount(id);
-        remember({ ...account, erase: true });
+        // Saved at once: from here the account is gone, whatever happens to this app or its connection.
+        const gone: RememberedAccount = { ...account, erase: true };
+        store(gone);
+        await service.signOut().catch(() => {});
+        remember(gone);
       }} />} />;
 }
 function SyncLine({ email, sync }: { email: string; sync: SyncView }) {

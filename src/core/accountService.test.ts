@@ -132,15 +132,13 @@ it('signs out here even when the service cannot be told', async () => {
   await service.signOut();
   expect(forget).toHaveBeenCalledTimes(2);
 });
-it('deletes the account with its own sign-in, then signs out, and keeps the sign-in when the deletion failed', async () => {
-  const { service, client, auth, write, changeAccount } = setup();
+it('deletes the account with its own sign-in only', async () => {
+  const { service, client, write, changeAccount } = setup();
   write.setHeader.mockResolvedValueOnce({ data: null, error: { status: 503 } });
   await expect(service.deleteAccount(id)).rejects.toThrow('We could not confirm the deletion. Check your connection and try again.');
-  expect(auth.signOut).not.toHaveBeenCalled();
   await service.deleteAccount(id);
   expect(client.rpc).toHaveBeenLastCalledWith('delete_account');
   expect(write.setHeader).toHaveBeenLastCalledWith('Authorization', `Bearer token-${id}`);
-  expect(auth.signOut).toHaveBeenCalledOnce();
   changeAccount();
   await expect(service.deleteAccount(id)).rejects.toThrow(/you are signed out/i);
   expect(client.rpc).toHaveBeenCalledTimes(2);

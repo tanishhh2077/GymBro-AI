@@ -182,3 +182,35 @@ it.each([['below', 0], ['at', 1]] as const)('adds instead of deleting when the c
   expect(names(reopened.state().data)).toEqual(['Kept workout']); expect(names(row.shared.data)).toEqual(['Kept workout']);
   if (revision) expect(reopened.state().data.routines?.map(routine => routine.name)).toEqual(['Cloud routine']);
 });
+it.each(['the app stays open', 'the app is closed in between'])('does not bring back a workout discarded after a write whose answer was lost, when %s', async how => {
+  let phone = await device(); await phone.log('Mistake');
+  const write = cloud.write.getMockImplementation()!;
+  cloud.write.mockImplementationOnce(async (revision, data) => { await write(revision, data); throw new CloudError('offline', 'No answer'); });
+  expect(await phone.sync()).toMatchObject({ status: 'failed', problem: 'offline' });
+  expect(row.shared.data.active?.name).toBe('Mistake');
+  if (how !== 'the app stays open') phone = await device(phone.factory);
+  await phone.state().discardWorkout();
+  expect(await phone.sync()).toEqual(synced);
+  expect(phone.state().data.active).toBeNull(); expect(row.shared.data.active).toBeNull();
+});
+it('keeps the other device\'s records when a lost write never landed', async () => {
+  const phone = await device(), laptop = await device(); await phone.finish('Phone');
+  cloud.write.mockRejectedValueOnce(new CloudError('offline', 'No signal')); await phone.sync();
+  await laptop.finish('Laptop'); await laptop.sync();
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(phone.state().data).sort()).toEqual(['Laptop', 'Phone']);
+  expect(await phone.repository.loadPending()).toBeNull();
+});
+it('keeps both sets when one device timed an exercise and the other logged reps on it', async () => {
+  const phone = await device(), laptop = await device();
+  await phone.state().startWorkout('Core', 'kg'); await phone.state().addExercise('Plank'); await phone.sync(); await laptop.sync();
+  const exercise = phone.state().data.active!.exercises[0].id;
+  expect((await laptop.state().setExerciseTimed(exercise, true)).ok).toBe(true);
+  expect((await laptop.state().addSet(exercise, 60, 0)).ok).toBe(true); await phone.state().addSet(exercise, 10, 0);
+  for (const one of [phone, laptop, phone, laptop]) expect((await one.sync()).status).toBe('synced');
+  const sets = phone.state().data.active!.exercises.map(item => ({ name: item.name, timed: item.timed, sets: item.sets.map(set => set.seconds ?? set.reps) }));
+  expect(sets.sort((a, b) => a.sets[0]! - b.sets[0]!)).toEqual([{ name: 'Plank', timed: undefined, sets: [10] }, { name: 'Plank', timed: true, sets: [60] }]);
+  expect(sameSyncData(phone.state().data, laptop.state().data)).toBe(true);
+  expect((await phone.state().addSet(exercise, 12, 0)).ok).toBe(true); await phone.sync();
+  expect(phone.state().data.active!.exercises).toHaveLength(2);
+});
