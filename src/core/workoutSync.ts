@@ -1,64 +1,23 @@
-import type { BodyEntry } from '@/types/body';
-import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
-import { requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
+import type { TrainingSetup } from '@/types/training';
+import type { Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutRoutine, WorkoutSet } from '@/types/workout';
+import { emptyWorkoutData, requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
-export type SyncChoice = 'device' | 'cloud';
-export interface SyncConflict {
-  readonly key: string;
-  readonly name: string;
-  readonly device: Workout | WorkoutRoutine | null;
-  readonly cloud: Workout | WorkoutRoutine | null;
-}
-/** Goal conflicts are listed separately because a goal has no exercises to show; keys are `goal/<id>`. */
-export interface GoalSyncConflict {
-  readonly key: string;
-  readonly name: string;
-  readonly device: WorkoutGoal | null;
-  readonly cloud: WorkoutGoal | null;
-}
-/** Concurrent edits to one body log entry; keys are `body/<id>`. null means that side deleted it. */
-export interface BodySyncConflict {
-  readonly key: string;
-  readonly date: number;
-  readonly device: BodyEntry | null;
-  readonly cloud: BodyEntry | null;
-}
-/** Concurrent edits to the note for one exact exercise name; keys are `note/<name>`. null means removed. */
-export interface ExerciseNoteSyncConflict {
-  readonly key: string;
-  readonly name: string;
-  readonly device: string | null;
-  readonly cloud: string | null;
-}
-export interface SyncConflictLists {
-  readonly conflicts: SyncConflict[];
-  readonly goalConflicts: GoalSyncConflict[];
-  readonly bodyConflicts: BodySyncConflict[];
-  readonly noteConflicts: ExerciseNoteSyncConflict[];
-}
-/** The top-level lists hold the conflicts that still need a choice. */
-export interface WorkoutSyncMerge extends SyncConflictLists {
-  readonly data: WorkoutData;
-  /**
-   * Every conflict these choices lead to, chosen or not. One choice can reveal another conflict (keeping
-   * a cloud goal beside a newer device goal for the same exercise), so a chooser lists these.
-   */
-  readonly listed: SyncConflictLists;
-}
-/** True while any conflict list still needs a device or cloud choice. */
-export function hasSyncConflicts(merge: WorkoutSyncMerge): boolean {
-  return merge.conflicts.length + merge.goalConflicts.length + merge.bodyConflicts.length + merge.noteConflicts.length > 0;
-}
 export interface SharedWorkoutSnapshot { readonly revision: number; readonly data: WorkoutData }
-export interface WorkoutCloud {
-  read: () => Promise<SharedWorkoutSnapshot>;
-  write: (expectedRevision: number, data: WorkoutData) => Promise<SharedWorkoutSnapshot>;
+/** Why the cloud refused, so the sync engine can wait, retry or ask for a sign-in. */
+export type CloudProblem = 'offline' | 'stale' | 'signed-out' | 'busy' | 'full' | 'other';
+export class CloudError extends WorkoutError {
+  constructor(readonly problem: CloudProblem, message: string) { super('validation', message); this.name = 'CloudError'; }
 }
-export interface SyncPreview {
-  readonly localRevision: number;
-  readonly remote: SharedWorkoutSnapshot;
-  readonly base: WorkoutData;
-  readonly local: WorkoutData;
+export interface WorkoutCloud {
+  /** Returns null when the cloud is still at `knownRevision`, so an unchanged library is not downloaded again. */
+  read: (knownRevision?: number) => Promise<SharedWorkoutSnapshot | null>;
+  /** Saves over exactly `expectedRevision` and returns the new revision; a 'stale' CloudError means another device saved first. */
+  write: (expectedRevision: number, data: WorkoutData) => Promise<number>;
+}
+export interface WorkoutSyncMerge {
+  readonly data: WorkoutData;
+  /** An unfinished workout that gave way to a newer one from another device. Its logged sets are in History. */
+  readonly movedToHistory: Workout | null;
 }
 
 function canonical(value: unknown): string {
@@ -69,8 +28,15 @@ function canonical(value: unknown): string {
     return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
   });
 }
+const same = (a: unknown, b: unknown) => a === b || canonical(a ?? null) === canonical(b ?? null);
+
+/**
+ * The part of a library that may leave this device. The body log and personal details stay here, so they are removed
+ * before anything is compared, stored as a baseline or sent.
+ */
 export function syncSnapshot(data: WorkoutData): WorkoutData {
-  return validateWorkoutData(JSON.parse(JSON.stringify({ ...validateWorkoutData(data), revision: 0 })));
+  // Stringifying drops undefined fields.
+  return validateWorkoutData(JSON.parse(JSON.stringify({ ...validateWorkoutData(data), bodyLog: undefined, about: undefined, revision: 0 })));
 }
 export function sameSyncData(a: WorkoutData, b: WorkoutData): boolean {
   return canonical(syncSnapshot(a)) === canonical(syncSnapshot(b));
@@ -84,153 +50,135 @@ export function validateSharedSnapshot(value: unknown): SharedWorkoutSnapshot {
   return { revision: item.revision as number, data: syncSnapshot(validateWorkoutData(item.data)) };
 }
 
-/** Compare whole records. Independent records merge; concurrent edits stay visible. */
-export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: WorkoutData,
-  choices: Readonly<Record<string, SyncChoice>> = {}): WorkoutSyncMerge {
-  base = validateWorkoutData(base);
-  device = validateWorkoutData(device);
-  cloud = validateWorkoutData(cloud);
-  const conflicts: SyncConflict[] = [], goalConflicts: GoalSyncConflict[] = [];
-  const bodyConflicts: BodySyncConflict[] = [], noteConflicts: ExerciseNoteSyncConflict[] = [];
-  /** Three-way merge of keyed values; the reported conflict carries the key and both sides. */
-  function threeWay<T>(kind: string, maps: readonly Map<string, T>[], report: (key: string, device: T | null, cloud: T | null) => void): [string, T][] {
-    const ids = new Set([...maps[2].keys(), ...maps[1].keys(), ...maps[0].keys()]);
-    const result: [string, T][] = [];
-    for (const id of ids) {
-      const [original, left, right] = maps.map(map => map.get(id) ?? null);
-      let selected: T | null;
-      if (canonical(left) === canonical(right)) selected = left;
-      else if (canonical(left) === canonical(original)) selected = right;
-      else if (canonical(right) === canonical(original)) selected = left;
-      else {
-        const key = `${kind}/${id}`;
-        report(key, left, right);
-        selected = choices[key] === 'cloud' ? right : left;
-      }
-      if (selected !== null) result.push([id, selected]);
+/** One value changed on one side takes that side; changed on both, this device's. */
+function pick<T>(base: T, device: T, cloud: T): T {
+  return same(device, base) ? cloud : device;
+}
+type Combine<T> = (base: T | undefined, device: T, cloud: T) => T;
+/** Three-way merge of keyed values. An edit beats a deletion, so nobody loses a change they made. */
+function mergeMaps<T>(base: ReadonlyMap<string, T>, device: ReadonlyMap<string, T>, cloud: ReadonlyMap<string, T>,
+  combine: Combine<T>): Map<string, T> {
+  const result = new Map<string, T>();
+  for (const key of new Set([...cloud.keys(), ...device.keys()])) {
+    const before = base.get(key), mine = device.get(key), theirs = cloud.get(key);
+    if (mine !== undefined && theirs !== undefined) {
+      result.set(key, same(mine, theirs) || same(theirs, before) ? mine : same(mine, before) ? theirs : combine(before, mine, theirs));
+    } else {
+      const only = (mine ?? theirs)!;
+      if (before === undefined || !same(only, before)) result.set(key, only);
     }
-    return result;
   }
-  function records<T extends Workout | WorkoutRoutine | WorkoutGoal | BodyEntry>(kind: string, before: readonly T[], local: readonly T[], remote: readonly T[],
-    report: (key: string, device: T | null, cloud: T | null) => void): T[] {
-    return threeWay(kind, [before, local, remote].map(values => new Map(values.map(value => [value.id, value]))), report).map(([, value]) => value);
-  }
-  const named = <T extends { readonly name: string }>(push: (conflict: { key: string; name: string; device: T | null; cloud: T | null }) => void) =>
-    (key: string, left: T | null, right: T | null) => push({ key, name: (left ?? right)!.name, device: left, cloud: right });
-  const workouts = (data: WorkoutData) => [...data.history, ...(data.active ? [data.active] : [])];
-  const merged = records('workout', workouts(base), workouts(device), workouts(cloud), named<Workout | WorkoutRoutine>(item => conflicts.push(item)));
-  const routines = records('routine', base.routines ?? [], device.routines ?? [], cloud.routines ?? [],
-    named<Workout | WorkoutRoutine>(item => conflicts.push(item)));
-  const mergedGoals = records('goal', base.goals ?? [], device.goals ?? [], cloud.goals ?? [], named<WorkoutGoal>(item => goalConflicts.push(item)));
-  const bodyLog = records('body', base.bodyLog ?? [], device.bodyLog ?? [], cloud.bodyLog ?? [],
-    (key, left, right) => bodyConflicts.push({ key, date: (left ?? right)!.date, device: left, cloud: right }));
-  // Notes merge by exact exercise name; fromEntries keeps names like "__proto__" as own keys.
-  const noteMaps = [base, device, cloud].map(data => new Map(Object.entries(data.exerciseNotes ?? {})));
-  const exerciseNotes = Object.fromEntries(threeWay('note', noteMaps,
-    (key, left, right) => noteConflicts.push({ key, name: key.slice('note/'.length), device: left, cloud: right })));
-  // Two goals with different IDs for one exercise mean each device created its own;
-  // the user chooses one under the key `goal-key/<[name, unit, bodyweight]>`.
-  const byKey = new Map<string, WorkoutGoal[]>();
-  for (const goal of mergedGoals) {
-    const key = JSON.stringify([goal.name, goal.unit, goal.bodyweight === true]);
-    byKey.set(key, [...(byKey.get(key) ?? []), goal]);
-  }
-  const deviceIds = new Set((device.goals ?? []).map(goal => goal.id));
-  const goals: WorkoutGoal[] = [];
-  for (const [key, group] of byKey) {
-    if (group.length === 1) { goals.push(group[0]); continue; }
-    const mine = group.find(goal => deviceIds.has(goal.id)) ?? group[0];
-    const theirs = group.find(goal => goal !== mine)!;
-    const choiceKey = `goal-key/${key}`;
-    goalConflicts.push({ key: choiceKey, name: mine.name, device: mine, cloud: theirs });
-    goals.push(choices[choiceKey] === 'cloud' ? theirs : mine);
-  }
-  const active = merged.filter(value => value.finishedAt === null);
-  if (active.length > 1) throw new WorkoutError('conflict', 'There are two different active workouts. Finish one on its device, then preview sync again.');
-  const history = merged.filter(value => value.finishedAt !== null)
-    .sort((a, b) => b.finishedAt! - a.finishedAt! || a.id.localeCompare(b.id));
-  requireMergeLimits(bodyLog.length, Object.keys(exerciseNotes).length);
-  const data = validateMergedLibrary({ ...device, active: active[0] ?? null, history,
-    ...((routines.length || device.routines || cloud.routines) ? { routines } : {}),
-    ...((goals.length || device.goals || cloud.goals) ? { goals } : {}),
-    ...((bodyLog.length || device.bodyLog || cloud.bodyLog) ? { bodyLog } : {}),
-    ...((Object.keys(exerciseNotes).length || device.exerciseNotes || cloud.exerciseNotes) ? { exerciseNotes } : {}) });
-  const open = <T extends { readonly key: string }>(found: T[]) => found.filter(conflict => !choices[conflict.key]);
-  return { data, conflicts: open(conflicts), goalConflicts: open(goalConflicts), bodyConflicts: open(bodyConflicts),
-    noteConflicts: open(noteConflicts), listed: { conflicts, goalConflicts, bodyConflicts, noteConflicts } };
+  return result;
+}
+type Identified = { readonly id: string };
+const byId = <T extends Identified>(values: readonly T[] | undefined) => new Map((values ?? []).map(value => [value.id, value]));
+function mergeRecords<T extends Identified>(base: readonly T[] | undefined, device: readonly T[] | undefined, cloud: readonly T[] | undefined,
+  combine: Combine<T> = (_before, mine) => mine): T[] {
+  return [...mergeMaps(byId(base), byId(device), byId(cloud), combine).values()];
+}
+/** As mergeRecords, for lists whose order the person chose: the side that reordered wins, and additions stay by their neighbour. */
+function mergeOrdered<T extends Identified>(base: readonly T[], device: readonly T[], cloud: readonly T[], combine: Combine<T>): T[] {
+  const kept = byId(mergeRecords(base, device, cloud, combine));
+  const ids = (values: readonly T[]) => values.map(value => value.id);
+  const stillThere = new Set(ids(device));
+  const moved = !same(ids(base).filter(id => stillThere.has(id)), ids(device).filter(id => base.some(value => value.id === id)));
+  const [first, second] = moved ? [device, cloud] : [cloud, device];
+  const order = ids(first);
+  ids(second).forEach((id, index, all) => {
+    if (!order.includes(id)) order.splice(index === 0 ? 0 : order.indexOf(all[index - 1]) + 1, 0, id);
+  });
+  return order.flatMap(id => kept.has(id) ? [kept.get(id)!] : []);
+}
+/** Merges each named field; a field absent from the result is left out rather than stored as undefined. */
+function mergeFields<T extends object>(base: T | undefined, device: T, cloud: T): T {
+  const keys = new Set([...Object.keys(cloud), ...Object.keys(device)]) as Set<keyof T>;
+  return Object.fromEntries([...keys].map(key => [key, pick(base?.[key], device[key], cloud[key])])
+    .filter(([, value]) => value !== undefined)) as T;
 }
 
-/** Records this device holds that a merged library lacks: confirming that merge deletes them from this device. */
-export interface SyncRemovals {
-  /** This device's active workout, unless the merge keeps it (as active, or finished by another device). */
-  readonly active: Workout | null;
-  /** Finished workouts, in this device's history order. */
-  readonly workouts: readonly Workout[];
-  readonly routines: readonly WorkoutRoutine[];
-  readonly goals: readonly WorkoutGoal[];
-  readonly bodyEntries: readonly BodyEntry[];
-  /** A note has no ID; it is keyed by its exact exercise name. */
-  readonly exerciseNotes: readonly string[];
+/** Superset members must stay neighbours, two or more; merging two edits can break that, which only undoes the grouping. */
+function repairSupersets(exercises: readonly WorkoutExercise[]): WorkoutExercise[] {
+  const places = new Map<string, number[]>();
+  exercises.forEach((exercise, index) => {
+    if (exercise.superset !== undefined) places.set(exercise.superset, [...(places.get(exercise.superset) ?? []), index]);
+  });
+  return exercises.map(exercise => {
+    const at = exercise.superset === undefined ? undefined : places.get(exercise.superset);
+    if (!at || (at.length > 1 && at[at.length - 1] - at[0] === at.length - 1)) return exercise;
+    const plain = { ...exercise }; delete plain.superset; return plain;
+  });
 }
+const mergeExercise: Combine<WorkoutExercise> = (base, device, cloud) => {
+  // Reps and seconds never convert, and the switch is refused once a set exists, so the side with sets is the real one.
+  if (device.timed !== cloud.timed) return device.sets.length || !cloud.sets.length ? device : cloud;
+  // A set is one observation: mixing one device's reps with the other's weight would record a set nobody did.
+  const sets = mergeOrdered<WorkoutSet>(base?.sets ?? [], device.sets, cloud.sets, (_before, mine) => mine);
+  const merged = { ...mergeFields<WorkoutExercise>(base, device, cloud), sets };
+  return sets.some(set => set.weight < 0) ? { ...merged, bodyweight: true } : merged;
+};
+/** Keeps only what History may hold: exercises with logged sets. Null when nothing was logged. */
+export function finishWorkout(workout: Workout, finishedAt: number): Workout | null {
+  const exercises = repairSupersets(workout.exercises.filter(exercise => exercise.sets.length > 0));
+  return exercises.length ? { ...workout, finishedAt, exercises } : null;
+}
+function isValidWorkout(workout: Workout): boolean {
+  try {
+    validateWorkoutData({ ...emptyWorkoutData(), ...(workout.finishedAt === null ? { active: workout } : { history: [workout] }) });
+    return true;
+  } catch { return false; }
+}
+/** The same workout edited on two devices keeps the sets logged on both. */
+const mergeWorkout: Combine<Workout> = (base, device, cloud) => {
+  // Weights are entered in the workout's unit, so two units cannot share one list of sets.
+  if (device.unit !== cloud.unit) return device;
+  const finishedAt = device.finishedAt === null ? cloud.finishedAt : cloud.finishedAt === null ? device.finishedAt
+    : pick(base?.finishedAt ?? null, device.finishedAt, cloud.finishedAt);
+  const exercises = repairSupersets(mergeOrdered(base?.exercises ?? [], device.exercises, cloud.exercises, mergeExercise));
+  const open = { ...mergeFields<Workout>(base, device, cloud), finishedAt: null, exercises };
+  const merged = finishedAt === null ? open : finishWorkout(open, finishedAt);
+  return merged && isValidWorkout(merged) ? merged : device;
+};
+/** Each device can create its own goal for one exercise, unit and bodyweight setting; the newer one is the current intention. */
+function onePerExercise(goals: readonly WorkoutGoal[]): WorkoutGoal[] {
+  const kept = new Map<string, WorkoutGoal>();
+  for (const goal of goals) {
+    const key = JSON.stringify([goal.name, goal.unit, goal.bodyweight === true]), other = kept.get(key);
+    const newer = !other || goal.createdAt > other.createdAt || (goal.createdAt === other.createdAt && goal.id > other.id);
+    if (newer) kept.set(key, goal);
+  }
+  return goals.filter(goal => [...kept.values()].includes(goal));
+}
+
 /**
- * Compares this device's library with `mergeWorkoutSync(...).data` by record ID within each kind. A record
- * whose content changed is not removed. Display only: it never changes what a merge keeps.
+ * Merges this device's library with the cloud's, given the last library both agreed on, without asking anything.
+ * Records changed on one side take that change. A workout changed on both keeps every logged set; any other value
+ * changed on both keeps this device's. The body log and personal details are always this device's own.
  */
-export function syncRemovals(device: WorkoutData, merged: WorkoutData): SyncRemovals {
-  const missing = <T extends { readonly id: string }>(mine: readonly T[] | undefined, kept: readonly T[] | undefined) => {
-    const ids = new Set((kept ?? []).map(item => item.id));
-    return (mine ?? []).filter(item => !ids.has(item.id));
-  };
-  // Active and finished workouts share one ID space, so a workout another device finished is kept, not removed.
-  const keptWorkouts = [...merged.history, ...(merged.active ? [merged.active] : [])];
-  const notes = new Set(Object.keys(merged.exerciseNotes ?? {}));
-  return {
-    active: device.active && missing([device.active], keptWorkouts).length ? device.active : null,
-    workouts: missing(device.history, keptWorkouts),
-    routines: missing(device.routines, merged.routines),
-    goals: missing(device.goals, merged.goals),
-    bodyEntries: missing(device.bodyLog, merged.bodyLog),
-    exerciseNotes: Object.keys(device.exerciseNotes ?? {}).filter(name => !notes.has(name)),
-  };
-}
-/**
- * This device's versions of the records a merge replaces, grouped like `SyncRemovals` so the preview can name them
- * the same way. `active` is this device's active workout when the merge keeps it with other content (for example
- * finished by another device).
- */
-export type SyncReplacements = SyncRemovals;
-/**
- * Lists this device's records that a merged library keeps by ID (a note by its exercise name) with other content:
- * confirming that merge replaces them with the cloud's version. It catches the loss `syncRemovals` cannot, such as
- * sets logged here giving way to an older cloud copy. Display only: it never changes what a merge keeps.
- */
-export function syncReplacementList(device: WorkoutData, merged: WorkoutData): SyncReplacements {
-  const changed = <T extends { readonly id: string }>(mine: readonly T[] | undefined, kept: readonly T[] | undefined) => {
-    const byId = new Map((kept ?? []).map(item => [item.id, item]));
-    // A merge that keeps this device's copy passes the same object through, so most records skip serializing.
-    return (mine ?? []).filter(item => {
-      const other = byId.get(item.id);
-      return other !== undefined && other !== item && canonical(other) !== canonical(item);
-    });
-  };
-  // As in `syncRemovals`, an active workout another device finished is the same record in one ID space.
-  const keptWorkouts = [...merged.history, ...(merged.active ? [merged.active] : [])];
-  const notes = new Map(Object.entries(merged.exerciseNotes ?? {}));
-  return {
-    active: device.active && changed([device.active], keptWorkouts).length ? device.active : null,
-    workouts: changed(device.history, keptWorkouts),
-    routines: changed(device.routines, merged.routines),
-    goals: changed(device.goals, merged.goals),
-    bodyEntries: changed(device.bodyLog, merged.bodyLog),
-    exerciseNotes: Object.entries(device.exerciseNotes ?? {}).filter(([name, note]) => notes.has(name) && notes.get(name) !== note)
-      .map(([name]) => name),
-  };
-}
-/** How many records `syncReplacementList` names. */
-export function syncReplacements(device: WorkoutData, merged: WorkoutData): number {
-  return syncRemovalCount(syncReplacementList(device, merged));
-}
-export function syncRemovalCount(removals: SyncRemovals): number {
-  return (removals.active ? 1 : 0) + removals.workouts.length + removals.routines.length + removals.goals.length
-    + removals.bodyEntries.length + removals.exerciseNotes.length;
+export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: WorkoutData): WorkoutSyncMerge {
+  const mine = validateWorkoutData(device);
+  base = syncSnapshot(base); device = syncSnapshot(device); cloud = syncSnapshot(cloud);
+  // Active and finished workouts share one ID space, so finishing on another device is an edit, not a deletion.
+  const workouts = (data: WorkoutData) => [...data.history, ...(data.active ? [data.active] : [])];
+  const merged = mergeRecords(workouts(base), workouts(device), workouts(cloud), mergeWorkout);
+  const open = merged.filter(workout => workout.finishedAt === null)
+    .sort((a, b) => b.startedAt - a.startedAt || (a.id < b.id ? 1 : -1));
+  // The end of a workout left open elsewhere is unknown, so it closes at its start rather than with an invented length.
+  const closed = open.slice(1).flatMap(workout => finishWorkout(workout, workout.startedAt) ?? []);
+  const history = [...merged.filter(workout => workout.finishedAt !== null), ...closed]
+    .sort((a, b) => b.finishedAt! - a.finishedAt! || (a.id < b.id ? -1 : 1));
+  const routines = mergeRecords<WorkoutRoutine>(base.routines, device.routines, cloud.routines);
+  const goals = onePerExercise(mergeRecords(base.goals, device.goals, cloud.goals));
+  // fromEntries keeps exercise names such as "__proto__" as own keys.
+  const notes = (data: WorkoutData) => new Map(Object.entries(data.exerciseNotes ?? {}));
+  const exerciseNotes = Object.fromEntries(mergeMaps(notes(base), notes(device), notes(cloud), (_before, note) => note));
+  const training = mergeFields<TrainingSetup>(base.training, device.training ?? {}, cloud.training ?? {});
+  requireMergeLimits(0, Object.keys(exerciseNotes).length);
+  const data = validateMergedLibrary({ version: mine.version, revision: mine.revision, active: open[0] ?? null, history,
+    ...(routines.length || device.routines || cloud.routines ? { routines } : {}),
+    ...(goals.length || device.goals || cloud.goals ? { goals } : {}),
+    ...(mine.bodyLog ? { bodyLog: mine.bodyLog } : {}),
+    ...(Object.keys(exerciseNotes).length || device.exerciseNotes || cloud.exerciseNotes ? { exerciseNotes } : {}),
+    ...(Object.keys(training).length ? { training } : {}),
+    ...(mine.about ? { about: mine.about } : {}) });
+  return { data, movedToHistory: closed[0] ?? null };
 }

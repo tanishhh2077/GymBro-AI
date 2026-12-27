@@ -25,3 +25,8 @@ font from https://github.com/google/fonts/tree/main/ofl/barlowcondensed
 The full SIL Open Font License 1.1 is retained in `BARLOW-OFL.txt` and Help.
 Both fonts load locally without font-service requests.
 
+`sign-in-figure.webp` is the head and shoulders on the sign-up screens: a still
+rendered on 2026-12-27 from the project's own 3D scene, whose male body is
+Blender Studio's Human Base Meshes 1.4.1 (CC0),
+https://download.blender.org/demo/asset-bundles/human-base-meshes/. It is not a
+real person. SHA-256: `a8708fff06ba9516dda3a08d6b0e31553c2747bb66f4bac9ab50d7c0dcec58be`.

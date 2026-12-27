@@ -6,7 +6,7 @@ import { formatDurationLine } from '@/core/workoutClock';
 import { MAX_SET_SECONDS } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { WorkoutNoteField } from './WorkoutEditor';
-import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useHoldSync, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeightHint } from './trainingDetail';
 import { BODYWEIGHT_HELP, RPE_HELP } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
@@ -29,6 +29,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   const [opened] = useState(() => JSON.stringify({ name, note: note.trim(), exercises }));
   const dirty = JSON.stringify({ name, note: note.trim(), exercises }) !== opened;
   useUnsavedChanges(dirty);
+  useHoldSync();
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
   // This editor's own save raises the revision, and the store shows that before the save's result arrives and the

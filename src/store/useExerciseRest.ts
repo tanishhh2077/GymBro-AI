@@ -8,8 +8,9 @@ export interface ExerciseRestSettings {
   setDuration: (name: string, seconds: number) => void;
   notice: string;
 }
+export const exerciseRestKey = (scope: string) => `gymbro-ai:exercise-rest:${scope}`;
 export function createExerciseRestPreferences(scope: string) {
-  const key = `gymbro-ai:exercise-rest:${scope}`;
+  const key = exerciseRestKey(scope);
   const listeners = new Set<() => void>();
   let persistent = true;
   function read(): Map<string, number> {

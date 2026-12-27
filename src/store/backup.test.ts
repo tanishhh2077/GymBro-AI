@@ -154,7 +154,7 @@ it('names the safety copy or the guest records when the restore itself meets a d
     message: 'The safety copy holds a different active workout from the one open now, so it cannot be restored. ' +
       'Nothing was changed. Finish or discard the open workout, then restore the safety copy.' });
   expect((await store.getState().restoreBackup(backup(true), revision, 'guest')).ok).toBe(false);
-  expect(store.getState().error).toMatch(/^This account and the guest records each have a different active workout\./);
+  expect(store.getState().error).toMatch(/^Your account already has a workout open\./);
   expect(store.getState().data.revision).toBe(revision);
 });
 it('says what to do again for each source when the library changed after the preview', async () => {
@@ -165,7 +165,7 @@ it('says what to do again for each source when the library changed after the pre
   expect(await refusal()).toEqual({ ok: false, message: 'The library changed after the preview. Choose the backup file again.' });
   expect(await refusal('backup')).toEqual({ ok: false, message: 'The library changed after the preview. Choose the backup file again.' });
   expect(await refusal('csv')).toEqual({ ok: false, message: 'The library changed after the preview. Choose the CSV again.' });
-  expect(await refusal('guest')).toEqual({ ok: false, message: 'Workouts changed after the preview. Preview the guest copy again.' });
+  expect(await refusal('guest')).toEqual({ ok: false, message: 'Your workouts changed in the meantime. Try again.' });
   expect(await refusal('safety-copy')).toEqual({ ok: false,
     message: 'The records open now changed while the safety copy was checked. Restore from the safety copy again.' });
   expect(store.getState().data.revision).toBe(stale + 1);

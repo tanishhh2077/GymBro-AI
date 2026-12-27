@@ -1,11 +1,12 @@
 import { createStore } from 'zustand/vanilla';
 import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateTimedSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { RoutineExerciseInput, RoutineInput, SetKind, WeightUnit, Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutGoalInput, WorkoutResult, WorkoutRoutine, WorkoutSet } from '@/types/workout';
-import { createWorkoutRepository, type WorkoutRepository, type SyncedWorkoutRepository } from './workoutRepository';
+import { createWorkoutRepository, type WorkoutRepository } from './workoutRepository';
+import { createSyncPass, type SyncOutcome } from './syncPass';
 import { mergeWorkoutBackup, stalePreviewMessage, type MergeSource, type WorkoutBackup } from '@/core/workoutBackup';
 import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { BodyEntry, BodyEntryInput } from '@/types/body';
-import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validateSharedSnapshot, type SyncChoice, type SyncPreview, type WorkoutCloud } from '@/core/workoutSync';
+import type { WorkoutCloud } from '@/core/workoutSync';
 interface WorkoutDeps { id: () => string; now: () => number }
 /**
  * The result of adding a record under the ID its form took from `newId`. A save can land although the app was told
@@ -99,8 +100,11 @@ export interface WorkoutState {
   savePersonalDetails: (about: PersonalDetails) => Promise<WorkoutResult>;
   /** `source` names where the records came from in a refusal; a chosen backup file by default. */
   restoreBackup: (backup: WorkoutBackup, expectedRevision: number, source?: MergeSource) => Promise<WorkoutResult>;
-  previewSync: (cloud: WorkoutCloud) => Promise<SyncPreview>;
-  confirmSync: (preview: SyncPreview, choices: Readonly<Record<string, SyncChoice>>, cloud: WorkoutCloud) => Promise<WorkoutResult>;
+  /**
+   * Brings this library and its cloud copy together. Saves made meanwhile are kept, and a failure leaves this device's
+   * records and messages alone. `canApply` says whether the library may change under the open screen right now.
+   */
+  sync: (cloud: WorkoutCloud, canApply: () => boolean) => Promise<SyncOutcome>;
 }
 const browserDeps: WorkoutDeps = {
   // getRandomValues also works on the trusted HTTP LAN used for phone testing.
@@ -232,7 +236,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
     if (data.history.length >= 1000) invalid(WORKOUT_LIMIT_MESSAGE);
     return { ...data, active: null, history: [{ ...draft, finishedAt }, ...data.history] };
   }
-  return createStore<WorkoutState>()((set, get) => {
+  return createStore<WorkoutState>()((set, get, api) => {
     let loading: Promise<WorkoutResult> | null = null;
     const blocked = (message: string): WorkoutResult => ({ ok: false, message });
     async function commit(change: (data: WorkoutData) => WorkoutData,
@@ -294,42 +298,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
       dismissError: () => { if (get().error !== null && !get().needsReload) set({ error: null }); },
       readStoredRecord: () => repository.readStored ? repository.readStored()
         : Promise.reject(new WorkoutError('storage', 'Saved data cannot be read directly on this device.')),
-      previewSync: async cloud => {
-        const current = get();
-        if (current.busy || !current.loaded || current.needsReload) invalid('Wait for saved workouts to finish loading before previewing sync.');
-        const syncRepository = repository as SyncedWorkoutRepository;
-        if (!syncRepository.loadSync) invalid('Sync storage is unavailable.');
-        const [shared, remote] = await Promise.all([syncRepository.loadSync(), cloud.read()]);
-        const saved = await repository.load();
-        if (saved.revision !== current.data.revision || get().data.revision !== saved.revision) invalid('Workouts changed. Reload saved workouts and preview sync again.');
-        const cloudSnapshot = validateSharedSnapshot(remote);
-        // The cloud revision only grows, and the baseline is exactly what the cloud confirmed at its revision.
-        // A lower revision, or the same revision with other contents, means the cloud library was replaced or
-        // reset, so the baseline is not a common ancestor: an empty base adds records and deletes none.
-        const replaced = cloudSnapshot.revision < shared.revision
-          || (cloudSnapshot.revision === shared.revision && !sameSyncData(cloudSnapshot.data, shared.data));
-        const base = replaced ? emptyWorkoutData() : syncSnapshot(shared.data);
-        const preview = { localRevision: current.data.revision, local: syncSnapshot(current.data), base, remote: cloudSnapshot };
-        mergeWorkoutSync(preview.base, preview.local, preview.remote.data);
-        return preview;
-      },
-      confirmSync: (preview, choices, cloud) => commit(data => {
-        if (data.revision !== preview.localRevision) invalid('Workouts changed after the preview. Preview sync again.');
-        const merged = mergeWorkoutSync(preview.base, data, preview.remote.data, choices);
-        if (hasSyncConflicts(merged)) invalid('Choose a version for each conflict before confirming sync.');
-        return merged.data;
-      }, async (revision, next) => {
-        const syncRepository = repository as SyncedWorkoutRepository;
-        if (!syncRepository.saveSync) invalid('Sync storage is unavailable.');
-        let shared;
-        try {
-          shared = validateSharedSnapshot(await cloud.write(preview.remote.revision, syncSnapshot(validateWorkoutData(next))));
-          if (!sameSyncData(shared.data, validateWorkoutData(next))) invalid('The cloud confirmation did not match. Preview sync again.');
-        } catch (error) {
-          throw new WorkoutError('validation', error instanceof Error ? error.message : 'Sync could not be confirmed. Preview sync again.');
-        }
-        return syncRepository.saveSync(revision, next, shared);
-      }),
+      sync: createSyncPass(repository, api),
       restoreBackup: (backup, expectedRevision, source) => commit(data => {
         if (data.revision !== expectedRevision) invalid(stalePreviewMessage(source));
         return mergeWorkoutBackup(data, backup, source).data;

@@ -10,6 +10,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { createSessionStore, type SessionStore } from '@/store/useSessionStore';
 import type { WorkoutData } from '@/types/workout';
+import { createSyncSlot } from '@/store/autoSync';
 import { AccountPanel } from '@/components/AccountPanel';
 import { prepareNavigation, settleLoadingScreen } from './testNavigation';
 import { auditStructure, doubledAnnouncements, watchAnnouncements, type Announcement, type Structure } from './testStructure';
@@ -318,6 +319,8 @@ it('keeps Routines, the editor, sharing and the import preview in order', async 
   await press('Import routine file');
   check('Routine import', 'Routines');
   const share = createRoutineShare({ id: 'x', name: 'Shared legs', unit: 'kg', exercises: [{ id: 'x1', name: 'Back squat', targetSets: 3, targetReps: 5 }] });
+  // The import screen loads on first use, which can take longer than a tick.
+  await waitFor(() => container.querySelector('#routine-share-file-input') !== null);
   await chooseFile(container.querySelector<HTMLInputElement>('#routine-share-file-input')!, new File([share], 'legs.json', { type: 'application/json' }));
   check('Routine import preview', 'Routines');
   await press('Import this routine');
@@ -330,7 +333,7 @@ it('keeps Help and its search results in order', async () => {
   check('Help', 'Help');
   const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
   type(search, 'backup'); await tick();
-  expect(spoken(check('Help search', 'Help').heard)).toEqual(['2 help topics']);
+  expect(spoken(check('Help search', 'Help').heard)).toEqual(['3 help topics']);
   type(search, 'zzqx nothing'); await tick();
   check('Help search, no match', 'Help');
 });
@@ -355,10 +358,12 @@ it('gives the CSV import screen its own h1, and keeps Backup and its previews in
   expect(check('CSV import preview', 'Import workout CSV').headings).toEqual(['h1 Import workout CSV', 'h2 Import preview']);
 });
 
-it('keeps Account in order when accounts are not configured', async () => {
-  await render(library(), { accountPanel: <AccountPanel service={null} account={null} store={store} guest={repository} />, accountLabel: 'Guest mode' });
-  await press('Account and sync');
-  check('Account, not configured', 'Account and sync');
+it('keeps Account in order', async () => {
+  await render(library(), { accountPanel: <AccountPanel service={null} sync={createSyncSlot()}
+    account={{ id: 'synthetic', email: 'synthetic@example.invalid' }} onAddLeft={() => {}} onSignOut={async () => {}} onDelete={async () => {}} />,
+    accountLabel: 'synthetic@example.invalid' });
+  await press('Account');
+  check('Account', 'Account');
 });
 
 it('keeps the active workout and its timer in order with every panel open', async () => {

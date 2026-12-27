@@ -181,30 +181,18 @@ it('restores schema5 backups into a schema6 library and keeps an empty body log 
     parseWorkoutBackup(createWorkoutBackup(library({ bodyLog: [entry()] }), 1)))).toThrow('Merging these would exceed the limit of 1000 body log entries. Delete some entries first.');
 });
 
-it('merges body entries and notes through sync and exposes concurrent edits as choosable conflicts', () => {
+it('merges notes through sync and leaves the body log on this device', () => {
   const base = library({ bodyLog: [entry()], exerciseNotes: { Row: 'Pause.' } });
-  expect(syncSnapshot(base)).toEqual(base);
+  expect(syncSnapshot(base)).toEqual(library({ exerciseNotes: { Row: 'Pause.' } }));
   const added = mergeWorkoutSync(base, library({ bodyLog: [entry(), entry({ id: 'dev' })], exerciseNotes: { Row: 'Pause.', Dip: 'Lean.' } }),
-    library({ bodyLog: [entry(), entry({ id: 'cld' })], exerciseNotes: { Row: 'Pause.', Squat: 'Brace.' } }));
-  expect(added).toMatchObject({ conflicts: [], goalConflicts: [], bodyConflicts: [], noteConflicts: [] });
-  expect(added.data.bodyLog!.map(e => e.id).sort()).toEqual(['b1', 'cld', 'dev']);
+    library({ bodyLog: [entry({ id: 'cld' })], exerciseNotes: { Row: 'Pause.', Squat: 'Brace.' } }));
+  expect(added.data.bodyLog!.map(e => e.id)).toEqual(['b1', 'dev']);
   expect(added.data.exerciseNotes).toEqual({ Row: 'Pause.', Dip: 'Lean.', Squat: 'Brace.' });
-  const device = library({ bodyLog: [entry({ weight: 81 })], exerciseNotes: { Row: 'Mine.' } });
-  const cloud = library({ bodyLog: [entry({ weight: 82 })], exerciseNotes: { Row: 'Theirs.' } });
-  const open = mergeWorkoutSync(base, device, cloud);
-  expect(open.bodyConflicts).toEqual([{ key: 'body/b1', date: entry().date, device: device.bodyLog![0], cloud: cloud.bodyLog![0] }]);
-  expect(open.noteConflicts).toEqual([{ key: 'note/Row', name: 'Row', device: 'Mine.', cloud: 'Theirs.' }]);
-  const chosen = mergeWorkoutSync(base, device, cloud, { 'body/b1': 'cloud', 'note/Row': 'device' });
-  expect(chosen).toMatchObject({ bodyConflicts: [], noteConflicts: [] });
-  expect(chosen.data.bodyLog).toEqual(cloud.bodyLog);
-  expect(chosen.data.exerciseNotes).toEqual({ Row: 'Mine.' });
-  // One side deletes while the other edits: still a choice, never a silent loss.
-  const removed = mergeWorkoutSync(base, library({ bodyLog: [], exerciseNotes: {} }), cloud);
-  expect(removed.bodyConflicts).toEqual([{ key: 'body/b1', date: entry().date, device: null, cloud: cloud.bodyLog![0] }]);
-  expect(removed.noteConflicts).toEqual([{ key: 'note/Row', name: 'Row', device: null, cloud: 'Theirs.' }]);
-  expect(mergeWorkoutSync(base, library({ bodyLog: [], exerciseNotes: {} }), base).data).toMatchObject({ bodyLog: [], exerciseNotes: {} });
-  // Both sides set the same new note for an exercise: no conflict.
-  expect(mergeWorkoutSync(library(), library({ exerciseNotes: { Dip: 'Lean.' } }), library({ exerciseNotes: { Dip: 'Lean.' } })).noteConflicts).toEqual([]);
+  const device = library({ exerciseNotes: { Row: 'Mine.' } }), cloud = library({ exerciseNotes: { Row: 'Theirs.' } });
+  expect(mergeWorkoutSync(base, device, cloud).data.exerciseNotes).toEqual({ Row: 'Mine.' });
+  // One side removes a note while the other edits it: the edit is kept.
+  expect(mergeWorkoutSync(base, library({ exerciseNotes: {} }), cloud).data.exerciseNotes).toEqual({ Row: 'Theirs.' });
+  expect(mergeWorkoutSync(base, library({ exerciseNotes: {} }), base).data.exerciseNotes).toEqual({});
   // A schema5 cloud without the new fields keeps the device's body log and notes.
   const legacyCloud = { version: 5, revision: 0, active: null, history: [] } as unknown as WorkoutData;
   expect(mergeWorkoutSync(library(), base, legacyCloud).data).toEqual(base);
@@ -232,7 +220,6 @@ it('says a merge would exceed the body log or note limit on restore and sync, ke
   expect(mergeWorkoutBackup(library({ bodyLog: entries('a', 600), exerciseNotes: notes('A', 150) }),
     parseWorkoutBackup(createWorkoutBackup(library({ bodyLog: entries('b', 400), exerciseNotes: notes('B', 50) }), 1))))
     .toMatchObject({ addedBodyEntries: 400, addedExerciseNotes: 50 });
-  expect(() => mergeWorkoutSync(library(), library({ bodyLog: entries('a', 600) }), library({ bodyLog: entries('b', 401) }))).toThrow(bodyLimit);
   expect(() => mergeWorkoutSync(library(), library({ exerciseNotes: notes('A', 150) }), library({ exerciseNotes: notes('B', 51) }))).toThrow(noteLimit);
   expect(() => validateWorkoutData(library({ bodyLog: entries('a', 1001) }))).toThrow('Save up to 1000 body log entries on this device.');
 });

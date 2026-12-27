@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from 'react';
+import { useStore } from 'zustand';
+import { mergeWorkoutBackup, type WorkoutBackup } from '@/core/workoutBackup';
+import { hasRecords } from '@/core/safetyCopy';
+import { moveLibrary, readLibrary, withoutRecordsOf } from '@/store/deviceLibrary';
+import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { EntryScreen } from './EntryScreen';
+import { countOf } from './trainingDetailText';
+
+/** 'empty': there was nothing to ask about. 'left': the records stay where they are. */
+export type KeepOutcome = 'added' | 'left' | 'empty';
+
+function question({ data }: WorkoutBackup): string {
+  const workouts = data.history.length + (data.active ? 1 : 0), routines = data.routines?.length ?? 0;
+  const parts = [...(workouts ? [countOf(workouts, 'workout')] : []), ...(routines ? [countOf(routines, 'routine')] : [])];
+  const one = workouts + routines === 1;
+  return parts.length ? `${parts.join(' and ')} ${one ? 'was' : 'were'} saved here before you signed in. Add ${one ? 'it' : 'them'} to your account?`
+    : 'Some details were saved here before you signed in. Add them to your account?';
+}
+/**
+ * Asked once after a sign-in on a device that already holds workouts, because they could be someone else's. Nothing is
+ * removed until the account library has it.
+ */
+export function KeepWorkouts({ store, libraryName, factory, onDone }: {
+  store: WorkoutStore; libraryName: string; factory: IDBFactory; onDone: (outcome: KeepOutcome) => void;
+}) {
+  const { loaded, loadFailed, busy, data } = useStore(store);
+  const [found, setFound] = useState<WorkoutBackup | null>(null);
+  const [working, setWorking] = useState(false); const [error, setError] = useState('');
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => {
+    let live = true;
+    void store.getState().load();
+    readLibrary(factory, libraryName).then(backup => {
+      if (!live) return;
+      if (hasRecords(backup.data)) setFound(backup); else done.current('empty');
+      // An unreadable library is left exactly as it is; it must not keep the account from opening.
+    }, () => { if (live) done.current('left'); });
+    return () => { live = false; };
+  }, [store, factory, libraryName]);
+  // The app itself explains a damaged account library and offers its rescue; the question waits on the account page.
+  useEffect(() => { if (loadFailed) done.current('left'); }, [loadFailed]);
+  if (!found || !loaded) return <main className="entry" aria-busy="true"><p role="status" className="sr-only">Opening your workouts…</p></main>;
+  let replaced = false;
+  // A preview that cannot be made is explained when the person asks to add the records.
+  try {
+    const merge = mergeWorkoutBackup(data, withoutRecordsOf(data, found), 'guest');
+    replaced = merge.skippedGoals + merge.skippedExerciseNotes > 0;
+  } catch { /* moveLibrary reports it. */ }
+  async function keep() {
+    setWorking(true); setError('');
+    try { await moveLibrary(factory, libraryName, store); done.current('added'); }
+    catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'They could not be added. Try again.');
+      setWorking(false);
+    }
+  }
+  return <EntryScreen title="Keep these workouts?" note={`${question(found)}${
+    replaced ? ' If both have a goal or note for the same exercise, your account’s stays.' : ''}`}>
+    <p role="alert" className="entry-error">{error}</p>
+    <button type="button" className="entry-go" disabled={working || busy} onClick={() => { void keep(); }}>{working ? 'Adding…' : 'Add to my account'}</button>
+    <button type="button" className="entry-link" disabled={working} onClick={() => done.current('left')}>Not now</button>
+  </EntryScreen>;
+}

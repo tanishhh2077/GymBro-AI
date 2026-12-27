@@ -5,7 +5,7 @@ import { plainNumber } from '@/core/weightDisplay';
 import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
-import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useHoldSync, useUnsavedChanges } from './unsavedChanges';
 import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
@@ -150,6 +150,7 @@ export function BodyEntryForm({
     [draft, initialDraft]
   );
   useUnsavedChanges(dirty);
+  useHoldSync();
 
   const disabled = !state.loaded || state.busy || state.needsReload;
   // The form opens in place of the pressed Add entry, Edit or Reopen button, which leaves focus on the page.

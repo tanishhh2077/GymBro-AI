@@ -102,17 +102,10 @@ const conflictMessages: Record<MergeSource, { record: (names: ConflictNames, act
     active: 'This CSV has an unfinished workout, and a different workout is active here. Nothing was saved. ' +
       'Finish or discard the active workout, then import the CSV again.',
     stale: 'The library changed after the preview. Choose the CSV again.' },
-  // Records copied in once share their IDs with the guest originals, so a later guest edit meets its earlier copy.
-  // Signing out of the account panel opens the guest library, where the guest version can be changed.
-  guest: { record: ({ open, differs }, active) => 'This account and the guest records hold different versions of ' +
-      `${open}${differs ? ` (${differs} in the guest records)` : ''}. Nothing was copied, ` +
-      "and this account's records were kept. " + (active.open || active.incoming
-      ? 'Remove one of the two versions: discard an active workout with Discard workout on the Workout tab, or delete a finished one ' +
-        'in History. Then preview the guest copy again.'
-      : 'Delete one of the two versions, then preview the guest copy again.') + ' Signing out opens the guest library.',
-    active: 'This account and the guest records each have a different active workout. Nothing was copied. ' +
-      'Finish or discard one of them, then preview the guest copy again.',
-    stale: 'Workouts changed after the preview. Preview the guest copy again.' },
+  // moveLibrary leaves out whatever the account already has, so only a defect or another tab reaches these.
+  guest: { record: ({ open }) => `Your account already has a different version of ${open}. Nothing was changed.`,
+    active: 'Your account already has a workout open. Finish it, then try again. Nothing was changed.',
+    stale: 'Your workouts changed in the meantime. Try again.' },
   // The offer calls the library "the workouts open now"; a conflict can also be a routine, goal or body entry.
   // A renamed or redated version is named before the comparison, so nothing comes between it and "open now".
   'safety-copy': { record: ({ open, incoming, differs }, active) => (differs

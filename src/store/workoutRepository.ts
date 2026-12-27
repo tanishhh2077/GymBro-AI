@@ -11,6 +11,8 @@ export interface WorkoutRepository {
 export interface SyncedWorkoutRepository extends WorkoutRepository {
   loadSync: () => Promise<SharedWorkoutSnapshot>;
   saveSync: (expectedRevision: number, next: unknown, shared: SharedWorkoutSnapshot) => Promise<WorkoutData>;
+  /** Records what the cloud confirmed without touching the library, only over the baseline revision last read. */
+  saveShared: (expectedSharedRevision: number, shared: SharedWorkoutSnapshot) => Promise<void>;
 }
 /**
  * True when `stored` has exactly the plain-data structure of `known`: same array lengths, same own keys,
@@ -40,7 +42,7 @@ function outOfSpace(error: unknown, transaction: IDBTransaction | null): boolean
 export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gymbro-workouts'): SyncedWorkoutRepository {
   // The last library this repository loaded or committed. It is a validated, deep-frozen snapshot.
   let known: WorkoutData | undefined;
-  function operation(expectedRevision?: number, next?: unknown, shared?: SharedWorkoutSnapshot, readShared = false): Promise<{ data: WorkoutData; shared: SharedWorkoutSnapshot }> {
+  function operation(expectedRevision?: number, next?: unknown, shared?: SharedWorkoutSnapshot, readShared = false, expectedShared?: number): Promise<{ data: WorkoutData; shared: SharedWorkoutSnapshot }> {
     return new Promise((resolve, reject) => {
       let settled = false;
       let database: IDBDatabase | undefined;
@@ -86,7 +88,7 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
           database = request.result;
           database.onversionchange = () => fail();
           try {
-            transaction = database.transaction('library', candidate ? 'readwrite' : 'readonly');
+            transaction = database.transaction('library', candidate || expectedShared !== undefined ? 'readwrite' : 'readonly');
             transaction.onabort = () => fail();
             transaction.oncomplete = () => {
               if (settled) return;
@@ -126,8 +128,12 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
                   const baseline = store.get('shared');
                   baseline.onerror = () => fail();
                   baseline.onsuccess = () => {
-                    try { sharedResult = baseline.result === undefined ? sharedResult : validateSharedSnapshot(baseline.result); }
-                    catch { fail(new WorkoutError('storage', 'The sync baseline could not be opened. Local workouts are still available.')); }
+                    // Without a readable baseline the next merge only adds records, so syncing recovers by itself.
+                    try { if (baseline.result !== undefined) sharedResult = validateSharedSnapshot(baseline.result); } catch { /* As absent. */ }
+                    if (expectedShared === undefined) return;
+                    if (sharedResult.revision !== expectedShared) { fail(new WorkoutError('conflict', 'Another tab synced first.')); return; }
+                    const write = store.put(sharedCandidate, 'shared');
+                    write.onerror = event => { event.preventDefault(); fail(write.error); };
                   };
                 }
               } catch (error) { fail(error); }
@@ -145,6 +151,7 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
     save: async (revision, next) => { requireRevision(revision); return (await operation(revision, next)).data; },
     loadSync: async () => (await operation(undefined, undefined, undefined, true)).shared,
     saveSync: async (revision, next, shared) => { requireRevision(revision); return (await operation(revision, next, shared)).data; },
+    saveShared: async (expected, shared) => { requireRevision(expected); await operation(undefined, undefined, shared, true, expected); },
     readStored: () => readStoredLibrary(factory, databaseName),
   };
 }

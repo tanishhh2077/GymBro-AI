@@ -21,9 +21,9 @@ it('drives OTP, authenticated reads, revision-checked writes and sign-out throug
     if (url.pathname === '/auth/v1/verify') return json({ access_token: token, token_type: 'bearer', refresh_token: 'synthetic-refresh', expires_in: 3600, user });
     if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
     if (url.pathname === '/rest/v1/workout_libraries') return json(shared ? [shared] : []);
-    if (url.pathname === '/rest/v1/rpc/sync_workout_library') {
+    if (url.pathname === '/rest/v1/rpc/save_workout_library') {
       if (body.expected_revision !== (shared?.revision ?? 0)) return json({ code: '40001', message: 'Cloud revision changed' }, 409);
-      shared = { revision: (shared?.revision ?? 0) + 1, data: body.payload }; return json(shared);
+      shared = { revision: (shared?.revision ?? 0) + 1, data: body.payload }; return json(shared.revision);
     }
     throw new Error(`Unexpected protocol request ${url.pathname}`);
   }));
@@ -35,9 +35,10 @@ it('drives OTP, authenticated reads, revision-checked writes and sign-out throug
   await service.sendCode(user.email); expect(await service.verifyCode(user.email, '123456')).toEqual({ id, email: user.email });
   const cloud = service.cloud(id);
   expect(await cloud.read()).toEqual({ revision: 0, data: emptyWorkoutData() });
-  expect((await cloud.write(0, emptyWorkoutData())).revision).toBe(1);
-  expect((await cloud.read()).revision).toBe(1);
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/preview sync again/i);
+  expect(await cloud.write(0, emptyWorkoutData())).toBe(1);
+  expect((await cloud.read())!.revision).toBe(1);
+  expect(await cloud.read(1)).toBeNull();
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toMatchObject({ problem: 'stale' });
   expect(requests.filter(value => value.path.startsWith('/rest/')).every(value => value.bearer === `Bearer ${token}`)).toBe(true);
   expect(requests.find(value => value.path.endsWith('/otp'))?.body).toMatchObject({ email: user.email });
   await service.signOut(); expect(await service.getAccount()).toBeNull();
@@ -82,7 +83,7 @@ it('handles network failure mid-request across auth, cloud reads, writes and sig
     if (url.pathname === '/auth/v1/verify') return json({ access_token: token, token_type: 'bearer', refresh_token: 'refresh', expires_in: 3600, user });
     if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
     if (url.pathname === '/rest/v1/workout_libraries') return json([]);
-    if (url.pathname === '/rest/v1/rpc/sync_workout_library') return json({ revision: 1, data: emptyWorkoutData() });
+    if (url.pathname === '/rest/v1/rpc/save_workout_library') return json(1);
     throw new Error(`Unexpected request: ${url.pathname}`);
   }));
 
@@ -90,11 +91,11 @@ it('handles network failure mid-request across auth, cloud reads, writes and sig
 
   // Network failure on sendCode
   shouldFail = true;
-  await expect(service.sendCode(user.email)).rejects.toThrow(/email code could not be sent/i);
+  await expect(service.sendCode(user.email)).rejects.toThrow(/code could not be sent/i);
 
   // Network failure on verifyCode (connection reset)
   failError = new Error('ECONNRESET: connection reset by peer') as TypeError;
-  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code could not be verified/i);
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/could not check your code/i);
 
   // Log in successfully
   shouldFail = false;
@@ -104,13 +105,13 @@ it('handles network failure mid-request across auth, cloud reads, writes and sig
   // Network failure on cloud write (POST request: does not retry, fails immediately)
   shouldFail = true;
   failError = new TypeError('Network connection lost');
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/sync could not be confirmed/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/latest workouts could not be synced/i);
 
   // Network failure on cloud read (GET request: retries with backoff then fails)
-  await expect(cloud.read()).rejects.toThrow(/cloud workouts could not be opened/i);
+  await expect(cloud.read()).rejects.toThrow(/synced workouts could not be opened/i);
 
-  // Network failure on sign-out
-  await expect(service.signOut()).rejects.toThrow(/sign-out could not be confirmed/i);
+  // Sign-out still works here without a connection.
+  await expect(service.signOut()).resolves.toBeUndefined();
 }, 15_000);
 
 it('handles malformed, non-JSON or corrupted responses gracefully', async () => {
@@ -138,7 +139,7 @@ it('handles malformed, non-JSON or corrupted responses gracefully', async () => 
       if (mode === 'bad_json') return new Response('{bad json', { status: 200, headers: { 'Content-Type': 'application/json' } });
       if (mode === 'corrupt_snapshot') return json([{ revision: 1, data: { workouts: 'not-an-array' } }]);
     }
-    if (url.pathname === '/rest/v1/rpc/sync_workout_library') {
+    if (url.pathname === '/rest/v1/rpc/save_workout_library') {
       if (mode === 'empty') return new Response('', { status: 200, headers: { 'Content-Type': 'application/json' } });
       if (mode === 'corrupt_snapshot') return json({ revision: 'invalid-rev', data: emptyWorkoutData() });
     }
@@ -149,11 +150,11 @@ it('handles malformed, non-JSON or corrupted responses gracefully', async () => 
 
   // HTML response during verifyCode
   mode = 'html';
-  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code could not be verified/i);
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/could not check your code/i);
 
   // Malformed JSON during verifyCode
   mode = 'bad_json';
-  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code could not be verified/i);
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/could not check your code/i);
 
   // Log in
   mode = 'corrupt_snapshot';
@@ -165,7 +166,7 @@ it('handles malformed, non-JSON or corrupted responses gracefully', async () => 
 
   // Non-JSON 500 error in cloud read
   mode = 'html';
-  await expect(cloud.read()).rejects.toThrow(/cloud workouts could not be opened/i);
+  await expect(cloud.read()).rejects.toThrow(/synced workouts could not be opened/i);
 
   // Corrupted snapshot in cloud write
   mode = 'corrupt_snapshot';
@@ -173,7 +174,7 @@ it('handles malformed, non-JSON or corrupted responses gracefully', async () => 
 
   // Empty response in cloud write
   mode = 'empty';
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/sync snapshot is invalid/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/could not be synced/i);
 });
 
 it('propagates HTTP 401, 403, 429 and 500 errors to actionable messages', async () => {
@@ -193,7 +194,7 @@ it('propagates HTTP 401, 403, 429 and 500 errors to actionable messages', async 
     if (url.pathname === '/rest/v1/workout_libraries') {
       return json({ status: statusToReturn, message: 'Query error' }, statusToReturn);
     }
-    if (url.pathname === '/rest/v1/rpc/sync_workout_library') {
+    if (url.pathname === '/rest/v1/rpc/save_workout_library') {
       return json({ status: statusToReturn, message: 'RPC error' }, statusToReturn);
     }
     throw new Error(`Unexpected request: ${url.pathname}`);
@@ -207,7 +208,7 @@ it('propagates HTTP 401, 403, 429 and 500 errors to actionable messages', async 
 
   // 500 Internal error on sendCode
   statusToReturn = 500;
-  await expect(service.sendCode(user.email)).rejects.toThrow(/email code could not be sent/i);
+  await expect(service.sendCode(user.email)).rejects.toThrow(/code could not be sent/i);
 
   // 429 on verifyCode
   statusToReturn = 429;
@@ -215,7 +216,7 @@ it('propagates HTTP 401, 403, 429 and 500 errors to actionable messages', async 
 
   // 403 on verifyCode
   statusToReturn = 403;
-  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code could not be verified/i);
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code did not work/i);
 
   // Sign in successfully
   statusToReturn = 200;
@@ -228,11 +229,11 @@ it('propagates HTTP 401, 403, 429 and 500 errors to actionable messages', async 
 
   // 401 on cloud.read
   statusToReturn = 401;
-  await expect(cloud.read()).rejects.toThrow(/cloud workouts could not be opened/i);
+  await expect(cloud.read()).rejects.toMatchObject({ problem: 'signed-out' });
 
   // 500 on cloud.read
   statusToReturn = 500;
-  await expect(cloud.read()).rejects.toThrow(/cloud workouts could not be opened/i);
+  await expect(cloud.read()).rejects.toThrow(/synced workouts could not be opened/i);
 
   // 429 on cloud.write
   statusToReturn = 429;
@@ -240,16 +241,14 @@ it('propagates HTTP 401, 403, 429 and 500 errors to actionable messages', async 
 
   // 403 on cloud.write
   statusToReturn = 403;
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/sync could not be confirmed/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/latest workouts could not be synced/i);
 
   // 500 on cloud.write
   statusToReturn = 500;
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/sync could not be confirmed/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/latest workouts could not be synced/i);
 });
 
-// Bug finding: PostgREST query returning HTTP 429 without 'status: 429' in its JSON payload
-// falls through to generic fail(message) instead of the actionable 429 rate limit message.
-it.skip('shows bug: PostgREST HTTP 429 without status in JSON payload fails to report rate limit', async () => {
+it('reads a rate limit from the HTTP status, which a gateway sends without a status in its body', async () => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     if (url.pathname === '/auth/v1/verify') {
@@ -264,8 +263,6 @@ it.skip('shows bug: PostgREST HTTP 429 without status in JSON payload fails to r
 
   const { service } = createClientService();
   await signIn(service);
-  // Expected: "Too many requests. Wait a minute before trying again."
-  // Actual: "Cloud workouts could not be opened. Check your connection and account setup, then preview sync again."
   await expect(service.cloud(id).read()).rejects.toThrow(/wait a minute/i);
 });
 
@@ -291,8 +288,8 @@ it('rejects operations when session is expired', async () => {
   await service.verifyCode(user.email, '123456');
 
   const cloud = service.cloud(id);
-  await expect(cloud.read()).rejects.toThrow(/saved sign-in could not be opened/i);
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/account changed/i);
+  await expect(cloud.read()).rejects.toMatchObject({ problem: 'signed-out' });
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/you are signed out/i);
 });
 
 it('handles email-code retry limits and code reuse', async () => {
@@ -320,7 +317,7 @@ it('handles email-code retry limits and code reuse', async () => {
   expect(account.id).toBe(id);
 
   // Second verification with the same code fails (code reuse)
-  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code could not be verified/i);
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/code did not work/i);
 
   // Third verification hits retry limit
   await expect(service.verifyCode(user.email, '123456')).rejects.toThrow(/wait a minute/i);
@@ -341,7 +338,7 @@ it('rejects cloud operations when sign-out occurs while a request is in flight',
     if (url.pathname === '/rest/v1/workout_libraries') {
       return new Promise<Response>(resolve => { resolveReadFetch = resolve; });
     }
-    if (url.pathname === '/rest/v1/rpc/sync_workout_library') {
+    if (url.pathname === '/rest/v1/rpc/save_workout_library') {
       return new Promise<Response>(resolve => { resolveWriteFetch = resolve; });
     }
     throw new Error(`Unexpected request: ${url.pathname}`);
@@ -362,7 +359,7 @@ it('rejects cloud operations when sign-out occurs while a request is in flight',
   resolveReadFetch(json([]));
 
   // The second requireAccount should detect the sign-out and reject
-  await expect(pendingRead).rejects.toThrow(/account changed/i);
+  await expect(pendingRead).rejects.toThrow(/you are signed out/i);
 
   // Sign back in to test write
   await signIn(service);
@@ -373,10 +370,10 @@ it('rejects cloud operations when sign-out occurs while a request is in flight',
   await service.signOut();
 
   // Complete the HTTP write request
-  resolveWriteFetch(json({ revision: 1, data: emptyWorkoutData() }));
+  resolveWriteFetch(json(1));
 
   // The second requireAccount should detect the sign-out and reject
-  await expect(pendingWrite).rejects.toThrow(/account changed/i);
+  await expect(pendingWrite).rejects.toThrow(/you are signed out/i);
 });
 
 it('handles concurrent reads, writes and OTP calls correctly', async () => {
@@ -389,10 +386,10 @@ it('handles concurrent reads, writes and OTP calls correctly', async () => {
     if (url.pathname === '/rest/v1/workout_libraries') {
       return json([{ revision, data: emptyWorkoutData() }]);
     }
-    if (url.pathname === '/rest/v1/rpc/sync_workout_library') {
+    if (url.pathname === '/rest/v1/rpc/save_workout_library') {
       if (body.expected_revision !== revision) return json({ code: '40001', message: 'Stale' }, 409);
       revision++;
-      return json({ revision, data: body.payload });
+      return json(revision);
     }
     throw new Error(`Unexpected request: ${url.pathname}`);
   }));
@@ -403,15 +400,15 @@ it('handles concurrent reads, writes and OTP calls correctly', async () => {
 
   // Concurrent reads
   const [r1, r2, r3] = await Promise.all([cloud.read(), cloud.read(), cloud.read()]);
-  expect(r1.revision).toBe(0);
-  expect(r2.revision).toBe(0);
-  expect(r3.revision).toBe(0);
+  expect(r1!.revision).toBe(0);
+  expect(r2!.revision).toBe(0);
+  expect(r3!.revision).toBe(0);
 
   // Sequential write then concurrent reads
   await cloud.write(0, emptyWorkoutData());
   const [r4, r5] = await Promise.all([cloud.read(), cloud.read()]);
-  expect(r4.revision).toBe(1);
-  expect(r5.revision).toBe(1);
+  expect(r4!.revision).toBe(1);
+  expect(r5!.revision).toBe(1);
 
   // Concurrent OTP sendCode
   await expect(Promise.all([
@@ -435,9 +432,8 @@ it('tells a lifter whose code could not reach the service to check the connectio
   for (const failure of ['offline', 'gateway'] as const) {
     answer = failure;
     const error = await service.verifyCode(user.email, '123456').then(() => null, (reason: Error) => reason);
-    expect(error?.message).toBe('The code could not be verified because the account service could not be reached. '
-      + 'Check your connection, then verify the same code again.');
+    expect(error?.message).toBe('We could not check your code. Check your connection, then try the same code again.');
   }
   answer = 'expired';
-  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow('The code could not be verified. Check the code or request a new one.');
+  await expect(service.verifyCode(user.email, '123456')).rejects.toThrow('That code did not work. Check it, or send a new one.');
 });

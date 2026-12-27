@@ -5,7 +5,7 @@ import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import { MAX_SET_SECONDS } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { ExercisePicker } from './ExercisePicker';
-import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useHoldSync, useUnsavedChanges } from './unsavedChanges';
 import { exerciseBlocks, supersetNames } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { TARGET_COUNT_DROPPED_TEXT } from './routineTargetText';
@@ -55,6 +55,7 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   const [newRoutineId, setNewRoutineId] = useState(() => routine ? undefined : store.getState().newId());
   const dirty = JSON.stringify({ name, unit, rows }) !== opened;
   useUnsavedChanges(dirty);
+  useHoldSync();
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
   const disabled = !state.loaded || state.busy || state.needsReload;

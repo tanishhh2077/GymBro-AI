@@ -7,7 +7,7 @@ import { saveWorkoutBackup, saveWorkoutCsv } from '@/mobile/workoutBackupExport'
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutData } from '@/types/workout';
 
-import { BackupBodyNoteCounts } from './BodyNoteConflicts';
+import { BackupBodyNoteCounts } from './BackupBodyNoteCounts';
 import { BackupReminder } from './BackupReminder';
 import { StorageProtectionNote } from './StorageProtectionNote';
 

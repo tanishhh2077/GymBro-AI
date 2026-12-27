@@ -1,136 +1,184 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
-import { syncSnapshot, type SharedWorkoutSnapshot, type WorkoutCloud } from '@/core/workoutSync';
+import { CloudError, sameSyncData, type SharedWorkoutSnapshot, type WorkoutCloud } from '@/core/workoutSync';
 import { createWorkoutRepository } from './workoutRepository';
 import { createWorkoutStore } from './useWorkoutStore';
 
 afterEach(() => vi.restoreAllMocks());
-async function setup() {
-  const repository = createWorkoutRepository(new IDBFactory());
-  const store = createWorkoutStore(repository); await store.getState().load();
-  let shared: SharedWorkoutSnapshot = { revision: 0, data: emptyWorkoutData() };
-  const cloud: WorkoutCloud = { read: async () => shared, write: vi.fn(async (revision, data) => {
-    if (revision !== shared.revision) throw new Error('stale');
-    shared = { revision: revision + 1, data: syncSnapshot(data) }; return shared;
-  }) };
-  return { repository, store, cloud };
+/** One account's cloud row, with the server's revision check. */
+function fakeCloud() {
+  const row: { shared: SharedWorkoutSnapshot } = { shared: { revision: 0, data: emptyWorkoutData() } };
+  const cloud = {
+    read: vi.fn<WorkoutCloud['read']>(async known => known === row.shared.revision ? null : row.shared),
+    write: vi.fn<WorkoutCloud['write']>(async (revision, data) => {
+      if (revision !== row.shared.revision) throw new CloudError('stale', 'Another device saved first.');
+      row.shared = { revision: revision + 1, data }; return revision + 1;
+    }),
+  };
+  return { row, cloud };
 }
-it('previews without uploading and confirms both remote and local snapshots', async () => {
-  const { store, repository, cloud } = await setup(); await store.getState().startWorkout('Account workout', 'kg');
-  const preview = await store.getState().previewSync(cloud);
-  expect(cloud.write).not.toHaveBeenCalled();
-  expect((await store.getState().confirmSync(preview, {}, cloud)).ok).toBe(true);
-  expect((await repository.loadSync()).data.active?.name).toBe('Account workout');
-  expect((await cloud.read()).data.active?.name).toBe('Account workout');
-});
-it('rejects stale local previews before uploading', async () => {
-  const { store, cloud } = await setup(); const preview = await store.getState().previewSync(cloud);
-  await store.getState().startWorkout('New workout', 'kg');
-  expect((await store.getState().confirmSync(preview, {}, cloud)).ok).toBe(false);
-  expect(cloud.write).not.toHaveBeenCalled();
-});
-it('retains local records after an offline error and allows further workout saves', async () => {
-  const { store, cloud } = await setup(); await store.getState().startWorkout('Offline', 'kg');
-  const preview = await store.getState().previewSync(cloud);
-  cloud.write = async () => { throw new Error('offline'); };
-  expect((await store.getState().confirmSync(preview, {}, cloud)).ok).toBe(false);
-  expect(store.getState().needsReload).toBe(false);
-  expect((await store.getState().addExercise('Bench press')).ok).toBe(true);
-});
-it('blocks overlapping local operations during confirmation and releases the busy flag', async () => {
-  const { store, cloud } = await setup(); const preview = await store.getState().previewSync(cloud);
-  let release!: () => void;
-  cloud.write = async () => { await new Promise<void>(resolve => { release = resolve; }); return { revision: 1, data: emptyWorkoutData() }; };
-  const job = store.getState().confirmSync(preview, {}, cloud);
-  expect((await store.getState().startWorkout('Overlapping', 'kg')).ok).toBe(false);
-  release(); expect((await job).ok).toBe(true); expect(store.getState().busy).toBe(false);
-});
-it('retries safely after a remote save succeeds but the local transaction fails', async () => {
-  const { store, repository, cloud } = await setup(); await store.getState().startWorkout('Preserved', 'kg');
-  const preview = await store.getState().previewSync(cloud);
-  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('quota'); });
-  expect((await store.getState().confirmSync(preview, {}, cloud)).ok).toBe(false);
-  expect(store.getState().needsReload).toBe(true);
-  expect((await repository.loadSync()).revision).toBe(0);
+let row: ReturnType<typeof fakeCloud>['row']; let cloud: ReturnType<typeof fakeCloud>['cloud']; let clock: number;
+beforeEach(() => { ({ row, cloud } = fakeCloud()); clock = 1000; });
+let ids = 0;
+async function device(factory = new IDBFactory()) {
+  const repository = createWorkoutRepository(factory);
+  const store = createWorkoutStore(repository, { id: () => `id${++ids}`, now: () => ++clock });
   await store.getState().load();
-  expect((await store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud)).ok).toBe(true);
-  expect((await repository.load()).active?.name).toBe('Preserved');
-});
-it('adds instead of deleting when the cloud library was reset below the saved baseline', async () => {
-  const { store, repository } = await setup();
-  let shared: SharedWorkoutSnapshot = { revision: 0, data: emptyWorkoutData() };
-  const cloud: WorkoutCloud = { read: async () => shared, write: async (revision, data) => {
-    if (revision !== shared.revision) throw new Error('stale');
-    shared = { revision: revision + 1, data: syncSnapshot(data) }; return shared;
-  } };
-  const sync = async () => store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud);
-  await store.getState().startWorkout('Kept workout', 'kg');
-  expect((await sync()).ok).toBe(true);
-  await store.getState().addExercise('Bench press');
-  expect((await sync()).ok).toBe(true);
-  expect((await repository.loadSync()).revision).toBe(2);
-  // The account's cloud row was removed, then another device uploaded its own library at revision 1.
-  // The saved baseline no longer describes a common ancestor, so absent records are not deletions.
-  shared = { revision: 1, data: { ...emptyWorkoutData(), routines: [{ id: 'r', name: 'Cloud routine', unit: 'kg', exercises: [{ id: 'e', name: 'Row' }] }] } };
-  expect((await sync()).ok).toBe(true);
-  expect(store.getState().data.active?.exercises.map(exercise => exercise.name)).toEqual(['Bench press']);
-  expect(store.getState().data.routines?.map(routine => routine.name)).toEqual(['Cloud routine']);
-  expect(shared.revision).toBe(2);
-  expect(shared.data.active?.name).toBe('Kept workout');
-  expect((await repository.loadSync()).revision).toBe(2);
-  // An empty cloud at revision 0 is the same reset and must not delete either.
-  shared = { revision: 0, data: emptyWorkoutData() };
-  expect((await sync()).ok).toBe(true);
-  expect(store.getState().data.active?.name).toBe('Kept workout');
-  expect(shared.data.routines?.map(routine => routine.name)).toEqual(['Cloud routine']);
-});
-it('still propagates a deletion made on another device at a newer cloud revision', async () => {
-  const { store, cloud } = await setup();
-  const sync = async () => store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud);
-  await store.getState().startWorkout('Removed elsewhere', 'kg');
-  expect((await sync()).ok).toBe(true);
-  // Another device discards the shared workout and syncs, which advances the cloud revision.
-  await cloud.write(1, emptyWorkoutData());
-  expect((await sync()).ok).toBe(true);
-  expect(store.getState().data.active).toBeNull();
-});
-function replaceableCloud() {
-  const cloudRow = { shared: { revision: 0, data: emptyWorkoutData() } as SharedWorkoutSnapshot };
-  const cloud: WorkoutCloud = { read: async () => cloudRow.shared, write: async (revision, data) => {
-    if (revision !== cloudRow.shared.revision) throw new Error('stale');
-    cloudRow.shared = { revision: revision + 1, data: syncSnapshot(data) }; return cloudRow.shared;
-  } };
-  return { cloudRow, cloud };
+  const state = () => store.getState();
+  const free = { now: true };
+  return { repository, state, free, factory, sync: () => state().sync(cloud, () => free.now),
+    async log(name: string) {
+      await state().startWorkout(name, 'kg'); await state().addExercise('Squat');
+      await state().addSet(state().data.active!.exercises[0].id, 5, 100);
+    },
+    async finish(name: string) { await this.log(name); expect((await state().finishWorkout()).ok).toBe(true); } };
 }
-async function finishWorkoutNamed(store: Awaited<ReturnType<typeof setup>>['store'], name: string) {
-  await store.getState().startWorkout(name, 'kg');
-  await store.getState().addExercise('Squat');
-  await store.getState().addSet(store.getState().data.active!.exercises[0].id, 5, 100);
-  expect((await store.getState().finishWorkout()).ok).toBe(true);
-}
-it('adds instead of deleting when the cloud was replaced at the saved baseline revision', async () => {
-  const { store } = await setup();
-  const { cloudRow, cloud } = replaceableCloud();
-  const sync = async () => store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud);
-  await finishWorkoutNamed(store, 'Kept workout');
-  expect((await sync()).ok).toBe(true);
-  // The cloud row was removed, then a phone that never synced uploaded its own library. The server stored
-  // it at revision 1, the same revision as this phone's baseline, with other contents.
-  cloudRow.shared = { revision: 1, data: { ...emptyWorkoutData(), routines: [{ id: 'r', name: 'Cloud routine', unit: 'kg', exercises: [{ id: 'e', name: 'Row' }] }] } };
-  expect((await sync()).ok).toBe(true);
-  expect(store.getState().data.history.map(workout => workout.name)).toEqual(['Kept workout']);
-  expect(cloudRow.shared.data.history.map(workout => workout.name)).toEqual(['Kept workout']);
-  expect(store.getState().data.routines?.map(routine => routine.name)).toEqual(['Cloud routine']);
+const names = (data: SharedWorkoutSnapshot['data']) => data.history.map(workout => workout.name);
+const synced = { status: 'synced', closed: null };
+
+it('brings two devices together without asking, then costs one small read', async () => {
+  const phone = await device(), laptop = await device();
+  await phone.finish('Phone'); await laptop.finish('Laptop');
+  expect(await phone.sync()).toEqual(synced);
+  expect(await laptop.sync()).toEqual(synced);
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(phone.state().data)).toEqual(['Laptop', 'Phone']);
+  expect(sameSyncData(phone.state().data, laptop.state().data)).toBe(true);
+  cloud.read.mockClear(); cloud.write.mockClear();
+  const revision = phone.state().data.revision;
+  expect(await phone.sync()).toEqual(synced);
+  expect(cloud.read.mock.calls).toEqual([[row.shared.revision]]);
+  expect(cloud.write).not.toHaveBeenCalled();
+  expect(phone.state().data.revision).toBe(revision);
 });
-it("still sends this phone's deletion when the cloud is unchanged at the saved baseline revision", async () => {
-  const { store } = await setup();
-  const { cloudRow, cloud } = replaceableCloud();
-  const sync = async () => store.getState().confirmSync(await store.getState().previewSync(cloud), {}, cloud);
-  await finishWorkoutNamed(store, 'Deleted workout');
-  expect((await sync()).ok).toBe(true);
-  expect((await store.getState().deleteWorkout(store.getState().data.history[0].id)).ok).toBe(true);
-  expect((await sync()).ok).toBe(true);
-  expect(cloudRow.shared.data.history).toEqual([]);
-  expect(store.getState().data.history).toEqual([]);
+it('never sends the body log or personal details, and keeps them here', async () => {
+  const phone = await device();
+  await phone.finish('Phone');
+  await phone.state().addBodyEntry({ date: 5, weight: 80, unit: 'kg' });
+  await phone.state().savePersonalDetails({ name: 'Sam', injuries: ['knee'] });
+  await phone.sync();
+  expect(JSON.stringify(cloud.write.mock.calls)).not.toMatch(/bodyLog|about|Sam|knee/);
+  expect(JSON.stringify(await phone.repository.loadSync())).not.toMatch(/bodyLog|about|Sam|knee/);
+  await (await device()).finish('Other');
+  row.shared = { revision: 2, data: { ...row.shared.data, history: [] } };
+  await phone.sync();
+  expect(phone.state().data).toMatchObject({ history: [], bodyLog: [{ weight: 80 }], about: { name: 'Sam' } });
+  // A change to device-only details has nothing to send.
+  cloud.write.mockClear();
+  await phone.state().savePersonalDetails({ name: 'Alex' }); await phone.sync();
+  expect(cloud.write).not.toHaveBeenCalled();
+});
+it('keeps a set logged while the network is busy, and sends it too', async () => {
+  const phone = await device(), laptop = await device();
+  await laptop.finish('Laptop'); await laptop.sync();
+  await phone.log('Phone');
+  const write = cloud.write.getMockImplementation()!;
+  cloud.write.mockImplementationOnce(async (revision, data) => {
+    const result = await write(revision, data);
+    expect((await phone.state().addSet(phone.state().data.active!.exercises[0].id, 3, 120)).ok).toBe(true);
+    return result;
+  });
+  expect(await phone.sync()).toEqual(synced);
+  expect(phone.state().data.active!.exercises[0].sets.map(set => set.weight)).toEqual([100, 120]);
+  expect(names(phone.state().data)).toEqual(['Laptop']);
+  expect(row.shared.data.active!.exercises[0].sets).toHaveLength(2);
+  expect(phone.state()).toMatchObject({ busy: false, error: null, needsReload: false });
+});
+it('waits while the library may not change under an open form, and still sends local-only changes', async () => {
+  const phone = await device(), laptop = await device();
+  await phone.finish('Phone'); phone.free.now = false;
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(row.shared.data)).toEqual(['Phone']);
+  await laptop.finish('Laptop'); await laptop.sync();
+  const before = phone.state().data;
+  expect(await phone.sync()).toEqual({ status: 'held' });
+  expect(phone.state().data).toBe(before);
+  phone.free.now = true;
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(phone.state().data)).toEqual(['Laptop', 'Phone']);
+});
+it('does not bring back a set removed while the local save had to wait', async () => {
+  const phone = await device(), laptop = await device();
+  await laptop.finish('Laptop'); await laptop.sync();
+  await phone.log('Phone');
+  const write = cloud.write.getMockImplementation()!;
+  cloud.write.mockImplementationOnce(async (revision, data) => { phone.free.now = false; return write(revision, data); });
+  expect(await phone.sync()).toEqual({ status: 'held' });
+  expect(row.shared.data.active!.exercises[0].sets).toHaveLength(1);
+  const exercise = phone.state().data.active!.exercises[0];
+  await phone.state().removeSet(exercise.id, exercise.sets[0].id);
+  phone.free.now = true;
+  expect(await phone.sync()).toEqual(synced);
+  expect(phone.state().data.active!.exercises[0].sets).toEqual([]);
+  expect(row.shared.data.active!.exercises[0].sets).toEqual([]);
+  expect(names(phone.state().data)).toEqual(['Laptop']);
+});
+it('tries again from the newer copy when another device saves first', async () => {
+  const phone = await device(), laptop = await device();
+  await phone.finish('Phone'); await laptop.finish('Laptop');
+  const read = cloud.read.getMockImplementation()!;
+  cloud.read.mockImplementationOnce(async known => { const early = await read(known); await laptop.sync(); return early; });
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(row.shared.data)).toEqual(['Laptop', 'Phone']);
+});
+it.each(['offline', 'signed-out', 'busy', 'full'] as const)('reports %s without a message over the workout or blocking a save', async problem => {
+  const phone = await device(); await phone.finish('Phone');
+  cloud.write.mockRejectedValueOnce(new CloudError(problem, 'Not now.'));
+  expect(await phone.sync()).toEqual({ status: 'failed', problem, message: 'Not now.' });
+  expect(phone.state()).toMatchObject({ busy: false, error: null, needsReload: false });
+  await phone.finish('Second');
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(row.shared.data)).toEqual(['Second', 'Phone']);
+});
+it('recovers when the cloud saved but this device could not', async () => {
+  const phone = await device(), laptop = await device();
+  await laptop.finish('Laptop'); await laptop.sync(); await phone.finish('Phone');
+  const put = IDBObjectStore.prototype.put;
+  let failing = true;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value, key) {
+    if (failing) throw new DOMException('quota', 'QuotaExceededError');
+    return put.call(this, value, key);
+  });
+  expect(await phone.sync()).toMatchObject({ status: 'failed', problem: 'other' });
+  expect(phone.state()).toMatchObject({ busy: false, error: null, needsReload: false });
+  failing = false;
+  expect(await phone.sync()).toEqual(synced);
+  expect(names(phone.state().data)).toEqual(['Phone', 'Laptop']);
+});
+it('shows what another tab saved instead of refusing to sync', async () => {
+  const first = await device(), second = await device(first.factory);
+  await first.finish('First tab');
+  expect(await second.sync()).toEqual(synced);
+  expect(names(second.state().data)).toEqual(['First tab']);
+  expect((await second.state().startWorkout('Second tab', 'kg')).ok).toBe(true);
+});
+it('names a workout that a newer one from another device closed, on both devices', async () => {
+  const phone = await device(), laptop = await device();
+  await phone.log('Forgotten'); await phone.sync();
+  await laptop.log('Today');
+  expect(await laptop.sync()).toMatchObject({ status: 'synced', closed: { name: 'Forgotten' } });
+  expect(await phone.sync()).toMatchObject({ status: 'synced', closed: { name: 'Forgotten' } });
+  for (const side of [phone, laptop]) {
+    expect(side.state().data.active?.name).toBe('Today');
+    expect(names(side.state().data)).toEqual(['Forgotten']);
+  }
+});
+it('carries a deletion made on either device', async () => {
+  const phone = await device(), laptop = await device();
+  await phone.finish('One'); await phone.finish('Two'); await phone.sync(); await laptop.sync();
+  const named = (name: string) => phone.state().data.history.find(workout => workout.name === name)!.id;
+  await laptop.state().deleteWorkout(named('One')); await laptop.sync();
+  await phone.state().deleteWorkout(named('Two')); await phone.sync(); await laptop.sync();
+  expect(names(row.shared.data)).toEqual([]); expect(names(phone.state().data)).toEqual([]); expect(names(laptop.state().data)).toEqual([]);
+});
+it.each([['below', 0], ['at', 1]] as const)('adds instead of deleting when the cloud was replaced %s the saved revision', async (_where, revision) => {
+  const phone = await device(); await phone.finish('Kept workout'); await phone.sync();
+  // The cloud row was removed and another device stored its own library, so the baseline is no common ancestor.
+  row.shared = { revision, data: revision ? { ...emptyWorkoutData(),
+    routines: [{ id: 'r', name: 'Cloud routine', unit: 'kg', exercises: [{ id: 'e', name: 'Row' }] }] } : emptyWorkoutData() };
+  const reopened = await device(phone.factory);
+  expect(await reopened.sync()).toEqual(synced);
+  expect(names(reopened.state().data)).toEqual(['Kept workout']); expect(names(row.shared.data)).toEqual(['Kept workout']);
+  if (revision) expect(reopened.state().data.routines?.map(routine => routine.name)).toEqual(['Cloud routine']);
 });

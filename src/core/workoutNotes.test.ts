@@ -99,22 +99,19 @@ it('still restores schema3 backups into a schema4 library', () => {
   expect(result.data.version).toBe(7);
   expect(result.data.history.map(w => w.id)).toEqual(['w', 'old']);
 });
-it('round-trips notes and target weights through sync and exposes concurrent note edits', () => {
+it('round-trips notes and target weights through sync and keeps the device note when both changed it', () => {
   const base = library({ history: [workout({ note: 'Base' })], routines: [routine()] });
   expect(syncSnapshot(base)).toEqual(base);
   expect(sameSyncData(base, library({ history: [workout()], routines: [routine()] }))).toBe(false);
   const device = library({ history: [workout({ note: 'Device' })], routines: [routine()] });
   const cloud = library({ history: [workout({ note: 'Cloud' })], routines: [routine()] });
-  const result = mergeWorkoutSync(base, device, cloud);
-  expect(result.conflicts).toMatchObject([{ key: 'workout/w' }]);
-  expect(mergeWorkoutSync(base, device, cloud, { 'workout/w': 'cloud' }).data.history[0].note).toBe('Cloud');
+  expect(mergeWorkoutSync(base, device, cloud).data.history[0].note).toBe('Device');
   expect(mergeWorkoutSync(base, base, cloud).data.history[0].note).toBe('Cloud');
   const removed = mergeWorkoutSync(base, library({ history: [workout()], routines: [routine()] }), base);
-  expect(removed.conflicts).toEqual([]);
   expect(Object.prototype.hasOwnProperty.call(removed.data.history[0], 'note')).toBe(false);
   const targetCloud = library({ history: base.history, routines: [{ ...routine(), exercises: [{ id: 're', name: 'Row', targetWeight: 50 }] }] });
   const targetDevice = library({ history: base.history, routines: [{ ...routine(), exercises: [{ id: 're', name: 'Row', targetWeight: 45 }] }] });
-  expect(mergeWorkoutSync(base, targetDevice, targetCloud).conflicts).toMatchObject([{ key: 'routine/r' }]);
+  expect(mergeWorkoutSync(base, targetDevice, targetCloud).data.routines).toEqual(targetDevice.routines);
 });
 it('merges a schema3 cloud library with a schema4 device library', () => {
   const cloud = { version: 3, revision: 0, active: null, history: [{ ...workout(), id: 'cloud',

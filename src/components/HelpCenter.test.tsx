@@ -100,10 +100,11 @@ it('covers CSV import from other apps and the restore refusals the screen shows'
   expect(restore).not.toContain('make a fresh preview');
 });
 
-it('says what happens when the guest copy meets a different version in the account', () => {
-  const text = searchHelp('guest');
-  expect(text).toContain('Privacy, storage and optional accounts');
-  expect(text).toContain('nothing is copied and the message names the record to delete or discard first');
+it('says what syncs, what stays on the device and what deleting an account removes', () => {
+  const text = searchHelp('sync');
+  expect(text).toContain('Privacy, storage and your account');
+  expect(text).toContain('Body weight, measurements and personal details stay on this device');
+  expect(text).toContain('Delete account removes your workouts');
 });
 
 it('states the clip limits and catalog size the code enforces', () => {

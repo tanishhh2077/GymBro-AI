@@ -411,7 +411,7 @@ const libraryMessages: Record<LibrarySource, { newer?: string; count: string; st
   device: sameMessage('The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.'),
   'safety-copy': { newer: `The safety copy on this phone was saved by a newer version of ${APP_NAME}. Update the app on this phone, then restore it. ` +
     'Nothing was changed.', ...sameMessage("The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.") },
-  guest: sameMessage("The guest records on this device did not pass the workout log's checks, so they cannot be copied into this account. " +
+  guest: sameMessage("The workouts saved here before you signed in did not pass the workout log's checks, so they cannot be added. " +
     'Nothing was changed.'),
 };
 function sameMessage(message: string) { return { count: message, storage: message, invalid: message }; }

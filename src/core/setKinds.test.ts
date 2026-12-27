@@ -44,11 +44,12 @@ it('preserves set kinds through backup and detects a label-only restore conflict
   const source = workout(); const changed = { ...source, exercises: [{ ...source.exercises[0], sets: source.exercises[0].sets.map(s => ({ id: s.id, reps: s.reps!, weight: s.weight })) }] };
   expect(() => mergeWorkoutBackup({ ...data(), history: [changed] }, backup)).toThrow(/conflict/i);
 });
-it('carries set kinds through sync and exposes concurrent type-versus-value edits', () => {
+it('carries set kinds through sync and keeps one whole set when its type and weight changed on two devices', () => {
   const source = workout(); const base = { ...source, exercises: [{ ...source.exercises[0], sets: [{ id: 's', reps: 8, weight: 60 }] }] };
   const local = JSON.parse(JSON.stringify(base)); local.exercises[0].sets[0].kind = 'warmup';
   const remote = JSON.parse(JSON.stringify(base)); remote.exercises[0].sets[0].weight = 65;
-  expect(mergeWorkoutSync({ ...data(), history: [base] }, { ...data(), history: [local] }, { ...data(), history: [remote] }).conflicts).toHaveLength(1);
+  expect(mergeWorkoutSync({ ...data(), history: [base] }, { ...data(), history: [local] }, { ...data(), history: [remote] }).data.history[0].exercises[0].sets)
+    .toEqual(local.exercises[0].sets);
 });
 it('merges current set kinds into a valid legacy schema2 device library', () => {
   const legacy = { ...emptyWorkoutData(), version: 2 as const };

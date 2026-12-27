@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { CLOUD_LIBRARY_BYTES, measureLibraryJson } from './librarySize';
 import { emptyWorkoutData, WorkoutError } from './workouts';
-import { syncSnapshot, validateSharedSnapshot, type WorkoutCloud } from './workoutSync';
+import { CloudError, syncSnapshot, validateSharedSnapshot, type CloudProblem, type WorkoutCloud } from './workoutSync';
 
 export interface Account { readonly id: string; readonly email: string }
 export interface AccountConfiguration { readonly url: string; readonly key: string }
@@ -11,7 +11,10 @@ export interface AccountService {
   subscribe: (receive: (account: Account | null) => void) => () => void;
   sendCode: (email: string) => Promise<void>;
   verifyCode: (email: string, token: string) => Promise<Account>;
+  /** Ends the sign-in on this device, also without a connection. */
   signOut: () => Promise<void>;
+  /** Deletes the account and its synced library for good, then ends the sign-in here. */
+  deleteAccount: (accountId: string) => Promise<void>;
   cloud: (accountId: string) => WorkoutCloud;
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,12 +29,24 @@ function account(user: Pick<User, 'id' | 'email'> | null | undefined): Account |
   if (!uuid.test(user.id) || !user.email) fail('The account session could not be opened. Sign in again.');
   return { id: user.id, email: email(user.email) };
 }
+const OFFLINE = 'Your workouts are saved on this device and will sync when you are back online.';
+const TOO_MANY = 'Too many requests. Wait a minute before trying again.';
 function check(error: unknown, message: string): void {
   if (!error) return;
-  const value = error as { status?: number; code?: string };
-  if (value.status === 429) fail('Too many requests. Wait a minute before trying again.');
-  if (value.code === '40001') fail('Cloud workouts changed after the preview. Preview sync again.');
-  fail(message);
+  fail((error as { status?: number }).status === 429 ? TOO_MANY : message);
+}
+/** The SDK names a request that never reached the service, or met a gateway or server failure, retryable. */
+const unreachable = (error: unknown) => (error as { name?: string } | null)?.name === 'AuthRetryableFetchError';
+const refused = (problem: CloudProblem, message: string): never => { throw new CloudError(problem, message); };
+/** PostgREST reports the HTTP status beside the error, and 0 when no response arrived. */
+function checkCloud({ error, status }: { error: unknown; status?: number }, message: string): void {
+  if (!error) return;
+  const code = (error as { code?: string }).code, http = status ?? (error as { status?: number }).status;
+  if (code === '40001') refused('stale', 'Another device saved first.');
+  if (http === 429) refused('busy', TOO_MANY);
+  if (http === 401) refused('signed-out', 'Your sign-in has expired. Sign in again to sync.');
+  if (!http || http >= 500) refused('offline', message);
+  refused('other', message);
 }
 export function accountConfiguration(env: Readonly<Record<string, unknown>>): AccountConfiguration | null {
   const url = env.VITE_SUPABASE_URL; const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -58,14 +73,18 @@ export const deadlineFetch: typeof fetch = (input, init) => {
   const deadline = AbortSignal.timeout(20_000);
   return fetch(input, { ...init, signal: existing ? AbortSignal.any([existing, deadline]) : deadline });
 };
+const SESSION_KEY = 'gymbro-ai:sign-in';
+/** For signing out while the service itself could not be opened. */
+export function forgetStoredSignIn(): void { window.localStorage.removeItem(SESSION_KEY); }
 export async function openAccountService(config: AccountConfiguration): Promise<AccountService> {
   const { createClient } = await import('@supabase/supabase-js');
   return createAccountService(createClient(config.url, config.key, {
-    auth: { persistSession: true, detectSessionInUrl: false },
+    auth: { persistSession: true, detectSessionInUrl: false, storageKey: SESSION_KEY },
     global: { fetch: deadlineFetch },
-  }), new URL(config.url).host);
+  }), new URL(config.url).host, forgetStoredSignIn);
 }
-export function createAccountService(client: SupabaseClient, namespace: string): AccountService {
+/** `forgetSession` removes the stored sign-in when the service cannot be reached to end it. */
+export function createAccountService(client: SupabaseClient, namespace: string, forgetSession: () => void = () => {}): AccountService {
   async function getAccount(): Promise<Account | null> {
     const { data, error } = await client.auth.getSession();
     check(error, 'The saved sign-in could not be opened. Check your connection and try again.');
@@ -73,9 +92,20 @@ export function createAccountService(client: SupabaseClient, namespace: string):
   }
   async function requireAccount(id: string) {
     const { data, error } = await client.auth.getSession();
-    check(error, 'The saved sign-in could not be opened. Sign in again.');
-    if (!uuid.test(id) || account(data.session?.user)?.id !== id || !data.session?.access_token) fail('The account changed. Reopen Account and sync before trying again.');
+    if (error) {
+      const status = (error as { status?: number }).status;
+      refused(unreachable(error) ? 'offline' : status === 429 ? 'busy' : 'signed-out',
+        unreachable(error) ? OFFLINE : status === 429 ? TOO_MANY : 'Your sign-in has expired. Sign in again to sync.');
+    }
+    if (!uuid.test(id) || account(data.session?.user)?.id !== id || !data.session?.access_token) {
+      return refused('signed-out', 'You are signed out. Sign in again to sync.');
+    }
     return data.session.access_token;
+  }
+  async function signOut() {
+    // The SDK keeps the session when it cannot reach the service; the person still asked to be signed out here.
+    try { if ((await client.auth.signOut({ scope: 'local' })).error) forgetSession(); }
+    catch { forgetSession(); }
   }
   return {
     namespace, getAccount,
@@ -85,30 +115,36 @@ export function createAccountService(client: SupabaseClient, namespace: string):
     },
     sendCode: async value => {
       const { error } = await client.auth.signInWithOtp({ email: email(value), options: { shouldCreateUser: true } });
-      check(error, 'The email code could not be sent. Check your connection and try again.');
+      check(error, 'The code could not be sent. Check your connection and try again.');
     },
     verifyCode: async (value, token) => {
       const cleanEmail = email(value);
-      if (!/^\d{6,10}$/.test(token.trim())) fail('Enter the 6–10 digit code from your email.');
+      if (!/^\d{6,10}$/.test(token.trim())) fail('Enter the 6-digit code from your email.');
       const { data, error } = await client.auth.verifyOtp({ email: cleanEmail, token: token.trim(), type: 'email' });
-      // The SDK names a request that never reached the service, or met a gateway or server failure, retryable. The code
-      // was not checked then, and requesting another replaces it and is rate limited, so the advice is to retry it.
-      if ((error as { name?: string } | null)?.name === 'AuthRetryableFetchError') {
-        fail('The code could not be verified because the account service could not be reached. Check your connection, then verify the same code again.');
-      }
-      check(error, 'The code could not be verified. Check the code or request a new one.');
+      // The code was not checked when the service could not be reached. Requesting another replaces it and is rate
+      // limited, so the advice is to try the same one again.
+      if (unreachable(error)) fail('We could not check your code. Check your connection, then try the same code again.');
+      check(error, 'That code did not work. Check it, or send a new one.');
       return account(data.user) ?? fail('The email code did not create a session. Request a new code.');
     },
-    signOut: async () => {
-      const { error } = await client.auth.signOut({ scope: 'local' });
-      check(error, 'Sign-out could not be confirmed. Check your connection and try again.');
+    signOut,
+    deleteAccount: async id => {
+      const token = await requireAccount(id);
+      checkCloud(await client.rpc('delete_account').setHeader('Authorization', `Bearer ${token}`),
+        'We could not confirm the deletion. Check your connection and try again.');
+      await signOut();
     },
     cloud: id => ({
-      read: async () => {
-        const token = await requireAccount(id);
-        const { data, error } = await client.from('workout_libraries').select('revision,data').eq('user_id', id).maybeSingle()
-          .setHeader('Authorization', `Bearer ${token}`);
-        check(error, 'Cloud workouts could not be opened. Check your connection and account setup, then preview sync again.');
+      read: async knownRevision => {
+        const token = await requireAccount(id), message = 'Your synced workouts could not be opened. Sync will try again.';
+        const select = async (columns: string) => {
+          const response = await client.from('workout_libraries').select(columns).eq('user_id', id).maybeSingle()
+            .setHeader('Authorization', `Bearer ${token}`);
+          checkCloud(response, message);
+          return response.data as unknown;
+        };
+        if (knownRevision !== undefined && ((await select('revision') as { revision?: unknown } | null)?.revision ?? 0) === knownRevision) return null;
+        const data = await select('revision,data');
         await requireAccount(id);
         return data ? validateSharedSnapshot(data) : { revision: 0, data: emptyWorkoutData() };
       },
@@ -117,14 +153,16 @@ export function createAccountService(client: SupabaseClient, namespace: string):
         if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision === Number.MAX_SAFE_INTEGER) fail('The cloud revision is invalid.');
         // Only a library kept valid by the old character cap can reach this; say why instead of a server refusal.
         if (measureLibraryJson(JSON.stringify(payload)).cloudBytes > CLOUD_LIBRARY_BYTES) {
-          fail('This workout log is too large for cloud sync. Nothing was changed. Delete old workouts or body log entries, then preview sync again.');
+          refused('full', 'Your workout log is too large to sync. It is still saved on this device. Delete old workouts to make room.');
         }
-        const token = await requireAccount(id);
-        const { data, error } = await client.rpc('sync_workout_library', { expected_revision: expectedRevision, payload })
+        const token = await requireAccount(id), message = 'Your latest workouts could not be synced. Sync will try again.';
+        const response = await client.rpc('save_workout_library', { expected_revision: expectedRevision, payload })
           .setHeader('Authorization', `Bearer ${token}`);
-        check(error, 'Sync could not be confirmed. Check your connection, then preview sync again.');
+        checkCloud(response, message);
         await requireAccount(id);
-        return validateSharedSnapshot(data);
+        // Anything but the next revision means the save cannot be trusted; the next read shows what is stored.
+        if (response.data !== expectedRevision + 1) refused('other', message);
+        return expectedRevision + 1;
       },
     }),
   };

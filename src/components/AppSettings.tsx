@@ -16,7 +16,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
    * focus inside itself, so a destination that focused itself earlier has lost it.
    */
   onNavigated?: () => void;
-  accountLabel?: string; hasAccount: boolean; introOpen: boolean;
+  accountLabel?: ReactNode; hasAccount: boolean; introOpen: boolean;
 }) {
   const navigating = useRef(false);
   // Radix asks where focus goes only when the sheet's close animation ends. An intro opened from the sheet may
@@ -35,13 +35,14 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
       if (navigating.current) onNavigated?.();
       navigating.current = false;
     }}>
-      <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your local library.</SheetDescription></SheetHeader>
+      <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your workouts.</SheetDescription></SheetHeader>
       <div className="settings-group space-y-4">{appearance}</div>
-      <div className="settings-group">{([['body', 'Body log'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account and sync']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
+      <div className="settings-group">{([['body', 'Body log'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
         <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" /></Button>)}
         {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
       </div>
-      <p className="text-xs leading-relaxed text-slate-400">Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.</p>
+      <p className="text-xs leading-relaxed text-slate-400">{hasAccount ? 'Videos and body measurements stay on this device. A backup file keeps a copy of your measurements.'
+        : 'Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.'}</p>
     </SheetContent>
   </Sheet>;
 }

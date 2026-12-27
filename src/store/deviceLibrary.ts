@@ -1,0 +1,58 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem } from '@capacitor/filesystem';
+import { emptyWorkoutData } from '@/core/workouts';
+import type { WorkoutBackup } from '@/core/workoutBackup';
+import { finishWorkout } from '@/core/workoutSync';
+import { eraseSafetyCopy } from '@/mobile/safetyCopyKeeper';
+import { exerciseRestKey } from './useExerciseRest';
+import { accountLibrary, accountScope, type RememberedAccount } from './rememberedAccount';
+import type { WorkoutData } from '@/types/workout';
+import { createWorkoutRepository } from './workoutRepository';
+import type { WorkoutStore } from './useWorkoutStore';
+
+async function eraseCopy(libraryName: string) {
+  if (Capacitor.isNativePlatform()) await eraseSafetyCopy(Filesystem, libraryName);
+}
+/** Removes everything this device holds for one account. Safe to repeat after an interruption. */
+export async function eraseAccountLibrary(factory: IDBFactory, account: RememberedAccount): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const request = factory.deleteDatabase(accountLibrary(account));
+    // Another tab finishes its read or save first; the deletion then completes by itself.
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error ?? new Error('The library could not be removed.'));
+  });
+  await eraseCopy(accountLibrary(account));
+  try { window.localStorage.removeItem(exerciseRestKey(accountScope(account))); } catch { /* Nothing was stored. */ }
+}
+export async function readLibrary(factory: IDBFactory, libraryName: string): Promise<WorkoutBackup> {
+  return { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: Date.now(), data: await createWorkoutRepository(factory, libraryName).load() };
+}
+/**
+ * What `source` can bring into the account. A record that is already there came from an earlier, interrupted move and
+ * may have been edited since, so the account's version stays.
+ */
+export function withoutRecordsOf(account: WorkoutData, source: WorkoutBackup): WorkoutBackup {
+  const workouts = new Set([...account.history, ...(account.active ? [account.active] : [])].map(item => item.id));
+  const known = new Set([...(account.routines ?? []), ...(account.goals ?? []), ...(account.bodyLog ?? [])].map(item => item.id));
+  const { active, history, routines, goals, bodyLog, ...rest } = source.data;
+  const open = active && !workouts.has(active.id) ? active : null;
+  // Only one workout can be open. Nobody knows when the other one ended, so it closes at its start, as sync does.
+  const closed = open && account.active ? finishWorkout(open, open.startedAt) : null;
+  const fresh = <T extends { id: string }>(items: readonly T[]) => items.filter(item => !known.has(item.id));
+  return { ...source, data: { ...rest, active: account.active ? null : open,
+    history: [...history.filter(item => !workouts.has(item.id)), ...(closed ? [closed] : [])],
+    ...(routines ? { routines: fresh(routines) } : {}), ...(goals ? { goals: fresh(goals) } : {}), ...(bodyLog ? { bodyLog: fresh(bodyLog) } : {}) } };
+}
+/**
+ * Moves the records in `libraryName` into the open account library. The source is emptied only after the account
+ * library has them, so an interruption leaves them in one place or both, never in neither.
+ */
+export async function moveLibrary(factory: IDBFactory, libraryName: string, store: WorkoutStore): Promise<void> {
+  const source = await readLibrary(factory, libraryName), { data } = store.getState();
+  const result = await store.getState().restoreBackup(withoutRecordsOf(data, source), data.revision, 'guest');
+  if (!result.ok) throw new Error(result.message);
+  const revision = source.data.revision;
+  await createWorkoutRepository(factory, libraryName).save(revision, { ...emptyWorkoutData(), revision });
+  // The account already has the records, so a safety copy that stays behind is no reason to report a failure.
+  await eraseCopy(libraryName).catch(() => {});
+}
