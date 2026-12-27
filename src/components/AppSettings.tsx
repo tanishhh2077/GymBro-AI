@@ -3,9 +3,9 @@ import { GearIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui-sheet';
 
-type Destination = 'backup' | 'account' | 'body' | 'help' | 'endurance' | 'coach';
+type Destination = 'backup' | 'account' | 'body' | 'help';
 
-export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, hasEndurance = false, hasCoachCheckIn = false, introOpen }: {
+export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, introOpen }: {
   open: boolean; onOpenChange: (open: boolean) => void;
   /** The Settings button, which takes focus back when an intro reopened from this sheet closes. */
   triggerRef?: Ref<HTMLButtonElement>; appearance: ReactNode;
@@ -16,11 +16,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
    * focus inside itself, so a destination that focused itself earlier has lost it.
    */
   onNavigated?: () => void;
-  accountLabel?: string; hasAccount: boolean;
-  /** Endurance (Vega) exists only in development builds (D-071). */
-  hasEndurance?: boolean;
-  /** The synthetic coach check-in demo exists only in development builds. */
-  hasCoachCheckIn?: boolean; introOpen: boolean;
+  accountLabel?: string; hasAccount: boolean; introOpen: boolean;
 }) {
   const navigating = useRef(false);
   // Radix asks where focus goes only when the sheet's close animation ends. An intro opened from the sheet may
@@ -41,7 +37,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
     }}>
       <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your local library.</SheetDescription></SheetHeader>
       <div className="settings-group space-y-4">{appearance}</div>
-      <div className="settings-group">{([['body', 'Body log'], ...(hasEndurance ? [['endurance', 'Endurance']] : []), ...(hasCoachCheckIn ? [['coach', 'Coach check-in (demo)']] : []), ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account and sync']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
+      <div className="settings-group">{([['body', 'Body log'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account and sync']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
         <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" /></Button>)}
         {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
       </div>

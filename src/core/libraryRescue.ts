@@ -1,3 +1,4 @@
+import { APP_NAME } from './names';
 import { WorkoutError } from './workouts';
 
 /**
@@ -35,7 +36,7 @@ export function createRescueFile(record: unknown, exportedAt: number): string {
   }
   try {
     return JSON.stringify({ format: RESCUE_FORMAT, version: 1, exportedAt,
-      note: 'GymBro AI could not open this saved workout library. This file is the stored data as read, for manual repair; values JSON cannot hold are tagged with keys starting with $. The app cannot restore it directly.',
+      note: `${APP_NAME} could not open this saved workout library. This file is the stored data as read, for manual repair; values JSON cannot hold are tagged with keys starting with $. The app cannot restore it directly.`,
       record }, tagged);
   } catch {
     throw new WorkoutError('storage', 'The saved data could not be written as a file. It is still stored on this device.');

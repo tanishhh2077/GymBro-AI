@@ -53,7 +53,7 @@ it('rejects malformed or media-bearing content before allocating export resource
 it('shares a native cache file and retains it for asynchronous recipient reads', async () => {
   vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
   expect(await saveWorkoutBackup(text())).toBe('share');
-  expect(Filesystem.writeFile).toHaveBeenCalledWith({ path: expect.stringMatching(/^gymbro-exports\/gymbro-ai-workouts-.*\.json$/),
+  expect(Filesystem.writeFile).toHaveBeenCalledWith({ path: expect.stringMatching(/^gymbro-exports\/narova-workouts-.*\.json$/),
     data: text(), directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
   expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ files: ['file:///app/cache/gymbro-exports/backup.json'] }));
   expect(Filesystem.deleteFile).not.toHaveBeenCalled();
@@ -109,13 +109,13 @@ it.each([
   vi.mocked(HTMLAnchorElement.prototype.click).mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
   expect(await saveWorkoutBackup(createWorkoutBackup(emptyWorkoutData(), at))).toBe('download');
   expect(await saveWorkoutCsv(emptyWorkoutData(), at)).toBe('download');
-  expect(names).toEqual([`gymbro-ai-workouts-${day}.json`, `gymbro-ai-workouts-${day}.csv`]);
+  expect(names).toEqual([`narova-workouts-${day}.json`, `narova-workouts-${day}.csv`]);
 });
 it('downloads CSV using its own filename and MIME type and releases the URL', async () => {
   vi.useFakeTimers();
   useZone('UTC', 1000, 0);
   const click = vi.mocked(HTMLAnchorElement.prototype.click);
-  click.mockImplementationOnce(function (this: HTMLAnchorElement) { expect(this.download).toBe('gymbro-ai-workouts-1970-01-01.csv'); });
+  click.mockImplementationOnce(function (this: HTMLAnchorElement) { expect(this.download).toBe('narova-workouts-1970-01-01.csv'); });
   expect(await saveWorkoutCsv(emptyWorkoutData(), 1000)).toBe('download');
   expect((vi.mocked(URL.createObjectURL).mock.calls[0][0] as Blob).type).toBe('text/csv;charset=utf-8');
   await vi.advanceTimersByTimeAsync(1000);
@@ -234,8 +234,8 @@ it('shares a validated routine through native cache without any workout records'
   vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
   const routine = JSON.stringify({ format: 'gymbro-ai-routine', version: 1, routine: { name: 'Synthetic upper', unit: 'kg', exercises: [{ name: 'Row' }] } });
   expect(await saveRoutineFile(routine)).toBe('share');
-  expect(Filesystem.writeFile).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringMatching(/^gymbro-exports\/gymbro-routine-synthetic-upper-.*\.json$/), data: routine }));
-  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'GymBro AI routine', files: ['file:///app/cache/gymbro-exports/backup.json'] }));
+  expect(Filesystem.writeFile).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringMatching(/^gymbro-exports\/narova-routine-synthetic-upper-.*\.json$/), data: routine }));
+  expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Narova routine', files: ['file:///app/cache/gymbro-exports/backup.json'] }));
 });
 
 it('downloads a study file under its own validated name and type', async () => {

@@ -1,6 +1,6 @@
-# GymBro AI current handoff
+# Narova current handoff
 
-Updated 2026-12-23, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-27, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -12,7 +12,7 @@ update docs once per task (D-036).
 
 ## What the product is
 
-GymBro AI ("Your second set of eyes") ships only as iOS and Android apps
+Narova ("Your second set of eyes", called GymBro AI until 2026-12-27) ships only as iOS and Android apps
 (D-065); PC and browser runs are developer checks. It is a manual workout log
 (workouts, routines, progress, body log, backup/restore, optional Supabase
 account sync) plus on-device video analysis: the user picks one exercise from
@@ -46,111 +46,25 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## Current state by area
 
-- **Endurance with Vega (prototype, dev only):** `vega/` holds the Vega
-  endurance coach (FastAPI + Postgres + its own React app; see
-  [vega/README.md](../vega/README.md)). In `npm run dev`, Settings > Endurance
-  signs in to a locally running Vega through the `/vega-api` proxy, imports a
-  watch file, shows the training log and a demo insight. Not in production
-  builds or the phone apps; the native design is the next step in the
-  [prototype plan](superpowers/plans/2026-12-09-vega-endurance-prototype.md).
-  The independent review (2026-12-11 STATUS) found no Critical/High issues;
-  its two Low findings are fixed. D-071 now sets Endurance's scope, accounts,
-  data and coach-text limits; the insight follows them (no self-rated
-  confidence; "Demo coach" or "Written by AI" label). The dev proxy (and
-  `npm test`) refuse a `VEGA_API_TARGET` that is not this computer unless
-  `VEGA_API_ALLOW_REMOTE=1` is set; using that override is outside D-071.
-  Next Endurance step: the native connection design.
-- **Cross-source training insights:** the
-  [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
-  puts cross-domain inference in the model and evidence preparation in GymBro.
-  The [input builder](../src/core/modelInput.ts) packages cited evidence.
-  The [response checker](../src/core/modelResponse.ts) resolves observations
-  from that evidence and preserves known gaps. In `npm run dev`, Settings >
-  "Coach check-in (demo)" runs both on synthetic meal-timing records with a
-  fake model: one accepted answer and one fallback for a citation GymBro
-  never sent. Not in production builds. [tests/coach/](../tests/coach/evaluation.ts)
-  holds four synthetic case pairs that keep the question and change one piece
-  of evidence, with expected facts, supporting records, claims a reviewer must
-  reject and replayed fake replies; `runEvaluationCase` accepts any model.
-  Code checks citations and gaps only; a person still judges the wording.
-  `node tests/coach/printReport.mjs` (add `--write` for
-  `test-results/coach-evaluation-report.md`) prints a deterministic report of
-  every replayed case: outcome, structural issues and the claims a person
-  must still judge. It calls no model and gives no score.
-  The [workout evidence adapter](../src/core/workoutEvidence.ts) turns
-  completed GymBro workouts in a window into one cited record per logged set
-  (warm-up or regular, own unit, added load or assistance, no targets or
-  notes); no screen uses it yet. A stored exercise name with characters the
-  model input refuses gets U+FFFD in its label, and its `sources` entry keeps
-  the exact stored name.
-  The [Vega evidence adapter](../src/core/vegaActivityEvidence.ts) prepares
-  recorded endurance summaries with explicit units and timestamps. It is
-  synthetic-tested and has no live caller. The demo discards an earlier
-  result on a new selection, including a return to the same scenario. It
-  shows origin and relay for every observed record, and gap spans and times
-  without a known zone in labelled UTC.
-  [Duplicate merging](../src/core/coachActivityDedup.ts) joins records only
-  through an athlete-confirmed link, keeps every copy's source, reports and
-  drops differing measurements and times, and refuses repeated source reads.
-  The [source session](../src/core/coachSourceSession.ts) binds a confirmed
-  health store or external account to one library in memory and discards
-  reads on sign-out, library switch or disconnect. No screen reaches either
-  yet; the training-input builder and the bound request use them.
-  Open for the user: whether duplicate measurements may differ by a
-  tolerance (exact match now), and how a screen should treat Vega's unknown
-  time zone, which makes every Apple/Vega merge report a time conflict.
-  [Check-in evidence](../src/core/coachCheckInEvidence.ts) separates a planned
-  run, a self-report and an unanswered window. [Meal timing](../src/core/coachMealTiming.ts)
-  measures elapsed time for explicitly paired, timestamped evidence. Both use
-  synthetic tests; the dev demo calls meal timing (below), and check-in
-  evidence has no app caller yet.
-  [Nutrition evidence](../src/core/nutritionEvidence.ts) copies reported
-  amounts and units unconverted and lists unreported nutrients as missing;
-  [sleep evidence](../src/core/sleepEvidence.ts) counts the union of asleep
-  stages in a window minus awake time and returns gaps, never zero sleep.
-  Both are synthetic-tested; the dev demo sends its meals through the
-  nutrition adapter, and no caller supplies sleep data yet.
-  The demo now builds its request with
-  [buildCoachTrainingInput](../src/core/coachTrainingInput.ts) and measures
-  each paired meal-to-run interval with `measureLoggedMealTiming` (a date-only
-  meal gives no interval; a time that is not the exact `toISOString` spelling
-  is `time-unreadable`, apart from a date-only `time-imprecise`). The screen
-  lists records the evidence cap left out,
-  separate from missing data, and shows a point gap as one UTC time.
-  [runBoundCoachRequest](../src/core/runBoundCoachRequest.ts) keeps one source
-  read open through the source and model stages, so a library switch,
-  sign-out or disconnect discards the old result.
-  [runMultiSourceCoachRequest](../src/core/runMultiSourceCoachRequest.ts)
-  does the same for one or more confirmed sources at once, applies
-  athlete-confirmed duplicate links (one run from two sources reaches the
-  model once) and delivers all or nothing. Both runners stop after a read
-  time limit (default 30 s, whole milliseconds) with an error naming the
-  silent sources and send nothing to the model; a reader that throws
-  before returning a promise stops the run and no later reader is called.
-  A saved link naming a record no source
-  returned fails the request; whether to relax that is the user's call
-  (2026-12-15 STATUS). Synthetic [walking](../src/core/walkingEvidence.ts)
-  and [wearable vitals](../src/core/wearableVitalsEvidence.ts) adapters
-  and partial/denied/stale feed tests exist; `node
-  tests/coach/compareCandidates.mjs <a.json> <b.json>` compares two reply
-  files without a score.
-  [compareRecordedRuns](../src/core/coachRunComparison.ts) gives `to - from`
-  differences for same-name, same-unit measures of two recorded runs.
-  `node tests/coach/replayCandidates.mjs <replies.json>` replays saved model
-  replies against the evaluation cases (no score, no model call). The two
-  request runners, the new adapters and run comparison have no caller yet.
-  The screen shows a listed record's note (for example why a meal-to-run
-  interval is unavailable), and the demo's fake model takes its quoted hours
-  and citations from the request it receives. A bound request is checked
-  before any source read; a run comparison names each side's label and time.
-  The screen gives model inferences their own heading, marks its lists as
-  lists for iOS VoiceOver, and names each demo radio by its short label.
-  Next: a live model or real health data each need a separate decision; no
-  real model has been evaluated.
-  The [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs)
-  compares separate profile and signed app JSON files. Live HealthKit still
-  needs a signed-device check. Strava product access through MCP
-  needs separate authorization. D-071 still governs Vega.
+- **Vega:** `vega/` is a separate endurance coach app (FastAPI, Postgres, its own
+  React site; see [vega/README.md](../vega/README.md)). The app no longer
+  connects to it (D-082). It stays as the source for Mitra's training rules.
+- **Groundwork for Mitra (no caller in the app):** the
+  [input builder](../src/core/modelInput.ts) packages cited evidence, and the
+  [response checker](../src/core/modelResponse.ts) refuses answers that cite
+  anything not sent and keeps known gaps. Adapters prepare
+  [workout](../src/core/workoutEvidence.ts), [sleep](../src/core/sleepEvidence.ts),
+  [nutrition](../src/core/nutritionEvidence.ts),
+  [walking](../src/core/walkingEvidence.ts) and
+  [wearable](../src/core/wearableVitalsEvidence.ts) evidence, tested on synthetic
+  data only. [tests/coach/](../tests/coach/evaluation.ts) replays saved replies
+  against four synthetic case pairs: `node tests/coach/printReport.mjs`,
+  `replayCandidates.mjs` and `compareCandidates.mjs`. They call no model and give
+  no score. The [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
+  explains the split. No real model has been evaluated, and a live model or real
+  health data each need a decision. The
+  [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs) still
+  needs a signed device.
 - **Look and navigation:** four-tab bar (Workout, History, Progress,
   Analyze) with other screens in the settings sheet, and the chalk-and-iron
   identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
@@ -169,7 +83,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   a frame of the old screen.
   Supabase still needs the user's dashboard setup and all five migrations in
   order ([guide](../supabase/README.md)).
-- **Rep labeling and the pilot kit (D-063, D-067):** on Analysis, "Label reps"
+- **Rep labeling and the pilot kit (D-063, D-067):** in development builds only
+  (D-082), on Analysis, "Label reps"
   (offered while a clip is still processing) hides model output, takes marks
   with buttons, keys or on-screen step buttons, pre-fills the Recording ID from
   the video file (`vid-` plus a short SHA-256 of size and first/last 4 MiB),
@@ -205,7 +120,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   (D-042 amendment). iOS background processing cancels on real backgrounding.
   The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
   backup. Android smoke (`npm run test:android`) passed cases 1-4 and 6 on
-  2026-12-12; case 5 is partial because the synthetic video has no person.
+  2026-12-12; it has not run since D-082 changed cases 3 and 5.
   Android back closes the intro, Settings, pickers and confirm boxes
   one at a time (emulator-checked 2026-12-23, smoke case 7); with
   nothing open it does nothing.
@@ -242,17 +157,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    uncommitted files.
 6. Record a decision for the Strong/Hevy/FitNotes CSV importer already on
    master: D-038 covers only GymBro's own JSON backup.
-7. Coach runner (2026-12-15 STATUS): should a saved duplicate link that
-   names a record no source returned be ignored or dropped and reported
-   instead of failing the request, and should two accounts at one
-   provider be tagged per record or refused in one request? Also open:
-   whether the `VEGA_API_ALLOW_REMOTE` dev override should exist at all,
-   and a layout change so History calendar days reach 44 px.
+7. Closed 2026-12-27: the coach runner and the Vega dev proxy were removed
+   (D-082). Still open: a layout change so History calendar days reach 44 px.
 8. From the focus, wording and coach fixes (second 2026-12-15 STATUS
-   entry): how the read-timeout message names two accounts at one
-   provider (an athlete label on the source confirmation, ordinals that
-   match a future source picker, or a screen naming them from
-   `error.sources`); whether Enter in the Reps, RPE or exercise name
+   entry): whether Enter in the Reps, RPE or exercise name
    field should move focus (it closes the phone keyboard, and focus falls
    to the page); whether Progress, itself a tab, keeps its "Back to
    Workout" link.

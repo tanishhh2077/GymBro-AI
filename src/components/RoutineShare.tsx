@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { APP_NAME } from '@/core/names';
 import { createRoutineShare, readRoutineShareFile, routineShareFilename } from '@/core/routineShare';
 import { saveRoutineFile } from '@/mobile/workoutBackupExport';
 import { WorkoutError } from '@/core/workouts';
@@ -216,7 +217,7 @@ export function RoutineShare({ store, routine, onExport }: RoutineShareProps) {
         <h2 ref={importHeading} id="routine-share-import-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">
           Import routine
         </h2>
-        <p className="text-sm text-slate-300">Choose a GymBro AI routine .json file to preview and import.</p>
+        <p className="text-sm text-slate-300">Choose a {APP_NAME} routine .json file to preview and import.</p>
         <label htmlFor="routine-share-file-input" className="block text-sm text-slate-300">
           Choose routine JSON file
         </label>

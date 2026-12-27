@@ -7,7 +7,7 @@ cloud-account and dashboard actions below. Local development needs Node22.23.2.
 ## Connect your project
 
 1. Create a Supabase project in your own account, or select a dedicated existing
-   GymBro AI project. Choose its region and plan in the dashboard.
+   Narova project. Choose its region and plan in the dashboard.
 2. Open its SQL editor and apply migrations once in filename order. Start with
    [workout sync](migrations/202611060001_workout_sync.sql), which creates the
    per-user table and revision-checked write RPC, then apply

@@ -3,6 +3,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { parseWorkoutBackup } from '@/core/workoutBackup';
 import { parseRoutineShare, routineShareFilename } from '@/core/routineShare';
+import { APP_NAME, EXPORT_FILE_PREFIX } from '@/core/names';
 import { WorkoutError } from '@/core/workouts';
 import { createWorkoutCsv } from '@/core/workoutCsv';
 import type { WorkoutData } from '@/types/workout';
@@ -24,14 +25,14 @@ export async function saveWorkoutCsv(data: WorkoutData, exportedAt: number): Pro
 
 export async function saveRoutineFile(text: string): Promise<'download' | 'share'> {
   const routine = parseRoutineShare(text);
-  return saveWorkoutFile(text, Date.now(), 'json', { filename: routineShareFilename(routine.name), title: 'GymBro AI routine', dialogTitle: 'Save your routine' });
+  return saveWorkoutFile(text, Date.now(), 'json', { filename: routineShareFilename(routine.name), title: `${APP_NAME} routine`, dialogTitle: 'Save your routine' });
 }
 
 /** Saves a rescue file of a library the app could not open (core/libraryRescue). Same local
  * download/share path as backups; nothing is uploaded. */
 export async function saveRescueFile(text: string, exportedAt: number): Promise<'download' | 'share'> {
-  return saveWorkoutFile(text, exportedAt, 'json', { filename: `gymbro-ai-unreadable-library-${localDate(exportedAt)}.json`,
-    title: 'GymBro AI unreadable workout data', dialogTitle: 'Save your unreadable workout data' });
+  return saveWorkoutFile(text, exportedAt, 'json', { filename: `${EXPORT_FILE_PREFIX}-unreadable-library-${localDate(exportedAt)}.json`,
+    title: `${APP_NAME} unreadable workout data`, dialogTitle: 'Save your unreadable workout data' });
 }
 
 /** Saves one rep-labeling study file the user chose to export. Same local
@@ -54,7 +55,7 @@ export async function saveStudyFiles(files: readonly StudyFile[]): Promise<'down
   }
   if (new Set(files.map(f => f.filename)).size !== files.length) throw new WorkoutError('validation', 'Each study file needs its own name.');
   const many = files.length > 1;
-  return saveFiles(files, { title: many ? 'GymBro AI study files' : 'GymBro AI study file', dialogTitle: many ? 'Save your study files' : 'Save your study file' });
+  return saveFiles(files, { title: many ? `${APP_NAME} study files` : `${APP_NAME} study file`, dialogTitle: many ? 'Save your study files' : 'Save your study file' });
 }
 
 class UnconfirmedShareError extends Error {
@@ -74,8 +75,8 @@ function localDate(time: number): string {
 }
 
 async function saveWorkoutFile(text: string, exportedAt: number, format: 'json' | 'csv', options?: { filename: string; title: string; dialogTitle: string }): Promise<'download' | 'share'> {
-  return saveFiles([{ text, format, filename: options?.filename ?? `gymbro-ai-workouts-${localDate(exportedAt)}.${format}` }], {
-    title: options?.title ?? (format === 'json' ? 'GymBro AI workout backup' : 'GymBro AI workout CSV'),
+  return saveFiles([{ text, format, filename: options?.filename ?? `${EXPORT_FILE_PREFIX}-workouts-${localDate(exportedAt)}.${format}` }], {
+    title: options?.title ?? (format === 'json' ? `${APP_NAME} workout backup` : `${APP_NAME} workout CSV`),
     dialogTitle: options?.dialogTitle ?? (format === 'json' ? 'Save your workout backup' : 'Save your workout CSV'),
   });
 }

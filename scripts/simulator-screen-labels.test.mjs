@@ -19,6 +19,7 @@ describe("iOS simulator startup check", () => {
   // A fresh install opens on Home with the first-run intro on top of it.
   const startup = normalize([
     read("../src/App.tsx"),
+    read("../src/core/names.ts"),
     read("../src/components/FirstRunIntro.tsx"),
     read("../src/components/WorkoutHome.tsx"),
   ].join(" "));
@@ -36,6 +37,6 @@ describe("iOS simulator startup check", () => {
   });
 
   it("does not accept the splash image's own text as the interface", () => {
-    for (const label of labels("screenLabels")) expect(["gymbro", "gymbroai"]).not.toContain(label);
+    for (const label of labels("screenLabels")) expect(["narova"]).not.toContain(label);
   });
 });

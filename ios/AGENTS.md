@@ -4,7 +4,7 @@ Inherit [root guidance](../AGENTS.md); scope is D-022 and the mobile design/plan
 
 - This project embeds the shared React build; keep analysis and interface logic
   in `src/`. Do not introduce a separate Swift analyzer or video upload path.
-- Preserve `com.gymbroai.app` / GymBro AI identity. No signing team, credentials,
+- Preserve `com.gymbroai.app` / Narova identity. No signing team, credentials,
   provisioning profile, store submission or paid build service in this prototype.
 - Use `npm run mobile:sync` from the root after shared changes. `App/App/public`
   and generated Capacitor config are ignored copies: do not edit or put guidance,

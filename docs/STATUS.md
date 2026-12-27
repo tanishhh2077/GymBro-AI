@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-26 (America/Chicago).
+Updated: 2026-12-27 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,24 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-27 - First clean-up and the name Narova (D-082)
+
+Claude Code (Opus 5.6). Removed the development-only Endurance and coach demo
+screens with their Vega client, dev proxy and request plumbing (about 8,000
+lines, half of them tests). "Label reps" is in development builds only. The names
+Narova and Mitra live in `src/core/names.ts`, and `names.test.ts` holds the page,
+manifest and native projects to it. Exported files now start with `narova-`; old
+backups and routine files open as before because their formats are unchanged.
+
+- Checks on GitHub's runners at `d036c5e`, after merging master at `5653df2`: 253
+  test files, 3619 passed, 3 skipped; lint; build; 84 browser tests; Android
+  debug APK, unsigned iOS package and iPhone simulator start-up, which showed
+  "Welcome to Narova". Later commits change documents only.
+- Limits: self-reviewed. The changed screens were not looked at as rendered
+  pictures, because this session could not install the app's packages. The
+  Android emulator suite was edited (cases 3 and 5) but not run, and it no longer
+  covers sharing several files at once.
 
 ### 2026-12-27 - Dropped-character guard checks composed and dragged text
 

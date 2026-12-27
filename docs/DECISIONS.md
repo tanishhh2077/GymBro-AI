@@ -1,6 +1,6 @@
 # Product and development decisions
 
-Updated: 2026-12-26 (America/Chicago).
+Updated: 2026-12-27 (America/Chicago).
 
 The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions below capture explicit conversation clarifications; they are not inferred from the existing prototype. The user confirmed the revised direction with "clear" on 2026-11-02.
 
@@ -8,20 +8,21 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080. Where an older entry or another document disagrees, the
-later date wins. **All of this is decided, not built:** the code still has the
-earlier screens and behavior.
+in D-080 and the first code changes in D-081 and D-082. Where an older entry or another document disagrees, the
+later date wins. **Most of this is decided, not built:** apart from the names
+and the clean-up in D-082, the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
-- The app will be renamed **Narova** and the coach **Mitra**. Until that is
-  done the code keeps "GymBro AI" and "Vega".
+- The app is named **Narova** and the coach **Mitra** (D-082). The app id, stored
+  data and file formats keep the earlier name; `vega/` keeps its own until Mitra
+  replaces it.
 - Form check will give takeaways, but only once they are shown to be accurate.
 - Ask the user before every merge.
 
 | Older decision | Replaced by |
 | --- | --- |
-| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it will be Narova |
+| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it is Narova |
 | D-065 (2026-11-16): ships only as phone apps | D-072 (2026-12-23): phone and website |
 | D-065: the user picks the exercise; no rep counts or technique tips | D-077 (2026-12-25): the app names it, counts and gives a takeaway, once accurate |
 | D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-074 (2026-12-25): sign-up first |
@@ -103,7 +104,7 @@ earlier screens and behavior.
 
 ### D-010: Current product identity
 
-> **To be replaced** (2026-12-26): the app will be renamed Narova. See D-072.
+> **Replaced** (2026-12-26): the app is named Narova. See D-072 and D-082.
 
 - On 2026-11-02 the user changed the app name to **Gym Bro AI** and confirmed applying the rename to app branding, package metadata, and current project instructions.
 - The user subsequently corrected the display spacing to **GymBro AI**. Current display name and brand: **GymBro AI**. Technical package name remains `gym-bro-ai`.
@@ -1148,8 +1149,7 @@ rules, the on-device video rule and existing tests still apply to the work.
   screen. This replaces D-065's phone-only product.
 - On 2026-12-26 they chose **Narova** ("a new you") as the app's working name,
   because "GymBro AI" sounds a little funny for an overall health app. They
-  wanted a name about health that is easy to say. Nothing in the code is renamed.
-  Builder suggestion: keep each name in one place in the code.
+  wanted a name about health that is easy to say. The code uses it since D-082.
 - The app is free for everyone to use, with no paid features (2026-12-26).
 - Avoid spreading too thin (2026-12-25): no food tracker and no copy of Strava.
   Food, cardio and workouts from other apps come through Apple Health. A direct
@@ -1247,7 +1247,8 @@ rules, the on-device video rule and existing tests still apply to the work.
   yes, the agent reviews and merges. This covers fast-forwarding `master` too.
 - On 2026-12-25 they said some existing code may be bloated and should at some
   point be woven into one app. On 2026-12-26 they agreed to sort it into keep,
-  rework and remove. That has not started; remove nothing before they choose.
+  rework and remove. The first removals are in D-082; anything further still
+  needs their yes.
 
 ### D-080 Open questions, not decisions
 
@@ -1276,3 +1277,25 @@ rules, the on-device video rule and existing tests still apply to the work.
   8 of 20 uneven reps and no naturally uneven set has been tested.
 - Before release: real iPhone videos, more weighted sets, and a rarer note. It
   appeared on 82 of 126 right counts, too often for people to keep reading it.
+
+### D-082 Build order, first clean-up and the names in code
+
+- On 2026-12-27 the user approved this build order: the 3D body on iPhone,
+  clean-up, storage and sign-up, the lifting flow, opening and setup, Apple
+  Health and progress on the body, Mitra, the website, Build your body, then
+  Check form.
+- The same day they approved the clean-up's first part. The development-only
+  Endurance and coach demo screens are gone, with the Vega client, its dev proxy
+  and the coach request plumbing: they served a separate account and server that
+  D-074 replaces. This ends D-071's screen; `vega/` itself stays until Mitra
+  works.
+- Kept for Mitra: the evidence adapters, `modelInput`, `modelResponse` and
+  `tests/coach/`. Nothing in the app calls them yet.
+- "Label reps" (D-063) is now in development builds only. It is a study tool,
+  and people training have no use for it.
+- `src/core/names.ts` holds the names Narova and Mitra. The app id
+  `com.gymbroai.app`, database names, storage keys and file formats keep the
+  earlier name, because renaming them would strand saved workouts and old
+  backups. The app id can only change freely before the first store release.
+- Turned down for now: removing guest use, the welcome pop-up or `vega/` before
+  their replacements work.

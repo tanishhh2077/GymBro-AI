@@ -95,6 +95,17 @@ describe("VideoStage", () => {
     vi.unstubAllEnvs();
   });
 
+  it("keeps rep labeling out of released builds, while a clip is processed and after", () => {
+    vi.stubEnv("DEV", false);
+    const labels = () => [...container.querySelectorAll("button")].filter(b => b.textContent === "Label reps");
+    render(clip("processing"));
+    expect(labels()).toEqual([]);
+    render();
+    expect(play().disabled).toBe(false);
+    expect(labels()).toEqual([]);
+    vi.unstubAllEnvs();
+  });
+
   it("names the seek control and reports selected playback speed without color", async () => {
     render();
     expect(range().getAttribute("aria-label")).toBeTruthy();

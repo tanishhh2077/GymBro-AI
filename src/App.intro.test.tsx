@@ -52,7 +52,7 @@ it('shows a labelled three-step intro on first run and remembers Get started', a
   expect(intro, 'first run shows the intro').not.toBeNull();
   expect(intro!.getAttribute('aria-modal')).toBe('true');
   const title = document.getElementById(intro!.getAttribute('aria-labelledby')!);
-  expect(title?.textContent).toBe('Welcome to GymBro AI');
+  expect(title?.textContent).toBe('Welcome to Narova');
   // DESIGN.md: no all-caps labels and no eyebrow text above headings. The welcome is the title.
   expect(title?.tagName).toBe('H2');
   expect(intro!.querySelector('.uppercase')).toBeNull();

@@ -1,4 +1,4 @@
-# GymBro AI: project instructions
+# Narova: project instructions
 
 ## Read the latest decisions first
 
@@ -6,8 +6,9 @@ Before any product, design or feature work, read
 [Read this first](docs/DECISIONS.md#read-this-first-direction-since-2026-12-23)
 in the decision record. The user changed the product in December 2026, including
 its platforms, accounts, coach, Home, look and names. Where a product rule below
-is older and disagrees, the later decision wins. Those changes are decided but
-not built, so the code still shows the earlier design. Add each new decision
+is older and disagrees, the later decision wins. Apart from the names and a first
+clean-up (D-082), those changes are not built, so the code still shows the
+earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 
 ## Development pace
@@ -99,7 +100,7 @@ task. They must not interfere with one another:
 
 ## Product boundaries
 
-- Product and brand: **GymBro AI**. Package: `gym-bro-ai`. Tagline: **Your second set of eyes.** The original brief retains its historical name; [D-010](docs/DECISIONS.md#d-010-current-product-identity) supersedes that identity.
+- Product and brand: **Narova**; its coach: **Mitra**. Both names live in `src/core/names.ts`. Tagline: **Your second set of eyes.** The package `gym-bro-ai`, app id, database names, storage keys and file formats keep the earlier name because they identify saved data ([D-082](docs/DECISIONS.md#d-082-build-order-first-clean-up-and-the-names-in-code)); never rename them without a migration.
 - Current analysis scope (D-065): one locally selected video and the fixed 31-entry catalog mirrored from `ml/gymbro_ml/exercises.py`. Each exercise has unvalidated filming advice and a main projected 2D joint-angle chart; the picker starts without an exercise assumption. D-065 supersedes D-014 and D-061.
 - The first milestone is real video -> timestamped estimated landmarks -> synchronized playback/overlay, with bounded input handling, failures, and practical verification. It does not include repetition analysis or saved workouts.
 - Keep raw observations, derived measurements, and interpretations distinct. A finding must carry its supporting measurements, timestamps, uncertainty, and unavailable/abstention reason where applicable.
@@ -126,7 +127,7 @@ task. They must not interfere with one another:
 
 ## Independent judgment
 
-- D-063 adds in-app rep labeling and local export of labels and pose traces
+- D-063 adds in-app rep labeling (development builds only, D-082) and local export of labels and pose traces
   for the accuracy study. Keep model output hidden while labeling, record
   model-assisted and blind answers honestly, save only on explicit taps through
   the local export path, and never persist, upload or score these files.
@@ -135,11 +136,9 @@ task. They must not interfere with one another:
   tracking is unclear and notes movement it left out. Naming uneven reps, other
   exercises and release need their own decision.
 
-- D-071 makes Endurance an optional phone feature through Vega (`vega/`):
-  watch import, training log and one-activity insight only, separate Vega
-  accounts, watch files sent only after per-file confirmation, AI-labelled
-  mock-coach text without self-rated confidence, no hosted service and no
-  real model without a further decision. Never send Vega gym or video data.
+- D-082 removed the Endurance screen and the coach demo. `vega/` stays as a
+  separate app until Mitra replaces it: do not connect to it, and never send it
+  gym or video data.
 
 - D-062 adds offline ML tooling in `ml/` (read `ml/AGENTS.md`). It is
   synthetic-tested only, never imported by the app, and passes no feasibility
@@ -289,9 +288,9 @@ it only when the identity itself changes.
 - Android tests: `npm run test:android` drives the debug app on its own
   emulator; read the [suite guide](tests/android/README.md) first.
 - Current counts and hosted/device evidence live in
-  [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-14):
-  `npm test` 201 files, 2828 passed, 3 skipped; `npm run test:browser` 80
-  passed, 2 skipped (opt-in Vega cases).
+  [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-27):
+  `npm test` 253 files, 3619 passed, 3 skipped; `npm run test:browser` 84
+  passed.
 - Offline ML tooling: from `ml/`, `.venv/Scripts/python -m pytest` and
   `.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo`
   (setup in `ml/README.md`; Python 3.12, PyTorch optional and CPU-only).

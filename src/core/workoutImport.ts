@@ -1,4 +1,5 @@
 import type { WeightUnit, Workout, WorkoutExercise, WorkoutSet } from '@/types/workout';
+import { APP_NAME } from './names';
 import { emptyWorkoutData, validateFileLibrary, WorkoutError } from './workouts';
 import { MAX_BACKUP_BYTES, type WorkoutBackup } from './workoutBackup';
 
@@ -80,7 +81,7 @@ export function parseWorkoutImport(text: string, options: ImportOptions): Workou
   if (!Number.isInteger(options.utcOffsetMinutes) || Math.abs(options.utcOffsetMinutes) > 14 * 60) invalid('Choose the source UTC offset in minutes, from -840 to 840.');
   const [headers, ...rows] = csv(text), has = (key: string) => headers.includes(key);
   // Columns of createWorkoutCsv. That export drops routines, goals, notes and the body log, so it is not a restore path.
-  if (has('workout_id') && has('set_id') && has('kind')) invalid('This is a GymBro AI workout CSV, made for spreadsheets, and it cannot be imported. ' +
+  if (has('workout_id') && has('set_id') && has('kind')) invalid(`This is a ${APP_NAME} workout CSV, made for spreadsheets, and it cannot be imported. ` +
     'To move or recover your records, use Export backup and Restore from a file.');
   const format = has('Workout Name') && has('Exercise Name') ? 'Strong' : has('exercise_title') && has('start_time') ? 'Hevy' :
     has('Date') && has('Exercise') && has('Weight') && has('Weight Unit') ? 'FitNotes Android' : invalid('Unsupported CSV header. Choose a supported English Strong, Hevy or FitNotes Android export.');

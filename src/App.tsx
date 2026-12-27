@@ -41,12 +41,6 @@ const WorkoutRoutines = lazy(() => import('@/components/WorkoutRoutines').then(m
 const WorkoutBackup = lazy(() => import('@/components/WorkoutBackup').then(module => ({ default: module.WorkoutBackup })));
 // Help carries the bundled license texts (about 30 kB), which the first screen never shows.
 const HelpCenter = lazy(() => import('@/components/HelpCenter').then(module => ({ default: module.HelpCenter })));
-const EnduranceScreen = import.meta.env.DEV
-  ? lazy(() => import('@/components/EnduranceScreen').then(module => ({ default: module.EnduranceScreen })))
-  : null;
-const CoachCheckIn = import.meta.env.DEV
-  ? lazy(() => import('@/components/CoachCheckIn').then(module => ({ default: module.CoachCheckIn })))
-  : null;
 
 /** Keep logging available if an optional screen cannot be loaded. */
 class AnalysisBoundary extends Component<{ children: ReactNode; screen?: string }, { failed: boolean }> {
@@ -78,7 +72,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help' | 'endurance' | 'coach';
+type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -247,10 +241,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     onView: () => navigate('analysis'),
   };
   return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
-    <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : view === 'endurance' ? 'Endurance' : view === 'coach' ? 'Coach check-in' : 'Library'}</span>
+    <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { introFromSettings.current = true; setSettingsOpen(false); intro.show(); } }} /></>}
-        accountLabel={accountLabel} hasAccount={!!accountPanel} hasEndurance={!!EnduranceScreen} hasCoachCheckIn={!!CoachCheckIn} introOpen={intro.open}
+        accountLabel={accountLabel} hasAccount={!!accountPanel} introOpen={intro.open}
         onNavigate={target => {
           if (!navigate(target)) return false;
           setSettingsOpen(false);
@@ -334,14 +328,6 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'account' && <AnalysisBoundary screen="Account and sync"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
         {accountPanel}
         <ScreenReady onReady={() => screenAppeared('account')} />
-      </Suspense></AnalysisBoundary>}
-      {view === 'endurance' && EnduranceScreen && <AnalysisBoundary screen="Endurance"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening Endurance…</p>}>
-        <EnduranceScreen />
-        <ScreenReady onReady={() => screenAppeared('endurance')} />
-      </Suspense></AnalysisBoundary>}
-      {view === 'coach' && CoachCheckIn && <AnalysisBoundary screen="Coach check-in"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening coach check-in…</p>}>
-        <CoachCheckIn />
-        <ScreenReady onReady={() => screenAppeared('coach')} />
       </Suspense></AnalysisBoundary>}
       </div>
       {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} /></div>}

@@ -5,13 +5,11 @@ import process from 'node:process';
 // Set the pinned runner's error-snapshot switch in this worker as well.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
-export const test = base.extend<{ firstRunIntro: boolean; localVegaAuth: boolean; localVegaImport: boolean }>({
+export const test = base.extend<{ firstRunIntro: boolean }>({
   // Specs start as a returning user so the first-run intro does not cover Home.
   // intro.spec.ts opts in with test.use({ firstRunIntro: true }).
   firstRunIntro: [false, { option: true }],
-  localVegaAuth: [false, { option: true }],
-  localVegaImport: [false, { option: true }],
-  page: async ({ page, context, baseURL, firstRunIntro, localVegaAuth, localVegaImport }, run, testInfo) => {
+  page: async ({ page, context, baseURL, firstRunIntro }, run, testInfo) => {
     if (!firstRunIntro) await context.addInitScript(() => {
       try { window.localStorage.setItem('gymbro-intro-v1', 'seen'); } catch { /* storage-failure specs */ }
     });
@@ -23,12 +21,8 @@ export const test = base.extend<{ firstRunIntro: boolean; localVegaAuth: boolean
     await context.route('**/*', (route) => {
       const request = route.request();
       const url = new URL(request.url());
-      const allowedAuthPost = localVegaAuth && url.origin === origin && request.method() === 'POST'
-        && (url.pathname === '/vega-api/auth/login' || url.pathname === '/vega-api/auth/logout');
-      const allowedImportPost = localVegaImport && url.origin === origin && request.method() === 'POST'
-        && (url.pathname === '/vega-api/activities/import' || /^\/vega-api\/activities\/[1-9]\d*\/insight$/.test(url.pathname));
       if ((['http:', 'https:'].includes(url.protocol) && url.origin !== origin) ||
-          (!['GET', 'HEAD'].includes(request.method()) && !allowedAuthPost && !allowedImportPost)) {
+          !['GET', 'HEAD'].includes(request.method())) {
         outgoing.push(`${request.method()} ${url.origin}${url.pathname}`);
         return route.abort();
       }

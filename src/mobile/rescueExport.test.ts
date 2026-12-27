@@ -28,14 +28,14 @@ it('downloads the rescue file under its own dated name in a browser', async () =
   let name = '';
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { name = this.download; });
   expect(await saveRescueFile('{"record":1}', at)).toBe('download');
-  expect(name).toBe('gymbro-ai-unreadable-library-2026-11-28.json');
+  expect(name).toBe('narova-unreadable-library-2026-11-28.json');
 });
 
 it('shares the rescue file from the app cache on a phone', async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
   expect(await saveRescueFile('{"record":1}', at)).toBe('share');
   const write = vi.mocked(Filesystem.writeFile).mock.calls[0][0];
-  expect(write.path).toMatch(/^gymbro-exports\/gymbro-ai-unreadable-library-2026-11-28-[0-9a-f]{32}\.json$/);
+  expect(write.path).toMatch(/^gymbro-exports\/narova-unreadable-library-2026-11-28-[0-9a-f]{32}\.json$/);
   expect(write.data).toBe('{"record":1}');
   expect(vi.mocked(Share.share).mock.calls[0][0]).toMatchObject({ dialogTitle: 'Save your unreadable workout data' });
 });
@@ -51,5 +51,5 @@ it.each([
   let name = '';
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { name = this.download; });
   expect(await saveRescueFile('{"record":1}', time)).toBe('download');
-  expect(name).toBe(`gymbro-ai-unreadable-library-${day}.json`);
+  expect(name).toBe(`narova-unreadable-library-${day}.json`);
 });

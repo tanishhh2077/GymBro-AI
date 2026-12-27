@@ -40,12 +40,12 @@ async function select(name: string) {
   await act(async () => { named(name)!.click(); });
 }
 
-it('names no Home screen and no development-only screen', () => {
+it('names no Home screen and no screen the app lacks', () => {
   const text = topicText();
   // The tab bar replaced Home: Workout is the first tab and other screens open from Settings.
   expect(text).not.toMatch(/\bHome\b/);
-  // Endurance and the coach demo exist only in development builds, never in the phone apps.
-  for (const devOnly of ['Endurance', 'Coach check-in', 'Vega']) expect(text).not.toContain(devOnly);
+  // Endurance and the coach demo were removed; Mitra will bring coaching back.
+  for (const removed of ['Endurance', 'Coach check-in', 'Vega']) expect(text).not.toContain(removed);
 });
 
 it('gives routes whose controls exist in the app with the same labels, in the same order', async () => {

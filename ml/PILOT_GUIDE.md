@@ -5,6 +5,10 @@ fills in) and the recording plan for the pilot. A pilot is a small first round
 of real recordings. It shows where the repetition detectors fail on your own
 phone videos before anyone spends weeks collecting more.
 
+> Since 2026-12-27 **Label reps** is in development builds only (D-082), so the
+> packaged phone app no longer shows it. The phone steps below need such a build;
+> on a computer, `npm run dev` has it.
+
 The pilot measures two things:
 
 - how often each detector counts a set correctly, per exercise;

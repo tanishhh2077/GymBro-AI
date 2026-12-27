@@ -92,17 +92,9 @@ handoffs, appearance relaunch, and the native back key with number-field input.
 The runner waits for the native chooser window
 to receive focus before capturing and cancelling it; no recipient is
 selected. Export proof is a new nonempty cache file plus a native share intent.
-"Save all files" must raise exactly one chooser whose heading reads "Sharing 2
-files" (labels JSON and marks CSV; `dumpsys` hides the inner intent's URIs),
-show the closed-sheet status after Back, and keep the marks unsaved so leaving
-still asks to discard (checked in-page with confirm answered "no").
-It repeats Save all with Settings covering the open chooser, verifies the app's
-activity reached STOPPED, then returns without choosing a recipient. This
-interrupted result must also show the uncertain-save notice and retain the
-unsaved-marks guard. No setting is changed by opening Settings.
-Pose export is **partial coverage**: the approved black fixture has no pose data,
-so the app intentionally hides its pose export button. This suite does not fake a
-pose to make that path pass. Labels and marks describe synthetic time marks only.
+Rep labeling exists only in development builds, so case 3 checks that the packaged
+app does not offer it. The study files' native multi-file share is therefore no
+longer exercised here.
 
 The appearance case separately records immediate-force-stop durability, then
 tests backgrounding for two seconds followed by force-stop/relaunch. A failure of
