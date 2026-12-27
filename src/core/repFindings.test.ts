@@ -106,6 +106,44 @@ describe('squat rep findings', () => {
     const fold: Edit = (l, t) => { if (t > 7.8 && t < 8.2) for (const i of [11, 12, 23, 24]) l[i].y = l[25].y + .02; return l; };
     expect(findSquatReps(squats(alike, fold))).not.toMatchObject({ standouts: [expect.anything()] });
   });
+  describe('when the lifter leans further forward in the deepest rep', () => {
+    const deepFourth = [80, 80, 80, 55, 80, 80, 80];
+    /** Seen from the front: left and right apart, and rep 4 folds its chest towards the camera. As in real footage, the tracker overstates that lean. */
+    const front = (more: Edit = l => l, half = .08, torsoShare = .6, tracksDepth = true): Edit => (l, t) => {
+      const weight = t > 7 && t < 9 ? Math.sin((t - 7) * Math.PI / 2) ** 2 : 0, hipY = l[23].y, share = 1 - (1 - torsoShare) * weight;
+      for (const i of [11, 12]) { l[i].y = hipY - .25 * share; if (tracksDepth) l[i].z = -.4 * weight; }
+      for (const i of [11, 23, 25, 27]) l[i].x += half;
+      for (const i of [12, 24, 26, 28]) l[i].x -= half;
+      return weight ? more(l, t) : l;
+    };
+    const bottom = (edit: (l: NormalizedLandmark[]) => void): Edit => (l, t) => { if (t > 7.8 && t < 8.2) edit(l); return l; };
+    const kneesUp = (by: number) => bottom(l => { for (const i of [25, 26]) l[i].y -= by; });
+    it.each<[string, Edit]>([
+      ['the torso looks shorter', front()],
+      ['the shins look longer too', front(kneesUp(.05))],
+      ['the camera is at an angle', front(l => l, .065)],
+    ])('still calls it deeper when %s', (_, edit) => {
+      expect(findSquatReps(squats(deepFourth, edit))).toMatchObject({ status: 'counted', standouts: [{ rep: 4, direction: 'deeper' }] });
+    });
+    it.each<[string, Edit]>([
+      ['the camera is nearly side-on, where leaning shortens the torso little', front(l => l, .058)],
+      ['a joint is hard to see', front(bottom(l => { l[25].visibility = .7; }))],
+      ['the shoulders change width', front(bottom(l => { l[11].x -= .05; }))],
+      ['the hips change width', front(bottom(l => { l[23].x -= .05; }))],
+      ['the feet move', front(bottom(l => { l[27].x += .03; }))],
+      ['the shins get much longer', front(kneesUp(.1))],
+      ['the shins get shorter', front(bottom(l => { for (const i of [25, 26]) { l[i].x += .02; l[i + 2].y -= .05; } }))],
+      ['the torso almost disappears', front(l => l, .08, .4)],
+      ['the torso gets longer', front(l => l, .08, 1.14)],
+      ['the tracker sees no lean behind the shorter torso', front(l => l, .08, .6, false)],
+    ])('stays quiet when %s', (_, edit) => {
+      expect(findSquatReps(squats(deepFourth, edit))).toMatchObject({ status: 'counted', standouts: [] });
+    });
+    it('stays quiet when chest and hips slide onto the hands in one of many even reps', () => {
+      const slide = bottom(l => { for (const i of [11, 12, 23, 24]) l[i].y += .4 * (l[25].y - l[i].y); });
+      expect(findSquatReps(squats(alike, front(slide, .08, 1, false)))).toMatchObject({ status: 'counted', standouts: [] });
+    });
+  });
   it('has no usual depth to compare with when many reps differ', () => {
     expect(findSquatReps(squats([80, 80, 80, 108, 108, 108, 80, 108, 80]))).toMatchObject({ status: 'counted', standouts: [] });
   });

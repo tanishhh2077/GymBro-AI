@@ -14,7 +14,7 @@ let root: Root; let container: HTMLDivElement;
 const seek = vi.fn();
 const reps = Array.from({ length: 8 }, (_, i) => ({ start: i * 2, bottom: i * 2 + 1, end: i * 2 + 2 }));
 const counted = (over: Partial<Extract<RepFindings, { status: 'counted' }>> = {}): RepFindings =>
-  ({ status: 'counted', version: 'squat-rep-findings-v2', side: 'left', reps, cutOffAtClipEdge: false, standouts: [], ...over });
+  ({ status: 'counted', version: 'squat-rep-findings-v3', side: 'left', reps, cutOffAtClipEdge: false, standouts: [], ...over });
 const standout = (rep: number, direction: 'shallower' | 'deeper') => ({ rep, direction, kneeDegreesFromMedian: 20, hipLegShareFromMedian: .15 });
 function show(findings: RepFindings) { answer.value = findings; act(() => root.render(<SetFindings pose={{} as PoseResult} onSeek={seek} />)); }
 beforeEach(() => { seek.mockClear(); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
@@ -37,7 +37,7 @@ it('names reps that clearly differ, separately for each direction', () => {
   expect(container.textContent).toContain('cut off at the start or end');
 });
 it('gives no number at all when it refuses', () => {
-  show({ status: 'not-counted', version: 'squat-rep-findings-v2', reason: 'legs-hidden' });
+  show({ status: 'not-counted', version: 'squat-rep-findings-v3', reason: 'legs-hidden' });
   expect(container.querySelector('h3')?.textContent).toBe('Couldn\u2019t count this one');
   expect(container.textContent).not.toMatch(/\d/);
   expect(container.querySelectorAll('button')).toHaveLength(0);
