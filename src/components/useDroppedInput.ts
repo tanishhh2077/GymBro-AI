@@ -70,24 +70,28 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
   // the flag goes only once the field holds exactly those characters, so no old digit remains.
   let typed: string | null = null;
   // An IME (a keyboard that composes text before committing it) inserts its text through composition events, and
-  // the field drops what it cannot read only when the text is committed. Chromium raises the commit's input event
-  // before compositionend, carrying only the characters it kept ("225" for "22,5", "" for ","); WebKit's editor
-  // raises compositionend first and inserts the text afterwards. So the composed text is checked once it has been
-  // committed, as a paste is: `earlier` is the value before the composition, `data` the last composition input's data.
-  // WebKit's insertFromComposition data is not trusted, as its paste data repeats text the field dropped.
-  let composition: { earlier: string; data?: string | null; text?: string; timer?: number } | null = null;
-  /** Checks a committed composition, if one is waiting: raises the flag when it lost a character. */
-  function composed() {
+  // the field drops what it cannot read only when the text is committed. Both engines commit before compositionend:
+  // Chromium raises the commit's input event, carrying only the characters it kept ("225" for "22,5", "" for ","),
+  // and WebKit's Editor::setComposition raises deleteCompositionText and insertFromComposition, all in one call. So
+  // the value is final at compositionend, where the composed text is checked as a paste is. WebKit's cancel inserts
+  // nothing and leaves the composed text, which compositionend then carries. `earlier` is the value before the
+  // composition and `data` the last insertCompositionText input's data; WebKit's insertFromComposition data is not
+  // trusted, as its paste data repeats text the field dropped.
+  let composition: { earlier: string; data?: string | null } | null = null;
+  /** Checks a composition that just ended with `composed`: raises the flag when it lost a character. */
+  function check(composed: string) {
     const ended = composition;
-    if (ended?.text === undefined) return;
-    window.clearTimeout(ended.timer); composition = null;
-    const check = landing(ended.earlier, ended.text, element);
-    if (!check) return;
+    composition = null;
+    if (!ended) return;
+    const landed = landing(ended.earlier, composed, element);
+    if (!landed) return;
     // A kept "-", "." or "e" can leave no new digit to see ("22" stays 22 after "."; "-" reads as empty); Chromium's
-    // commit then carries the composed text unchanged. Any new digit in the value has to show the text itself.
-    const partial = ended.data === ended.text && (element.value === ended.earlier || element.value === '');
-    if (!check.kept() && !partial) { typed = null; report(true); }
-    else if (ended.earlier !== '' && check.whole()) report(false);
+    // commit then carries the composed text unchanged. Only those characters qualify, so a lost comma or digit never
+    // does, and any new digit in the value has to show the text itself.
+    const partial = ended.data === composed && /^[-+.eE]+$/.test(composed)
+      && (element.value === ended.earlier || element.value === '');
+    if (!landed.kept() && !partial) { typed = null; report(true); }
+    else if (ended.earlier !== '' && landed.whole()) report(false);
   }
   /** Settles the waiting insertion; true when it was lost and the field is now flagged. */
   function settle(kept: boolean, inserted?: string | null) {
@@ -105,9 +109,8 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
   }
   function before(event: Event) {
     const { inputType, data, dataTransfer } = event as InputEvent;
+    // WebKit's own steps of a commit, which compositionend checks once they are done.
     if (inputType === 'deleteCompositionText' || inputType === 'insertFromComposition') return;
-    // Any other insertion comes after the committed composition, whose value it is about to change.
-    composed();
     const flagged = settle(false);
     retyped = null;
     const replacing = !flagged && element.value !== '';
@@ -148,28 +151,21 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
     if (composition && (event.inputType === 'insertCompositionText' || event.inputType === 'insertFromComposition')) {
       composition.data = event.inputType === 'insertCompositionText' ? event.data : undefined;
     }
-    if (event.inputType === 'insertFromComposition') composed();
     const flagged = settle(true, event.data);
     if (!flagged && (rewrites(event.inputType) || retyped?.())) report(false);
     retyped = null;
   }
-  function start() { composed(); composition = { earlier: element.value }; }
-  function end(event: Event) {
-    if (!composition) return;
-    composition.text = (event as CompositionEvent).data ?? '';
-    // WebKit's insertion follows in the same task and checks it then; in Chromium the value is already final.
-    composition.timer = window.setTimeout(composed);
-  }
+  function start() { composition = { earlier: element.value }; }
+  function end(event: Event) { check((event as CompositionEvent).data ?? ''); }
   element.addEventListener('beforeinput', before);
   element.addEventListener('input', input);
   element.addEventListener('compositionstart', start);
   element.addEventListener('compositionend', end);
   return {
     // By the time a save runs, an insertion with no input event yet was dropped.
-    flush: () => { composed(); settle(false); },
+    flush: () => settle(false),
     release: () => {
       if (pending) window.clearTimeout(pending.timer);
-      if (composition) window.clearTimeout(composition.timer);
       pending = null; composition = null;
       element.removeEventListener('beforeinput', before);
       element.removeEventListener('input', input);

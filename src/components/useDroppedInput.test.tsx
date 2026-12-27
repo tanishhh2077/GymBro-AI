@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { DROPPED_COMMA, keys, RETYPED, type Keystroke } from '@/testDropped';
 import { useDroppedInput } from './useDroppedInput';
 
@@ -473,7 +473,7 @@ it('cannot tell digits composed after an exponent from digits after a lost chara
   expect(await blocked()).toBe(true);
 });
 
-it('refuses a save that runs before the composition is checked', async () => {
+it('refuses a save made straight after a composition ends', async () => {
   await act(async () => {
     composing([['22,5', '']], ['22,5', '225', '225'], '');
     input().form!.requestSubmit();
@@ -481,37 +481,30 @@ it('refuses a save that runs before the composition is checked', async () => {
   expect(checks.at(-1)).toBe(true);
 });
 
-it('stops a waiting composition check when the field goes away', async () => {
-  input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
-  const scheduled = vi.spyOn(window, 'setTimeout');
-  input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '22,5' }));
-  const timer = scheduled.mock.results[0].value;
-  scheduled.mockRestore();
-  const cleared = vi.spyOn(window, 'clearTimeout');
-  await act(async () => root.render(<></>));
-  expect(cleared).toHaveBeenCalledWith(timer);
-  cleared.mockRestore();
-});
-
 /**
- * Synthetic: WebKit could not be driven through an IME here. Its editor dispatches compositionend before it replaces
- * the composed text, raising deleteCompositionText and then insertFromComposition, whose data may already lack what
- * the field dropped, as WebKit's insertText data does. The check must wait for that insertion.
+ * Synthetic: WebKit could not be driven through an IME here. Its Editor::setComposition commits a composition in one
+ * call: deleteCompositionText removes the composed text, insertFromComposition inserts the committed text, whose
+ * data may already lack what the field dropped (as WebKit's insertText data does) or repeat it (as its paste data
+ * does), and only then compositionend fires. A cancel inserts nothing and leaves the composed text in the field.
+ * While the composed text is no number, the value is taken to read "", as in Chromium.
  */
-async function composeLikeWebKit(earlier: string, text: string, data: string, value: string) {
+async function composeLikeWebKit(earlier: string, text: string, during: string,
+  commit: readonly [data: string, value: string] | 'cancel', selected = '') {
   await act(async () => {
-    input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: selected }));
     input().dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }));
     inserting('beforeinput', 'insertCompositionText', text);
-    set(value);
+    set(during);
     inserting('input', 'insertCompositionText', text);
+    if (commit !== 'cancel') {
+      const [data, value] = commit;
+      for (const [inputType, inserted, after] of [['deleteCompositionText', null, earlier], ['insertFromComposition', data, value]] as const) {
+        input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType, data: inserted }));
+        set(after);
+        input().dispatchEvent(new InputEvent('input', { bubbles: true, inputType, data: inserted }));
+      }
+    }
     input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
-    input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'deleteCompositionText' }));
-    set(earlier);
-    input().dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteCompositionText' }));
-    input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertFromComposition', data }));
-    set(value);
-    input().dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromComposition', data }));
     for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve, 0));
   });
 }
@@ -519,18 +512,54 @@ async function composeLikeWebKit(earlier: string, text: string, data: string, va
 it.each([
   ['the inserted data lacks the comma', '225'],
   ['the inserted data repeats the composed text', '22,5'],
-])('refuses "22,5" composed the way WebKit orders it when %s (synthetic)', async (_label, data) => {
-  await composeLikeWebKit('', '22,5', data, '225');
+])('refuses "22,5" composed the way WebKit commits it when %s (synthetic)', async (_label, data) => {
+  await composeLikeWebKit('', '22,5', '', [data, '225']);
   expect(await blocked()).toBe(true);
 });
 
-it('keeps the flag when a composition WebKit replaces adds to the flagged value (synthetic)', async () => {
-  await keys(input(), DROPPED_COMMA);
-  await composeLikeWebKit('225', '5', '5', '2255');
+it('refuses "," composed the way WebKit commits it after 22, then a typed "5" (synthetic)', async () => {
+  await keys(input(), [['2', '2'], ['2', '22']]);
+  await composeLikeWebKit('22', ',', '', ['', '22']);
+  await keys(input(), [['5', '225']]);
   expect(await blocked()).toBe(true);
 });
 
-it('allows "22.5" composed the way WebKit orders it (synthetic)', async () => {
-  await composeLikeWebKit('', '22.5', '22.5', '22.5');
+it('allows "22.5" composed the way WebKit commits it (synthetic)', async () => {
+  await composeLikeWebKit('', '22.5', '22.5', ['22.5', '22.5']);
   expect(await blocked()).toBe(false);
+});
+
+it('withdraws the flag when "22.5" is composed the way WebKit commits it over the flagged 225 (synthetic)', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await composeLikeWebKit('', '22.5', '22.5', ['22.5', '22.5'], '225');
+  expect(await blocked()).toBe(false);
+});
+
+it('keeps the flag when a composition WebKit commits adds to the flagged value (synthetic)', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await composeLikeWebKit('225', '5', '2255', ['5', '2255']);
+  expect(await blocked()).toBe(true);
+});
+
+it('flags "." composed the way WebKit commits it after 22, as its inserted data is not trusted (synthetic)', async () => {
+  // The field still reads 22 and nothing trusted shows the point was kept; asking for a retype is the safe side.
+  await keys(input(), [['2', '2'], ['2', '22']]);
+  await composeLikeWebKit('22', '.', '22', ['.', '22']);
+  expect(await blocked()).toBe(true);
+});
+
+it.each([
+  ['allows "5", which the field reads', '5', '5', false],
+  ['flags "2,5", which the field cannot read', '2,5', '', true],
+] as const)('checks a composition WebKit cancels with the text left in place: %s (synthetic)', async (_label, text, during, flagged) => {
+  await composeLikeWebKit('', text, during, 'cancel');
+  expect(input().value).toBe(during);
+  expect(await blocked()).toBe(flagged);
+});
+
+it('flags a lost comma whose composition WebKit cancels with the text left in place (synthetic)', async () => {
+  // Even if WebKit's update data repeated the comma, a comma is never taken as a kept partial number.
+  await keys(input(), [['2', '2'], ['2', '22']]);
+  await composeLikeWebKit('22', ',', '22', 'cancel');
+  expect(await blocked()).toBe(true);
 });
