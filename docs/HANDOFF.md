@@ -409,9 +409,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   case; rest defaults changed in another tab show only after a reload;
   weekly consistency bars shrink to stubs at 320 px Larger text; body
   entry dates are stored as local midnight, so travel can shift a day.
-- Typed numbers: the dropped-character guard does not check IME
-  composition (Chromium loses "22,5" to 225 unflagged) or dragged text;
-  whether Gboard composes in a number field is unmeasured. Next task.
+- Typed numbers: the dropped-character guard now checks IME-composed
+  and dragged text (2026-12-27); a real keyboard's composition (Gboard,
+  iOS) is unmeasured, and WebKit's order is taken from its source.
 - Small leftovers (2026-12-23 and 2026-12-25 STATUS entries): the
   disabled drop-area video icon is 1.9-2.1:1 (decorative); the active
   workout has many landmarks and the Rest timer h2 comes last; the rep

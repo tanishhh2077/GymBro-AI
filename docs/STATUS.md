@@ -10,6 +10,30 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-27 - Dropped-character guard checks composed and dragged text
+
+Claude Code (Opus 5.5) ran one Opus 5.5 agent on two gaps the input
+guard review found; the same independent reviewer checked it twice.
+
+- `useDroppedInput` now checks text dropped into a number field as a
+  paste, and checks IME-composed text at compositionend (both engines
+  commit before compositionend; WebKit order read from
+  `Editor::setComposition`). "22,5" composed or dragged in Chromium
+  saved 225 unflagged before; it is now flagged and the save refused.
+  Compositions that add no digit count as kept only for "-+.eE" text.
+- Review: no path to a wrong saved number; one Low (the comment and
+  WebKit replays assumed the opposite event order) fixed in bba49f4,
+  re-reviewed clean. New false flags are the safe kind (a blur during
+  a composition, a cancel that leaves "2,5").
+- Android smoke case 7 now composes "22,5" (refused) and "22.5" (saved)
+  through CDP in the WebView.
+- Checks on the branch tip, Node 22.23.2: `npm test` 267 files, 3994
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 89
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3
+  skipped; Android smoke `--only-input` on emulator-5556: cases 1 and 7
+  pass. Not checked: a real IME (Gboard or iOS); WebKit composition is
+  replayed from source order only.
+
 ### 2026-12-27 - Defect hunts: Progress and body log, plates and library, Settings and Help, start-up and storage, input guard
 
 Claude Code (Opus 5.5) ran four Opus 5.5 defect-hunting agents and one
