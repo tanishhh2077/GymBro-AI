@@ -19,7 +19,10 @@ Narova and Mitra live in `src/core/names.ts`, and `names.test.ts` holds the page
 manifest and native projects to it. Exported files now start with `narova-`; old
 backups and routine files open as before because their formats are unchanged.
 
-- Checks: see the pull request.
+- Checks on GitHub's runners at `d036c5e`, after merging master at `5653df2`: 253
+  test files, 3619 passed, 3 skipped; lint; build; 84 browser tests; Android
+  debug APK, unsigned iOS package and iPhone simulator start-up, which showed
+  "Welcome to Narova". Later commits change documents only.
 - Limits: self-reviewed. The changed screens were not looked at as rendered
   pictures, because this session could not install the app's packages. The
   Android emulator suite was edited (cases 3 and 5) but not run, and it no longer

@@ -289,7 +289,7 @@ it only when the identity itself changes.
   emulator; read the [suite guide](tests/android/README.md) first.
 - Current counts and hosted/device evidence live in
   [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-27):
-  `npm test` 253 files, 3528 passed, 3 skipped; `npm run test:browser` 84
+  `npm test` 253 files, 3619 passed, 3 skipped; `npm run test:browser` 84
   passed.
 - Offline ML tooling: from `ml/`, `.venv/Scripts/python -m pytest` and
   `.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo`
