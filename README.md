@@ -1,8 +1,9 @@
-# GymBro AI
+# Narova
 
 **Your second set of eyes.**
 
-GymBro AI is a phone app for people who lift. It has two halves:
+Narova (called GymBro AI until December 2026) is a phone app for people who lift.
+It has two halves:
 
 - **A workout log.** Log exercises, sets, reps and weights; save routines; see
   progress and personal records; back up and restore your data. It works with
@@ -14,10 +15,6 @@ GymBro AI is a phone app for people who lift. It has two halves:
 
 The app ships as iOS and Android apps. Running it in a desktop browser is for
 development only.
-
-A development-only **Endurance** screen also connects to **Vega**, an AI
-endurance coach that lives in [`vega/`](vega/README.md) (see "Endurance with
-Vega" below).
 
 ## What the analysis does and does not claim
 
@@ -78,52 +75,11 @@ workout records, never videos or pose data. They need your own Supabase project:
 follow [supabase/README.md](supabase/README.md) and copy `.env.example` to
 `.env`. Without that, the app runs in guest mode.
 
-## Endurance with Vega
-
-[`vega/`](vega/README.md) holds Vega, an AI coach for endurance training
-(running, cycling, swimming). Vega is a separate app with its own backend
-(FastAPI and Postgres) and web interface. It imports watch files (`.fit`, `.gpx`,
-`.tcx`), computes training load and flags such as heart-rate drift, and writes
-insights and weekly plans. It runs in Docker with a **demo coach** that needs no
-AI account.
-
-In development, GymBro's **Home > Endurance** screen signs in to a locally running
-Vega through a `/vega-api` proxy in `vite.config.ts`, imports a watch file, and
-shows the training log and a demo insight. The screen and the proxy exist only in
-`npm run dev`, not in production builds or the phone apps.
-
-To try it:
-
-```bash
-cd vega
-cp .env.template .env
-# In .env, set CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:4179,http://127.0.0.1:5174
-docker compose up --build
-```
-
-Then, from the repository root, in another terminal:
-
-```bash
-npm run dev -- --host 127.0.0.1 --port 5174 --strictPort
-```
-
-Create an account in Vega at http://localhost:5173, then open GymBro at
-http://127.0.0.1:5174 and go to **Home > Endurance**. If Vega's API is not on
-port 8000, set `VEGA_API_TARGET` (for example `http://127.0.0.1:28000`) before
-`npm run dev`. Because Vega passwords, session cookies and watch files pass
-through the proxy, `npm run dev` and `npm test` (Vitest loads the same Vite
-config) refuse to start unless that address is an `http` or `https` URL whose
-host is exactly `localhost`, `127.0.0.1` or `[::1]`, with no user name,
-password, path, query or fragment. Setting `VEGA_API_ALLOW_REMOTE=1` as well
-relaxes only the host rule and prints a warning naming the host. To include the Endurance browser tests, set `GYMBRO_VEGA_TEST=1`
-as well as `VEGA_API_TARGET` before `npm run test:browser`. Their plan is
-[docs/superpowers/plans/2026-12-09-vega-endurance-prototype.md](docs/superpowers/plans/2026-12-09-vega-endurance-prototype.md).
-
 ## How the code is organized
 
 | Path | What it holds |
 |---|---|
-| `src/core/` | Logic without React: video loading, the pose engine, joint-angle geometry, workout records and storage, backup, sync, the Vega client |
+| `src/core/` | Logic without React: video loading, the pose engine, joint-angle geometry, workout records and storage, backup, sync, and the evidence checks the coming coach, Mitra, will use |
 | `src/components/` | The React screens and components |
 | `src/store/` | App state (Zustand) |
 | `src/mobile/` | Native bridges: file sharing, app lifecycle, the safety copy |
@@ -135,7 +91,7 @@ as well as `VEGA_API_TARGET` before `npm run test:browser`. Their plan is
 | `ios/`, `android/` | The Capacitor native projects |
 | `supabase/` | Database migrations and setup for optional accounts |
 | `ml/` | Offline Python tooling for future learned analysis; the app never imports it ([ml/README.md](ml/README.md)) |
-| `vega/` | The Vega endurance coach ([vega/README.md](vega/README.md)) |
+| `vega/` | Vega, a separate endurance coach app that this app does not connect to ([vega/README.md](vega/README.md)) |
 | `docs/` | Decisions, status, architecture and feature plans |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the data flow and the

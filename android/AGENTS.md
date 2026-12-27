@@ -4,7 +4,7 @@ Inherit [root guidance](../AGENTS.md); scope is D-022 and the mobile design/plan
 
 - This project embeds the shared React build. Keep analysis, UI and admission
   policy in `src/`; do not add backend/video transfers or a second analyzer.
-- Preserve `com.gymbroai.app` / GymBro AI. Use debug builds for prototype checks;
+- Preserve `com.gymbroai.app` / Narova. Use debug builds for prototype checks;
   no release keystore, signing password, store deployment or paid build service.
 - Use `npm run mobile:sync` at the root after shared/plugin changes. Capacitor
   manages `capacitor.settings.gradle`, `app/capacitor.build.gradle`, copied assets
