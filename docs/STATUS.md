@@ -10,6 +10,28 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-27 - The 3D body in the app (D-082, first step)
+
+Claude Code (Opus 5.6). Settings has a new "3D body" screen: a sculpted man or
+woman wakes up, turns with a drag or the arrow keys, lights one of six muscle
+groups by tap or button, and does back squats. `src/body3d/` draws it; sources,
+licences and the file format are in [BODY_FIGURE.md](BODY_FIGURE.md), and the
+credits are in Help. Reduced motion shows the figure without waking or repeating.
+
+- The user ran a test page three times in Safari on their iPhone. The third run:
+  about 60 frames a second waking and turning, about 55 squatting, lighting
+  muscles and up close, no freeze. They approved the hands.
+- Since that run: simpler shadows, fewer triangles in close views, a quicker step
+  down when pictures come late, and smaller files (about 2 MB a figure).
+- Checks: `npm run test:browser` 86 passed; lint; build; `npm test` 256 files, 3642 passed, 3 skipped.
+  The new browser tests also pass in WebKit on Windows. The screen was looked at
+  in Dark and Light at 390 x 844.
+- Limits: self-reviewed. The changes since the third run are not timed on a
+  phone, and the body has not run inside the installed app on any phone. A
+  five-minute heat run was never done. Bench and deadlift figures exist outside
+  the repository; the deadlift bar passes through the legs and must be fixed
+  before it ships.
+
 ### 2026-12-27 - First clean-up and the name Narova (D-082)
 
 Claude Code (Opus 5.6). Removed the development-only Endurance and coach demo
