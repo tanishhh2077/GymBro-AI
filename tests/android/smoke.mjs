@@ -708,7 +708,7 @@ try {
     await expect(weight).toBeFocused();
     await weight.evaluate(element => {
       const events = window.__androidSmokeInput = [];
-      for (const type of ['beforeinput', 'input']) element.addEventListener(type, event => events.push({ type, inputType: event.inputType, data: event.data, value: element.value }));
+      for (const type of ['beforeinput', 'input', 'compositionstart', 'compositionend']) element.addEventListener(type, event => events.push({ type, inputType: event.inputType, data: event.data, value: element.value }));
     });
     // Android injects these as key events; the WebView number field drops the comma with no input event.
     adb('shell', 'input', 'text', '22,5');
@@ -735,7 +735,7 @@ try {
     // field. The WebView keeps 225 and raises input, so only the check on several inserted characters can refuse it.
     const savedPoint = await page.getByRole('cell', { name: /^22\.5 kg/ }).count();
     const cdp = await page.context().newCDPSession(page);
-    let insertCommaEvents, insertPointEvents;
+    let insertCommaEvents, insertPointEvents, composeCommaEvents, composePointEvents;
     try {
       await weight.fill('');
       await weight.click();
@@ -762,8 +762,38 @@ try {
       await expect(page.getByRole('cell', { name: /^22\.5 kg/ })).toHaveCount(savedPoint + 1);
       await expect(page.getByRole('cell', { name: /^225 kg/ })).toHaveCount(0);
       insertPointEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
+      // An IME composes text and then commits it, and the field drops the comma only at the commit. DevTools
+      // Input.imeSetComposition and Input.insertText replay that, so the composed text is checked once committed.
+      const compose = async text => {
+        await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+        await cdp.send('Input.insertText', { text });
+      };
+      await weight.fill('');
+      await weight.click();
+      await expect(weight).toBeFocused();
+      await page.evaluate(() => window.__androidSmokeInput.splice(0));
+      await compose('22,5');
+      await expect(weight).toHaveValue('225');
+      await expect(dropped).toBeVisible();
+      await form.getByRole('button', { name: 'Log set', exact: true }).click();
+      await expect(form.getByRole('alert').filter({ hasText: 'Set not saved. Retype the weight first.' })).toBeVisible();
+      await expect(page.getByRole('cell', { name: /^225 kg/ })).toHaveCount(0);
+      composeCommaEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
+      assert.ok(composeCommaEvents.some(event => event.type === 'compositionend' && event.data === '22,5'),
+        'Input.imeSetComposition must reach the field as a composition');
+      // Composing the intended weight over the whole selected value is a retype, so it withdraws the flag.
+      await weight.selectText();
+      await compose('22.5');
+      await expect(weight).toHaveValue('22.5');
+      await expect(dropped).toHaveCount(0);
+      await form.getByRole('button', { name: 'Log set', exact: true }).click();
+      await expect(form.getByRole('status')).toContainText('8 reps at 22.5 kg');
+      await expect(page.getByRole('cell', { name: /^22\.5 kg/ })).toHaveCount(savedPoint + 2);
+      await expect(page.getByRole('cell', { name: /^225 kg/ })).toHaveCount(0);
+      composePointEvents = await page.evaluate(() => window.__androidSmokeInput.splice(0));
     } finally { await cdp.detach().catch(() => {}); }
-    return { backWithNothingOpen, commaEvents, pointEvents, insertCommaEvents, insertPointEvents };
+    return { backWithNothingOpen, commaEvents, pointEvents, insertCommaEvents, insertPointEvents, composeCommaEvents,
+      composePointEvents };
   });
   assert.deepEqual(report.requests, [], 'Remote/write request attempted during suite');
 } catch (error) { report.fatal = error.stack ?? String(error); console.error(report.fatal); }
