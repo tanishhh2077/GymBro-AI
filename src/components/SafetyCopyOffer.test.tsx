@@ -232,6 +232,20 @@ describe('SafetyCopyOffer', () => {
     }
   });
 
+  // A copy newer than the library can still hold only records the library already has; restoring would write nothing.
+  it('offers no restore, and says why, when the copy holds nothing the library lacks', async () => {
+    files.set(slotA, createSafetyCopy(library(40, 3), 1));
+    const repository = createWorkoutRepository(new IDBFactory());
+    await repository.save(0, library(0, 3));
+    store = createWorkoutStore(repository);
+    await mount();
+    expect(host.textContent).toContain('Restore from this phone’s safety copy?');
+    expect(button('Restore from safety copy')).toBeUndefined();
+    expect(host.textContent).not.toContain('Restoring adds');
+    expect(host.textContent).toContain('These records are already on this device.');
+    expect(button('Replace safety copy')).toBeDefined();
+  });
+
   it('says a refused restore in the offer\'s region, and again when the next try is refused the same way', async () => {
     files.set(slotA, createSafetyCopy(library(40, 3), 1));
     await mount();

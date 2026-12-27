@@ -116,18 +116,24 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
   let preview: BackupMerge | null = null, conflict = '';
   try { preview = mergeWorkoutBackup(state.data, held.copy.backup, 'safety-copy'); }
   catch (error) { conflict = error instanceof Error ? error.message : 'This copy cannot be added to the current workouts.'; }
+  // As on the Backup screen: a merge that adds nothing returns the open library itself, and restoring it would write
+  // nothing, so Restore is not offered and the line says why.
+  const adds = preview !== null && preview.data !== state.data;
   const saved = new Date(held.copy.savedAt).toLocaleString();
   const workouts = held.copy.backup.data.history.length;
   return <section aria-labelledby="safety-copy-title" className="card mb-5 space-y-3 border-warn/30 p-4 text-sm sm:p-5">
     <h2 ref={title} id="safety-copy-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore from this phone’s safety copy?</h2>
     <p className="text-slate-300">This phone keeps a safety copy of your workouts from {saved} with {workouts} completed {workouts === 1 ? 'workout' : 'workouts'}. The workouts open now look empty or older, which can happen if the phone cleared the app’s storage.</p>
-    {preview && <p className="text-slate-300">Restoring adds {preview.addedWorkouts} {preview.addedWorkouts === 1 ? 'workout' : 'workouts'}, {preview.addedRoutines} {preview.addedRoutines === 1 ? 'routine' : 'routines'} and other missing records. Nothing on this phone is removed.</p>}
+    {preview && adds && <p className="text-slate-300">Restoring adds {preview.addedWorkouts} {preview.addedWorkouts === 1 ? 'workout' : 'workouts'}, {preview.addedRoutines} {preview.addedRoutines === 1 ? 'routine' : 'routines'} and other missing records. Nothing on this phone is removed.</p>}
     {held.unreadable && <p className="text-warn">Another safety copy file could not be read. Restoring or replacing overwrites it.</p>}
+    {preview && !adds && <p className="text-slate-400">
+      {preview.skippedGoals + preview.skippedExerciseNotes > 0 ? 'Nothing in the safety copy can be added. Your saved records are kept.'
+        : preview.duplicates === 0 ? 'The safety copy has no records to add.' : 'These records are already on this device.'}</p>}
     {conflict && <p className="text-warn">{conflict}</p>}
     <p className="text-slate-400">Until you choose, the safety copy is not changed.</p>
     {status}
     <div className="flex flex-wrap gap-3">
-      {preview && <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void restore(); }}>Restore from safety copy</button>}
+      {adds && <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void restore(); }}>Restore from safety copy</button>}
       {replaceButton}
       <button type="button" className="btn-ghost" onClick={() => { setOpen(false); setFocusTo({ target: 'review' }); }}>Not now</button>
     </div>
