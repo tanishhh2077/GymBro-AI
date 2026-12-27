@@ -6,6 +6,10 @@ dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
 update docs once per task (D-036).
 
+> **Direction changed in December 2026.** This page describes the code as built.
+> For what the user has since decided, read
+> [Read this first](DECISIONS.md#read-this-first-direction-since-2026-12-23).
+
 ## What the product is
 
 GymBro AI ("Your second set of eyes") ships only as iOS and Android apps
