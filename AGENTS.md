@@ -1,5 +1,15 @@
 # GymBro AI: project instructions
 
+## Read the latest decisions first
+
+Before any product, design or feature work, read
+[Read this first](docs/DECISIONS.md#read-this-first-direction-since-2026-12-23)
+in the decision record. The user changed the product in December 2026, including
+its platforms, accounts, coach, Home, look and names. Where a product rule below
+is older and disagrees, the later decision wins. Those changes are decided but
+not built, so the code still shows the earlier design. Add each new decision
+there, with its reason, what was turned down and the date.
+
 ## Development pace
 
 The user requested a working full app sooner on 2026-11-05. These rules take

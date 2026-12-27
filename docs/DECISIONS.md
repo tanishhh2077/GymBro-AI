@@ -1,8 +1,37 @@
 # Product and development decisions
 
-Updated: 2026-11-02 (America/Chicago).
+Updated: 2026-12-26 (America/Chicago).
 
 The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions below capture explicit conversation clarifications; they are not inferred from the existing prototype. The user confirmed the revised direction with "clear" on 2026-11-02.
+
+## Read this first: direction since 2026-12-23
+
+The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
+The new entries are at the end of this file, D-072 to D-079, with open questions
+in D-080. Where an older entry or another document disagrees, the
+later date wins. **All of this is decided, not built:** the code still has the
+earlier screens and behavior.
+
+- An overall health app for everyone, on phone and web, free to use. One AI
+  coach covers lifting, video form check, cardio and sleep.
+- The app will be renamed **Narova** and the coach **Mitra**. Until that is
+  done the code keeps "GymBro AI" and "Vega".
+- Form check will give takeaways, but only once they are shown to be accurate.
+- Ask the user before every merge.
+
+| Older decision | Replaced by |
+| --- | --- |
+| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it will be Narova |
+| D-065 (2026-11-16): ships only as phone apps | D-072 (2026-12-23): phone and website |
+| D-065: the user picks the exercise; no rep counts or technique tips | D-077 (2026-12-25): the app names it, counts and gives a takeaway, once accurate |
+| D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-074 (2026-12-25): sign-up first |
+| D-071 (2026-12-11): separate Vega account and data, no gym records sent | D-074 (2026-12-23): one account, one set of data |
+| D-071: optional, endurance only, no chat or weekly plans | D-073 (2026-12-25 and 26): the main coach, for everything |
+| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25): new phone Home; laptop Home is open |
+| D-058 and Q39 (2026-11-07): three-screen intro | D-075 and D-078: first-time setup and a landing page |
+| D-058 and Q38: test rep counting on the user's own videos | D-077 (2026-12-26): internet videos are fine |
+| DESIGN.md (2026-12-12): chalk and iron | D-078 (2026-12-26): black with ivory light |
+| D-018 and D-019 (2026-11-03): merge once checks pass | D-079 (2026-12-23): ask the user first |
 
 ## Accepted direction
 
@@ -73,6 +102,8 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 - Tooling support/reference: [ESLint version support](https://eslint.org/version-support/), [Node requirements](https://eslint.org/docs/latest/use/getting-started#prerequisites), and [typescript-eslint compatibility](https://typescript-eslint.io/users/dependency-versions/).
 
 ### D-010: Current product identity
+
+> **To be replaced** (2026-12-26): the app will be renamed Narova. See D-072.
 
 - On 2026-11-02 the user changed the app name to **Gym Bro AI** and confirmed applying the rename to app branding, package metadata, and current project instructions.
 - The user subsequently corrected the display spacing to **GymBro AI**. Current display name and brand: **GymBro AI**. Technical package name remains `gym-bro-ai`.
@@ -162,6 +193,8 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 ### D-018: Regular commits and reviewed merges to master
 
+> **Replaced in part** (2026-12-23): ask the user before every merge. See D-079.
+
 - On 2026-11-03 the user asked agents to keep committing and pushing, to practise
   good development, and chose the feature-branch model and grouped first commits.
   This supersedes the earlier rule that only the user commits and pushes.
@@ -181,6 +214,8 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 - D-019 refines the branch and commit granularity.
 
 ### D-019: One branch per feature, one commit per step
+
+> **Replaced in part** (2026-12-23): ask the user before every merge. See D-079.
 
 - On 2026-11-03 the user asked that each new feature be built on a new branch,
   every new step be its own commit, and good coding practices be followed.
@@ -432,6 +467,8 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 ### D-031: Guest use with optional accounts for backup and syncing
 
+> **Replaced** (2026-12-25): sign-up comes first. See D-074.
+
 - In the resumed Q&A the user answered Q8 "A", selecting guest logging with
   optional account sync, then confirmed "Clear" after the explanation. Sign-up
   must not block a first workout; users may choose an account for backup and
@@ -602,6 +639,8 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 ### D-042 System appearance and manual override
 
+> **Open** (2026-12-26): whether light stays with the new black look. See D-080.
+
 - Q11 A and the user's continued-development instruction authorize Task23's
   System/Light/Dark choice on Home. System follows live device changes. Shared
   color tokens cover tracking, pickers, charts and video controls.
@@ -631,6 +670,8 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   still belongs to the user-present test.
 
 ### D-044 Optional Supabase accounts and manual workout sync
+
+> **Replaced in part** (2026-12-25): accounts are no longer optional. See D-074.
 
 - On 2026-11-06 the user authorized building accounts/sync and selected Supabase
   with email codes. This implements Q8/Q9's optional workout-record service.
@@ -759,6 +800,9 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
   No additional phone/account/service setup is implied.
 
 ### D-058 Training detail, goals and onboarding
+
+> **Replaced in part** (2026-12-23 to 26): the intro (Q39) and whose videos test rep
+> counting (Q38). See D-075, D-077 and D-078.
 
 - On 2026-11-07 the user accepted all recommended Q34–Q41 options with "start
   with recommended". Claude Code implemented Q34–Q37, Q39 and Q40 as Tasks46–51.
@@ -900,6 +944,9 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 ### D-065 Multi-exercise observations and phone-only product
 
+> **Replaced in part** (2026-12-23 and 25): phone-only, and no rep counts or
+> takeaways. See D-072 and D-077.
+
 - On 2026-11-16 the user replaced D-014's bench-only and D-061's six-exercise
   direction with about 30 common exercises: the fixed 31-entry catalog in
   `ml/gymbro_ml/exercises.py`. The product ships only as iOS and Android apps;
@@ -1039,6 +1086,9 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
 
 ### D-071 Endurance coaching through Vega
 
+> **Replaced in part** (2026-12-23 to 26): scope, accounts and data. D-073 lists
+> what still holds; see also D-074.
+
 - On 2026-12-11 the user accepted the recommended choices of the draft that
   followed the independent Vega review (A: phone apps, B: separate Vega
   accounts, C: limited coach text, D: no self-rated confidence). Until now
@@ -1081,3 +1131,132 @@ The numeric input bounds, timeouts, and sampling/display tolerances in [spec.md]
   synthetic-data test service the user controls. The class VM, the GitLab
   class repository and any cloud deployment are out of scope; Vega changes
   stay inside `vega/` in this repository.
+
+## Direction from the December 2026 design sessions
+
+Recorded 2026-12-26 by Claude Code (Opus 5.6) from the user's own answers. A
+suggestion the user has not answered is under D-080, not here. These entries
+set direction. They do not claim that anything is built, and D-002's evidence
+rules, the on-device video rule and existing tests still apply to the work.
+
+### D-072 An overall health app on phone and web
+
+- On 2026-12-23 the user called it "a mega app now" and said it is for everyone,
+  not one kind of lifter. On 2026-12-26 they called it an overall health app.
+- On 2026-12-23 they made it both a phone app and a website with different jobs:
+  the phone for the gym and daily tracking, the website for analysis on a big
+  screen. This replaces D-065's phone-only product.
+- On 2026-12-26 they chose **Narova** ("a new you") as the app's working name,
+  because "GymBro AI" sounds a little funny for an overall health app. They
+  wanted a name about health that is easy to say. Nothing in the code is renamed.
+  Builder suggestion: keep each name in one place in the code.
+- The app is free for everyone to use, with no paid features (2026-12-26).
+- Avoid spreading too thin (2026-12-25): no food tracker and no copy of Strava.
+  Food, cardio and workouts from other apps come through Apple Health. A direct
+  food-app connection and a direct Strava link were considered and not chosen.
+- No gamification and little reading (2026-12-25): "a powerhouse of health",
+  with details one tap away.
+
+### D-073 One coach for the whole of fitness
+
+- On 2026-12-26 the user renamed the coach from Vega to **Mitra**, "friend" in
+  Sanskrit. Nothing in the code is renamed.
+- On 2026-12-25 the user said the coach (Vega in the code) is not only for
+  endurance: it also advises on gym progress and general fitness.
+- The same day they replaced the planned Endurance button on Home with the
+  coach, after asking whether Strava already solves endurance. A separate
+  Endurance section was turned down. Cardio progress sits behind the heart on
+  the body (D-076).
+- On 2026-12-26 they chose that people choose how the coach talks to them,
+  rather than one voice for all. They pick in setup and can change it later.
+- First version (2026-12-26): the coach remembers you, adjusts your plan, does
+  things for you and is honest about its limits. Linking patterns across data
+  and speaking up first come later.
+- D-071 still holds for: no real AI model and no hosted service without a new
+  decision, no medical claims, cited numbers checked against the data, no
+  self-rated confidence, and account deletion and export before release.
+
+### D-074 One account, one set of data, sign-up first
+
+- On 2026-12-23 the user said the gym and coach accounts, and their data, should
+  each be made one. This replaces D-071's separation.
+- On 2026-12-25 they chose sign-up at the start, wanting private data protected.
+  Offering an account only when useful was turned down. This replaces guest
+  first use (D-031, D-044).
+- D-032's rule that videos are never uploaded stands. That pose data also stays
+  on the device is an assumption the user has not confirmed.
+
+### D-075 Phone opening, setup and Home
+
+- Opening (2026-12-25 and 26): a sculpted body wakes up and fills the screen
+  with only a varied greeting, then Home appears. Reopening mid-workout goes to
+  the current set. Going straight to today and a pulse line were turned down.
+- Setup (2026-12-25 and 26): sign up, goal, days a week, how to split them,
+  about you, optional injuries, Home. Offer common training splits, a custom
+  one, or none, because people train in different ways.
+- Home (2026-12-25): the body, one line from the coach, a main Lift button and a
+  small Check form option. Days trained this week opens past workouts. Three
+  equal tiles, stacked cards and showing the day's workout as Home's title were
+  turned down.
+- A You page (2026-12-26) holds goal, plan, units, Apple Health, Face ID lock,
+  sign out and account deletion.
+
+### D-076 Lifting flow and progress on the body
+
+- Flow (2026-12-25): Home, Lift, choose a workout (the coach's pick, repeat
+  last, start new or a saved one), arrange the exercise list, Start workout, log
+  sets, summary. The list was added because the app should not force the first
+  exercise on someone who wants another.
+- Logging shows one set at a time, with values filled in, one Done button and
+  automatic rest. Warm-up sets, effort and supersets stay available.
+- The body is the progress screen (2026-12-25 and 26): tap a muscle for
+  strength, the heart for cardio, or the brain for rest, which opens on last
+  night's sleep.
+
+### D-077 Check form gives a takeaway
+
+- On 2026-12-25 the user chose a replay plus a takeaway, such as "Rep 6 was
+  higher", over a replay alone: "that was the whole point of the video recording
+  thing". The takeaway jumps to its rep and shows the measurement.
+- The app should name the exercise itself, and people can correct it. Check form
+  opens from Home or from a set being logged.
+- D-002 still applies: no form scores, and say so when the video cannot support
+  an answer. Builder rule, stated to the user: show only the replay until
+  takeaways pass a test on new clips.
+- On 2026-12-26 the user said internet videos can be used for testing, so they
+  need not film their own. The latest finished test had 43 squat clips: 14
+  counted, all correctly, and 29 declined. No takeaway has been validated.
+
+### D-078 Black with ivory light, and a landing page
+
+- On 2026-12-26 the user picked black with ivory light and a metallic body, for
+  the landing page, with the phone app to follow. Light grey with red, white on
+  blue, and five earlier looks (including one called Chalk and iron) were turned
+  down. Highlighted muscles are drawn as red muscle.
+- On 2026-12-23 they asked for a landing page in place of the welcome pop-up. On
+  2026-12-26 they liked one body guiding the visitor down the page, starting at
+  the head, with short text, things to try and "read more" on a tap. The page is
+  not final, and PR 2's earlier design was not approved.
+- Quality bar (2026-12-26): work should feel made by an experienced team of
+  designers, developers, writers, nutritionists and trainers. Builder rule:
+  never claim that such experts made or reviewed it.
+
+### D-079 Working agreements
+
+- On 2026-12-23 the user asked that every merge be put to them first; after a
+  yes, the agent reviews and merges. This covers fast-forwarding `master` too.
+- On 2026-12-25 they said some existing code may be bloated and should at some
+  point be woven into one app. On 2026-12-26 they agreed to sort it into keep,
+  rework and remove. That has not started; remove nothing before they choose.
+
+### D-080 Open questions, not decisions
+
+- Which AI runs the coach. The aim is no cost per message. The current proposal
+  is Apple's on-device model first, with the AI behind the coach swappable.
+- What stays on the phone, given sign-up, one shared set of data and a website.
+- The laptop Home and signed-in website, which are not designed.
+- Whether the light theme (D-042) stays alongside the black look.
+- What people who only do cardio get, now that Endurance has no button.
+- How accurate form check must be before people see it.
+- The sign-in method, and what Android uses in place of Apple Health.
+- What happens to draft PRs 2 and 3, whose designs were not approved.

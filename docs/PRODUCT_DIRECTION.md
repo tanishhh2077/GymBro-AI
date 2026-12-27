@@ -1,5 +1,8 @@
 # Product direction and user priorities
 
+> Some answers below were replaced in December 2026: Q4, Q8, Q38 and Q39. See
+> [Read this first](DECISIONS.md#read-this-first-direction-since-2026-12-23).
+
 ## Product and design philosophy — 2026-12-01
 
 This section records the user's direction from the current design discussion,
