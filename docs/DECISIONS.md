@@ -1263,8 +1263,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 
 ### D-081 Squat count in development builds
 
-- The first step of D-077's counting. It takes effect when the user approves
-  merging PR 5. Until then it is a proposal.
+- The first step of D-077's counting. The user approved merging PR 5 on
+  2026-12-27.
 - Under a back squat replay, development builds may show a rep count and buttons
   that jump to each rep. When the tracking is unclear the app refuses and says
   why. Released builds contain none of it.
