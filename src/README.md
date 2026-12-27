@@ -14,6 +14,7 @@ the Capacitor wrapper authorizes pose uploads or establishes native ML execution
 - [components](components/README.md): inputs, playback, overlay, elbow timeline
   and clip summary with supporting timestamp jumps.
 - [core](core/README.md): media helpers, pose engine, image-space measurements, tests.
+- `body3d`: the 3D figure; see [BODY_FIGURE](../docs/BODY_FIGURE.md).
 - [store](store/README.md): session and media ownership.
 - [types](types/README.md): shared data contracts.
 - [assets](assets/README.md): imported interface assets.

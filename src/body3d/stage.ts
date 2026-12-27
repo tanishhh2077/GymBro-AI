@@ -1,0 +1,370 @@
+import type { Figure, FigureArray, FigureHead, Opened, OrganHead, Stretch, Vec3 } from './figureFile';
+import { buildGym, type Solid } from './gym';
+import { HairSpring } from './hair';
+import { clamp, easeOut, lookAt, mix, multiply, orthographic, perspective, span, turnY, type Mat4 } from './matrix';
+import * as shaders from './shaders';
+
+/** What the camera sees: half the height of the frame in metres, the height it looks at, where the middle sits, and the turn. */
+export interface Camera { half: number; cy: number; x: number; y: number; angle: number; up?: number }
+/** How strongly each of the ten muscle numbers is lit, 0 to 1. */
+export type MuscleLight = Float32Array<ArrayBuffer>;
+/** The muscle numbers stored in the figure files. */
+export const MUSCLE_GROUPS = { legs: [1, 2, 3, 4], chest: [5], back: [6], shoulders: [7], arms: [8], core: [9] } as const;
+export type MuscleGroup = keyof typeof MUSCLE_GROUPS;
+
+type Uniforms = Record<string, number | readonly number[] | Float32Array>;
+interface Program { program: WebGLProgram; uniforms: Array<{ name: string; at: WebGLUniformLocation; type: number; size: number }> }
+interface Mesh { array: WebGLVertexArrayObject; count: number }
+
+const FIELD_OF_VIEW = .42, SHADOW_SIZE = 1024;
+const WAKE = { light: [.22, 1.05], pose: [.42, 1.4], breath: [1.5, 5.2], joints: [.5, .95] } as const;
+/** Seconds the figure takes to wake up. */
+export const WAKE_LENGTH = WAKE.breath[1];
+const RED: Vec3 = [.80, .125, .058], DARK: Vec3 = [.0392, .0392, .0392];
+const HEART = { ca: [.40, .30, .20], cb: [1, .90, .74], cr: [1, .96, .88], ct: [1, .86, .62], fl: 0 }, BRAIN = { ...HEART, fl: 1 };
+const LIMBS: Array<[string, string]> = [['Spine_Upper', 'Neck'], ['Neck', 'Head'], ['Spine_Upper', 'Pelvis'],
+  ...['L', 'R'].flatMap((s): Array<[string, string]> => [['Neck', `UpperArm_${s}`], [`UpperArm_${s}`, `ForeArm_${s}`],
+    [`ForeArm_${s}`, `Hand_${s}`], ['Pelvis', `Thigh_${s}`], [`Thigh_${s}`, `Shin_${s}`], [`Shin_${s}`, `Foot_${s}`]])];
+
+const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const between = (a: Vec3, b: Vec3, k: number): Vec3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
+
+/** Draws one figure with WebGL 2. It owns the graphics chip's memory until dispose. */
+export class BodyStage {
+  onLost?: () => void;
+  readonly hair = new HairSpring();
+  /** Drawn pixels for each CSS pixel. */
+  sharp = Math.min(2.5, Math.max(window.devicePixelRatio || 1, 1.5));
+  private gl: WebGL2RenderingContext;
+  private overlay: CanvasRenderingContext2D | null;
+  private head: FigureHead;
+  private programs: Record<'back' | 'shadow' | 'body' | 'halo' | 'organ' | 'lift' | 'liftShadow' | 'prop' | 'propShadow' | 'pool', Program>;
+  private standing: Mesh;
+  private poses: Mesh[];
+  private organs: Record<'heart' | 'brain', Mesh & { scale: number }>;
+  private gym: Record<'room' | 'bar', Mesh>;
+  private empty: WebGLVertexArrayObject;
+  private shadowMap: WebGLTexture;
+  private shadowFrame: WebGLFramebuffer;
+  private view: Mat4 = new Float32Array(16);
+  private lost = false;
+  private ease = 1;
+  private spare = 0;
+  private slow = 0;
+  private late: { frames: number; time: number } | null = null;
+  // Kept for finding what is under a finger.
+  private skin: { places: FigureArray; muscle: FigureArray };
+
+  constructor(private canvas: HTMLCanvasElement, private bones: HTMLCanvasElement, private figure: Figure, body: Opened<FigureHead>, organs: Opened<OrganHead>) {
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL 2 is not available.');
+    this.gl = gl;
+    this.overlay = bones.getContext('2d');
+    this.head = body.head;
+    const s = shaders, build = (v: string, f: string) => this.program(v, f);
+    this.programs = {
+      back: build(s.VS_BG, s.FS_BG), shadow: build(s.placeOnly(s.VS), s.FS_DEPTH), body: build(s.VS, s.FS_SCULPT),
+      halo: build(s.VS_HALO, s.FS_HALO), organ: build(s.VS_HEART, s.FS_HEART), lift: build(s.VS_CLIP, s.FS_CLIP),
+      liftShadow: build(s.placeOnly(s.VS_CLIP), s.FS_DEPTH), prop: build(s.VS_PROP, s.FS_PROP),
+      propShadow: build(s.VS_PROP, s.FS_DEPTH), pool: build(s.VS_PROP, s.FS_POOL),
+    };
+    const a = body.arrays, sent = new Map<FigureArray, WebGLBuffer>();
+    const mesh = (parts: Array<[at: number, data: FigureArray, size: number, scaled?: boolean]>, corners: FigureArray): Mesh => {
+      const array = gl.createVertexArray();
+      gl.bindVertexArray(array);
+      for (const [at, data, size, scaled = true] of parts) {
+        // The chip reads points fastest in fours, and each array is sent once however many poses use it.
+        const known = sent.get(data), width = size === 3 ? 4 : size;
+        gl.bindBuffer(gl.ARRAY_BUFFER, known ?? gl.createBuffer());
+        if (!known) { gl.bufferData(gl.ARRAY_BUFFER, size === 3 ? inFours(data) : data, gl.STATIC_DRAW); sent.set(data, gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer); }
+        const type = data instanceof Uint16Array ? gl.UNSIGNED_SHORT : data instanceof Int16Array ? gl.SHORT : data instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.BYTE;
+        gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, width, type, scaled, 0, 0);
+      }
+      const known = sent.get(corners);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, known ?? gl.createBuffer());
+      if (!known) { gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, corners, gl.STATIC_DRAW); sent.set(corners, gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING) as WebGLBuffer); }
+      gl.bindVertexArray(null);
+      return { array, count: corners.length };
+    };
+    const surface: Array<[number, FigureArray, number]> = [[4, a.skin, 3], [6, a.muscle, 2], [7, a.blend, 2]];
+    this.standing = mesh([[0, a.p0, 3], [1, a.p1, 3], [2, a.n0, 3], [3, a.n1, 3], ...surface, [8, a.fibre, 4, false]], a.index);
+    this.poses = Array.from({ length: this.head.squat.poses - 1 }, (_, i) =>
+      mesh([[0, a[`sp${i}`], 3], [1, a[`sp${i + 1}`], 3], [2, a[`sn${i}`], 3], [3, a[`sn${i + 1}`], 3], ...surface], a.index));
+    const o = organs.arrays, organ = (name: 'heart' | 'brain') => ({ ...mesh([[0, o[`${name}P`], 3], [1, o[`${name}N`], 3]], o[`${name}I`]), scale: organs.head[name].scale });
+    this.organs = { heart: organ('heart'), brain: organ('brain') };
+    const gym = buildGym();
+    this.gym = { room: this.solid(gym.room), bar: this.solid(gym.bar) };
+    this.skin = { places: a.p1, muscle: a.muscle };
+    this.empty = gl.createVertexArray();
+    this.shadowMap = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.shadowFrame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFrame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowMap, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    canvas.addEventListener('webglcontextlost', this.contextLost);
+    // The first draw of a pose makes the chip prepare it, which would stall the first squat. Do it now, unseen.
+    const unlit = new Float32Array(10);
+    for (let i = 0; i < this.poses.length; i++) this.drawSquat((i + .5) / this.poses.length, { half: 1.4, cy: .9, x: 0, y: 0, angle: 0, up: .06 }, unlit, 0, true);
+  }
+
+  private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.onLost?.(); };
+
+  /** Gives the graphics memory back at once; browsers allow only a few of these at a time. */
+  dispose() {
+    this.canvas.removeEventListener('webglcontextlost', this.contextLost);
+    this.lost = true;
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  /** The figure's height in metres. */
+  get tall() { return this.joint('Head')[1] + .15; }
+
+  private joint(name: string) { return this.head.j1[this.head.names.indexOf(name)]; }
+
+  private program(vertex: string, fragment: string): Program {
+    const gl = this.gl, program = gl.createProgram();
+    for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = gl.createShader(kind);
+      if (!shader) throw new Error('The graphics chip stopped.');
+      gl.shaderSource(shader, source); gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'A drawing program failed.');
+      gl.attachShader(program, shader); gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'A drawing program failed.');
+    const uniforms: Program['uniforms'] = [];
+    for (let i = 0; i < (gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number); i++) {
+      const info = gl.getActiveUniform(program, i), at = info && gl.getUniformLocation(program, info.name);
+      if (info && at) uniforms.push({ name: info.name.replace('[0]', ''), at, type: info.type, size: info.size });
+    }
+    return { program, uniforms };
+  }
+
+  private solid(o: Solid): Mesh {
+    const gl = this.gl, array = gl.createVertexArray();
+    gl.bindVertexArray(array);
+    [o.places, o.normals, o.colours].forEach((values, at) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 0, 0);
+    });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(o.corners), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { array, count: o.corners.length };
+  }
+
+  private use({ program, uniforms }: Program, values: Uniforms) {
+    const gl = this.gl;
+    gl.useProgram(program);
+    for (const { name, at, type, size } of uniforms) {
+      const value = values[name];
+      if (type === gl.SAMPLER_2D_SHADOW) gl.uniform1i(at, 0);
+      else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(at, false, value as Mat4);
+      else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, value as number[]);
+      else if (size > 1) gl.uniform1fv(at, value as Float32Array);
+      else gl.uniform1f(at, value as number);
+    }
+  }
+
+  /**
+   * Keeps the movement even. When pictures keep coming late, this first draws a lighter figure in the closer views, then
+   * draws a little less finely, and stays there: a softer edge is far harder to notice than a stutter.
+   * gap is the time since the last picture, in milliseconds.
+   */
+  pace(gap: number) {
+    if (gap > 250) { this.late = null; return; }
+    const late = this.late ??= { frames: 0, time: 0 };
+    late.frames++; late.time += gap;
+    if (late.time < 700) return;
+    const behind = 1 - late.frames * (1000 / 60) / late.time;
+    this.late = null;
+    if (behind < .04) { this.slow = 0; return; }
+    if (++this.slow < 2 && behind < .15) return;
+    this.slow = 0;
+    if (!this.spare) this.spare = 1; else this.ease = Math.max(.7, this.ease * .9);
+  }
+
+  /** Forget the running count after a pause, so the wait is not read as slowness. */
+  restPace() { this.late = null; }
+
+  /** Fits the canvas to its box; false when there is nothing to draw on. */
+  private fit(): { w: number; h: number } | null {
+    const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+    if (!width || !height || this.lost) return null;
+    const w = Math.round(width * this.sharp * this.ease), h = Math.round(height * this.sharp * this.ease);
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    return { w, h };
+  }
+
+  private triangles(which: keyof FigureHead['lists']) {
+    const gl = this.gl, [start, count]: Stretch = this.head.lists[which];
+    gl.enable(gl.CULL_FACE); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, start * 2); gl.disable(gl.CULL_FACE);
+  }
+
+  private listFor(camera: Camera) { return !this.spare && this.canvas.clientHeight * this.sharp / 2 / camera.half > 1050 ? 'half' : 'whole'; }
+
+  private intoShadowMap(draw: () => void) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFrame); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+    gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, null);
+    draw();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
+  }
+
+  private backdrop(w: number, h: number, values: Uniforms) {
+    const gl = this.gl;
+    gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
+    this.use(this.programs.back, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+  }
+
+  /** The figure standing, or waking up while time runs from 0 to WAKE_LENGTH. beat is the heart's pulse, 0 to 1. */
+  drawStanding(time: number, camera: Camera, on: MuscleLight, beat: number, organs: number, dt: number, still: boolean) {
+    const size = this.fit();
+    if (!size) return;
+    const gl = this.gl, b = this.head, { w, h } = size, aspect = w / h, tall = this.tall, pose = span(time, WAKE.pose), br = span(time, WAKE.breath);
+    const breath = Math.sin(Math.PI * Math.min(1, pose * 1.05)) * .9 + (br > 0 ? .5 - .5 * Math.cos(br * 2 * Math.PI) : 0) * 1.1;
+    const distance = camera.half / Math.tan(FIELD_OF_VIEW / 2), eye: Vec3 = [0, camera.cy + .10, distance];
+    const lens = perspective(FIELD_OF_VIEW, aspect, Math.max(.1, distance - 1.6), distance + 2.4);
+    lens[8] = -camera.x; lens[9] = -camera.y;
+    const VP = multiply(lens, lookAt(eye, [0, camera.cy, 0])), M = turnY(camera.angle);
+    // The shadow map covers only what the camera sees, so close views keep a fine shadow.
+    const reach = Math.min(1.06, Math.max(.27, camera.half * Math.max(1, aspect) * 1.5)), middle = reach < 1.06 ? camera.cy : tall * .5;
+    const LVP = multiply(orthographic(reach, reach, 2.6), lookAt([-.95, .95 + middle, .42], [0, middle, 0]));
+    const head = b.names.indexOf('Head'), neck = this.joint('Neck'), k = clamp(pose * 1.25 - b.jw[head] * .25), left = 1 - k * k * (3 - 2 * k);
+    const waking = minus(b.j0[head], b.j1[head]), tie: Vec3 = [b.hair.o[0] + waking[0] * left, b.hair.o[1] + waking[1] * left, b.hair.o[2] + waking[2] * left];
+    const values: Uniforms = {
+      lo: b.lo, size: minus(b.hi, b.lo), M, VP, LVP, pose, breath, eye, on, asp: aspect, glow: RED, nk: neck,
+      front: span(time, WAKE.light) * 1.32 - .03, settle: span(time, [1, 1.5]), ho: b.hair.o, hx: b.hair.x, turn: [0, 0, b.j1[head][1] - neck[1]],
+      sway: this.hair.drift('standing', this.figure, tie, camera.angle, dt, still), move: [0, 0, 0],
+      b0: DARK, b1: [.115, .110, .100], spot: [.5 + camera.x / 2, .5 + camera.y / 2 + .05, .25 + .75 * easeOut(span(time, [.2, 1.3]))],
+    };
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    this.intoShadowMap(() => { this.use(this.programs.shadow, { ...values, VP: LVP }); gl.bindVertexArray(this.standing.array); this.triangles('shadow'); });
+    this.backdrop(w, h, values);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+    this.use(this.programs.pool, values); gl.bindVertexArray(this.gym.room.array); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+    this.use(this.programs.body, values); gl.bindVertexArray(this.standing.array); this.triangles(this.listFor(camera));
+    // The heart shows through the chest from the front only; the brain fills the head, so it shows from every side.
+    const scale = tall / 1.75, facing = clamp(Math.cos(camera.angle) * 2.2 - .1), skull = b.j1[head];
+    this.organ('heart', values, [.016 * scale, neck[1] - .165 * scale, neck[2] + .045 * scale], tall / 1.72 * (1 + .09 * beat), organs * facing * (.62 + .3 * beat), HEART);
+    this.organ('brain', values, [0, skull[1] + .093 * scale, skull[2] - .006 * scale], tall / 1.93, organs * .6, BRAIN);
+    this.view = multiply(VP, M);
+    this.drawJoints(time, w, h, pose);
+  }
+
+  private organ(name: 'heart' | 'brain', shared: Uniforms, place: Vec3, size: number, strength: number, colours: typeof HEART) {
+    if (strength < .01) return;
+    const gl = this.gl, mesh = this.organs[name], values = { ...shared, hc: place, hs: mesh.scale * size, ha: strength, ...colours };
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+    this.use(this.programs.halo, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    this.use(this.programs.organ, values); gl.bindVertexArray(mesh.array); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.BLEND);
+  }
+
+  /** A back squat; depth runs from 0, standing, to 1, the bottom. */
+  drawSquat(depth: number, camera: Camera, on: MuscleLight, dt: number, still: boolean) {
+    const size = this.fit();
+    if (!size) return;
+    const gl = this.gl, b = this.head, lift = b.squat, { w, h } = size, aspect = w / h;
+    const at = Math.min(.9999, Math.max(0, depth)) * (lift.poses - 1), i = Math.floor(at), pose = at - i, mesh = this.poses[i], up = camera.up ?? 0;
+    const distance = camera.half / Math.tan(FIELD_OF_VIEW / 2), eye: Vec3 = [0, camera.cy + Math.sin(up) * distance, Math.cos(up) * distance];
+    const lens = perspective(FIELD_OF_VIEW, aspect, .25, distance + 5);
+    lens[8] = -camera.x; lens[9] = -camera.y;
+    const VP = multiply(lens, lookAt(eye, [0, camera.cy, 0])), LVP = multiply(orthographic(1.25, 1.25, 2.8), lookAt([-.95, 1.75, .42], [0, .8, 0]));
+    const skull = b.names.indexOf('Head'), head = between(lift.joints[i][skull], lift.joints[i + 1][skull], pose), rest = b.j1[skull];
+    const sway = this.hair.drift('squat', this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
+    if (this.figure === 'male') sway[1] *= 1.9;
+    const values: Uniforms = {
+      lo: lift.lo, size: minus(lift.hi, lift.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, glow: RED, nk: head, turn: [0, 0, 0], sway,
+      front: 2, settle: 1, ho: [0, -9, 0], hx: [0, 0, 0], move: [0, 0, 0], b0: DARK, b1: [.100, .096, .088], spot: [.5, .62, 1],
+    };
+    const bar = [0, mix(lift.bar[i][0], lift.bar[i + 1][0], pose), mix(lift.bar[i][1], lift.bar[i + 1][1], pose)];
+    const part = (program: Program, shared: Uniforms, name: 'room' | 'bar') => {
+      this.use(program, name === 'bar' ? { ...shared, move: bar } : shared);
+      gl.bindVertexArray(this.gym[name].array); gl.drawElements(gl.TRIANGLES, this.gym[name].count, gl.UNSIGNED_SHORT, 0);
+    };
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    this.intoShadowMap(() => {
+      const lit = { ...values, VP: LVP };
+      this.use(this.programs.liftShadow, lit); gl.bindVertexArray(mesh.array); this.triangles('shadow');
+      part(this.programs.propShadow, lit, 'bar');
+    });
+    this.backdrop(w, h, values);
+    part(this.programs.prop, values, 'room'); part(this.programs.prop, values, 'bar');
+    this.use(this.programs.lift, values); gl.bindVertexArray(mesh.array); this.triangles(this.listFor(camera));
+    this.bones.style.display = 'none';
+  }
+
+  /** A point on the figure, in CSS pixels on the canvas, and how far away it is. */
+  private toScreen(p: Vec3): Vec3 {
+    const m = this.view, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
+    return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * .5 + .5) * this.canvas.clientWidth,
+      (.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * .5) * this.canvas.clientHeight, w];
+  }
+
+  /** The muscle group under a finger on the standing figure: the closest lit skin to the tap, on the side facing the viewer. */
+  muscleAt(x: number, y: number): MuscleGroup | null {
+    const { places, muscle } = this.skin, { lo, hi, points } = this.head, scale = hi.map((v, i) => (v - lo[i]) / 65535);
+    const near: Array<{ gap: number; depth: number; muscle: number }> = [];
+    let front = Infinity;
+    for (let i = 0; i < points; i++) {
+      const [px, py, depth] = this.toScreen([places[i * 3] * scale[0] + lo[0], places[i * 3 + 1] * scale[1] + lo[1], places[i * 3 + 2] * scale[2] + lo[2]]);
+      const gap = Math.hypot(px - x, py - y);
+      if (gap >= 15) continue;
+      front = Math.min(front, depth);
+      if (muscle[i * 2] > 60 && muscle[i * 2 + 1] < 10) near.push({ gap, depth, muscle: muscle[i * 2 + 1] });
+    }
+    const hit = near.filter(s => s.depth < front + .10).sort((a, b) => a.gap - b.gap)[0];
+    if (!hit) return null;
+    return (Object.keys(MUSCLE_GROUPS) as MuscleGroup[]).find(name => (MUSCLE_GROUPS[name] as readonly number[]).includes(hit.muscle)) ?? null;
+  }
+
+  /** While waking, the joints light first and each limb reaches for the next. */
+  private drawJoints(time: number, w: number, h: number, pose: number) {
+    const c = this.overlay, fade = 1 - span(time, WAKE.joints), b = this.head;
+    this.bones.style.display = fade > 0 && time > 0 ? '' : 'none';
+    if (!c || fade <= 0 || time <= 0) return;
+    if (this.bones.width !== w || this.bones.height !== h) { this.bones.width = w; this.bones.height = h; }
+    c.clearRect(0, 0, w, h);
+    const ratio = w / this.canvas.clientWidth, unit = h / 844, length = .13;
+    const at = (name: string): [number, number] => {
+      const i = b.names.indexOf(name);
+      let k = clamp(pose * 1.25 - b.jw[i] * .25);
+      k = k * k * (3 - 2 * k);
+      const p = between(b.j0[i], b.j1[i], k);
+      if (name === 'Head') p[1] += .05;
+      const [x, y] = this.toScreen(p);
+      return [x * ratio, y * ratio];
+    };
+    const starts: Record<string, number> = { Spine_Upper: 0 };
+    c.lineCap = 'round';
+    for (const [from, to] of LIMBS) {
+      const start = starts[from];
+      starts[to] = start + length * (to === 'Neck' || to === 'Head' || to.startsWith('Upper') ? .7 : .95);
+      const k = easeOut(span(time, [start, starts[to] + .04]));
+      if (k <= 0) continue;
+      const A = at(from), B = at(to);
+      c.strokeStyle = `rgba(241,236,226,${.75 * fade})`; c.lineWidth = 1.5 * unit;
+      c.beginPath(); c.moveTo(...A); c.lineTo(mix(A[0], B[0], k), mix(A[1], B[1], k)); c.stroke();
+    }
+    for (const [name, start] of Object.entries(starts)) {
+      const k = span(time, [start, start + .22]);
+      if (k <= 0) continue;
+      const [x, y] = at(name);
+      c.fillStyle = `rgba(255,238,208,${fade})`; c.beginPath(); c.arc(x, y, 3.4 * unit * easeOut(clamp(k * 2)), 0, 7); c.fill();
+      if (k < 1) { c.strokeStyle = `rgba(255,238,208,${(1 - k) * .8 * fade})`; c.lineWidth = 1.2 * unit; c.beginPath(); c.arc(x, y, (4 + 13 * easeOut(k)) * unit, 0, 7); c.stroke(); }
+    }
+  }
+}
+
+/** Triples padded to fours. */
+function inFours(data: FigureArray): FigureArray {
+  const rows = data.length / 3, out = new (data.constructor as Uint16ArrayConstructor)(rows * 4);
+  for (let i = 0; i < rows; i++) { out[i * 4] = data[i * 3]; out[i * 4 + 1] = data[i * 3 + 1]; out[i * 4 + 2] = data[i * 3 + 2]; }
+  return out;
+}
