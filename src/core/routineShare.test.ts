@@ -27,14 +27,14 @@ function sampleRoutine(overrides: Partial<WorkoutRoutine> = {}): WorkoutRoutine 
 
 describe('routineShareFilename', () => {
   it('generates a clean slugged filename for standard names', () => {
-    expect(routineShareFilename('Upper Body Power')).toBe('gymbro-routine-upper-body-power.json');
-    expect(routineShareFilename('Leg Day (Heavy)')).toBe('gymbro-routine-leg-day-heavy.json');
-    expect(routineShareFilename('Push #1 - 5x5')).toBe('gymbro-routine-push-1-5x5.json');
+    expect(routineShareFilename('Upper Body Power')).toBe('narova-routine-upper-body-power.json');
+    expect(routineShareFilename('Leg Day (Heavy)')).toBe('narova-routine-leg-day-heavy.json');
+    expect(routineShareFilename('Push #1 - 5x5')).toBe('narova-routine-push-1-5x5.json');
   });
 
   it('falls back to default slug when name has no alphanumeric characters', () => {
-    expect(routineShareFilename('???')).toBe('gymbro-routine-routine.json');
-    expect(routineShareFilename('---')).toBe('gymbro-routine-routine.json');
+    expect(routineShareFilename('???')).toBe('narova-routine-routine.json');
+    expect(routineShareFilename('---')).toBe('narova-routine-routine.json');
   });
 });
 

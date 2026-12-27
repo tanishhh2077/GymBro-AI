@@ -46,7 +46,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
   await page.getByRole('button', { name: 'Export workout CSV', exact: true }).click();
   const download = await pending;
   try {
-    expect(download.suggestedFilename()).toMatch(/^gymbro-ai-workouts-.*\.csv$/);
+    expect(download.suggestedFilename()).toMatch(/^narova-workouts-.*\.csv$/);
     const stream = await download.createReadStream();
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(Buffer.from(chunk));

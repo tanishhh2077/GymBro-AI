@@ -1,6 +1,7 @@
 import type { BodyEntry } from '@/types/body';
 import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/workout';
 import { RESCUE_FORMAT } from './libraryRescue';
+import { APP_NAME } from './names';
 import { ROUTINE_SHARE_FORMAT } from './routineShare';
 import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError,
   type LibrarySource } from './workouts';
@@ -30,15 +31,15 @@ export interface BackupMerge {
 }
 function validateBackup(value: unknown, source: LibrarySource = 'backup'): WorkoutBackup {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new WorkoutError('validation', 'Choose a GymBro AI workout backup JSON file.');
+    throw new WorkoutError('validation', `Choose a ${APP_NAME} workout backup JSON file.`);
   }
   const item = value as Record<string, unknown>;
   // The app saves these .json files too, so a person can pick one here; say where each belongs.
   if (item.format === ROUTINE_SHARE_FORMAT) {
-    throw new WorkoutError('validation', 'This is a shared GymBro AI routine, not a backup. Open it with Import routine file in Routines.');
+    throw new WorkoutError('validation', `This is a shared ${APP_NAME} routine, not a backup. Open it with Import routine file in Routines.`);
   }
   if (item.format === RESCUE_FORMAT) {
-    throw new WorkoutError('validation', 'This is a GymBro AI rescue file of data the app could not open. ' +
+    throw new WorkoutError('validation', `This is a ${APP_NAME} rescue file of data the app could not open. ` +
       'It is for repair by hand and cannot be restored. Choose a backup file.');
   }
   const fields = ['format', 'version', 'exportedAt', 'data'];
@@ -46,7 +47,7 @@ function validateBackup(value: unknown, source: LibrarySource = 'backup'): Worko
       item.format !== 'gymbro-ai-workout-backup' || item.version !== 1 ||
       typeof item.exportedAt !== 'number' || !Number.isSafeInteger(item.exportedAt) ||
       item.exportedAt < 0 || item.exportedAt > 8.64e15) {
-    throw new WorkoutError('validation', 'This backup format or version is unsupported. Choose a valid GymBro AI backup.');
+    throw new WorkoutError('validation', `This backup format or version is unsupported. Choose a valid ${APP_NAME} backup.`);
   }
   return { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: item.exportedAt,
     data: validateFileLibrary(item.data, source) };

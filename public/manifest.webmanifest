@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "GymBro AI",
-  "short_name": "GymBro AI",
+  "name": "Narova",
+  "short_name": "Narova",
   "description": "See estimated body landmarks over a side-view barbell bench press video. Pose estimation runs on your device; the video is not uploaded.",
   "start_url": "./",
   "scope": "./",

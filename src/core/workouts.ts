@@ -1,6 +1,7 @@
 import type { BodyMeasurementName } from '@/types/body';
 import type { SetKind, WorkoutData } from '@/types/workout';
 import { fitsLibrary, fitWithAddedDigits, measureLibraryFit, MAX_COMPLETED_WORKOUTS, type LibraryFit } from './librarySize';
+import { APP_NAME } from './names';
 
 export const WORKOUT_SCHEMA_VERSION = 6;
 export const MAX_BODY_ENTRIES = 1000;
@@ -335,7 +336,7 @@ const fileStorage = "This file is larger than the workout log's storage limit. N
 // their messages, and one message per source names what was refused. Only a backup or the safety copy can come from a
 // newer app; for the other sources validateWorkoutData refuses an unknown version with the invalid-data message.
 const libraryMessages: Record<LibrarySource, { newer?: string; count: string; storage: string; invalid: string }> = {
-  backup: { newer: 'This backup comes from a newer version of GymBro AI. Update the app on this device, then restore it. Nothing was changed.',
+  backup: { newer: `This backup comes from a newer version of ${APP_NAME}. Update the app on this device, then restore it. Nothing was changed.`,
     count: fileCount, storage: fileStorage,
     invalid: 'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.' },
   // The CSV parser checks each row; what is left is a workout too large or too early for the log, not a damaged backup.
@@ -344,7 +345,7 @@ const libraryMessages: Record<LibrarySource, { newer?: string; count: string; st
       'more than 100 exercises, or a start before 1970 in UTC. Nothing was saved. Correct it in the source app and export again, ' +
       'or check the UTC offset.' },
   device: sameMessage('The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.'),
-  'safety-copy': { newer: 'The safety copy on this phone was saved by a newer version of GymBro AI. Update the app on this phone, then restore it. ' +
+  'safety-copy': { newer: `The safety copy on this phone was saved by a newer version of ${APP_NAME}. Update the app on this phone, then restore it. ` +
     'Nothing was changed.', ...sameMessage("The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.") },
   guest: sameMessage("The guest records on this device did not pass the workout log's checks, so they cannot be copied into this account. " +
     'Nothing was changed.'),

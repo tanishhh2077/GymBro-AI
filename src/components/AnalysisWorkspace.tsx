@@ -12,6 +12,7 @@ import { TrashIcon } from "@/components/icons";
 import { LiveStatus } from "@/components/LiveStatus";
 import { useConfirmLeave } from "@/components/unsavedChanges";
 import { countOf } from "@/components/trainingDetailText";
+import { APP_NAME } from "@/core/names";
 import { formatWeight } from "@/core/weightDisplay";
 
 const SESSION_NOTE =
@@ -292,8 +293,8 @@ function Hero() {
         sample by sample.
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
-        Choose a video of one exercise set. GymBro AI
-        estimates body landmarks in sampled frames and draws them over playback.
+        Choose a video of one exercise set.{" "}
+        {APP_NAME} estimates body landmarks in sampled frames and draws them over playback.
         It does not count reps, track the bar, or judge your technique. The video
         is processed on this device and is not uploaded.
       </p>
@@ -312,8 +313,8 @@ function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
         <li>Keep the camera steady.</li>
         <li>Keep your whole body, including hands and feet, in frame for the whole set.</li>
         <li>
-          If using a bar, keep its path in frame so you can review it yourself; GymBro AI
-          does not track the bar.
+          If using a bar, keep its path in frame so you can review it yourself;{" "}
+          {APP_NAME} does not track the bar.
         </li>
         <li>
           Have only one lifter in view where possible; other people, such as a

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.gymbroai.app',
-  appName: 'GymBro AI',
+  appName: 'Narova',
   webDir: 'dist',
   backgroundColor: '#05070d',
   plugins: {

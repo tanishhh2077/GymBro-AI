@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { FirstRunIntroState } from '@/components/useFirstRunIntro';
+import { APP_NAME } from '@/core/names';
 import { LiveStatus } from './LiveStatus';
 
 const STEPS = [
@@ -53,7 +54,7 @@ export function FirstRunIntro({ onClose }: { onClose: () => void }) {
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`}
       onKeyDown={keyDown} className="card w-full max-w-md space-y-4 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id={`${id}-title`} className="font-display text-2xl text-white">Welcome to GymBro AI</h2>
+        <h2 id={`${id}-title`} className="font-display text-2xl text-white">Welcome to {APP_NAME}</h2>
         <p className="text-xs text-slate-400">Step {step + 1} of {STEPS.length}</p>
       </div>
       <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold text-white outline-none">{current.title}</h3>

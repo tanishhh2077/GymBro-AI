@@ -82,7 +82,7 @@ export interface WalkingDaySummary {
   /** The IANA zone that defines the day; it must be the request's zone. */
   timeZone: string;
   source: RecordSource;
-  /** When GymBro read the totals, in integer epoch milliseconds. */
+  /** When the app read the totals, in integer epoch milliseconds. */
   readAt: number;
   steps?: WalkingMetric | null;
   distance?: WalkingMetric | null;

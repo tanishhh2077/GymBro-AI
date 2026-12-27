@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { APP_NAME } from "@/core/names";
 
 export interface RegistrationEnvironment {
   isProduction: boolean;
@@ -18,7 +19,7 @@ export async function registerServiceWorker(env: RegistrationEnvironment): Promi
     await env.serviceWorker.register(`${env.baseUrl}sw.js`, { scope: env.baseUrl });
     return true;
   } catch {
-    env.warn("GymBro AI could not enable offline start; the app still works online.");
+    env.warn(`${APP_NAME} could not enable offline start; the app still works online.`);
     return false;
   }
 }

@@ -100,10 +100,10 @@ it.each([
 ])('names the row of %s that the workout log would refuse', (_name, text, message) => {
   expect(() => parseWorkoutImport(text, options)).toThrow(message);
 });
-it('points a GymBro AI CSV export to backup and restore instead of calling it unsupported', () => {
+it('points a Narova CSV export to backup and restore instead of calling it unsupported', () => {
   // Export workout CSV sits beside Import workout CSV, so moving phones with it is a natural mistake.
   const own = createWorkoutCsv(mergeWorkoutBackup(emptyWorkoutData(), parseWorkoutImport(strong, options).backup).data);
-  expect(() => parseWorkoutImport(own, options)).toThrow('This is a GymBro AI workout CSV, made for spreadsheets, and it cannot be ' +
+  expect(() => parseWorkoutImport(own, options)).toThrow('This is a Narova workout CSV, made for spreadsheets, and it cannot be ' +
     'imported. To move or recover your records, use Export backup and Restore from a file.');
 });
 it.each([

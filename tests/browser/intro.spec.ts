@@ -4,7 +4,7 @@ test.use({ firstRunIntro: true });
 
 test('first run shows a skippable three-step intro once, and Home can reopen it', async ({ page }) => {
   await page.goto('/');
-  const intro = page.getByRole('dialog', { name: 'Welcome to GymBro AI' });
+  const intro = page.getByRole('dialog', { name: 'Welcome to Narova' });
   await expect(intro).toBeVisible();
   await expect(intro).toContainText('Step 1 of 3');
   await expect(intro.getByRole('heading', { name: 'Log workouts and routines' })).toBeFocused();
@@ -37,6 +37,6 @@ test('first run shows a skippable three-step intro once, and Home can reopen it'
   await expect(page.getByRole('heading', { level: 1, name: 'Workout' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Show intro again', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Welcome to GymBro AI' }).getByRole('button', { name: 'Skip intro', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Welcome to Narova' }).getByRole('button', { name: 'Skip intro', exact: true }).click();
   await expect(intro).toBeHidden();
 });

@@ -1,4 +1,5 @@
 import type { RoutineExerciseInput, RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
+import { APP_NAME, EXPORT_FILE_PREFIX } from './names';
 import { WorkoutError } from './workouts';
 
 export const ROUTINE_SHARE_FORMAT = 'gymbro-ai-routine' as const;
@@ -31,7 +32,7 @@ export function routineShareFilename(routineName: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'routine';
-  return `gymbro-routine-${slug}.json`;
+  return `${EXPORT_FILE_PREFIX}-routine-${slug}.json`;
 }
 
 function requireValidation(condition: unknown, message: string): asserts condition {
@@ -141,7 +142,7 @@ export function parseRoutineShare(text: string): RoutineInput {
 
   requireValidation(
     envelope.format === ROUTINE_SHARE_FORMAT && (envelope.version === 1 || envelope.version === ROUTINE_SHARE_VERSION),
-    'This routine format or version is unsupported. Choose a valid GymBro AI routine file.',
+    `This routine format or version is unsupported. Choose a valid ${APP_NAME} routine file.`,
   );
 
   requireValidation(

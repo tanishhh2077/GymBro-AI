@@ -10,6 +10,7 @@ import {
   type Mark,
   type MarkEvent,
 } from "@/core/annotationMarks";
+import { APP_NAME } from "@/core/names";
 import { poseResultToTrace, traceToText } from "@/core/poseTraceExport";
 import { fingerprintVideo } from "@/core/videoFingerprint";
 import { plainNumber } from "@/core/weightDisplay";
@@ -300,7 +301,7 @@ export function AnnotationPanel({ exerciseId = null, open, getTime, duration, po
 
       <p className="mt-1 text-slate-400">
         Mark when each rep starts, reaches the turnaround (the bottom mark) and returns to the start position. These are your labels,
-        not an analysis by GymBro AI. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
+        not an analysis by {APP_NAME}. They stay on this screen until you save them; leaving the screen, removing the clip or reloading asks first.
       </p>
 
       {/* Text, not a box: this panel already sits inside the player's panel (DESIGN.md). */}

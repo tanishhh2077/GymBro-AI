@@ -1,5 +1,5 @@
 /**
- * Turns GymBro's own validated lifting history into PreparedRecord evidence for buildModelInput, so a
+ * Turns the app's own validated lifting history into PreparedRecord evidence for buildModelInput, so a
  * coach request can relate logged gym sessions to other training without any external connection.
  *
  * One record is one actually logged set of a completed workout that overlaps the window, using the
@@ -22,9 +22,10 @@
  * share a label, so that record's `sources` entry carries the exact stored name and the reason.
  */
 import type { SetKind, Workout } from '../types/workout';
+import { APP_NAME } from './names';
 import { ModelInputError, type Measurement, type PreparedRecord, type RecordTime } from './modelInput';
 
-export const WORKOUT_EVIDENCE_ORIGIN = 'GymBro AI';
+export const WORKOUT_EVIDENCE_ORIGIN = APP_NAME;
 const MAX_WINDOW_MS = 31 * 24 * 60 * 60 * 1000;
 const MAX_TIME = 8.64e15;
 

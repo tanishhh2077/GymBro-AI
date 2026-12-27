@@ -1,5 +1,5 @@
 /**
- * Core domain types for GymBro AI.
+ * Core domain types for the app.
  *
  * These are framework-agnostic so the pose pipeline and measurements can be
  * tested without React.
