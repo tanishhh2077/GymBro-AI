@@ -14,14 +14,14 @@ earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
-- The app and the coach will both be renamed. Until then the code keeps
-  "GymBro AI" and "Vega". Ask the user for the names; do not invent any.
+- The app will be renamed **Narova** and the coach **Mitra**. Until that is
+  done the code keeps "GymBro AI" and "Vega".
 - Form check will give takeaways, but only once they are shown to be accurate.
 - Ask the user before every merge.
 
 | Older decision | Replaced by |
 | --- | --- |
-| D-010 (2026-11-02): the name is GymBro AI | D-next-1 (2026-12-26): it will be renamed |
+| D-010 (2026-11-02): the name is GymBro AI | D-next-1 (2026-12-26): it will be Narova |
 | D-065 (2026-11-16): ships only as phone apps | D-next-1 (2026-12-23): phone and website |
 | D-065: the user picks the exercise; no rep counts or technique tips | D-next-6 (2026-12-25): the app names it, counts and gives a takeaway, once accurate |
 | D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-next-3 (2026-12-25): sign-up first |
@@ -103,7 +103,7 @@ earlier screens and behavior.
 
 ### D-010: Current product identity
 
-> **To be replaced** (2026-12-26): the app will be renamed. See D-next-1.
+> **To be replaced** (2026-12-26): the app will be renamed Narova. See D-next-1.
 
 - On 2026-11-02 the user changed the app name to **Gym Bro AI** and confirmed applying the rename to app branding, package metadata, and current project instructions.
 - The user subsequently corrected the display spacing to **GymBro AI**. Current display name and brand: **GymBro AI**. Technical package name remains `gym-bro-ai`.
@@ -1146,9 +1146,10 @@ rules, the on-device video rule and existing tests still apply to the work.
 - On 2026-12-23 they made it both a phone app and a website with different jobs:
   the phone for the gym and daily tracking, the website for analysis on a big
   screen. This replaces D-065's phone-only product.
-- On 2026-12-26 they decided to rename the app, because "GymBro AI" sounds a
-  little funny for an overall health app, and to rename Vega too. Nothing in the
-  code is renamed. Builder suggestion: keep each name in one place in the code.
+- On 2026-12-26 they chose **Narova** ("a new you") as the app's working name,
+  because "GymBro AI" sounds a little funny for an overall health app. They
+  wanted a name about health that is easy to say. Nothing in the code is renamed.
+  Builder suggestion: keep each name in one place in the code.
 - The app is free for everyone to use, with no paid features (2026-12-26).
 - Avoid spreading too thin (2026-12-25): no food tracker and no copy of Strava.
   Food, cardio and workouts from other apps come through Apple Health. A direct
@@ -1158,6 +1159,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 
 ### D-next-2 One coach for the whole of fitness
 
+- On 2026-12-26 the user renamed the coach from Vega to **Mitra**, "friend" in
+  Sanskrit. Nothing in the code is renamed.
 - On 2026-12-25 the user said the coach (Vega in the code) is not only for
   endurance: it also advises on gym progress and general fitness.
 - The same day they replaced the planned Endurance button on Home with the
