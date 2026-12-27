@@ -12,9 +12,9 @@ import type { JointSide } from './jointAngles';
  * last dip that all three show. Steps well away from it that do not look like a squat
  * are ignored, and a movement that could be a missed, split or extra repetition
  * refuses the whole count. Thresholds were set on
- * 170 internet squat clips; they are engineering choices, not standards.
+ * 113 internet squat clips; they are engineering choices, not standards.
  */
-export const REP_FINDINGS_VERSION = 'squat-rep-findings-v3';
+export const REP_FINDINGS_VERSION = 'squat-rep-findings-v2';
 export const REP_FINDINGS_PARAMS = {
   // Smoothing half-windows. The median drops single bad frames; the mean settles jitter.
   medianSeconds: .1, meanSeconds: .034,
@@ -35,13 +35,7 @@ export const REP_FINDINGS_PARAMS = {
   edgeIntervalShares: [.6, 3], minSecondsApart: 1.2, maxGapShareOfInterval: .5,
   // Depth is compared only between bottoms where the body keeps its own proportions.
   // Compared blind with the video, smaller differences than these often could not be seen.
-  bottomSeconds: .14, minBottomSamples: 3, minBottomShare: .8, maxShapeChange: .12,
-  // Leaning into a deeper squat shortens the torso in the picture unless the camera is side-on, and can lengthen the shin.
-  // It is accepted only with clearly seen joints, steady shoulder and hip widths, still feet, and a torso that gets
-  // longer once the tracker's own depth estimate is included: that estimate overstates real leans (by half or more in the
-  // clips checked), while a body slid onto the hands or knees shows no lean at all.
-  lean: { minShoulderPerTorso: .5, torso: [-.5, .12], shin: [-.12, .25], minTorsoWithDepth: .25, minVisibility: .8, maxWidthChange: .2, maxStanceChange: .1 },
-  maxBottomJitter: .12,
+  bottomSeconds: .14, minBottomSamples: 3, minBottomShare: .8, maxShapeChange: .12, maxBottomJitter: .12,
   minRepsToCompare: 5, minCleanReps: 4, maxStandoutShare: 1 / 3,
   legPerShin: 2.05,
   minStandout: { hip: .12, thigh: .07, shoulder: .08, kneeDegrees: 10 },
@@ -79,7 +73,7 @@ const present = (values: Signal) => values.filter((v): v is number => v !== null
 
 interface LegShape { thigh: number; shin: number; knee: number; hipAboveAnkle: number; hipAboveKnee: number }
 /** One frame in pixels, with y pointing down the picture. */
-interface Body { left: LegShape; right: LegShape; torso: number; torsoWithDepth: number; shoulderY: number; shoulderAboveAnkle: number; shoulderWidth: number; hipWidth: number; stance: number; leastVisible: number }
+interface Body { left: LegShape; right: LegShape; torso: number; shoulderY: number; shoulderAboveAnkle: number }
 
 function bodyAt(landmarks: readonly NormalizedLandmark[] | null, width: number, height: number): Body | null {
   if (!landmarks || NEEDED.some(i => !Number.isFinite(landmarks[i]?.x) || !Number.isFinite(landmarks[i]?.y))) return null;
@@ -95,12 +89,8 @@ function bodyAt(landmarks: readonly NormalizedLandmark[] | null, width: number, 
   const left = leg('left'), right = leg('right');
   // Two joints on one spot leave no angle to measure.
   if (!Number.isFinite(left.knee) || !Number.isFinite(right.knee)) return null;
-  const shoulders = mid(at(11), at(12)), torso = length(shoulders, mid(at(23), at(24)));
-  // Landmark depth uses roughly the same scale as x.
-  const torsoDepth = (landmarks[11].z + landmarks[12].z - landmarks[23].z - landmarks[24].z) / 2 * width;
-  return { left, right, torso, torsoWithDepth: Math.hypot(torso, torsoDepth), shoulderY: shoulders[1], shoulderAboveAnkle: mid(at(27), at(28))[1] - shoulders[1],
-    shoulderWidth: length(at(11), at(12)), hipWidth: length(at(23), at(24)), stance: length(at(27), at(28)),
-    leastVisible: Math.min(...NEEDED.map(i => landmarks[i].visibility ?? 0)) };
+  const shoulders = mid(at(11), at(12));
+  return { left, right, torso: length(shoulders, mid(at(23), at(24))), shoulderY: shoulders[1], shoulderAboveAnkle: mid(at(27), at(28))[1] - shoulders[1] };
 }
 
 function smooth(values: Signal, secondsPerSample: number): Signal {
@@ -206,7 +196,7 @@ function findSet(movements: readonly Movement[]): Movement[] | NotCountedReason 
   return set;
 }
 
-interface Depth { hip: number; thigh: number; shoulder: number; knee: number; torso: number; torsoWithDepth: number; shin: number; shoulderWidth: number; hipWidth: number; stance: number; leastVisible: number }
+interface Depth { hip: number; thigh: number; shoulder: number; knee: number; torso: number; shin: number }
 /** Body position around one bottom, or null when the tracking there cannot support a depth. */
 function depthAt(bodies: readonly (Body | null)[], times: readonly number[], bottom: number, side: JointSide, leg: number): Depth | null {
   const window = bodies.filter((_, i) => Math.abs(times[i] - bottom) <= P.bottomSeconds + 1e-6), seen = window.filter((b): b is Body => b !== null);
@@ -215,8 +205,7 @@ function depthAt(bodies: readonly (Body | null)[], times: readonly number[], bot
   if (Math.max(...heights) - Math.min(...heights) >= P.maxBottomJitter) return null;
   const middle = (read: (b: Body) => number) => median(seen.map(read));
   return { hip: median(heights), thigh: middle(b => b[side].hipAboveKnee) / leg, shoulder: middle(b => b.shoulderAboveAnkle) / leg,
-    knee: middle(b => (b.left.knee + b.right.knee) / 2), torso: middle(b => b.torso), torsoWithDepth: middle(b => b.torsoWithDepth), shin: middle(b => b[side].shin),
-    shoulderWidth: middle(b => b.shoulderWidth), hipWidth: middle(b => b.hipWidth), stance: middle(b => b.stance), leastVisible: middle(b => b.leastVisible) };
+    knee: middle(b => (b.left.knee + b.right.knee) / 2), torso: middle(b => b.torso), shin: middle(b => b[side].shin) };
 }
 
 function findStandouts(depths: readonly (Depth | null)[]): RepStandout[] {
@@ -228,19 +217,11 @@ function findStandouts(depths: readonly (Depth | null)[]): RepStandout[] {
   const keepsShape = (d: Depth) => Math.abs(d.torso / torso - 1) < P.maxShapeChange && Math.abs(d.shin / shin - 1) < P.maxShapeChange;
   const clean = measured.filter(keepsShape);
   if (clean.length < P.minCleanReps) return [];
-  const usual = (name: keyof Depth) => median(clean.map(d => d[name]));
+  const usual = (name: 'hip' | 'thigh' | 'shoulder' | 'knee') => median(clean.map(d => d[name]));
   const typical = { hip: usual('hip'), thigh: usual('thigh'), shoulder: usual('shoulder'), knee: usual('knee') };
-  const L = P.lean, facesCamera = usual('shoulderWidth') >= L.minShoulderPerTorso * usual('torso');
-  const change = (d: Depth, name: keyof Depth) => d[name] / usual(name) - 1;
-  const within = (value: number, [low, high]: readonly [number, number]) => value > low && value < high;
-  const leansDeeper = (d: Depth) => d.hip < typical.hip && facesCamera && d.leastVisible >= L.minVisibility &&
-    within(change(d, 'torso'), L.torso) && change(d, 'torsoWithDepth') > L.minTorsoWithDepth && within(change(d, 'shin'), L.shin) &&
-    Math.abs(change(d, 'shoulderWidth')) < L.maxWidthChange && Math.abs(change(d, 'hipWidth')) < L.maxWidthChange &&
-    Math.abs(change(d, 'stance')) < L.maxStanceChange;
   const standouts = depths.flatMap((d, i): RepStandout[] => {
-    if (!d) return [];
+    if (!d || !keepsShape(d)) return [];
     const hip = d.hip - typical.hip, up = Math.sign(hip);
-    if (!keepsShape(d) && !leansDeeper(d)) return [];
     if (up * hip < P.minStandout.hip || up * (d.thigh - typical.thigh) < P.minStandout.thigh ||
         up * (d.shoulder - typical.shoulder) < P.minStandout.shoulder || up * (d.knee - typical.knee) < P.minStandout.kneeDegrees) return [];
     return [{ rep: i + 1, direction: up > 0 ? 'shallower' : 'deeper', kneeDegreesFromMedian: d.knee - typical.knee, hipLegShareFromMedian: hip }];
