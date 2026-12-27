@@ -3,7 +3,7 @@ import type { ExerciseHistoryWorkout } from '@/core/exerciseHistory';
 import type { WeightUnit } from '@/types/workout';
 import { AlternateWeight } from './AlternateWeight';
 import { weightParts } from './weightText';
-import { countOf } from './trainingDetailText';
+import { countOf, setAmount } from './trainingDetailText';
 
 const PAGE_SIZE = 10;
 
@@ -46,7 +46,7 @@ export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHi
           {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">
             {entry.exercises.length > 1 && <p className="text-xs text-slate-400">Entry {exerciseIndex + 1}</p>}
             <ol role="list" className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id} className="tabular-nums">
-              {setIndex + 1}. {set.kind === 'warmup' ? 'Warm-up' : 'Regular'} · {countOf(set.reps, 'rep')} × {weightParts(set.weight, unit, bodyweight, { inSentence: true }).text}
+              {setIndex + 1}. {set.kind === 'warmup' ? 'Warm-up' : 'Regular'} · {setAmount(set)} × {weightParts(set.weight, unit, bodyweight, { inSentence: true }).text}
               <AlternateWeight weight={set.weight} unit={unit} bodyweight={bodyweight} />
             </li>)}</ol>
           </div>)}

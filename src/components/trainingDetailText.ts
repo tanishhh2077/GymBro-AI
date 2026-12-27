@@ -1,9 +1,19 @@
-import type { WeightUnit } from '@/types/workout';
+import type { WeightUnit, WorkoutSet } from '@/types/workout';
 import { formatWeight } from '@/core/weightDisplay';
 
 /** A count with its noun in the matching number: "1 rep", "8 reps", "1 exercise". */
 export function countOf(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/** Seconds as a person says them: "45 sec", "1 min", "1 min 30 sec". */
+export function durationText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60), rest = seconds % 60;
+  return [minutes ? `${minutes} min` : '', rest || !minutes ? `${rest} sec` : ''].filter(Boolean).join(' ');
+}
+/** What one set counted: "8 reps", or "1 min 30 sec" for a set held for time. */
+export function setAmount(set: WorkoutSet): string {
+  return set.reps === undefined ? durationText(set.seconds) : countOf(set.reps, 'rep');
 }
 
 /** No-break spaces keep a short value such as "10 reps" or "109 kg" on one line; Larger text otherwise stranded the unit. */

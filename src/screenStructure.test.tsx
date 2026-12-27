@@ -37,7 +37,7 @@ let watch: ReturnType<typeof watchAnnouncements>;
 
 const day = (n: number) => Date.UTC(2026, 11, n, 18);
 const library = (active = false): WorkoutData => ({
-  version: 6, revision: 0,
+  version: 7, revision: 0,
   active: active ? { id: 'w-active', name: 'Synthetic push', unit: 'kg', startedAt: day(20), finishedAt: null,
     exercises: [{ id: 'a1', name: 'Bench press', sets: [{ id: 'as1', reps: 5, weight: 60 }, { id: 'as2', reps: 5, weight: 62.5 }] },
       { id: 'a2', name: 'Pull-up', bodyweight: true, sets: [] }] } : null,

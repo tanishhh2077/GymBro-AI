@@ -26,6 +26,8 @@ export interface BackupMerge {
   /** Incoming exercise notes dropped because this library already has a different note for that exact name. */
   readonly skippedExerciseNotes: number;
   readonly addedActive: boolean;
+  /** The incoming goal, plan or personal details fill in answers this library lacks; saved answers are kept. */
+  readonly addedDetails: boolean;
   /** Incoming records, goals, body entries and notes identical to saved ones. */
   readonly duplicates: number;
 }
@@ -72,7 +74,7 @@ export function parseWorkoutBackup(text: string, source: LibrarySource = 'backup
 // Every stored record field must be listed, or a difference in it would be skipped as identical.
 const recordFields = ['id', 'name', 'unit', 'startedAt', 'finishedAt', 'exercises',
   'sets', 'reps', 'weight', 'kind', 'targetSets', 'targetReps', 'targetWeight', 'note',
-  'rpe', 'superset', 'bodyweight', 'createdAt', 'date', 'lengthUnit', 'measurements', ...BODY_MEASUREMENT_NAMES];
+  'rpe', 'superset', 'bodyweight', 'timed', 'seconds', 'targetSeconds', 'createdAt', 'date', 'lengthUnit', 'measurements', ...BODY_MEASUREMENT_NAMES];
 
 function localDay(date: number) {
   const day = new Date(date);
@@ -152,6 +154,13 @@ function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: re
   return [...records.values()];
 }
 
+/** `mine` plus the answers only `theirs` has. A value and its unit move together, so neither is ever paired with the other's. */
+function fillDetails<T extends object>(mine: T | undefined, theirs: T | undefined, pairs: readonly (readonly [string, string])[]): T | undefined {
+  const units = new Map(pairs.map(([value, unit]) => [unit, value]));
+  const missing = Object.entries(theirs ?? {}).filter(([key]) => !Object.prototype.hasOwnProperty.call(mine ?? {}, units.get(key) ?? key));
+  return missing.length ? { ...mine, ...Object.fromEntries(missing) } as T : mine;
+}
+
 export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, source: MergeSource = 'backup'): BackupMerge {
   const destination = validateWorkoutData(current);
   const incoming = validateBackup(backup, source).data;
@@ -177,6 +186,10 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   const exerciseNotes = Object.fromEntries([...Object.entries(ownNotes), ...newNotes]);
   const addedBodyEntries = bodyLog.length - (destination.bodyLog?.length ?? 0);
   const addedExerciseNotes = newNotes.length;
+  // Answers this library already has win; a restore only fills in the missing ones.
+  const training = fillDetails(destination.training, incoming.training, []);
+  const about = fillDetails(destination.about, incoming.about, [['height', 'lengthUnit'], ['weight', 'unit']]);
+  const addedDetails = training !== destination.training || about !== destination.about;
   const active = workouts.find(item => item.finishedAt === null) ?? null;
   const history = workouts.filter(item => item.finishedAt !== null);
   const addedWorkouts = history.length - destination.history.length;
@@ -188,11 +201,12 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
     (incoming.bodyLog?.length ?? 0) - addedBodyEntries + incomingNotes.length - addedExerciseNotes - skippedExerciseNotes;
   requireMergeLimits(bodyLog.length, Object.keys(exerciseNotes).length);
   // An existing empty body log or notes field is kept so a restore never changes its saved shape.
-  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes ? validateMergedLibrary({
+  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes || addedDetails ? validateMergedLibrary({
     ...destination, active, history, ...(routines.length ? { routines } : {}), ...(goals.length ? { goals } : {}),
     ...(bodyLog.length || destination.bodyLog ? { bodyLog } : {}),
     ...(addedExerciseNotes || destination.exerciseNotes ? { exerciseNotes } : {}),
+    ...(training ? { training } : {}), ...(about ? { about } : {}),
   }) : destination;
   return { data, addedWorkouts, addedRoutines, addedGoals, skippedGoals, addedBodyEntries, addedExerciseNotes, skippedExerciseNotes,
-    addedActive, duplicates };
+    addedActive, addedDetails, duplicates };
 }

@@ -383,7 +383,7 @@ describe('BackupBodyNoteCounts', () => {
       addedBodyEntries: 3,
       addedExerciseNotes: 2,
       skippedExerciseNotes: 2,
-      addedActive: false,
+      addedActive: false, addedDetails: false,
       duplicates: 0,
     };
 
@@ -409,7 +409,7 @@ describe('BackupBodyNoteCounts', () => {
       addedBodyEntries: 1,
       addedExerciseNotes: 1,
       skippedExerciseNotes: 1,
-      addedActive: false,
+      addedActive: false, addedDetails: false,
       duplicates: 0,
     };
 
@@ -435,7 +435,7 @@ describe('BackupBodyNoteCounts', () => {
       addedBodyEntries: 0,
       addedExerciseNotes: 0,
       skippedExerciseNotes: 0,
-      addedActive: false,
+      addedActive: false, addedDetails: false,
       duplicates: 0,
     };
 

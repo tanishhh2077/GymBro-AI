@@ -6,6 +6,7 @@ import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry, BodyEntryInput, BodyMeasurementName, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 
@@ -13,17 +14,6 @@ import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 const LENGTH_UNIT_NAMES: Record<LengthUnit, string> = { in: 'inches', cm: 'centimeters' };
 
 const BODY_MEASUREMENT_KEYS = BODY_MEASUREMENT_NAMES;
-
-const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
-  neck: 'Neck',
-  chest: 'Chest',
-  waist: 'Waist',
-  hips: 'Hips',
-  leftArm: 'Left arm',
-  rightArm: 'Right arm',
-  leftThigh: 'Left thigh',
-  rightThigh: 'Right thigh',
-};
 
 const STALE = 'Body log changed';
 /**
@@ -64,16 +54,7 @@ export interface BodyEntryDraft {
 }
 
 function emptyMeasurements(): Record<BodyMeasurementName, string> {
-  return {
-    neck: '',
-    chest: '',
-    waist: '',
-    hips: '',
-    leftArm: '',
-    rightArm: '',
-    leftThigh: '',
-    rightThigh: '',
-  };
+  return Object.fromEntries(BODY_MEASUREMENT_NAMES.map(name => [name, ''])) as Record<BodyMeasurementName, string>;
 }
 
 function initialDraftFrom(entry?: BodyEntry): BodyEntryDraft {

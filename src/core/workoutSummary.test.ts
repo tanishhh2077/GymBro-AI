@@ -8,7 +8,7 @@ const workout = (): Workout => ({ id: 'w', name: 'Upper', unit: 'kg', startedAt:
   ] }] });
 it('derives elapsed time, exercise and set counts and entered-load volume', () => {
   expect(summarizeWorkout(workout())).toEqual({ durationMs: 180000, exercises: 1, sets: 2,
-    regular: 1, warmups: 1, volume: 684, bodyweightSets: 0, unit: 'kg' });
+    regular: 1, warmups: 1, volume: 684, bodyweightSets: 0, timedSets: 0, unit: 'kg' });
 });
 it('keeps zero loads and zero elapsed time as actual saved values', () => {
   const source = workout();
@@ -30,7 +30,7 @@ it('leaves bodyweight exercises out of load volume and counts their sets separat
   const result = summarizeWorkout({ ...source, exercises: [...source.exercises,
     { id: 'p', name: 'Pull-up', bodyweight: true, sets: [{ id: 'assist', reps: 8, weight: -20 }, { id: 'only', reps: 6, weight: 0 },
       { id: 'added', reps: 5, weight: 10 }] }] });
-  expect(result).toMatchObject({ sets: 5, regular: 4, warmups: 1, volume: 684, bodyweightSets: 3 });
+  expect(result).toMatchObject({ sets: 5, regular: 4, warmups: 1, volume: 684, bodyweightSets: 3, timedSets: 0 });
   expect(summarizeWorkout(source).bodyweightSets).toBe(0);
 });
 
@@ -52,7 +52,7 @@ it('summarizes warm-up-only workouts, counting all sets as warmups and zero regu
     regular: 0,
     warmups: 2,
     volume: 400,
-    bodyweightSets: 0,
+    bodyweightSets: 0, timedSets: 0,
     unit: 'kg',
   });
 });
@@ -84,7 +84,7 @@ it('computes zero volume for pure bodyweight workouts regardless of positive or 
     regular: 4,
     warmups: 1,
     volume: 0,
-    bodyweightSets: 5,
+    bodyweightSets: 5, timedSets: 0,
     unit: 'kg',
   });
 });

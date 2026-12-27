@@ -4,6 +4,7 @@ import type { SetKind, WeightUnit, Workout, WorkoutExercise, WorkoutSet } from '
 import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
 import { findPreviousExercise } from '@/core/previousWorkout';
 import { heaviestWeight } from '@/core/warmupRamp';
+import { MAX_SET_SECONDS } from '@/core/workouts';
 import { formatWeight, plainNumber } from '@/core/weightDisplay';
 import { SetAnalysisButton, type SetAnalysisActions } from './SetAnalysisButton';
 import { ExerciseNoteField } from './ExerciseNoteField';
@@ -17,7 +18,7 @@ import { REST_DURATIONS, type ExerciseRestSettings } from '@/store/useExerciseRe
 import { confirmDiscard, useConfirmLeave, useUnsavedChanges } from './unsavedChanges';
 import { plannedTargetParts } from './plannedTarget';
 import { AlternateWeightHint, RpeText, WeightText } from './trainingDetail';
-import { BODYWEIGHT_HELP, countOf, exerciseBlocks, RPE_HELP, supersetNames, unbroken } from './trainingDetailText';
+import { BODYWEIGHT_HELP, countOf, durationText, setAmount, exerciseBlocks, RPE_HELP, supersetNames, unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { useAfterReload, useClearRefusalOnReload } from './useClearRefusalOnReload';
@@ -319,6 +320,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   // new ID, because logging the same values again (3 x 8 at 60 kg) is a new set.
   const [newSetId, setNewSetId] = useState(() => store.getState().newId());
   const [bodyweightError, setBodyweightError] = useState('');
+  const [pendingTimed, setPendingTimed] = useState<boolean | null>(null);
   const [pendingBodyweight, setPendingBodyweight] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'saving' | 'saved' | 'error'; text: string } | null>(null);
   const refusedSet = useClearRefusalOnReload(store, message => setFeedback(current => current?.kind === 'error' && current.text === message ? null : current));
@@ -376,12 +378,14 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
   }, [exercise.sets]);
   const state = useStore(store);
   const bodyweight = exercise.bodyweight === true;
-  const previous = state.data.active ? findPreviousExercise(state.data.history, state.data.active, exercise.name, kind, bodyweight) : null;
+  // On a timed exercise the count field and `reps` hold seconds.
+  const timed = exercise.timed === true;
+  const previous = state.data.active ? findPreviousExercise(state.data.history, state.data.active, exercise.name, kind, bodyweight, timed) : null;
   const lastSet = exercise.sets[exercise.sets.length - 1];
   const restSeconds = restSettings?.getDuration(exercise.name) ?? 90;
   function focusReps() { repsInput.current?.focus(); repsInput.current?.select(); }
   function setText(set: WorkoutSet, onBodyweight: boolean) {
-    return `${countOf(set.reps, 'rep')} at ${formatWeight(set.weight, unit, { bodyweight: onBodyweight, inSentence: true })}`;
+    return `${setAmount(set)} at ${formatWeight(set.weight, unit, { bodyweight: onBodyweight, inSentence: true })}`;
   }
   // Any confirmed write that adds or changes this exercise's sets takes a new Log set ID, so a set ID is never reused
   // after its set could have changed.
@@ -401,14 +405,14 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         if (groupSize === 2 && !confirmLeave()) return;
         if (window.confirm(`Remove ${exercise.name} and its logged sets?`)) await onRemove();
       }}>Remove</button></div>
-    {(exercise.targetSets !== undefined || exercise.targetReps !== undefined || exercise.targetWeight !== undefined) && <p className="mb-4 text-sm text-slate-400">
+    {(exercise.targetSets !== undefined || exercise.targetReps !== undefined || exercise.targetWeight !== undefined || exercise.targetSeconds !== undefined) && <p className="mb-4 text-sm text-slate-400">
       {/* Each value stays whole (320 px broke "10000" from "kg."); plannedTarget's shared and exported text keeps plain spaces. */}
       <span className="text-accent">Planned target: {plannedTargetParts(exercise, unit).map(unbroken).join(' · ')}.</span> Log actual sets below.
     </p>}
     <form aria-label={`Log a set for ${exercise.name}`} aria-busy={feedback?.kind === 'saving'} className="set-entry space-y-3" onSubmit={async event => {
       event.preventDefault();
       const flagged = (['reps', 'weight'] as const).find(field => dropped.blocked(field));
-      if (flagged) { setFeedback({ kind: 'error', text: `Set not saved. Retype the ${flagged} first.` }); return; }
+      if (flagged) { setFeedback({ kind: 'error', text: `Set not saved. Retype the ${flagged === 'reps' && timed ? 'seconds' : flagged} first.` }); return; }
       setFeedback({ kind: 'saving', text: 'Saving set…' });
       // Blank RPE means none: omitted on a new set, cleared (null) when editing.
       const rating = rpe.trim() ? Number(rpe) : undefined;
@@ -430,7 +434,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       }
     }}>
       <div className="grid grid-cols-2 gap-3">
-        <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">Reps</label><input ref={repsRef} id={`${id}-reps`} type="number" inputMode="numeric" required min={1} max={1000} step={1} className={inputClass}
+        <div><label htmlFor={`${id}-reps`} className="text-sm text-slate-300">{timed ? 'Seconds' : 'Reps'}</label><input ref={repsRef} id={`${id}-reps`} type="number" inputMode="numeric" required min={1} max={timed ? MAX_SET_SECONDS : 1000} step={1} className={inputClass}
           aria-invalid={repsFlagged || undefined} aria-describedby={repsFlagged ? `${id}-reps-dropped` : undefined}
           value={reps} onChange={e => { setTypedReps(e.target.value); setFeedback(null); }} />
           {repsFlagged && <p id={`${id}-reps-dropped`} role="alert" className="mt-1 text-xs text-warn">{REPS_DROPPED_TEXT}</p>}</div>
@@ -458,7 +462,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
         {!editing && lastSet && <button type="button" className="btn-ghost" aria-label={`Repeat last set for ${exercise.name}`} onClick={async () => {
           // Repeats reps, load and type; effort is rated fresh for each set, so RPE is not copied.
           setFeedback({ kind: 'saving', text: 'Saving set…' });
-          const result = await state.addSet(exercise.id, lastSet.reps, lastSet.weight, lastSet.kind ?? 'regular');
+          const result = await state.addSet(exercise.id, lastSet.reps ?? lastSet.seconds, lastSet.weight, lastSet.kind ?? 'regular');
           if (result.ok) { onSetLogged?.(workoutId, exercise.name, restSeconds); confirmSavedSet(); }
           else setFeedback({ kind: 'error', text: refusedSet(result.message) });
         }}>Repeat last set</button>}
@@ -481,23 +485,23 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
       <summary>Previous workout <span>{countOf(previous.sets.length, 'set')}</span></summary>
       <p className="mt-1 break-words text-xs text-slate-400">{previous.workoutName} · {new Date(previous.finishedAt).toLocaleDateString()}</p>
       <ul role="list" className="mt-2 space-y-1">{previous.sets.map((set, index) => <li key={set.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-slate-300">{index + 1}. {countOf(set.reps, 'rep')} × {formatWeight(set.weight, unit, { bodyweight, inSentence: true })}</span>
+        <span className="text-slate-300">{index + 1}. {setAmount(set)} × {formatWeight(set.weight, unit, { bodyweight, inSentence: true })}</span>
         <button type="button" className="px-2 py-2 text-accent" aria-label={`Use values from previous set ${index + 1} for ${exercise.name}`}
-          onClick={() => { setFeedback(null); setReps(String(set.reps)); setWeight(plainNumber(set.weight)); focusReps(); }}>Use values</button>
+          onClick={() => { setFeedback(null); setReps(String(set.reps ?? set.seconds)); setWeight(plainNumber(set.weight)); focusReps(); }}>Use values</button>
       </li>)}</ul>
       <p className="mt-2 text-xs text-slate-500">Same exercise name, unit and bodyweight setting. Review copied values before logging.</p>
     </details>}
     {/* Explicit roles retain table semantics when the phone layout uses a CSS grid. */}
     {exercise.sets.length > 0 && <div className="mb-4 overflow-x-auto"><table role="table" className="set-table w-full text-left text-sm">
-      <caption className="sr-only">Logged sets for {exercise.name}</caption><thead role="rowgroup" className="text-slate-400"><tr role="row"><th role="columnheader" scope="col">Set</th><th role="columnheader" scope="col">Reps</th><th role="columnheader" scope="col">{bodyweight ? 'Added weight' : 'Weight'}</th><th role="columnheader" scope="col">RPE</th><th role="columnheader" scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+      <caption className="sr-only">Logged sets for {exercise.name}</caption><thead role="rowgroup" className="text-slate-400"><tr role="row"><th role="columnheader" scope="col">Set</th><th role="columnheader" scope="col">{timed ? 'Time' : 'Reps'}</th><th role="columnheader" scope="col">{bodyweight ? 'Added weight' : 'Weight'}</th><th role="columnheader" scope="col">RPE</th><th role="columnheader" scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody role="rowgroup" className="divide-y divide-white/10">{exercise.sets.map((set, index) => <tr role="row" key={set.id} id={`set-row-${set.id}`} tabIndex={-1}>
-        <td role="cell">{index + 1}<span className="block whitespace-nowrap text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td role="cell">{set.reps}</td>
+        <td role="cell">{index + 1}<span className="block whitespace-nowrap text-xs text-slate-400">{set.kind === 'warmup' ? 'Warm-up' : 'Regular'}</span></td><td role="cell">{set.reps ?? durationText(set.seconds)}</td>
         <td role="cell"><WeightText weight={set.weight} unit={unit} bodyweight={bodyweight} /></td><td role="cell"><RpeText rpe={set.rpe} /></td>
         <td role="cell"><div className="set-row-actions"><SetAnalysisButton link={{ workoutId, exerciseId: exercise.id, setId: set.id }} exerciseName={exercise.name}
           setNumber={index + 1} actions={analysis} disabled={state.busy || state.needsReload || !state.loaded} />
           <button type="button" data-edit-set className="px-2 py-2 text-accent" aria-label={`Edit set ${index + 1} for ${exercise.name}`} onClick={() => {
             if (!confirmDiscard(entryDirty)) return;
-            const values = { reps: String(set.reps), weight: plainNumber(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe), kind: set.kind ?? 'regular' };
+            const values = { reps: String(set.reps ?? set.seconds), weight: plainNumber(set.weight), rpe: set.rpe === undefined ? '' : String(set.rpe), kind: set.kind ?? 'regular' };
             setFeedback(null); setEditing(set.id); setReps(values.reps); setWeight(values.weight); setRpe(values.rpe); setBase(values); setKind(values.kind);
             focusReps();
           }}>Edit</button>
@@ -522,6 +526,15 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
           setPendingBodyweight(null);
           if (!result.ok) setBodyweightError(refusedBodyweight(result.message));
         }} />Bodyweight exercise</label>
+      {/* Reps and seconds never convert, so the choice closes with the first logged set. */}
+      <label className="flex items-center gap-2" htmlFor={`${id}-timed`}>
+        <input id={`${id}-timed`} type="checkbox" checked={pendingTimed ?? timed} disabled={exercise.sets.length > 0} onChange={async event => {
+          const on = event.target.checked;
+          setBodyweightError(''); setPendingTimed(on);
+          const result = await state.setExerciseTimed(exercise.id, on);
+          setPendingTimed(null);
+          if (result.ok) { setReps(''); setBase(current => ({ ...current, reps: '' })); } else setBodyweightError(refusedBodyweight(result.message));
+        }} />Timed hold</label>
       {onSelect && <label className="flex min-w-0 items-center gap-2" htmlFor={`${id}-select`}>
         <input id={`${id}-select`} type="checkbox" className="shrink-0" checked={!!selected} onChange={event => onSelect(event.target.checked)} />
         <span className="min-w-0 [overflow-wrap:anywhere]">Select {exercise.name} for superset</span></label>}
@@ -549,7 +562,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     <ExerciseNoteField store={store} name={exercise.name} />
     {state.data.active && <ExerciseHistory history={state.data.history} name={exercise.name} unit={unit} bodyweight={bodyweight}
       startedAt={state.data.active.startedAt} />}
-    {!bodyweight && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
+    {!bodyweight && !timed && <WarmupSuggestion name={exercise.name} unit={unit} disabled={state.busy || state.needsReload || !state.loaded}
       prefill={state.data.active ? heaviestWeight(findPreviousExercise(state.data.history, state.data.active, exercise.name, 'regular', false)?.sets ?? []) : undefined}
       store={store}
       addWarmup={async (warmupReps, warmupWeight, setId) => {

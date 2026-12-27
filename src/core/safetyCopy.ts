@@ -46,7 +46,8 @@ export function parseSafetyCopy(text: string): SafetyCopy {
 /** True when the library holds anything a person entered. */
 export function hasRecords(data: WorkoutData): boolean {
   return data.active !== null || data.history.length > 0 || (data.routines?.length ?? 0) > 0 ||
-    (data.goals?.length ?? 0) > 0 || (data.bodyLog?.length ?? 0) > 0 || Object.keys(data.exerciseNotes ?? {}).length > 0;
+    (data.goals?.length ?? 0) > 0 || (data.bodyLog?.length ?? 0) > 0 || Object.keys(data.exerciseNotes ?? {}).length > 0 ||
+    Object.keys(data.training ?? {}).length > 0 || Object.keys(data.about ?? {}).length > 0;
 }
 
 /**

@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { buildExerciseHistory } from '@/core/exerciseHistory';
 import type { WeightUnit, Workout } from '@/types/workout';
 import { formatWeight } from '@/core/weightDisplay';
-import { countOf } from './trainingDetailText';
+import { setAmount } from './trainingDetailText';
 
 interface Props {
   history: readonly Workout[];
@@ -45,7 +45,7 @@ function HistoryRecords({ history, name, unit, bodyweight = false, startedAt }: 
       {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">
         {entry.exercises.length > 1 && <p className="text-xs text-slate-400">Entry {exerciseIndex + 1}</p>}
         <ol role="list" className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id}>
-          {setIndex + 1}. {set.kind === 'warmup' ? 'Warm-up' : 'Regular'} · {countOf(set.reps, 'rep')} × {formatWeight(set.weight, unit, { bodyweight, inSentence: true })}
+          {setIndex + 1}. {set.kind === 'warmup' ? 'Warm-up' : 'Regular'} · {setAmount(set)} × {formatWeight(set.weight, unit, { bodyweight, inSentence: true })}
         </li>)}</ol>
       </div>)}
     </article>)}

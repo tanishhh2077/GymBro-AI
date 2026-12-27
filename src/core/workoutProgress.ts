@@ -48,7 +48,8 @@ export function buildWorkoutProgress(history: readonly Workout[]): readonly Exer
       // Added bodyweight load is not comparable with an external load, so bodyweight entries form their own group.
       const key = JSON.stringify(bodyweight ? [sourceExercise.name, sourceWorkout.unit, 'bodyweight'] : [sourceExercise.name, sourceWorkout.unit]);
       for (const sourceSet of sourceExercise.sets) {
-        if (sourceSet.kind === 'warmup') continue;
+        // Records compare reps at a weight; a set held for time has no reps to compare.
+        if (sourceSet.kind === 'warmup' || sourceSet.reps === undefined) continue;
         const record: RecordedSet = {
           workoutId: sourceWorkout.id,
           workoutName: sourceWorkout.name,

@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useStore } from 'zustand';
 import type { RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import type { AddResult, WorkoutStore } from '@/store/useWorkoutStore';
+import { MAX_SET_SECONDS } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { ExercisePicker } from './ExercisePicker';
 import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
@@ -10,7 +11,8 @@ import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { TARGET_COUNT_DROPPED_TEXT } from './routineTargetText';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
-interface Row { key: string; name: string; sets: string; reps: string; weight: string; superset?: string; bodyweight: boolean }
+/** On a timed exercise `reps` holds the target seconds. */
+interface Row { key: string; name: string; sets: string; reps: string; weight: string; superset?: string; bodyweight: boolean; timed?: true }
 function blankRow(key: string): Row { return { key, name: '', sets: '', reps: '', weight: '', bodyweight: false }; }
 // Fields that watch for a dropped character, in screen order. The weight keeps the row key it has always used.
 const COUNT_FIELDS = ['sets', 'reps'] as const;
@@ -30,6 +32,8 @@ function pruneGroups(rows: readonly Row[]): Row[] {
   return rows.map(row => row.superset !== undefined && rows.filter(r => r.superset === row.superset).length < 2 ? withoutGroup(row) : row);
 }
 
+function withoutTimed(row: Row): Row { const copy = { ...row }; delete copy.timed; return copy; }
+
 export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   store: WorkoutStore; routine?: WorkoutRoutine; expectedRevision: number; onClose: (saved: boolean) => void;
 }) {
@@ -40,9 +44,9 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
   const [unit, setUnit] = useState<WeightUnit>(routine?.unit ?? 'lb');
   // Every saved plan field is loaded into the draft so an edit never drops superset, bodyweight or target weight.
   const [rows, setRows] = useState<Row[]>(() => routine ? routine.exercises.map(e => ({ key: e.id, name: e.name,
-    sets: e.targetSets === undefined ? '' : String(e.targetSets), reps: e.targetReps === undefined ? '' : String(e.targetReps),
+    sets: e.targetSets === undefined ? '' : String(e.targetSets), reps: String((e.timed ? e.targetSeconds : e.targetReps) ?? ''),
     weight: e.targetWeight === undefined ? '' : plainNumber(e.targetWeight),
-    ...(e.superset !== undefined ? { superset: e.superset } : {}), bodyweight: e.bodyweight === true }))
+    ...(e.superset !== undefined ? { superset: e.superset } : {}), bodyweight: e.bodyweight === true, ...(e.timed ? { timed: true as const } : {}) }))
     : [blankRow('draft:0')]);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [opened] = useState(() => JSON.stringify({ name, unit, rows }));
@@ -120,7 +124,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
       return;
     }
     const input: RoutineInput = { name, unit, exercises: rows.map(row => ({ name: row.name,
-      ...(row.sets.trim() ? { targetSets: Number(row.sets) } : {}), ...(row.reps.trim() ? { targetReps: Number(row.reps) } : {}),
+      ...(row.sets.trim() ? { targetSets: Number(row.sets) } : {}), ...(row.reps.trim() ? { [row.timed ? 'targetSeconds' : 'targetReps']: Number(row.reps) } : {}),
+      ...(row.timed ? { timed: true as const } : {}),
       // Blank stays absent: the store rejects an explicit undefined target.
       ...(row.weight.trim() ? { targetWeight: Number(row.weight) } : {}),
       ...(row.superset !== undefined ? { superset: row.superset } : {}), ...(row.bodyweight ? { bodyweight: true as const } : {}) })) };
@@ -142,6 +147,14 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
           <input id={`${id}-${row.key}-bodyweight`} type="checkbox" checked={row.bodyweight}
             onChange={event => setRows(current => current.map(r => r.key === row.key ? { ...r, bodyweight: event.target.checked } : r))} />
           Bodyweight exercise for exercise {index + 1}</label>
+        <label htmlFor={`${id}-${row.key}-timed`} className="flex items-center gap-2">
+          <input id={`${id}-${row.key}-timed`} type="checkbox" checked={row.timed === true}
+            onChange={event => {
+              // The typed target was in the other measure, so it is cleared rather than read as seconds or reps.
+              dropped.clear(droppedKey(row, 'reps'));
+              setRows(current => current.map(r => r.key === row.key ? { ...withoutTimed(r), reps: '', ...(event.target.checked ? { timed: true as const } : {}) } : r));
+            }} />
+          Timed hold for exercise {index + 1}</label>
         {row.superset === undefined && <label htmlFor={`${id}-${row.key}-select`} className="flex items-center gap-2">
           <input id={`${id}-${row.key}-select`} type="checkbox" checked={choosable.includes(row.key)}
             onChange={event => setSelected(current => event.target.checked ? [...current, row.key] : current.filter(key => key !== row.key))} />
@@ -150,8 +163,8 @@ export function RoutineEditor({ store, routine, expectedRevision, onClose }: {
       <div className="mt-3 grid grid-cols-2 gap-3">
         {COUNT_FIELDS.map(field => {
           const countFlagged = dropped.flagged(droppedKey(row, field));
-          return <div key={field}><label htmlFor={`${id}-${row.key}-${field}`} className="text-xs text-slate-400">Target {field} for exercise {index + 1}</label>
-            <input id={`${id}-${row.key}-${field}`} type="number" inputMode="numeric" min={1} max={field === 'sets' ? 100 : 1000} step={1} placeholder="Optional"
+          return <div key={field}><label htmlFor={`${id}-${row.key}-${field}`} className="text-xs text-slate-400">Target {field === 'reps' && row.timed ? 'seconds' : field} for exercise {index + 1}</label>
+            <input id={`${id}-${row.key}-${field}`} type="number" inputMode="numeric" min={1} max={field === 'sets' ? 100 : row.timed ? MAX_SET_SECONDS : 1000} step={1} placeholder="Optional"
               className={inputClass} ref={dropped.watch(droppedKey(row, field))} aria-invalid={countFlagged || undefined}
               aria-describedby={countFlagged ? `${id}-${row.key}-${field}-dropped` : undefined}
               value={row[field]} onChange={e => change(row.key, field, e.target.value)} />

@@ -39,16 +39,16 @@ describe('transactional workout repository', () => {
     const legacy = { ...next(), version: 1, revision: 4 };
     await raw(legacy); const repository = createWorkoutRepository(factory);
     const normalized = await repository.load();
-    expect(normalized).toEqual({ ...legacy, version: 6 }); expect(await raw()).toEqual(legacy);
+    expect(normalized).toEqual({ ...legacy, version: 7 }); expect(await raw()).toEqual(legacy);
     await repository.save(4, normalized);
-    expect(await raw()).toEqual({ ...legacy, version: 6, revision: 5 });
+    expect(await raw()).toEqual({ ...legacy, version: 7, revision: 5 });
   });
   it('keeps legacy data readable and unchanged when the first upgraded write fails', async () => {
     const legacy = { ...next(), version: 1, revision: 4 }; await raw(legacy);
     const repository = createWorkoutRepository(factory); const normalized = await repository.load();
     vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new DOMException('quota', 'QuotaExceededError'); });
     await expect(repository.save(4, normalized)).rejects.toMatchObject({ kind: 'storage' });
-    expect(await raw()).toEqual(legacy); expect((await repository.load()).version).toBe(6);
+    expect(await raw()).toEqual(legacy); expect((await repository.load()).version).toBe(7);
   });
   it('serializes concurrent writers and rejects the stale revision', async () => {
     const results = await Promise.allSettled([
@@ -70,7 +70,7 @@ describe('transactional workout repository', () => {
     await raw(data);
     const loaded = await createWorkoutRepository(factory).load();
     expect(loaded.revision).toBe(9);
-    expect(loaded.version).toBe(6);
+    expect(loaded.version).toBe(7);
     expect((await raw() as { version: number }).version).toBe(1);
     expect(JSON.stringify(await raw()).length).toBe(1_000_000);
   });

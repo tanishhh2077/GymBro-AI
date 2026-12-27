@@ -69,7 +69,7 @@ export function prepareWorkoutEvidence(history: readonly Workout[], window: { st
           source: { origin: WORKOUT_EVIDENCE_ORIGIN, relay: null, sourceRecordId: null },
           time,
           measurements: [
-            { name: 'reps', value: set.reps, unit: 'reps' }, load,
+            set.reps === undefined ? { name: 'time', value: set.seconds, unit: 'seconds' } : { name: 'reps', value: set.reps, unit: 'reps' }, load,
             ...(set.rpe !== undefined ? [{ name: 'RPE', value: set.rpe, unit: 'of 10' }] : []),
           ],
           note: null,

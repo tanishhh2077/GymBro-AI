@@ -13,9 +13,9 @@ function data(): WorkoutData {
 it('exports completed actual sets with precision, identities, timestamps, units, kinds and RFC4180 escaping', () => {
   const source = data(); const before = JSON.stringify(source);
   const text = createWorkoutCsv(source);
-  expect(text).toBe('workout_id,workout_name,started_at,finished_at,exercise_id,exercise_name,set_id,set_number,unit,reps,weight,kind,rpe,bodyweight\r\n' +
-    'w,"Upper, ""A""\nDay",1970-01-01T00:00:01.000Z,1970-01-01T00:00:02.000Z,e,"\'=HYPERLINK(""test"")",s,1,kg,3,22.125,regular,,no\r\n' +
-    'w,"Upper, ""A""\nDay",1970-01-01T00:00:01.000Z,1970-01-01T00:00:02.000Z,e,"\'=HYPERLINK(""test"")",warm,2,kg,5,0,warmup,,no\r\n');
+  expect(text).toBe('workout_id,workout_name,started_at,finished_at,exercise_id,exercise_name,set_id,set_number,unit,reps,weight,kind,rpe,bodyweight,seconds\r\n' +
+    'w,"Upper, ""A""\nDay",1970-01-01T00:00:01.000Z,1970-01-01T00:00:02.000Z,e,"\'=HYPERLINK(""test"")",s,1,kg,3,22.125,regular,,no,\r\n' +
+    'w,"Upper, ""A""\nDay",1970-01-01T00:00:01.000Z,1970-01-01T00:00:02.000Z,e,"\'=HYPERLINK(""test"")",warm,2,kg,5,0,warmup,,no,\r\n');
   expect(JSON.stringify(source)).toBe(before);
   expect(text).not.toContain('active'); expect(text).not.toContain('99');
 });
@@ -44,9 +44,9 @@ it('exports RPE and the bodyweight setting, keeping assisted weights as negative
     { id: 'p', name: 'Pull-up', bodyweight: true, sets: [{ id: 'a', reps: 8, weight: -20, rpe: 8.5 }, { id: 'b', reps: 6, weight: 0 }] },
   ] }] });
   const lines = text.split('\r\n');
-  expect(lines[0].endsWith(',weight,kind,rpe,bodyweight')).toBe(true);
-  expect(lines[1].endsWith(',kg,8,-20,regular,8.5,yes')).toBe(true);
-  expect(lines[2].endsWith(',kg,6,0,regular,,yes')).toBe(true);
+  expect(lines[0].endsWith(',weight,kind,rpe,bodyweight,seconds')).toBe(true);
+  expect(lines[1].endsWith(',kg,8,-20,regular,8.5,yes,')).toBe(true);
+  expect(lines[2].endsWith(',kg,6,0,regular,,yes,')).toBe(true);
 });
 
 it('preserves Unicode and emojis across exercise names, workout names, notes and routines', () => {
@@ -78,7 +78,7 @@ it('preserves Unicode and emojis across exercise names, workout names, notes and
   const lines = text.split('\r\n');
   expect(lines[1]).toBe(
     'w_unicode,Développé couché 💪,1970-01-01T00:00:01.000Z,1970-01-01T00:00:02.000Z,' +
-    'e_unicode,ベンチプレス,s_1,1,kg,5,100,regular,,no',
+    'e_unicode,ベンチプレス,s_1,1,kg,5,100,regular,,no,',
   );
 });
 
@@ -104,7 +104,7 @@ it('escapes commas, double quotes and embedded newlines according to RFC 4180', 
   expect(text).toContain('"Bench, ""Pause""\nPress"');
   expect(text).toContain(
     'w_rfc,"Push, ""Heavy""\r\nDay",1970-01-01T00:00:05.000Z,1970-01-01T00:00:06.000Z,' +
-    'e_rfc,"Bench, ""Pause""\nPress",s_rfc,1,lb,5,225,regular,,no',
+    'e_rfc,"Bench, ""Pause""\nPress",s_rfc,1,lb,5,225,regular,,no,',
   );
 });
 
@@ -234,11 +234,11 @@ it('exports only the RFC 4180 header line when history contains zero workouts', 
   const text = createWorkoutCsv(empty);
   const expectedHeader =
     'workout_id,workout_name,started_at,finished_at,exercise_id,exercise_name,' +
-    'set_id,set_number,unit,reps,weight,kind,rpe,bodyweight\r\n';
+    'set_id,set_number,unit,reps,weight,kind,rpe,bodyweight,seconds\r\n';
   expect(text).toBe(expectedHeader);
   const lines = text.split('\r\n');
   expect(lines).toEqual([
-    'workout_id,workout_name,started_at,finished_at,exercise_id,exercise_name,set_id,set_number,unit,reps,weight,kind,rpe,bodyweight',
+    'workout_id,workout_name,started_at,finished_at,exercise_id,exercise_name,set_id,set_number,unit,reps,weight,kind,rpe,bodyweight,seconds',
     '',
   ]);
 });
@@ -274,7 +274,7 @@ it('generates CSV for 1,000 workouts within the 1-2 second performance boundary'
   expect(elapsedMs).toBeLessThan(2000);
   expect(lines[0]).toBe(
     'workout_id,workout_name,started_at,finished_at,exercise_id,exercise_name,' +
-    'set_id,set_number,unit,reps,weight,kind,rpe,bodyweight',
+    'set_id,set_number,unit,reps,weight,kind,rpe,bodyweight,seconds',
   );
   expect(lines[1]).toContain('w_0,Workout 0,');
   expect(lines[2000]).toContain('w_999,Workout 999,');
