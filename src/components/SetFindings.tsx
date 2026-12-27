@@ -25,7 +25,7 @@ export function SetFindings({ pose, onSeek }: SetFindingsProps) {
       <p className="mt-1 text-sm text-slate-300">{REASONS[findings.reason]}</p>
     </> : <>
       <h3 className="figure text-2xl text-white">{findings.reps.length} {findings.reps.length === 1 ? 'rep' : 'reps'}</h3>
-      {findings.cutOffAtClipEdge && <p className="mt-1 text-sm text-slate-300">A rep cut off at the start or end of the video isn&rsquo;t counted.</p>}
+      {findings.movementLeftOut && <p className="mt-1 text-sm text-slate-300">Some movement before the first rep or after the last one isn&rsquo;t counted. If it was a rep, the total is too low.</p>}
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
         {findings.reps.map((rep, i) => <button key={rep.start} type="button" className={BUTTON} onClick={() => onSeek(rep.bottom)}>
           Rep {i + 1} at {rep.bottom.toFixed(1)} s

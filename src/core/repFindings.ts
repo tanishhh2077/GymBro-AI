@@ -41,7 +41,8 @@ const P = REP_FINDINGS_PARAMS;
 export interface Rep { start: number; bottom: number; end: number }
 export type NotCountedReason = 'legs-hidden' | 'legs-implausible' | 'tracking-gap' | 'no-full-reps' | 'unclear-reps' | 'signals-disagree' | 'invalid-pose';
 export type RepFindings =
-  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; cutOffAtClipEdge: boolean }
+  // `movementLeftOut`: something before the first or after the last repetition was not counted, such as a walkout, a rerack or half a squat.
+  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; movementLeftOut: boolean }
   | { status: 'not-counted'; version: typeof REP_FINDINGS_VERSION; reason: NotCountedReason };
 
 /** Back squat is the only exercise with any real-footage check so far. */
@@ -127,9 +128,9 @@ export function findDips(times: readonly number[], values: Signal, minRange: num
   if (!dips.length) return null;
   // Setup movements are usually small, so the larger half says what a typical dip is.
   const sizes = dips.map(d => d.size).sort((a, b) => b - a), typical = median(sizes.slice(0, Math.ceil(sizes.length / 2)));
-  // Low at either end: the video began or stopped partway through a repetition.
+  // Low at either end: the video began or stopped partway through a movement.
   const standing = median(dips.map(d => d.low + d.size)), ends = present(values);
-  const cutOff = [ends[0], ends[ends.length - 1]].some(v => standing - v >= P.fullDip * typical);
+  const cutOff = [ends[0], ends[ends.length - 1]].some(v => standing - v >= P.smallDip * typical);
   const scaled = (found: readonly Dip[]) => found.map((d, i) => ({ ...d, end: found[i + 1]?.start ?? times[times.length - 1], size: d.size / typical, rise: d.rise / typical }));
   return { cutOff, dips: scaled(dips), small: scaled(splitDips(times, values, P.smallDip * typical)) };
 }
@@ -174,7 +175,7 @@ function findSet(movements: readonly Movement[], small: readonly Movement[]): Mo
 
   const outside = movements.filter(m => m.bottom < from || m.bottom > to);
   // With one sure repetition there is no beat to judge anything else by.
-  if (set.length === 1 && outside.some(m => shownBy(m, 0) > 1 || shownBy(m, P.fullDip) > 0)) return 'unclear-reps';
+  if (set.length === 1 && (extra.length || outside.some(m => shownBy(m, P.fullDip) > 0))) return 'unclear-reps';
   const intervals = set.slice(1).map((m, i) => m.bottom - set[i].bottom);
   if (intervals.length) {
     const usual = median(intervals), long = P.maxShareOfMedianInterval * usual;
@@ -185,7 +186,7 @@ function findSet(movements: readonly Movement[], small: readonly Movement[]): Mo
     // A pause with any dip in it, or a partial one near the set, may be a repetition that was much shallower or half lost.
     if (intervals.some((gap, i) => gap > long && inside.some(m => !set.includes(m) && m.bottom > set[i].bottom && m.bottom < set[i + 1].bottom))) return 'unclear-reps';
     const [near, far] = P.edgeIntervalShares;
-    const partial = [...outside.filter(m => shownBy(m, P.fullDip) > 0), ...extra.filter(m => m.shoulder)];
+    const partial = [...outside.filter(m => shownBy(m, P.fullDip) > 0), ...[...outside, ...extra].filter(m => m.shoulder && shownBy(m, 0) > 1)];
     if (partial.some(m => [from - m.bottom, m.bottom - to].some(gap => gap > near * usual && gap < far * usual))) return 'signals-disagree';
   }
   // Farther away, a dip the shoulders share is still squat-sized. One in the knees and hips alone is a step or a lean into the bar.
@@ -239,5 +240,8 @@ export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
   const marks = [first, ...seen.map(i => times[i]), last];
   if (marks.some((t, i) => i > 0 && missed(marks[i - 1], t) && t > reps[0].start && marks[i - 1] < reps[reps.length - 1].end)) return refuse('tracking-gap');
 
-  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, cutOffAtClipEdge: all.some(m => !whole(m)) || small.some(m => m.shoulder && shownBy(m, 0) > 1 && !whole(m)) || SIGNALS.filter(name => found[name]?.cutOff).length >= 2 };
+  const [from, to] = [set[0].bottom, set[set.length - 1].bottom];
+  const uncounted = [...all, ...small].some(m => shownBy(m, 0) > 1 && (m.bottom <= from - P.maxBottomGapSeconds || m.bottom >= to + P.maxBottomGapSeconds));
+  const movementLeftOut = uncounted || SIGNALS.filter(name => found[name]?.cutOff).length >= 2;
+  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, movementLeftOut };
 }

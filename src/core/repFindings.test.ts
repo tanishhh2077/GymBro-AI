@@ -48,6 +48,15 @@ const blip = (from: number, to: number): Edit => (l, t) => {
 };
 /** Shoulders stuck at standing height, as when plates or the rack hide them. */
 const stuckShoulders = (from: number): Edit => (l, t) => { if (t >= from) for (const i of [11, 12]) l[i].y = body(175)[11][1]; return l; };
+/** A last squat about a third as deep, whose knees, hips and shoulders reach the bottom one after another. */
+const staggeredEnd: Edit = (l, t) => {
+  const low = (at: number) => Math.abs(t - at) < 1 ? Math.cos((t - at) * Math.PI / 2) ** 2 : 0;
+  if (t < 11.2) return l;
+  for (const i of [25, 26]) { l[i].x = .5 - .04 * low(12.7); l[i].y = .7; }
+  for (const i of [23, 24]) l[i].y = .5 + .07 * low(13);
+  for (const i of [11, 12]) l[i].y = .25 + .07 * low(13.4);
+  return l;
+};
 /** Holds each bottom, during which the signals drift to their lowest point at different moments. */
 function pauseSquats(count: number): PoseResult {
   const pose = squats(Array.from({ length: count }, () => 80)), hold = 3;
@@ -63,7 +72,7 @@ function pauseSquats(count: number): PoseResult {
 describe('squat rep count', () => {
   it('counts clear squats at their own video times', () => {
     const found = findSquatReps(squats(even));
-    expect(found).toMatchObject({ status: 'counted', side: 'left', cutOffAtClipEdge: false });
+    expect(found).toMatchObject({ status: 'counted', side: 'left', movementLeftOut: false });
     if (found.status !== 'counted') return;
     expect(found.reps).toHaveLength(6);
     found.reps.forEach((rep, i) => expect(rep.bottom).toBeCloseTo(2 + i * 2, 1));
@@ -71,7 +80,7 @@ describe('squat rep count', () => {
   it('counts reps of clearly different depth', () => {
     expect(findSquatReps(squats([80, 80, 108, 80, 80, 50, 80, 80]))).toMatchObject({ status: 'counted', reps: { length: 8 } });
   });
-  it('ignores a step back and a rerack that do not drop the shoulders', () => {
+  it('does not count a step back and a rerack that do not drop the shoulders', () => {
     // Before and after the set the knees and hips bend, as when stepping away from the rack.
     const steps: Edit = (l, t) => {
       const bend = [1.5, 27.5].map(at => Math.abs(t - at) < .5 ? Math.cos((t - at) * Math.PI) ** 2 : 0).reduce((a, b) => a + b);
@@ -80,7 +89,7 @@ describe('squat rep count', () => {
       return l;
     };
     const found = findSquatReps(squats([...rest, 80, 80, 80, 80, 80, ...rest], steps));
-    expect(found).toMatchObject({ status: 'counted', cutOffAtClipEdge: false });
+    expect(found).toMatchObject({ status: 'counted', movementLeftOut: true });
     expect(found.status === 'counted' && found.reps.map(r => Math.round(r.bottom))).toEqual([10, 12, 14, 16, 18]);
   });
   it('ignores a slight step just before the set that does not drop the shoulders', () => {
@@ -98,15 +107,22 @@ describe('squat rep count', () => {
   });
   it('leaves out a rep the video stops in the middle of', () => {
     const pose = squats(even), frames = pose.frames.filter(f => f.time < 12.4);
-    expect(findSquatReps({ ...pose, frames, duration: 12.4 })).toMatchObject({ status: 'counted', cutOffAtClipEdge: true, reps: { length: 5 } });
+    expect(findSquatReps({ ...pose, frames, duration: 12.4 })).toMatchObject({ status: 'counted', movementLeftOut: true, reps: { length: 5 } });
   });
   it('says that something was left out when a very shallow dip ends with the video', () => {
     const pose = squats([60, 60, 60, 60, 60, 125]), frames = pose.frames.filter(f => f.time < 12.5);
-    expect(findSquatReps({ ...pose, frames, duration: 12.5 })).toMatchObject({ status: 'counted', cutOffAtClipEdge: true, reps: { length: 5 } });
+    expect(findSquatReps({ ...pose, frames, duration: 12.5 })).toMatchObject({ status: 'counted', movementLeftOut: true, reps: { length: 5 } });
+  });
+  it('says so when the video stops at the bottom of a very shallow squat', () => {
+    const pose = squats([60, 60, 60, 60, 60, 125]), frames = pose.frames.filter(f => f.time < 12);
+    expect(findSquatReps({ ...pose, frames, duration: 12 })).toMatchObject({ status: 'counted', movementLeftOut: true, reps: { length: 5 } });
+  });
+  it('says so when a shallow dip comes long after the set', () => {
+    expect(findSquatReps(squats([60, 60, 60, 60, 60, 175, 175, 175, 175, 115]))).toMatchObject({ status: 'counted', movementLeftOut: true, reps: { length: 5 } });
   });
   it('is not put off by small movements between squats', () => {
     // About a tenth as deep, as when settling the feet.
-    expect(findSquatReps(squats([60, 60, 60, 155, 60, 60, 60]))).toMatchObject({ status: 'counted', cutOffAtClipEdge: false, reps: { length: 6 } });
+    expect(findSquatReps(squats([60, 60, 60, 155, 60, 60, 60]))).toMatchObject({ status: 'counted', movementLeftOut: false, reps: { length: 6 } });
   });
   it('counts squats that stop short of standing up', () => {
     const found = findSquatReps(squats(even, l => l, 1, 130));
@@ -120,7 +136,7 @@ describe('squat rep count', () => {
     expect(found.status).toBe('counted');
     if (found.status !== 'counted') return;
     expect(found.reps).toHaveLength(5);
-    expect(found.cutOffAtClipEdge).toBe(true);
+    expect(found.movementLeftOut).toBe(true);
   });
 
   it.each<[string, PoseResult]>([
@@ -143,11 +159,14 @@ describe('squat rep count', () => {
     ['unclear-reps', squats([80, 80], blip(3.8, 4.2))],
     // A shallow second squat of two.
     ['unclear-reps', squats([80, 125])],
+    ['unclear-reps', squats([60, 135])],
+    ['unclear-reps', squats([135, 60])],
     // The same after the last full squat, and before the first.
     ['signals-disagree', squats([60, 60, 60, 60, 60, 125])],
     ['signals-disagree', squats([125, 60, 60, 60, 60, 60])],
     // The same hurried, straight after the last full squat.
     ['signals-disagree', hurry(squats([60, 60, 60, 60, 60, 125]), 11)],
+    ['signals-disagree', squats([60, 60, 60, 60, 60, 175, 175], staggeredEnd)],
     // A breather, then a last squat cut short.
     ['signals-disagree', squats([60, 60, 60, 60, 175, 115])],
     // A lone squat-sized dip after the set may be the rerack.
