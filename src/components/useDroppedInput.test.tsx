@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DROPPED_COMMA, keys, RETYPED, type Keystroke } from '@/testDropped';
 import { useDroppedInput } from './useDroppedInput';
 
@@ -347,5 +347,190 @@ it('withdraws the flag when several characters inserted over the whole weight ke
 it('cannot see a comma WebKit strips from several characters inserted at once', async () => {
   // WebKit's beforeinput already carries "225" for an inserted "22,5", so nothing shows the comma was there.
   await keys(input(), [['225', '225']]);
+  expect(await blocked()).toBe(false);
+});
+
+type Composed = readonly [text: string, value: string];
+/** A composition's last step: the committed text, the commit's input data and the value, or a cancel ("", null). */
+type Commit = readonly [text: string, data: string | null, value: string];
+
+function set(value: string) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), value); }
+function inserting(type: 'beforeinput' | 'input', inputType: string, data: string | null) {
+  input().dispatchEvent(new InputEvent(type, { bubbles: true, cancelable: type === 'beforeinput', inputType, data, isComposing: true }));
+}
+function composing(updates: readonly Composed[], [text, data, value]: Commit, selected: string) {
+  input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: selected }));
+  for (const [update, shown] of updates) {
+    input().dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: update }));
+    inserting('beforeinput', 'insertCompositionText', update);
+    set(shown);
+    inserting('input', 'insertCompositionText', update);
+  }
+  input().dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }));
+  inserting('beforeinput', 'insertCompositionText', text);
+  set(value);
+  inserting('input', 'insertCompositionText', data);
+  input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+}
+
+/**
+ * One composition as Chromium 156 raised it for CDP Input.imeSetComposition with each text, then Input.insertText to
+ * commit (Playwright, en-US). Each update inserts its text, so the value reads "" while it is no number ("22,"). The
+ * commit repeats the last text, and its input event carries only what the field kept: "225" for "22,5", "" for ",".
+ * compositionend follows with the composed text. `selected` is the selected text the composition replaces.
+ */
+async function compose(updates: readonly Composed[], commit: Commit, selected = '') {
+  await act(async () => {
+    composing(updates, commit, selected);
+    for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve, 0));
+  });
+}
+
+/**
+ * Composes each character separately, as an IME that commits every keystroke does: [character, kept data, value].
+ * While a character the field drops is composed, the value reads "".
+ */
+async function composeEach(characters: readonly Commit[]) {
+  for (const [character, data, value] of characters) await compose([[character, data === '' ? '' : value]], [character, data, value]);
+}
+
+const COMPOSED_22_COMMA_5: readonly Commit[] = [['2', '2', '2'], ['2', '2', '22'], [',', '', '22'], ['5', '5', '225']];
+
+it.each([
+  ['each character of "22,5" into an empty field', async () => { await composeEach(COMPOSED_22_COMMA_5); }],
+  ['"22,5" committed at once', async () => { await compose([['22,5', '']], ['22,5', '225', '225']); }],
+  ['"22,5" grown as 2, 22, 22, and 22,5, then committed', async () => {
+    await compose([['2', '2'], ['22', '22'], ['22,', ''], ['22,5', '']], ['22,5', '225', '225']);
+  }],
+  ['"22,5" over the whole of 225', async () => {
+    await keys(input(), [['2', '2'], ['2', '22'], ['5', '225']]);
+    await compose([['22,5', '']], ['22,5', '225', '225'], '225');
+  }],
+  ['"2,5" at the end of 22.5', async () => {
+    await keys(input(), TYPED_22_5);
+    await compose([['2,5', '']], ['2,5', '25', '22.525']);
+  }],
+  ['"," and then "5" over the whole of 5', async () => {
+    await keys(input(), [['5', '5']]);
+    await compose([[',', '']], [',', '', ''], '5');
+    await compose([['5', '5']], ['5', '5', '5']);
+  }],
+])('refuses a composition that loses a character: %s', async (_label, run) => {
+  await run();
+  expect(await blocked()).toBe(true);
+});
+
+it.each([
+  ['each character of "22.5" into an empty field', async () => {
+    await composeEach([['2', '2', '2'], ['2', '2', '22'], ['.', '.', '22'], ['5', '5', '22.5']]);
+  }],
+  ['"22.5" committed at once', async () => { await compose([['22.5', '22.5']], ['22.5', '22.5', '22.5']); }],
+  ['"22.5" grown as 2, 22, 22. and 22.5, then committed', async () => {
+    await compose([['2', '2'], ['22', '22'], ['22.', '22'], ['22.5', '22.5']], ['22.5', '22.5', '22.5']);
+  }],
+  ['each character of "-5" into an empty field', async () => { await composeEach([['-', '-', ''], ['5', '5', '-5']]); }],
+  ['"22,5" composed but "22.5" committed', async () => { await compose([['22,5', '']], ['22.5', '22.5', '22.5']); }],
+  ['"5" at the end of 22.5', async () => {
+    await keys(input(), TYPED_22_5);
+    await compose([['5', '22.55']], ['5', '5', '22.55']);
+  }],
+  ['"5" composed and cancelled', async () => { await compose([['5', '5']], ['', null, '']); }],
+  ['"2,5" composed and cancelled', async () => { await compose([['2,5', '']], ['', null, '']); }],
+  ['"5" composed and cancelled at the end of 22.5', async () => {
+    await keys(input(), TYPED_22_5);
+    await compose([['5', '22.55']], ['', null, '22.5']);
+  }],
+])('allows a composition that lands intact: %s', async (_label, run) => {
+  await run();
+  expect(await blocked()).toBe(false);
+});
+
+it('withdraws the flag when a composition over the whole weight keeps the number it means', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await compose([['22.5', '22.5']], ['22.5', '22.5', '22.5'], '225');
+  expect(await blocked()).toBe(false);
+});
+
+it('keeps the flag when a composition adds to the flagged value', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await compose([['5', '2255']], ['5', '5', '2255']);
+  expect(await blocked()).toBe(true);
+});
+
+// Chromium 156: "-" composed over the whole of 225 reads as empty, then "5" gives -5. As with "-" typed beside the
+// digits, nothing shows that the old digits went, and a composition is not followed keystroke by keystroke.
+it('keeps the flag after "-" and "5" are composed over the flagged value', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await compose([['-', '']], ['-', '-', ''], '225');
+  await compose([['5', '-5']], ['5', '5', '-5']);
+  expect(await blocked()).toBe(true);
+});
+
+it('cannot tell digits composed after an exponent from digits after a lost character', async () => {
+  // Chromium 156: "5", "e", "2" composed one at a time give 5e2, but after "e" the field reads as empty, so the "2"
+  // seems to have landed beside nothing. Asking for a retype is the safe side.
+  await composeEach([['5', '5', '5'], ['e', 'e', ''], ['2', '2', '5e2']]);
+  expect(await blocked()).toBe(true);
+});
+
+it('refuses a save that runs before the composition is checked', async () => {
+  await act(async () => {
+    composing([['22,5', '']], ['22,5', '225', '225'], '');
+    input().form!.requestSubmit();
+  });
+  expect(checks.at(-1)).toBe(true);
+});
+
+it('stops a waiting composition check when the field goes away', async () => {
+  input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+  const scheduled = vi.spyOn(window, 'setTimeout');
+  input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '22,5' }));
+  const timer = scheduled.mock.results[0].value;
+  scheduled.mockRestore();
+  const cleared = vi.spyOn(window, 'clearTimeout');
+  await act(async () => root.render(<></>));
+  expect(cleared).toHaveBeenCalledWith(timer);
+  cleared.mockRestore();
+});
+
+/**
+ * Synthetic: WebKit could not be driven through an IME here. Its editor dispatches compositionend before it replaces
+ * the composed text, raising deleteCompositionText and then insertFromComposition, whose data may already lack what
+ * the field dropped, as WebKit's insertText data does. The check must wait for that insertion.
+ */
+async function composeLikeWebKit(earlier: string, text: string, data: string, value: string) {
+  await act(async () => {
+    input().dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    input().dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: text }));
+    inserting('beforeinput', 'insertCompositionText', text);
+    set(value);
+    inserting('input', 'insertCompositionText', text);
+    input().dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+    input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'deleteCompositionText' }));
+    set(earlier);
+    input().dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteCompositionText' }));
+    input().dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertFromComposition', data }));
+    set(value);
+    input().dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromComposition', data }));
+    for (let turn = 0; turn < 3; turn++) await new Promise(resolve => setTimeout(resolve, 0));
+  });
+}
+
+it.each([
+  ['the inserted data lacks the comma', '225'],
+  ['the inserted data repeats the composed text', '22,5'],
+])('refuses "22,5" composed the way WebKit orders it when %s (synthetic)', async (_label, data) => {
+  await composeLikeWebKit('', '22,5', data, '225');
+  expect(await blocked()).toBe(true);
+});
+
+it('keeps the flag when a composition WebKit replaces adds to the flagged value (synthetic)', async () => {
+  await keys(input(), DROPPED_COMMA);
+  await composeLikeWebKit('225', '5', '5', '2255');
+  expect(await blocked()).toBe(true);
+});
+
+it('allows "22.5" composed the way WebKit orders it (synthetic)', async () => {
+  await composeLikeWebKit('', '22.5', '22.5', '22.5');
   expect(await blocked()).toBe(false);
 });
