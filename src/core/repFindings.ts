@@ -1,0 +1,247 @@
+import type { NormalizedLandmark, PoseResult } from '@/types';
+import type { AnalysisExercise } from './analysisExercises';
+import type { JointSide } from './jointAngles';
+
+/**
+ * Squat repetitions, or an explicit refusal.
+ *
+ * Any one tracked signal returns wrong totals when that body part is hidden or
+ * mistaken. Dips are therefore found in three signals that fail differently (knee
+ * angle, hip height above the ankle, shoulder height in the picture), and a movement
+ * is a repetition only when at least two show it. The set runs from the first to the
+ * last dip that all three show. Steps well away from it that do not look like a squat
+ * are ignored, and a movement that could be a missed, split or extra repetition
+ * refuses the whole count. Thresholds were set on
+ * 113 internet squat clips; they are engineering choices, not standards.
+ */
+export const REP_FINDINGS_VERSION = 'squat-rep-count-v4';
+export const REP_FINDINGS_PARAMS = {
+  // Smoothing half-windows. The median drops single bad frames; the mean settles jitter.
+  medianSeconds: .1, meanSeconds: .034,
+  // Smallest range worth searching: degrees, then leg lengths for hip and shoulder.
+  minRange: { knee: 25, hip: .14, shoulder: .12 },
+  // A dip must fall and rise again by this share of the signal's range.
+  seedShare: .2,
+  // Dip sizes relative to the typical dip: full enough to count, large enough to notice.
+  fullDip: .5, weakDip: .3,
+  // Far below a repetition, but never passed over in silence: 6 of 135 counted clips had one this size between two squats.
+  smallDip: .12,
+  // At the edges of the video a repetition must also start and end this close to standing.
+  wholeDip: .75,
+  // The same movement in two signals: bottoms this close, and overlapping by half.
+  maxBottomGapSeconds: .5, minOverlap: .5,
+  // Refusals.
+  minVisibility: .5, minSeenShare: .8, maxAnkleAboveKneeShare: .1, maxGapSeconds: 1, clipEdgeSeconds: .6,
+  maxStrayShare: .25, maxTwoSignalShare: .34, minShareOfMedianInterval: .5, maxShareOfMedianInterval: 1.6,
+  // Partial dips up to three beats from the set count against it: tired lifters rest before a last, shallow repetition.
+  edgeIntervalShares: [.3, 3], minSecondsApart: 1.2, maxGapShareOfInterval: .5,
+} as const;
+const P = REP_FINDINGS_PARAMS;
+
+export interface Rep { start: number; bottom: number; end: number }
+export type NotCountedReason = 'legs-hidden' | 'legs-implausible' | 'tracking-gap' | 'no-full-reps' | 'unclear-reps' | 'signals-disagree' | 'invalid-pose';
+export type RepFindings =
+  // `movementLeftOut`: something before the first or after the last repetition was not counted, such as a walkout, a rerack or half a squat.
+  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; movementLeftOut: boolean }
+  | { status: 'not-counted'; version: typeof REP_FINDINGS_VERSION; reason: NotCountedReason };
+
+/** Back squat is the only exercise with any real-footage check so far. */
+export const supportsRepFindings = (exercise: Pick<AnalysisExercise, 'id'>) => exercise.id === 'back-squat';
+
+type Signal = readonly (number | null)[];
+type Point = readonly [number, number];
+const SIGNALS = ['knee', 'hip', 'shoulder'] as const;
+type SignalName = typeof SIGNALS[number];
+const NEEDED = [11, 12, 23, 24, 25, 26, 27, 28] as const;
+const LEG = { left: [23, 25, 27], right: [24, 26, 28] } as const;
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b), mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+const present = (values: Signal) => values.filter((v): v is number => v !== null);
+
+interface LegShape { thigh: number; shin: number; knee: number; hipAboveAnkle: number }
+/** One frame in pixels, with y pointing down the picture. */
+interface Body { left: LegShape; right: LegShape; shoulderY: number }
+
+function bodyAt(landmarks: readonly NormalizedLandmark[] | null, width: number, height: number): Body | null {
+  if (!landmarks || NEEDED.some(i => !Number.isFinite(landmarks[i]?.x) || !Number.isFinite(landmarks[i]?.y))) return null;
+  const at = (i: number): Point => [landmarks[i].x * width, landmarks[i].y * height];
+  const length = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const leg = (side: JointSide): LegShape => {
+    const [h, k, a] = LEG[side].map(at);
+    const thigh = length(h, k), shin = length(k, a);
+    const cosine = ((h[0] - k[0]) * (a[0] - k[0]) + (h[1] - k[1]) * (a[1] - k[1])) / (thigh * shin);
+    return { thigh, shin, knee: Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI, hipAboveAnkle: a[1] - h[1] };
+  };
+  const left = leg('left'), right = leg('right');
+  // Two joints on one spot leave no angle to measure.
+  if (!Number.isFinite(left.knee) || !Number.isFinite(right.knee)) return null;
+  return { left, right, shoulderY: (at(11)[1] + at(12)[1]) / 2 };
+}
+
+function smooth(values: Signal, secondsPerSample: number): Signal {
+  const near = (from: Signal, i: number, seconds: number) => {
+    const reach = Math.max(1, Math.round(seconds / secondsPerSample));
+    return present(from.slice(Math.max(0, i - reach), i + reach + 1));
+  };
+  const medians = values.map((_, i) => { const v = near(values, i, P.medianSeconds); return v.length ? median(v) : null; });
+  return medians.map((_, i) => { const v = near(medians, i, P.meanSeconds); return v.length ? v.reduce((a, b) => a + b) / v.length : null; });
+}
+
+export interface Dip extends Rep {
+  /** Fall from the preceding high to the bottom, as a share of the signal's typical dip. */
+  size: number;
+  low: number;
+  /** Climb from the bottom to the next high, on the same scale. */
+  rise: number;
+}
+/** Every fall and rise of at least `step`, in the signal's own unit. */
+function splitDips(times: readonly number[], values: Signal, step: number): Dip[] {
+  const dips: Dip[] = [];
+  let high = -Infinity, highTime = 0, low = Infinity, lowTime = 0, falling = false;
+  values.forEach((value, i) => {
+    if (value === null) return;
+    const t = times[i];
+    if (!falling) {
+      if (value > high) { high = value; highTime = t; }
+      if (dips.length) dips[dips.length - 1].rise = high - dips[dips.length - 1].low;
+      if (high - value >= step) { falling = true; low = value; lowTime = t; }
+      return;
+    }
+    if (value < low) { low = value; lowTime = t; }
+    if (value - low >= step) {
+      dips.push({ start: highTime, bottom: lowTime, end: 0, size: high - low, rise: value - low, low });
+      falling = false; high = value; highTime = t;
+    }
+  });
+  return dips;
+}
+/** Dips worth counting, and separately every dip down to `smallDip`. Null when the signal barely moves. */
+export function findDips(times: readonly number[], values: Signal, minRange: number): { dips: Dip[]; small: Dip[]; cutOff: boolean } | null {
+  const sorted = present(values).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const range = sorted[Math.floor(sorted.length * .98)] - sorted[Math.floor(sorted.length * .02)];
+  if (range < minRange) return null;
+  const dips = splitDips(times, values, P.seedShare * range);
+  if (!dips.length) return null;
+  // Setup movements are usually small, so the larger half says what a typical dip is.
+  const sizes = dips.map(d => d.size).sort((a, b) => b - a), typical = median(sizes.slice(0, Math.ceil(sizes.length / 2)));
+  // Low at either end: the video began or stopped partway through a movement.
+  const standing = median(dips.map(d => d.low + d.size)), ends = present(values);
+  const cutOff = [ends[0], ends[ends.length - 1]].some(v => standing - v >= P.smallDip * typical);
+  const scaled = (found: readonly Dip[]) => found.map((d, i) => ({ ...d, end: found[i + 1]?.start ?? times[times.length - 1], size: d.size / typical, rise: d.rise / typical }));
+  return { cutOff, dips: scaled(dips), small: scaled(splitDips(times, values, P.smallDip * typical)) };
+}
+
+type Movement = Partial<Record<SignalName, Dip>> & { bottom: number };
+const shownBy = (m: Movement, atLeast: number) => SIGNALS.filter(name => m[name] && m[name].size >= atLeast).length;
+
+/** Groups dips from different signals that are the same movement. */
+function groupDips(found: Record<SignalName, Dip[]>, atLeast: number): Movement[] {
+  const all = SIGNALS.flatMap(name => found[name].filter(d => d.size >= atLeast).map(dip => ({ name, dip }))).sort((a, b) => a.dip.bottom - b.dip.bottom);
+  const groups: Movement[] = [];
+  const overlaps = (a: Dip, b: Dip) => Math.min(a.end, b.end) - Math.max(a.start, b.start) > P.minOverlap * Math.min(a.end - a.start, b.end - b.start);
+  for (const { name, dip } of all) {
+    const group = groups.find(g => !g[name] && Math.abs(g.bottom - dip.bottom) < P.maxBottomGapSeconds && SIGNALS.some(other => g[other] && overlaps(g[other], dip)));
+    if (!group) { groups.push({ [name]: dip, bottom: dip.bottom }); continue; }
+    group[name] = dip;
+    group.bottom = median(SIGNALS.flatMap(other => group[other] ? [group[other].bottom] : []));
+  }
+  return groups.sort((a, b) => a.bottom - b.bottom);
+}
+
+/** A movement the video starts or ends in the middle of. */
+function isCutOff(m: Movement, first: number, last: number): boolean {
+  const dips = SIGNALS.flatMap(name => m[name] ? [m[name]] : []);
+  return (m.bottom - first <= P.clipEdgeSeconds && median(dips.map(d => d.size)) < P.wholeDip) || (last - m.bottom <= P.clipEdgeSeconds && median(dips.map(d => d.rise)) < P.wholeDip);
+}
+
+/** The set without its setup, or why it cannot be counted. */
+function findSet(movements: readonly Movement[], small: readonly Movement[]): Movement[] | NotCountedReason {
+  const sure = movements.filter(m => shownBy(m, P.fullDip) === SIGNALS.length);
+  if (!sure.length) return 'signals-disagree';
+  const from = sure[0].bottom, to = sure[sure.length - 1].bottom;
+  const inside = movements.filter(m => m.bottom >= from && m.bottom <= to);
+  const set = inside.filter(m => shownBy(m, 0) > 1), stray = inside.length - set.length;
+  if (stray > P.maxStrayShare * sure.length) return 'signals-disagree';
+  if (set.some(m => shownBy(m, P.fullDip) < 2)) return 'unclear-reps';
+  if (set.length - sure.length > P.maxTwoSignalShare * set.length) return 'signals-disagree';
+
+  // A dip too small to count may still be a very shallow repetition. Leaving it out would make the total wrong without a word.
+  const extra = small.filter(m => shownBy(m, 0) > 1 && set.every(rep => Math.abs(rep.bottom - m.bottom) >= P.maxBottomGapSeconds));
+  if (extra.some(m => m.bottom > from && m.bottom < to)) return 'unclear-reps';
+
+  const outside = movements.filter(m => m.bottom < from || m.bottom > to);
+  // With one sure repetition there is no beat to judge anything else by.
+  if (set.length === 1 && (extra.length || outside.some(m => shownBy(m, P.fullDip) > 0))) return 'unclear-reps';
+  const intervals = set.slice(1).map((m, i) => m.bottom - set[i].bottom);
+  if (intervals.length) {
+    const usual = median(intervals), long = P.maxShareOfMedianInterval * usual;
+    // One squat split in two by a tracking blip. A short set has no reliable beat, so it needs a plain limit.
+    if (Math.min(...intervals) < (intervals.length > 2 ? P.minShareOfMedianInterval * usual : P.minSecondsApart)) return 'unclear-reps';
+    // A squat-sized movement set apart from the rest may be the walkout or the rerack.
+    if (intervals.length > 2 && Math.max(intervals[0], intervals[intervals.length - 1]) > long) return 'unclear-reps';
+    // A pause with any dip in it, or a partial one near the set, may be a repetition that was much shallower or half lost.
+    if (intervals.some((gap, i) => gap > long && inside.some(m => !set.includes(m) && m.bottom > set[i].bottom && m.bottom < set[i + 1].bottom))) return 'unclear-reps';
+    const [near, far] = P.edgeIntervalShares;
+    const partial = [...outside.filter(m => shownBy(m, P.fullDip) > 0), ...[...outside, ...extra].filter(m => m.shoulder && shownBy(m, 0) > 1)];
+    if (partial.some(m => [from - m.bottom, m.bottom - to].some(gap => gap > near * usual && gap < far * usual))) return 'signals-disagree';
+  }
+  // Farther away, a dip the shoulders share is still squat-sized. One in the knees and hips alone is a step or a lean into the bar.
+  if (outside.some(m => (m.shoulder?.size ?? 0) >= P.fullDip && shownBy(m, P.fullDip) >= 2)) return 'unclear-reps';
+  return set;
+}
+
+export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
+  const refuse = (reason: NotCountedReason): RepFindings => ({ status: 'not-counted', version: REP_FINDINGS_VERSION, reason });
+  const { frames, width, height } = pose, times = frames.map(f => f.time);
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(width + height) || times.some((t, i) => !Number.isFinite(t) || (i > 0 && t <= times[i - 1]))) return refuse('invalid-pose');
+  const bodies = frames.map(f => bodyAt(f.landmarks, width, height));
+  const seen = bodies.flatMap((b, i) => b ? [i] : []);
+  if (seen.length < 3) return refuse('legs-hidden');
+
+  const visibility = (side: JointSide) => bodies.map((b, i) => b ? Math.min(...LEG[side].map(j => frames[i].landmarks![j].visibility ?? 0)) : 0);
+  const visible = { left: visibility('left'), right: visibility('right') };
+  const share = (side: JointSide) => visible[side].filter(v => v >= P.minVisibility).length / frames.length;
+  if (Math.max(share('left'), share('right')) < P.minSeenShare) return refuse('legs-hidden');
+  const side: JointSide = median(visible.right) > median(visible.left) ? 'right' : 'left';
+  // With the feet out of frame the model can invent a confident ankle above the knee.
+  const folded = seen.filter(i => frames[i].landmarks![LEG[side][2]].y <= frames[i].landmarks![LEG[side][1]].y);
+  if (folded.length / seen.length > P.maxAnkleAboveKneeShare) return refuse('legs-implausible');
+
+  const leg = Math.max(...(['left', 'right'] as const).map(s => median(seen.map(i => bodies[i]![s].thigh + bodies[i]![s].shin))));
+  const spacing = median(times.slice(1).map((t, i) => t - times[i]));
+  const signal = (read: (b: Body) => number) => smooth(bodies.map(b => b && read(b)), spacing);
+  const signals: Record<SignalName, Signal> = {
+    knee: signal(b => (b.left.knee + b.right.knee) / 2),
+    hip: signal(b => (b.left.hipAboveAnkle + b.right.hipAboveAnkle) / 2 / leg),
+    shoulder: signal(b => -b.shoulderY / leg),
+  };
+  const found = { knee: findDips(times, signals.knee, P.minRange.knee), hip: findDips(times, signals.hip, P.minRange.hip), shoulder: findDips(times, signals.shoulder, P.minRange.shoulder) };
+  if (!found.knee || !found.hip || !found.shoulder) return refuse('no-full-reps');
+
+  const first = times[0], last = times[times.length - 1];
+  const all = groupDips({ knee: found.knee.dips, hip: found.hip.dips, shoulder: found.shoulder.dips }, P.weakDip);
+  const small = groupDips({ knee: found.knee.small, hip: found.hip.small, shoulder: found.shoulder.small }, 0);
+  const whole = (m: Movement) => !isCutOff(m, first, last);
+  const movements = all.filter(whole);
+  const set = findSet(movements, small.filter(whole));
+  if (typeof set === 'string') return refuse(set);
+  const reps = set.map((m): Rep => {
+    const dips = SIGNALS.flatMap(name => m[name] ? [m[name]] : []);
+    return { start: median(dips.map(d => d.start)), bottom: m.bottom, end: median(dips.map(d => d.end)) };
+  });
+  // Time without tracking inside the set could hide a whole repetition from all three signals at once.
+  const usual = median(set.slice(1).map((m, i) => m.bottom - set[i].bottom).concat(set.length > 1 ? [] : [Infinity]));
+  const missed = (from: number, to: number) => to - from > P.maxGapSeconds || (to - from > P.maxGapShareOfInterval * usual &&
+    set.some((m, i) => i > 0 && set[i - 1].bottom <= from && m.bottom >= to && m.bottom - set[i - 1].bottom > P.maxShareOfMedianInterval * usual));
+  const marks = [first, ...seen.map(i => times[i]), last];
+  if (marks.some((t, i) => i > 0 && missed(marks[i - 1], t) && t > reps[0].start && marks[i - 1] < reps[reps.length - 1].end)) return refuse('tracking-gap');
+
+  const [from, to] = [set[0].bottom, set[set.length - 1].bottom];
+  const uncounted = [...all, ...small].some(m => shownBy(m, 0) > 1 && (m.bottom <= from - P.maxBottomGapSeconds || m.bottom >= to + P.maxBottomGapSeconds));
+  const movementLeftOut = uncounted || SIGNALS.filter(name => found[name]?.cutOff).length >= 2;
+  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, movementLeftOut };
+}

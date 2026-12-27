@@ -178,7 +178,8 @@ phone without seeing the other person's marks.
      the same text on every phone for the same video.
    - **Rubric version:** leave `draft-exercise-reps-0`.
    - Tick **I have not seen anyone else's labels** only if that is true.
-   - **Did you watch the pose overlay or angle chart before labeling?**
+   - **Did you see the pose overlay, angle chart or squat count before
+     labeling?**
      Answer honestly. "Yes" saves the labels as model-assisted.
 4. Scrub through the video and mark, for every repetition, using the table
    below:

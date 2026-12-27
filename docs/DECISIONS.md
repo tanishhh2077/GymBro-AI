@@ -1260,3 +1260,19 @@ rules, the on-device video rule and existing tests still apply to the work.
 - How accurate form check must be before people see it.
 - The sign-in method, and what Android uses in place of Apple Health.
 - What happens to draft PRs 2 and 3, whose designs were not approved.
+
+### D-081 Squat count in development builds
+
+- The first step of D-077's counting. The user approved merging PR 5 on
+  2026-12-27.
+- Under a back squat replay, development builds may show a rep count and buttons
+  that jump to each rep. When the tracking is unclear the app refuses and says
+  why. Released builds contain none of it.
+- If a rep may be missing, a note beside the total should say so. Known gaps: a very
+  shallow rep while the hips or shoulders are hidden, or one whose hips and
+  shoulders reach the bottom more than half a second apart.
+- Not included: naming shallower or deeper reps, other exercises, scores and
+  technique findings. The user wants such takeaways (2026-12-25), but they missed
+  8 of 20 uneven reps and no naturally uneven set has been tested.
+- Before release: real iPhone videos, more weighted sets, and a rarer note. It
+  appeared on 82 of 126 right counts, too often for people to keep reading it.

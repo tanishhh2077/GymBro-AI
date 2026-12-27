@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-15 (America/Chicago).
+Updated: 2026-12-26 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,24 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-26 - Squat count in development builds (D-081, PR 5)
+
+Claude Code (Opus 5.6). `src/core/repFindings.ts` counts back squats from knee
+angle, hip height and shoulder height, and refuses when they disagree.
+`SetFindings` shows the count under the replay in development builds only.
+
+- Held-out check, rule frozen and reps marked by eye first, scored once: 18 new
+  Pexels clips and 36 edits of them with one very shallow rep. It counted 24:
+  22 right and 2 one short, both with the note. It refused 30, 25 of them edits.
+  The version before gave 10 silent wrong totals on the same edits.
+- Clips used while building: 126 of 126 counts right, out of 206.
+- A fresh independent review found silent misses at the ends of a set. They now
+  refuse or show the note, and the reviewer rechecked that. Known gaps are in
+  D-081.
+- Limits: one labeler, few weighted sets, no iPhone video, edits rather than
+  naturally shallow reps, back squat only.
+- Checks: see PR 5.
 
 ### 2026-12-26 - Defect hunts: backup and import, History, timer and routines, reps fields, Analyze, accounts
 

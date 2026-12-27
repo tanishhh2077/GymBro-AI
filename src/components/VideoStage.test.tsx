@@ -76,6 +76,25 @@ afterEach(() => {
 });
 
 describe("VideoStage", () => {
+  it("shows squat findings beside the replay, for squats only, and hides them while labeling", async () => {
+    const findings = () => container.querySelector('[aria-label="Squat reps"]');
+    render();
+    expect(findings()).toBeNull();
+    act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={retain} />));
+    // This clip has no tracked legs, so it is refused while the replay stays usable.
+    expect(findings()?.textContent).toContain("Couldn\u2019t count this one");
+    expect(play().disabled).toBe(false);
+    await click([...container.querySelectorAll("button")].find(b => b.textContent === "Label reps")!);
+    expect(findings()).toBeNull();
+  });
+
+  it("keeps squat findings out of released builds", () => {
+    vi.stubEnv("DEV", false);
+    act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={retain} />));
+    expect(container.querySelector('[aria-label="Squat reps"]')).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
   it("names the seek control and reports selected playback speed without color", async () => {
     render();
     expect(range().getAttribute("aria-label")).toBeTruthy();
