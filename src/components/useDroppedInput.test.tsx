@@ -59,6 +59,29 @@ it.each([
   expect(await blocked()).toBe(true);
 });
 
+// Text dragged from elsewhere on the page and dropped into the field. Chromium 156 and WebKit 27.2 (Playwright, en-US)
+// both carry the dragged text in beforeinput's data and keep only what the field can read; the replay sends WebKit's
+// input data, which repeats that text (Chromium's carries what was kept, which the check does not read).
+const drop = (strokes: readonly Keystroke[]) => keys(input(), strokes, 'insertFromDrop');
+
+it.each([
+  ['an empty field', '22,5', '225', []],
+  ['the end of 5', '2,5', '525', [['5', '5']]],
+] as const)('refuses a drop into %s that loses part of the dropped text: %j leaves %j', async (_start, text, kept, typed) => {
+  await keys(input(), typed);
+  await drop([[text, kept]]);
+  expect(await blocked()).toBe(true);
+});
+
+it.each([
+  ['an empty field', '22.5', '22.5', []],
+  ['the end of 5', '2.5', '52.5', [['5', '5']]],
+] as const)('allows a drop into %s that lands intact: %j leaves %j', async (_start, text, kept, typed) => {
+  await keys(input(), typed);
+  await drop([[text, kept]]);
+  expect(await blocked()).toBe(false);
+});
+
 it('refuses a number pasted after an existing value that no longer reads as the pasted number', async () => {
   await keys(input(), [['2', '2']]);
   await paste([['5.', '25']]);

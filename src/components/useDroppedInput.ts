@@ -101,9 +101,10 @@ function listen(element: HTMLInputElement, report: (dropped: boolean) => void) {
         return false;
       };
     }
-    else if (inputType === 'insertText' || inputType === 'insertFromPaste') {
-      // Inserted text arrives whole, so it was kept when it sits intact between a start and an end of the earlier
-      // value; a comma the field read shows as a point. Digits already in the field must not stand in for lost ones.
+    else if (inputType === 'insertText' || inputType === 'insertFromPaste' || inputType === 'insertFromDrop') {
+      // Inserted text arrives whole, whether typed at once, pasted or dragged in, so it was kept when it sits intact
+      // between a start and an end of the earlier value; a comma the field read shows as a point. Digits already in
+      // the field must not stand in for lost ones.
       const pasted = (data ?? dataTransfer?.getData('text/plain') ?? '').trim();
       const text = pasted.replace(/,/g, '.');
       const number = tidied(pasted);
