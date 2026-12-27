@@ -10,6 +10,48 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-27 - Defect hunts: Progress and body log, plates and library, Settings and Help, start-up and storage, input guard
+
+Claude Code (Opus 5.5) ran four Opus 5.5 defect-hunting agents and one
+on small backlog fixes, resumed after a usage-limit stop and rebased on
+the December decision commits. Each fix was reproduced first and has a
+test that failed before it. Start-up and storage and the shared input
+guard had fresh independent reviews and re-reviews; no branch changes
+the saved data format, schema, migrations or revision rules. Home and
+the intro were not hunted further, since D-075 and D-078 replace them.
+
+- Progress and body log: focus no longer falls to the page after the
+  last Show more, Back from an exercise with no rows left, or Show all
+  time; same-date body entries get distinct names; the body trend says
+  its points are evenly spaced.
+- Plates, warm-ups and library: a typed exercise note is no longer
+  refused (and lost) after another exercise's note is saved; library
+  search matches accents stored either way; focus stays in the plate
+  calculator, warm-up ramp and library list when their controls go.
+- Settings and Help: a text size the device refused to store survives
+  reopening Settings; Help search matches either apostrophe; a tap
+  beside the intro keeps focus in it, and an intro taller than the
+  screen scrolls.
+- Start-up and storage: a full device says it is out of space instead
+  of "reload and retry" (review Medium: WebKit reports quota on the
+  put request, so the request's own error is now read; fixed before
+  integration); rescue, safety copy and crash screens keep focus; the
+  safety copy says its outcome and offers no Restore when nothing would
+  be added.
+- Input guard (`useDroppedInput`): a model start-up failure leads with
+  a plain sentence, raw detail under Details; "1 matching exercise"; a
+  comma Chromium drops over a selection is now flagged; a "-" or "."
+  retype clears the flag only once the field holds exactly what was
+  typed since (review Low: the first version let a dropped comma save
+  after an overtyped "-"); arrow-key stepping no longer clears a flag
+  (review Low, present since 2026-12-23).
+- Checks on the stack tip, Node 22.23.2: `npm test` 267 files, 3960
+  passed, 3 skipped; lint and build pass; `npm run test:browser` 89
+  passed, 2 skipped; `npm run test:browser:webkit` 77 passed, 3 skipped.
+  Android smoke `--only-input` on emulator-5556: cases 1 and 7 pass, 2-6
+  not run. Not checked: phones, phone keyboards beyond the emulator, a
+  real full disk, screen readers.
+
 ### 2026-12-26 - Squat count in development builds (D-081, PR 5)
 
 Claude Code (Opus 5.6). `src/core/repFindings.ts` counts back squats from knee
