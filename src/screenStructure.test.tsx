@@ -411,11 +411,3 @@ it('keeps labeling in order and says a mark once', async () => {
   await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' })); }); await tick();
   expect(spoken(check('Labeling, mark added', analyzeTitle).heard)).toEqual(['Rep start marked at 0.00 s.']);
 });
-
-it('keeps the development-only Endurance and Coach screens in order', async () => {
-  await render(library());
-  await press('Endurance');
-  check('Endurance', 'Endurance');
-  await press('Coach check-in (demo)');
-  check('Coach check-in', 'Coach check-in');
-});

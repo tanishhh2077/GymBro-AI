@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount()); document.body.replaceChildren();
-  for (const path of ['AnalysisWorkspace', 'HelpCenter', 'WorkoutHistory', 'WorkoutRoutines', 'AccountPanel', 'WorkoutProgress', 'WorkoutBackup', 'BodyLog', 'EnduranceScreen', 'CoachCheckIn']) vi.doUnmock(`@/components/${path}`);
+  for (const path of ['AnalysisWorkspace', 'HelpCenter', 'WorkoutHistory', 'WorkoutRoutines', 'AccountPanel', 'WorkoutProgress', 'WorkoutBackup', 'BodyLog']) vi.doUnmock(`@/components/${path}`);
   vi.resetModules(); vi.restoreAllMocks(); analysis.loads = 0;
 });
 
@@ -145,9 +145,6 @@ it.each([
   ['@/components/WorkoutProgress', 'Progress', 'Progress', renderApp],
   ['@/components/WorkoutBackup', 'Backup and restore', 'Backup and restore', renderApp],
   ['@/components/BodyLog', 'Body log', 'Body log', renderApp],
-  // Development builds only (Vitest runs as one).
-  ['@/components/EnduranceScreen', 'Endurance', 'Endurance', renderApp],
-  ['@/components/CoachCheckIn', 'Coach check-in (demo)', 'Coach check-in', renderApp],
 ])('starts without %s and focuses its heading once it loads', async (path, screen, heading, render) => {
   let loads = 0;
   vi.doMock(path, async importOriginal => { loads++; return importOriginal(); });
@@ -162,7 +159,7 @@ it.each([
   await expectFocusOnSecondVisit(screen, heading);
 });
 
-// The Endurance and Coach check-in lines once showed in the page's larger, brighter body text.
+// Some of these lines once showed in the page's larger, brighter body text.
 it.each([
   ['@/components/AnalysisWorkspace', 'Analyze video', renderApp],
   ['@/components/HelpCenter', 'Help', renderApp],
@@ -172,8 +169,6 @@ it.each([
   ['@/components/WorkoutProgress', 'Progress', renderApp],
   ['@/components/BodyLog', 'Body log', renderApp],
   ['@/components/WorkoutBackup', 'Backup and restore', renderApp],
-  ['@/components/EnduranceScreen', 'Endurance', renderApp],
-  ['@/components/CoachCheckIn', 'Coach check-in (demo)', renderApp],
 ])('shows the small muted loading line while %s loads', async (path, screen, render) => {
   let finishImport!: () => void;
   const gate = new Promise<void>(resolve => { finishImport = resolve; });

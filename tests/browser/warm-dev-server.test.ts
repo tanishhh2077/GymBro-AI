@@ -17,7 +17,7 @@ const modules: Record<string, string> = {
   // A cycle back to main, a package Vite serves without pre-bundling, and
   // strings that only look like imports of other servers' paths.
   '/src/Lazy.tsx': 'import "/src/main.tsx";\nimport "/node_modules/pkg/index.mjs";\n'
-    + 'const text = \'import("/vega-api/auth/me")\';\nconst remote = \'from "https://example.invalid/x.js"\';',
+    + 'const text = \'import("/api/auth/me")\';\nconst remote = \'from "https://example.invalid/x.js"\';',
   // Vite rewrites every real import to an absolute path; a relative one is only text, as in React's own warning.
   '/node_modules/pkg/index.mjs': 'error("Your code should look like: lazy(() => import(\'./MyComponent\'))");',
 };
