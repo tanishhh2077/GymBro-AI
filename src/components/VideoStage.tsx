@@ -303,9 +303,9 @@ function VideoStagePlayer({
             ))}
           </div>
 
-          {/* Offered during processing too, so an annotator can choose labeling
-              before any model output appears and stay blind to it. */}
-          {(playable || clip.status === "processing") && (
+          {/* Study tool, development builds only. Offered during processing too, so an
+              annotator can choose labeling before any model output appears and stay blind to it. */}
+          {import.meta.env.DEV && (playable || clip.status === "processing") && (
             <button
               type="button"
               aria-expanded={labeling}
@@ -324,7 +324,7 @@ function VideoStagePlayer({
       {playable && clip.pose && showModel && (exercise
         ? <JointTimeline pose={clip.pose} joint={exercise.primaryJoint} time={time} onSeek={scrub} />
         : <p className="px-4 py-3 text-sm text-slate-400">Choose an exercise to see its main joint angle.</p>)}
-      {playable && labelingStarted && (
+      {import.meta.env.DEV && playable && labelingStarted && (
         <AnnotationPanel
           open={labeling}
           exerciseId={exercise?.id ?? null}

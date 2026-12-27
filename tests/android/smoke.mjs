@@ -8,7 +8,6 @@ import { _android } from 'playwright';
 import { expect } from '@playwright/test';
 import { AVD, SERIAL, startAdbFilter } from './adb-filter.mjs';
 import { attemptVerified, hasFocusedSystemUiAnr, infoWhenReady, stableInfo, tapWhenReady, waitForQuietSystem } from './native-ui.mjs';
-import { countChooserStarts, sharedFileCount } from './share-evidence.mjs';
 import { readNativeBarAppearance, readNativeBarBackgrounds, readNativeBarForegrounds } from './native-appearance.mjs';
 import { assertStartupDiagnostics, isMissingGuestSafetyCopy } from './startup-diagnostics.mjs';
 
@@ -271,64 +270,6 @@ async function share(button, stem) {
   await device.input.press('Back');
   return { files, bytes: Buffer.byteLength(content), shareIntent: true };
 }
-async function shareAll(button, stem, interrupt = false) {
-  const list = async () => (await device.shell(`run-as ${pkg} ls cache/gymbro-exports`)).toString().split(/\s+/).filter(Boolean);
-  const before = await list();
-  adb('logcat', '-c');
-  await button.click();
-  await poll(async () => ((await list()).filter(file => !before.includes(file)).length >= 2 ? true : null));
-  const dump = await poll(async () => {
-    await recoverSystemUi();
-    const text = (await device.shell('dumpsys activity activities')).toString();
-    return /mFocusedWindow=Window\{[^\n]*(?:intentresolver|ChooserActivity|ResolverActivity)/.test(text) ? text : null;
-  });
-  // dumpsys hides the chooser's inner intent and URIs, so the chooser's own
-  // heading shows how many files it received.
-  const heading = (await infoWhenReady(device, { text: /^Sharing \d+ files?$/, pkg: 'com.android.intentresolver' })).text;
-  // Every file of one share is written before the sheet opens; nothing more may follow.
-  const files = (await list()).filter(file => !before.includes(file));
-  const starts = adb('logcat', '-d', '-s', 'ActivityTaskManager', '*:S');
-  await writeFile(path.join(output, `${stem}-intent.txt`), dump);
-  await writeFile(path.join(output, `${stem}-starts.txt`), starts);
-  await device.screenshot({ path: path.join(output, `${stem}-share.png`) });
-  const sizes = {};
-  for (const file of files) {
-    assert.match(file, /^[\w.-]+$/, 'Unexpected cache filename');
-    sizes[file] = Buffer.byteLength((await device.shell(`run-as ${pkg} cat cache/gymbro-exports/${file}`)).toString());
-    assert(sizes[file] > 0, `Export file ${file} is empty`);
-  }
-  if (interrupt) {
-    // Home dismisses the chooser before the app stops on this AVD. Cover it
-    // with Settings instead, keeping it open while MainActivity reaches STOPPED.
-    await device.shell('am start -W -a android.settings.SETTINGS');
-    const stopped = await poll(async () => {
-      await recoverSystemUi();
-      const text = (await device.shell('dumpsys activity activities')).toString();
-      const main = text.split(/\n\s*\* Hist\s+#\d+:/)
-        .find(block => block.includes(`mActivityComponent=${pkg}/.MainActivity`));
-      return main && /\bstate=STOPPED\b/.test(main) ? text : null;
-    });
-    await writeFile(path.join(output, `${stem}-stopped.txt`), stopped);
-    await device.screenshot({ path: path.join(output, `${stem}-stopped.png`) });
-    await device.shell(`am start -W -n ${pkg}/.MainActivity`);
-  } else await device.input.press('Back');
-  return { files, sizes, heading, fileCount: sharedFileCount(heading), chooserStarts: countChooserStarts(starts) };
-}
-
-async function assertMarksRemainUnsaved() {
-  // Answer "no" in-page to stay on the panel while checking the leave guard.
-  const asked = await page.evaluate(() => {
-    const original = window.confirm;
-    const messages = [];
-    window.confirm = message => { messages.push(message); return false; };
-    try { [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Workout')?.click(); }
-    finally { window.confirm = original; }
-    return messages;
-  });
-  assert.deepEqual(asked, ['Discard unsaved changes?'], 'An unconfirmed Save all must leave the marks unsaved');
-  await expect(page.getByRole('button', { name: 'Save all files', exact: true })).toBeVisible();
-}
-
 try {
   const fixture = await readFile('tests/fixtures/no-person.mp4');
   assert.equal(createHash('sha256').update(fixture).digest('hex'), '1c2088bb6706fd6e4594d3951f8187a2c7cedacedf321628fce539193773b802');
@@ -480,39 +421,10 @@ try {
   await scenario(3, 'native picker video produces honest no-person outcome', async () => {
     assert(analyzed, 'Blocked by scenario 2; native video processing did not complete');
     await expect(page.getByRole('status').filter({ hasText: 'No pose detected' })).toBeVisible();
+    // Rep labeling is a development-build study tool; the packaged app must not offer it.
+    await expect(page.getByRole('button', { name: 'Label reps', exact: true })).toHaveCount(0);
     return { fixture: 'first-party solid black, 4 seconds' };
   });
-  let shareResults = {};
-  // Export labels before navigation discards the deliberately session-only video.
-  if (analyzed) {
-    try {
-      await page.getByRole('button', { name: 'Label reps', exact: true }).click();
-      const slider = page.getByRole('slider', { name: 'Video position', exact: true });
-      for (const [time, key] of [['1', 's'], ['1.5', 'b'], ['2', 'e']]) { await slider.fill(time); await slider.press(key); }
-      await page.getByLabel('Recording ID').fill('syn-android-1');
-      await page.getByLabel('Annotator nickname').fill('syn-android');
-      await page.getByLabel('Consent reference').fill('synthetic-no-person-fixture');
-      await page.getByLabel("I have not seen anyone else's labels for this video.").check();
-      await page.getByRole('radio', { name: 'No', exact: true }).check();
-      shareResults.labels = await share(page.getByRole('button', { name: 'Save labels (JSON)', exact: true }), 'labels');
-      shareResults.marks = await share(page.getByRole('button', { name: 'Save marks (CSV)', exact: true }), 'marks');
-      await expect(page.getByRole('button', { name: 'Save pose data (JSON)', exact: true })).toHaveCount(0);
-      shareResults.pose = 'not exercised: no pose exists for the approved no-person fixture';
-      await expect(page.getByLabel('Include pose data (save it on one phone only)')).toHaveCount(0);
-      const all = await shareAll(page.getByRole('button', { name: 'Save all files', exact: true }), 'save-all');
-      shareResults.saveAll = all;
-      assert.equal(all.chooserStarts, 1, 'Save all must open exactly one chooser');
-      assert.equal(all.fileCount, 2, `Chooser must receive labels and marks: ${all.heading}`);
-      assert.equal(all.files.length, 2, `Expected two new cache files: ${all.files}`);
-      assert(all.files.some(file => /^syn-android-1\.annotation-[0-9a-f]{32}\.json$/.test(file)), 'Labels JSON missing from Save all');
-      assert(all.files.some(file => /^syn-android-1\.marks-[0-9a-f]{32}\.csv$/.test(file)), 'Marks CSV missing from Save all');
-      await expect(page.getByRole('status').filter({ hasText: 'Share sheet closed; the files may not have been saved.' })).toBeVisible();
-      await assertMarksRemainUnsaved();
-      shareResults.interruptedSaveAll = await shareAll(page.getByRole('button', { name: 'Save all files', exact: true }), 'save-all-interrupted', true);
-      await expect(page.getByRole('status').filter({ hasText: 'Share sheet closed; the files may not have been saved.' })).toBeVisible();
-      await assertMarksRemainUnsaved();
-    } catch (error) { shareResults.error = error.stack; }
-  }
   await scenario(4, 'two manually logged sets survive force-stop', async () => {
     await relaunch();
     await home();
@@ -557,15 +469,12 @@ try {
     await expect(page.getByRole('row')).toHaveCount(3);
     return { entryKeyboard };
   });
-  await scenario(5, 'native backup, labels, marks and pose export coverage', async () => {
+  await scenario(5, 'native backup export opens the share sheet', async () => {
     await home();
     await settings();
     await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
-    shareResults.backup = await share(page.getByRole('button', { name: 'Export backup', exact: true }), 'backup');
-    assert(analyzed, 'Labels/marks blocked by failed video processing');
-    assert(!shareResults.error, shareResults.error);
-    assert(shareResults.labels && shareResults.marks, 'Label exports were not exercised');
-    return { status: 'partial', ...shareResults };
+    const backup = await share(page.getByRole('button', { name: 'Export backup', exact: true }), 'backup');
+    return { backup };
   });
   await scenario(6, 'native bars follow appearance and Dark survives relaunch', async () => {
     await home();
