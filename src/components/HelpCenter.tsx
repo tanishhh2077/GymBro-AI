@@ -103,6 +103,14 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
       {topic.paragraphs.map(paragraph => <p key={paragraph} className="text-sm leading-relaxed text-slate-300">{paragraph}</p>)}
     </article>)}
     <details className="border-t border-white/10 text-sm text-slate-400">
+      <summary>3D body credits</summary>
+      <div className="space-y-2 text-xs leading-relaxed">
+        <p>Bodies: Blender Studio Human Base Meshes v1.4.1, by Dan Ulrich and team. Public domain (CC0). Posed, clothed and given hair for this app.</p>
+        <p>Muscle map: adapted from Z-Anatomy and BodyParts3D, under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. The figure files that carry it are shared under the same license.</p>
+        <p>Heart and brain: BodyParts3D, © The Database Center for Life Science, via open-anatomy-3d, under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Simplified for this app.</p>
+      </div>
+    </details>
+    <details className="border-t border-white/10 text-sm text-slate-400">
       <summary>Typeface license</summary>
       <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{archivoLicense}{'\n\n'}{barlowLicense}</pre>
     </details>

@@ -69,6 +69,11 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   Analyze) with other screens in the settings sheet, and the chalk-and-iron
   identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
   and is checked as rendered screenshots in Dark and Light.
+- **3D body:** Settings, 3D body shows the sculpted man or woman (turn, light a
+  muscle group, watch a squat). `src/body3d/` draws it with WebGL 2 from packed
+  files in `public/models/body/`; read [BODY_FIGURE.md](BODY_FIGURE.md) for
+  sources, licences, format and what is unproven. It is the base for the new
+  Home and progress on the body, which are not built.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-060,
   D-069, D-070); recent work was data-loss safeguards, the library size
   limit, faster saves, the rescue file and the native safety copy. See the
