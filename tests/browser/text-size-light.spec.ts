@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, openSettings } from './app';
+import { test, expect, openSettings, openFullForm } from './app';
 
 // Synthetic records only: two finished workouts give Progress a table and a chart.
 function data(): WorkoutData {
@@ -98,7 +98,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
       found.Routines = await problems(page);
       await nav('Workout');
-      await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+      await openFullForm(page);
       await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
       await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
       await page.getByRole('button', { name: 'Add exercise', exact: true }).click();

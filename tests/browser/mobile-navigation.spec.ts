@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('workout landing separates training from preferences and keeps destinations reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -29,7 +29,7 @@ test('workout landing separates training from preferences and keeps destinations
 
 test('cancelled Settings navigation keeps a workout draft and modal focus', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Draft session');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
@@ -54,7 +54,7 @@ test('cancelled Settings navigation keeps a workout draft and modal focus', asyn
 test('exercise settings stay secondary and preserve entered set values', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();

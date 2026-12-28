@@ -57,6 +57,22 @@ export async function setRestControlsOpen(page: Page, open: boolean) {
   }
 }
 
+/**
+ * Goes from wherever the app is (Home, or the lifting screens it reopens on during a workout) to the full form: one page
+ * with the start form or every set of the active workout. Most specs here test that page.
+ */
+export async function openFullForm(page: Page) {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  // A tab behind another one draws no frames, so its buttons never count as still.
+  await page.bringToFront();
+  await expect(async () => {
+    for (const name of ['Resume workout', 'Lift', 'Back to all exercises']) {
+      if (await button(name).isVisible()) await button(name).click({ timeout: 1_000 });
+    }
+    await button('Full form').click({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 /** Opens Settings and waits until its sheet has finished sliding in. */
 export async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

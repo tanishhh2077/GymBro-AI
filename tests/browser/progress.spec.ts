@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import type { WeightUnit, Workout, WorkoutData } from '../../src/types/workout';
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 async function logWorkout(page: Page, name: string, unit: WeightUnit, reps: number, weight: number) {
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   // WebKit dropped text filled into the name field within milliseconds of the
   // form appearing (no input event at all), so let a frame and a task pass.
   await expect(page.getByLabel('Workout name', { exact: true })).toBeEditable();
@@ -35,7 +35,7 @@ function fixtureWorkout(id: string, exerciseName: string, weight: number, unit: 
 test('completed workout records survive reload and follow their actual source through deletion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await logWorkout(page, 'Synthetic rep day', 'kg', 12, 30);
   await logWorkout(page, 'Synthetic heavy day', 'kg', 5, 50);
   await logWorkout(page, 'Synthetic pound day', 'lb', 8, 100);
@@ -72,7 +72,7 @@ test('long names, full chart history, paging and a zero-load point work at phone
   };
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await page.evaluate(async value => {
     const modulePath = '/src/store/workoutRepository.ts';
     const { createWorkoutRepository } = await import(modulePath) as typeof import('../../src/store/workoutRepository');

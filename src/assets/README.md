@@ -23,7 +23,12 @@ font from https://github.com/google/fonts/tree/main/ofl/barlowcondensed
 (file `BarlowCondensed-SemiBold.ttf`). SHA-256:
 `7b619d14bc2327509a9ef32b0890f709626f7ecc9ff61191c2a4314c5499d2d9`.
 The full SIL Open Font License 1.1 is retained in `BARLOW-OFL.txt` and Help.
-Both fonts load locally without font-service requests.
+All three fonts load locally without font-service requests.
+
+`inter-latin-variable.woff2` is Inter, weights 100 to 900, cut to the Latin characters,
+for the lifting screens. It is the file from the approved phone mockup. SHA-256:
+`bedb874fcb5b396707b953520f0fd4d99072469dd2d7344fea970bc143075ebe`.
+The SIL Open Font License 1.1 is in `inter-OFL.txt` and Help.
 
 `sign-in-figure.webp` is the head and shoulders on the sign-up screens: a still
 rendered on 2026-12-27 from the project's own 3D scene, whose male body is

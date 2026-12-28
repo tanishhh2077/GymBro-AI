@@ -89,3 +89,17 @@ it("reports a registration the bridge refuses", async () => {
   expect(onError).toHaveBeenCalledWith("Native back button handling could not be connected.");
   disconnect();
 });
+
+it("uses the screen's own back button, but only once open sheets are closed", async () => {
+  const native = fakeApp();
+  const disconnect = connectNativeBackButton({ isNative: true, platform: "android", app: native.app, document });
+  const historyBack = vi.spyOn(window.history, "back").mockImplementation(() => {});
+  const back = vi.fn(), close = vi.fn();
+  await act(async () => root.render(<><button type="button" data-app-back onClick={back}>Back</button><FirstRunIntro onClose={close} /></>));
+  await native.back(true);
+  expect(close).toHaveBeenCalledOnce(); expect(back).not.toHaveBeenCalled();
+  await act(async () => root.render(<button type="button" data-app-back onClick={back}>Back</button>));
+  await native.back(true);
+  expect(back).toHaveBeenCalledOnce(); expect(historyBack).not.toHaveBeenCalled();
+  disconnect();
+});

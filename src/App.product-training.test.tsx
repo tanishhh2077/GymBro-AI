@@ -1,3 +1,4 @@
+import { showFullForm } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -21,7 +22,7 @@ beforeEach(async () => {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await act(async () => root.render(<App workouts={store} />));
   await idle();
-  await act(async () => button('Resume workout').click());
+  await showFullForm();
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
 function button(name: string) {

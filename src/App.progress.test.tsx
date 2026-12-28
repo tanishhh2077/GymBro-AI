@@ -90,7 +90,7 @@ it('opens empty progress from Home and starts the existing workout flow', async 
   expect(container.textContent).not.toContain('Last seven days');
   expect(container.querySelector('svg[role="img"]')).toBeNull();
   await click('Start workout');
-  expect(container.querySelector('h1')?.textContent).toBe('Start a workout');
+  expect(container.querySelector('h1')?.textContent).toBe('Lift');
 });
 
 it('shows separate units, opens the actual record workout and recomputes after deletion', async () => {

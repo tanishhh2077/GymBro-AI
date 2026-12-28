@@ -1,9 +1,9 @@
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 test('warm-up labels, saved exercise rest and finish summary survive the normal workout flow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const epoch = Date.UTC(2026, 10, 6, 18); await page.clock.install({ time: epoch }); await page.clock.pauseAt(epoch);
-  await page.goto('/'); await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await page.goto('/'); await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic upper workout');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -22,7 +22,7 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await exercise.getByRole('button', { name: 'Log set', exact: true }).click();
   await expect(exercise.getByRole('cell', { name: '1 Warm-up', exact: true })).toBeVisible();
   await expect(page.getByLabel('Rest time remaining', { exact: true })).toHaveText('3:00');
-  await page.reload(); await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await page.reload(); await openFullForm(page);
   await exercise.getByText('Exercise settings', { exact: true }).click();
   await expect(exercise.getByLabel('Default rest', { exact: true })).toHaveValue('180');
   await expect(exercise.getByRole('cell', { name: '1 Warm-up', exact: true })).toBeVisible();

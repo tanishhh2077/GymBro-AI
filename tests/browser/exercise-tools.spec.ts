@@ -1,9 +1,9 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('keeps favorites across reload and custom exercises searchable with equipment filters', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic favorites workout');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Custom exercise');
@@ -14,7 +14,7 @@ test('keeps favorites across reload and custom exercises searchable with equipme
   await expect(page.getByRole('button', { name: 'Unfavorite Bench press', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Exercise name', { exact: true })).toHaveValue('');
   await page.reload();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByText('Browse exercise library', { exact: true }).click();
   await expect(page.locator('details li').first()).toContainText('Bench press');
   await page.getByLabel('Filter built-in equipment', { exact: true }).selectOption('Dumbbell');

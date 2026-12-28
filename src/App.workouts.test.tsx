@@ -105,7 +105,7 @@ it('requires confirmation before discarding the active workout', async () => {
 });
 it('keeps analysis usable when saved workout data cannot be opened', async () => {
   vi.spyOn(repository, 'load').mockRejectedValue(new Error('unavailable')); await render();
-  expect(button('Start workout').disabled).toBe(true);
+  expect(button('Lift').disabled).toBe(true);
   await click('Analyze video');
   expect(container.querySelector('input[type=file]')).not.toBeNull();
   expect(container.textContent).toContain('could not be opened');

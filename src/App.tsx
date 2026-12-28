@@ -18,6 +18,8 @@ import { Filesystem } from '@capacitor/filesystem';
 import { useNativeAppearance } from '@/mobile/useNativeAppearance';
 import { useNativeKeyboard } from '@/mobile/useNativeKeyboard';
 import { WorkoutHome } from '@/components/WorkoutHome';
+import { LiftFlow } from '@/lift/LiftFlow';
+import { LIFT_START, resumePlace, type LiftPlace } from '@/lift/liftPlace';
 import { WorkoutEditor } from '@/components/WorkoutEditor';
 import { WorkoutRestTimer, type WorkoutRestTimerHandle } from '@/components/WorkoutRestTimer';
 import { WorkoutSummary } from '@/components/WorkoutSummary';
@@ -73,7 +75,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
+type View = 'home' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -82,7 +84,6 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     /** Something that happened outside this App, such as sync finishing a workout; a new object is said again. */ message?: { text: string };
     /** Shared with automatic sync, which waits while a form is open. */ unsavedChanges?: UnsavedChanges } = {}) {
   const appearance = useAppearance();
-  useNativeAppearance(appearance.resolved);
   const keyboardVisible = useNativeKeyboard();
   const restSettings = useExerciseRest(restScope);
   const intro = useFirstRunIntro();
@@ -106,6 +107,18 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     return () => window.clearTimeout(timer);
   }, [settled]);
   const [view, setView] = useState<View>('home');
+  // The lifting screens are black in both appearances (D-078), so the system bars follow them.
+  useNativeAppearance(view === 'lift' ? 'dark' : appearance.resolved);
+  const [liftPlace, setLiftPlace] = useState<LiftPlace>(LIFT_START);
+  const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
+  // Which of the two ways of logging is in use, so leaving to a set's video comes back to the same one.
+  const logging = useRef<'lift' | 'workout'>('lift');
+  // Reopened in the middle of a workout, the app goes straight back to it (D-075).
+  const [reopened, setReopened] = useState(false);
+  if (state.loaded && !reopened) {
+    setReopened(true);
+    if (state.data.active && view === 'home') { setLiftPlace(resumePlace(state.data.active)); setView('lift'); }
+  }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string | undefined>();
   // A new object for every message, so the status region can tell the same text said twice from no change.
@@ -208,6 +221,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   }, [available, openClipId, openLink, openExerciseName, detachLink, state.data]);
   function navigate(next: View, confirmed = false) {
     if (!confirmed && next !== view && !leave()) return false;
+    if (next === 'workout' || next === 'lift') logging.current = next;
     setView(next); setNotice({ text: '' });
     // A pending link only applies while its Analyze screen is showing.
     if (next !== 'analysis') setPendingAnalysis(undefined);
@@ -218,7 +232,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
    * workout, and its undocked rest timer, on the screen being left; changing the view in that
    * same task means the browser never paints that in-between screen.
    */
-  function openStartedWorkout() { flushSync(() => { navigate('workout'); }); }
+  function openStartedWorkout() { flushSync(() => { const { active } = workouts.getState().data; if (active) setLiftPlace(resumePlace(active)); navigate('lift'); }); }
   function openHistory(id?: string) {
     // A new selection closes an open correction even when History is already showing.
     if (!leave()) return;
@@ -229,6 +243,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     if (!current?.link || !sameSetLink(current.link, link)) return;
     const found = resolveLinkedSet(workouts.getState().data, link, current.linkedExerciseName);
     if (!found || !available) return;
+    if (found.place === 'active' && logging.current === 'lift') {
+      setLiftPlace({ screen: 'log', exerciseId: link.exerciseId, setId: link.setId }); navigate('lift'); return;
+    }
     focusSet.current = link.setId;
     if (found.place === 'active') navigate('workout'); else openHistory(link.workoutId);
   }
@@ -245,7 +262,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     },
     onView: () => navigate('analysis'),
   };
-  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
+  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${view === 'lift' ? ' app-lifting' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
     <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { introFromSettings.current = true; setSettingsOpen(false); intro.show(); } }} /></>}
@@ -259,7 +276,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     </div></header>
     <nav aria-label="Main navigation" className="bottom-navigation">
       {([['home', 'Workout', ListBulletIcon], ['history', 'History', CalendarIcon], ['progress', 'Progress', BarChartIcon], ['analysis', 'Analyze', VideoIcon]] as const).map(([target, label, Icon]) =>
-        <button key={target} type="button" aria-current={(view === target || (target === 'home' && ['workout', 'routines', 'summary'].includes(view))) ? 'page' : undefined}
+        <button key={target} type="button" aria-current={(view === target || (target === 'home' && ['lift', 'workout', 'routines', 'summary'].includes(view))) ? 'page' : undefined}
           onClick={() => target === 'history' ? openHistory() : navigate(target)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
     </nav>
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
@@ -284,12 +301,16 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
       {view === 'home' && <WorkoutHome data={state.data} available={available} busy={state.busy}
-        onWorkout={() => navigate('workout')}
+        onWorkout={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
         onRoutines={() => navigate('routines')}
         onBackup={() => navigate('backup')} onHistory={openHistory}
         onStartRoutine={async id => { if ((await workouts.getState().startRoutine(id)).ok) openStartedWorkout(); }}
         onRepeatLast={async id => { if ((await workouts.getState().repeatWorkout(id)).ok) openStartedWorkout(); }}
         />}
+      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings}
+        figure={state.data.about?.figure === 'woman' ? 'female' : 'male'} onHome={() => navigate('home')} onRoutines={() => navigate('routines')}
+        onFullForm={() => navigate('workout')} onCheckForm={link => (analysis.openLink && sameSetLink(analysis.openLink, link) ? analysis.onView() : analysis.onAnalyze(link))}
+        onFinished={() => { setLiftPlace(LIFT_START); setView('home'); setNotice({ text: 'Workout saved.' }); }} />}
       {view === 'help' && <AnalysisBoundary screen="Help"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening help…</p>}>
         <HelpCenter onClose={() => navigate('home')} />
         <ScreenReady onReady={() => screenAppeared('help')} />
@@ -311,12 +332,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <ScreenReady onReady={() => screenAppeared('analysis')} />
       </Suspense></AnalysisBoundary>}
       {view === 'routines' && <AnalysisBoundary screen="Routines"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening routines…</p>}>
-        <WorkoutRoutines store={workouts} onStarted={openStartedWorkout} onResume={() => navigate('workout')} />
+        <WorkoutRoutines store={workouts} onStarted={openStartedWorkout} onResume={openStartedWorkout} />
         <ScreenReady onReady={() => screenAppeared('routines')} />
       </Suspense></AnalysisBoundary>}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening progress…</p>}>
         <WorkoutProgress data={state.data} available={available} store={workouts} onHome={() => navigate('home')}
-          onWorkout={() => navigate('workout')} onHistory={openHistory} />
+          onWorkout={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }} onHistory={openHistory} />
         {/* With no workouts, seven-day totals would only repeat the Progress empty state as zeros. */}
         {state.data.history.length > 0 && <WeeklyTrainingSummary data={state.data} />}
         <ScreenReady onReady={() => screenAppeared('progress')} />
@@ -339,7 +360,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <ScreenReady onReady={() => screenAppeared('account')} />
       </Suspense></AnalysisBoundary>}
       </div>
-      {state.data.active && <div className="mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} /></div>}
+      {state.data.active && <div className="lift-hides mt-6"><WorkoutRestTimer key={state.data.active.id} ref={restTimer} docked={view === 'workout'} onRunning={setRestEndsAt} /></div>}
     </main>
   </div>{intro.open && <FirstRunIntro onClose={intro.close} />}</UnsavedChangesContext.Provider>;
 }

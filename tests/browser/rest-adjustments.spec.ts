@@ -1,11 +1,11 @@
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 test('custom rest and running adjustments survive navigation at 390px and reset on reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const epoch = Date.UTC(2026, 10, 6, 18);
   await page.clock.install({ time: epoch });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic custom rest');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
@@ -30,7 +30,7 @@ test('custom rest and running adjustments survive navigation at 390px and reset 
   await expect(remaining).toHaveText('0:30');
   await timer.getByRole('button', { name: 'Resume timer', exact: true }).click();
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await timer.getByRole('button', { name: '-15 seconds', exact: true }).click();
   await expect(remaining).toHaveText('0:15');
   await timer.getByRole('button', { name: '-15 seconds', exact: true }).click();
@@ -40,7 +40,7 @@ test('custom rest and running adjustments survive navigation at 390px and reset 
   await timer.getByRole('button', { name: 'Reset timer', exact: true }).click();
   await expect(remaining).toHaveText('0:20');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.reload();
+  await page.reload(); await openFullForm(page);
   await expect(remaining).toHaveText('1:30');
   await expect(timer.getByLabel('Rest duration', { exact: true })).toHaveValue('90');
 });

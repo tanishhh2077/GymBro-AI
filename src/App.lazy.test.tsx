@@ -52,7 +52,7 @@ async function until(check: () => boolean) {
 
 it('starts without the analysis screen, loads it when Analyze opens and focuses its heading', async () => {
   await renderApp();
-  expect(container.textContent).toContain('Start workout');
+  expect(container.textContent).toContain('Choose a workout or build one.');
   expect(analysis.loads).toBe(0);
   await nav('Analyze');
   await until(() => container.textContent!.includes('Choose video'));
@@ -73,7 +73,7 @@ it('shows reload recovery when analysis cannot load and keeps other screens usab
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Video analysis could not be opened. Reload the app to try again.');
   expect(liveRegionContents(container)).toEqual([]);
   await nav('Home');
-  expect(container.textContent).toContain('Start workout');
+  expect(container.textContent).toContain('Choose a workout or build one.');
 });
 
 it('keeps navigation usable while analysis loads and stays on Home after a late import', async () => {
@@ -99,7 +99,7 @@ it('starts without the help screen and focuses its heading once Help loads', asy
   let helpLoads = 0;
   vi.doMock('@/components/HelpCenter', async importOriginal => { helpLoads++; return importOriginal(); });
   await renderApp();
-  expect(container.textContent).toContain('Start workout');
+  expect(container.textContent).toContain('Choose a workout or build one.');
   expect(helpLoads).toBe(0);
   await openHelp();
   await until(() => container.querySelector('h1')?.textContent === 'Help');
@@ -116,7 +116,7 @@ it('shows reload recovery when help cannot load and keeps other screens usable',
   await openHelp();
   await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('Help could not be opened') ?? false);
   await nav('Home');
-  expect(container.textContent).toContain('Start workout');
+  expect(container.textContent).toContain('Choose a workout or build one.');
 });
 
 /**
@@ -149,7 +149,7 @@ it.each([
   let loads = 0;
   vi.doMock(path, async importOriginal => { loads++; return importOriginal(); });
   await render();
-  expect(container.textContent).toContain('Start workout');
+  expect(container.textContent).toContain('Choose a workout or build one.');
   expect(loads).toBe(0);
   await openScreen(screen);
   await until(() => container.querySelector('h1')?.textContent === heading);
@@ -188,7 +188,7 @@ it('shows reload recovery when history cannot load and keeps other screens usabl
   await nav('History');
   await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('History could not be opened') ?? false);
   await nav('Home');
-  expect(container.textContent).toContain('Start workout');
+  expect(container.textContent).toContain('Choose a workout or build one.');
 });
 
 async function renderAccountRoot() {
@@ -197,7 +197,7 @@ async function renderAccountRoot() {
   localStorage.setItem('gymbro-ai:account', JSON.stringify({ namespace: 'test', id: '11111111-1111-4111-8111-111111111111',
     email: 'synthetic@example.invalid', ask: [], left: [] }));
   await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
-  await until(() => container.textContent!.includes('Start workout'));
+  await until(() => container.textContent!.includes('Choose a workout or build one.'));
 }
 
 // A screen that crashes takes the focused control with it; Reload app is the one control left that can help.

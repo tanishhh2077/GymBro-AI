@@ -177,8 +177,27 @@ async function relaunch() {
   await collectNetwork();
   await device.shell(`am force-stop ${pkg}`);
   await launch();
+  await leaveLifting();
+}
+/** With a workout in progress the app reopens on the lifting screens, which have no tab bar. Step back to Home. */
+async function leaveLifting() {
+  const back = page.locator('[data-app-back]');
+  await expect(page.getByRole('button', { name: 'Lift', exact: true }).and(page.locator(':enabled')).or(page.getByRole('button', { name: 'Settings', exact: true })).or(back).first()).toBeVisible();
+  // The saved library opens a moment after Home first shows.
+  await pause(500);
+  for (let step = 0; step < 4 && await back.count(); step++) await back.click();
+}
+/** The one-page form these scenarios type into, a step behind the lifting screens. */
+async function fullForm() {
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Lift').or(button('Resume workout')).click();
+  const list = button('Back to all exercises');
+  await expect(list.or(button('Full form'))).toBeVisible();
+  if (await list.count()) await list.click();
+  await button('Full form').click();
 }
 async function home() {
+  await leaveLifting();
   if (await page.getByRole('dialog', { name: 'Settings', exact: true }).count()) await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
 }
@@ -351,7 +370,7 @@ try {
   report.webview = adb('shell', 'dumpsys', 'webviewupdate');
   await scenario(1, 'launch and Home without console errors', async () => {
     await launch();
-    await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
     let log;
     try {
       await poll(async () => {
@@ -428,7 +447,7 @@ try {
   await scenario(4, 'two manually logged sets survive force-stop', async () => {
     await relaunch();
     await home();
-    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await fullForm();
     await page.getByLabel('Workout name', { exact: true }).fill('Synthetic Android smoke');
     await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
     await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -463,7 +482,7 @@ try {
       await expect(page.getByRole('cell', { name: new RegExp(`^${weight.replace('.', '\\.') } kg`) })).toBeVisible();
     }
     await relaunch();
-    await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+    await fullForm();
     await expect(page.getByRole('heading', { name: 'Synthetic Android smoke', exact: true })).toBeVisible();
     for (const weight of ['60.5', '62.5']) await expect(page.getByRole('cell', { name: new RegExp(`^${weight.replace('.', '\\.') } kg`) })).toBeVisible();
     await expect(page.getByRole('row')).toHaveCount(3);
@@ -599,9 +618,9 @@ try {
 
     await home();
     const resume = page.getByRole('button', { name: 'Resume workout', exact: true });
-    if (await resume.count()) await resume.click();
-    else {
-      await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    const resuming = await resume.count();
+    await fullForm();
+    if (!resuming) {
       await page.getByLabel('Workout name', { exact: true }).fill('Synthetic Android input');
       await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
       await page.getByRole('button', { name: 'Start workout', exact: true }).click();

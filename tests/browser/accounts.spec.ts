@@ -3,7 +3,7 @@ import { test, expect } from './app';
 test('a build without an account service opens the library on this device and offers no account page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   expect(await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');

@@ -11,7 +11,7 @@ export interface NativeBackButtonOptions {
 /**
  * Android's back gesture closes the open Settings sheet or intro, as Android users expect.
  * Without a listener Capacitor only goes back through page history, which the app never adds,
- * so back did nothing at all. With nothing open, back keeps that earlier behavior.
+ * so back did nothing at all. A screen with its own back button uses that. Elsewhere back keeps the earlier behavior.
  */
 export function connectNativeBackButton(options: NativeBackButtonOptions): () => void {
   if (!options.isNative || options.platform !== "android") return () => {};
@@ -30,7 +30,12 @@ export function connectNativeBackButton(options: NativeBackButtonOptions): () =>
       const active = doc.activeElement;
       const target = active && dialog.contains(active) ? active : dialog;
       target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
-    } else if (canGoBack) doc.defaultView?.history.back();
+      return;
+    }
+    // The lifting screens have their own back button, and it always names the right place to go.
+    const back = doc.querySelector<HTMLElement>("[data-app-back]");
+    if (back) back.click();
+    else if (canGoBack) doc.defaultView?.history.back();
   };
   const release = (handle: PluginListenerHandle) => {
     void handle.remove().catch(() => report("Could not release the native back button listener."));

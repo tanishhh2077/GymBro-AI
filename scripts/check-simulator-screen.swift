@@ -24,7 +24,7 @@ do {
     // is on the splash too, so one interface label must also be visible.
     // scripts/simulator-screen-labels.test.mjs keeps these lists tied to the app.
     let brandLabels = ["narova"]
-    let screenLabels = ["logworkouts", "startworkout"]
+    let screenLabels = ["logworkouts", "chooseaworkout"]
     guard brandLabels.allSatisfy({ normalized.contains($0) }),
           screenLabels.contains(where: { normalized.contains($0) }) else {
         fputs("Narova startup interface is not visible yet.\n", stderr)

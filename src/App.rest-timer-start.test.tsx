@@ -41,8 +41,10 @@ const button = (name: string) => {
 async function open(name: string) { await act(async () => button(name).click()); await settleLoadingScreen(); }
 function screen() {
   const timer = container.querySelector('section.rest-panel');
+  // The lifting screens show the rest themselves and keep the timer's own panel hidden.
+  const lifting = !!container.querySelector('.app-lifting');
   return { heading: container.querySelector('main h1')?.textContent,
-    timer: !timer ? 'none' : timer.classList.contains('rest-panel--docked') ? 'docked' : 'undocked' };
+    timer: !timer ? 'none' : lifting ? 'hidden' : timer.classList.contains('rest-panel--docked') ? 'docked' : 'undocked' };
 }
 /**
  * A browser paints only between tasks, so the screen once the save's task has run its promise
@@ -67,7 +69,7 @@ async function screenBeforeNextPaint(name: string) {
   vi.spyOn(window, 'event', 'get').mockReturnValue(undefined);
   const result = await seen;
   env.IS_REACT_ACT_ENVIRONMENT = true;
-  await waitUntil(() => screen().timer === 'docked', 'the workout opens with its docked timer');
+  await waitUntil(() => screen().timer === 'hidden', 'the workout opens on the lifting screens');
   return result;
 }
 
@@ -82,7 +84,7 @@ it.each([
 ])('opens the new workout from %s with %s before the old screen can show an undocked rest timer', async (_from, press, heading, go) => {
   await go();
   expect(screen().timer).toBe('none');
-  expect(await screenBeforeNextPaint(press)).toEqual({ heading, timer: 'docked' });
+  expect(await screenBeforeNextPaint(press)).toEqual({ heading, timer: 'hidden' });
   // Navigation focus still lands on the new workout's heading.
   expect(document.activeElement).toBe(container.querySelector('main h1'));
 });

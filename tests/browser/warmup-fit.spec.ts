@@ -1,5 +1,5 @@
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 // Synthetic records only. At Larger text on a 360 px phone the warm-up fields had shrunk until
 // 102.5 showed as "102" and 62.5 as "62", so the lifter could not read the load about to be logged.
@@ -27,7 +27,7 @@ test('warm-up weights stay readable in their fields at Larger text on a 360 px p
     await repository.save(current.revision, { ...incoming, revision: current.revision });
   }, data());
   await page.reload();
-  await page.getByRole('button', { name: /Resume workout/ }).click();
+  await openFullForm(page);
   await page.locator('summary', { hasText: 'Exercise settings' }).click();
   await page.getByRole('button', { name: 'Suggest warm-up sets for Bench press' }).click();
   const form = page.getByRole('form', { name: 'Warm-up suggestion for Bench press' });

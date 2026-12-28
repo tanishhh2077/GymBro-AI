@@ -1,9 +1,9 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('a copied routine starts independently and exercise history preserves set drafts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
@@ -43,6 +43,7 @@ test('a copied routine starts independently and exercise history preserves set d
   await page.getByRole('button', { name: 'Save routine', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic push (copy)', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start routine Synthetic push (copy)', exact: true }).click();
+  await openFullForm(page);
   const exercise = page.getByRole('region', { name: 'Bench press', exact: true });
   await expect(exercise.getByText(/6\sreps\sper\sset/)).toBeVisible();
   await exercise.getByLabel('Reps', { exact: true }).fill('6');
@@ -67,6 +68,7 @@ test('a copied routine starts independently and exercise history preserves set d
   })).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.reload();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toBeEnabled();
   const saved = await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';

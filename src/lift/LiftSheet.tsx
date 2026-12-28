@@ -1,0 +1,37 @@
+import type { ReactNode } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Cross2Icon } from '@radix-ui/react-icons';
+
+/** Details one tap away, over the lower part of the screen. */
+export function LiftSheet({ title, note, tall = false, onClose, children }: {
+  title: string; note?: string; tall?: boolean; onClose: () => void; children: ReactNode;
+}) {
+  return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="lift-shade" />
+      <Dialog.Content className={`lift-theme lift-sheet${tall ? ' lift-sheet--tall' : ''}`} aria-describedby={undefined}
+        // The heading, not the first field: focusing a field would raise the keyboard over the list.
+        onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('h2')?.focus(); }}>
+        <div className="lift-sheet-head">
+          <div><Dialog.Title tabIndex={-1}>{title}</Dialog.Title>{note && <p className="lift-dim">{note}</p>}</div>
+          <Dialog.Close className="lift-icon" aria-label="Close"><Cross2Icon aria-hidden="true" width="22" height="22" /></Dialog.Close>
+        </div>
+        {children}
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}
+
+export function Switch({ label, on, disabled, onChange }: { label: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={on} className="lift-row lift-switch" disabled={disabled} onClick={() => onChange(!on)}><span>{label}</span><i aria-hidden="true" /></button>;
+}
+
+export function Stepper({ label, what, text, onStep, atLeast, atMost }: {
+  label: string; what: string; text: string; onStep: (by: 1 | -1) => void; atLeast?: boolean; atMost?: boolean;
+}) {
+  return <div className="lift-row" role="group" aria-label={label}><span>{label}</span><div className="lift-step">
+    <button type="button" aria-label={`Less ${what}`} disabled={atLeast} onClick={() => onStep(-1)}>−</button>
+    <b aria-live="polite">{text}</b>
+    <button type="button" aria-label={`More ${what}`} disabled={atMost} onClick={() => onStep(1)}>+</button>
+  </div></div>;
+}

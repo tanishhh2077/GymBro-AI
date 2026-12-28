@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -6,7 +6,7 @@ test('integrated history, progress ranges and calculator retain saved and draft 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: Date.UTC(2026, 10, 6, 18) });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
@@ -37,7 +37,7 @@ test('integrated history, progress ranges and calculator retain saved and draft 
   await page.getByLabel('Time period', { exact: true }).selectOption({ label: 'Last month' });
   await expect(heaviest).toContainText('60.5 kg × 8 reps');
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');

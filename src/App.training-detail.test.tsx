@@ -1,4 +1,4 @@
-import { prepareNavigation, settleLoadingScreen } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen, showFullForm } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -180,7 +180,7 @@ it('saves routine supersets and bodyweight, keeps them through an edit and start
   expect(edited.exercises[1]).toMatchObject({ targetWeight: 50 });
   expect(edited.exercises[2].superset).toBe(edited.exercises[1].superset);
   expect(container.textContent).toContain('Superset A');
-  await click('Start routine Pull day 2');
+  await click('Start routine Pull day 2'); await showFullForm();
   expect(container.querySelector('[role="group"][aria-label="Superset A"]')).toBeTruthy();
   expect((field('Bodyweight exercise', section('Pull-up')) as HTMLInputElement).checked).toBe(true);
 });
@@ -196,6 +196,6 @@ it('accepts a negative target added weight only for bodyweight routine exercises
   await act(async () => { container.querySelector('form[aria-label="Save routine"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await idle(); });
   expect(store.getState().data.routines![0].exercises[0]).toMatchObject({ bodyweight: true, targetWeight: -20 });
   expect(container.textContent).toContain('−20\u00a0kg\u00a0assist');
-  await click('Start routine Assisted');
+  await click('Start routine Assisted'); await showFullForm();
   expect(section('Pull-up').textContent).toContain('Planned target: −20\u00a0kg\u00a0assist.');
 });

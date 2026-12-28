@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { test, expect, sessionSnapshot } from './app';
+import { test, expect, sessionSnapshot, openFullForm } from './app';
 
 // Cold development-server transforms can exceed 30 s on a shared machine.
 // Keep normal assertion waits; this suite does not measure startup performance.
@@ -16,7 +16,7 @@ for (const scenario of [
 ]) test(`links ${scenario.name} with an explicit catalog choice and returns to its exact set`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic linked workout');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill(scenario.name);

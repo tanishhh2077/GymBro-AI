@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 test('idle analysis respects reduced motion without continuously running decoration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -13,8 +13,8 @@ test('idle analysis respects reduced motion without continuously running decorat
 test('both primary tasks stay within reach on a compact phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Analyze', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -36,7 +36,7 @@ test('opening Help from the bottom arrives at its heading and returns to Home cl
 test('logged measurements stay separated and their actions fit a phone row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
@@ -61,7 +61,7 @@ test('idle timer leaves room for the workout and keeps optional controls discove
   await page.addInitScript(() => Object.defineProperty(navigator, 'vibrate', { value: undefined, configurable: true }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   const timer = page.getByRole('region', { name: 'Rest timer', exact: true });
   expect((await timer.boundingBox())!.height).toBeLessThanOrEqual(320);

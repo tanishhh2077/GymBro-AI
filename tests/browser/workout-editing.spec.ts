@@ -1,8 +1,8 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('workout note, exercise order, repeat and unsaved-change prompts work at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic editing day');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   for (const name of ['Bench press', 'Row']) {
@@ -59,6 +59,7 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
   await expect(page.getByRole('table', { name: 'Saved sets for Row' }).getByRole('cell', { name: '12', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Repeat workout', exact: true }).click();
+  await openFullForm(page);
   await expect(page.getByRole('heading', { name: 'Corrected synthetic day', level: 1 })).toBeVisible();
   await expect(page.locator('summary').filter({ hasText: /^Previous workout/ }).first()).toBeVisible();
 });

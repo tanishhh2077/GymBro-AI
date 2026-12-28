@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, expectNoPose, openSettings, needsH264 } from './app';
+import { test, expect, expectNoPose, openSettings, needsH264, openFullForm } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 const MIN = 44;
@@ -67,7 +67,7 @@ test.describe('touch targets on the narrowest common phone screen', () => {
     await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
     found.Routines = await undersized(page);
     await nav('Workout');
-    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await openFullForm(page);
     await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
     await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
     await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
