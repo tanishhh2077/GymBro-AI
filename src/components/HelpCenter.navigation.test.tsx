@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { writeRememberedAccount } from '@/store/rememberedAccount';
 import { AccountRoot } from '@/AccountRoot';
 import { createWorkoutBackup } from '@/core/workoutBackup';
 import { emptyWorkoutData } from '@/core/workouts';
@@ -60,7 +61,7 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
     'Choose a backup file, review the Restore preview, then select Restore additions.',
     'Export workout CSV saves every completed set',
     'Import workout CSV adds workouts from a Strong, Hevy or FitNotes CSV',
-    'Account and sync in Settings offers',
+    'Account in Settings shows when workouts last synced',
   ]) expect(text).toContain(route);
 
   // The production root with no account service configured and an empty, synthetic library.
@@ -104,7 +105,14 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
   await select('Restore additions');
   await until(() => document.body.textContent?.includes('Backup additions saved on this device.'), 'the restore confirmation');
 
+  // The account page exists once an account is open; its library is a separate one.
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  writeRememberedAccount({ namespace: 'test', id: '11111111-1111-4111-8111-111111111111', email: 'synthetic@example.invalid', ask: [], left: [] });
+  await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
+  await until(() => named('Start workout'), 'the account library');
   await select('Settings');
-  await select('Account and sync');
-  await until(() => heading('h1', 'Account and sync'), 'the Account and sync screen');
+  await select('Account');
+  await until(() => heading('h1', 'Account'), 'the Account screen');
+  expect(named('Delete account')).toBeDefined();
 }, 30_000);

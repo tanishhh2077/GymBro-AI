@@ -26,7 +26,7 @@ import { AppSettings } from '@/components/AppSettings';
 import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
 import { useFirstRunIntro } from '@/components/useFirstRunIntro';
-import { confirmDiscard, createUnsavedChanges, UnsavedChangesContext } from '@/components/unsavedChanges';
+import { confirmDiscard, createUnsavedChanges, UnsavedChangesContext, type UnsavedChanges } from '@/components/unsavedChanges';
 import { useKeepFocusThroughSave } from '@/components/useKeepFocusThroughSave';
 
 const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').then(module => ({ default: module.AnalysisWorkspace })));
@@ -73,11 +73,13 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
 }
 
 type View = 'home' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'help';
-export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival }:
-  { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: string; restScope?: string;
+export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges }:
+  { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
     /** Said once as this App opens a library after a sign-in or sign-out (AccountRoot), by whether it opened; absent for the first one. */
-    arrival?: { opened: string; failed: string } } = {}) {
+    arrival?: { opened: string; failed: string };
+    /** Something that happened outside this App, such as sync finishing a workout; a new object is said again. */ message?: { text: string };
+    /** Shared with automatic sync, which waits while a form is open. */ unsavedChanges?: UnsavedChanges } = {}) {
   const appearance = useAppearance();
   useNativeAppearance(appearance.resolved);
   const keyboardVisible = useNativeKeyboard();
@@ -119,7 +121,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // A set row requested by Back to set; this parent effect runs after the new
   // view's children render, so it can focus the row instead of <main>.
   const focusSet = useRef<string | null>(null);
-  const [unsaved] = useState(createUnsavedChanges);
+  const [unsaved] = useState(() => unsavedChanges ?? createUnsavedChanges());
+  const [said, setSaid] = useState(message);
+  if (message !== said) { setSaid(message); if (message) setNotice(message); }
   // Browsers show their own wording for this prompt and ignore custom text.
   useEffect(() => {
     function warn(event: BeforeUnloadEvent) { if (unsaved.forms.size) { event.preventDefault(); event.returnValue = ''; } }
@@ -325,7 +329,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <ScreenReady onReady={() => screenAppeared('body')} />
       </Suspense></AnalysisBoundary>}
       {/* AccountRoot loads the panel and its sync code on demand. */}
-      {view === 'account' && <AnalysisBoundary screen="Account and sync"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
+      {view === 'account' && <AnalysisBoundary screen="Account"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
         {accountPanel}
         <ScreenReady onReady={() => screenAppeared('account')} />
       </Suspense></AnalysisBoundary>}

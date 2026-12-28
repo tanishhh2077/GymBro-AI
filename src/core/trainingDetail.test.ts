@@ -31,7 +31,7 @@ function withSet(change: (set: Loose, exercise: Loose) => void): WorkoutData {
 }
 
 it('starts at schema5 and accepts RPE, supersets, bodyweight loads and goals', () => {
-  expect(emptyWorkoutData().version).toBe(6);
+  expect(emptyWorkoutData().version).toBe(7);
   const data = library({ active: workout(null, 'live'), history: [workout()], routines: [routine()],
     goals: [goal(), goal({ id: 'goal2', bodyweight: undefined, name: 'Pull-up', weight: 0 })] });
   delete (data.goals![1] as unknown as Loose).bodyweight;
@@ -92,13 +92,13 @@ it.each([1, 2, 3, 4])('rejects every schema5 field in schema%s and rejects futur
   for (const exercise of grouped.active!.exercises as unknown as Loose[]) { delete exercise.bodyweight; for (const set of exercise.sets as unknown as Loose[]) { delete set.rpe; set.weight = 1; } }
   fields.push(grouped, library({ routines: [{ ...routine(), exercises: [{ id: 'x', name: 'Dip', bodyweight: true }] }] }));
   for (const value of fields) expect(() => validateWorkoutData({ ...value, version })).toThrow();
-  const future = { ...library(), version: 7 };
+  const future = { ...library(), version: 8 };
   expect(() => validateWorkoutData(future)).toThrow();
-  expect(future.version).toBe(7);
+  expect(future.version).toBe(8);
 });
 it('reads strict schema4 by changing only its version digit, including at the exact size cap', () => {
   const legacy = { version: 4, revision: 2, active: null, history: [] as unknown[] };
-  expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 6 });
+  expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 7 });
   expect(legacy.version).toBe(4);
   const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg', startedAt: 1, finishedAt: 2, note: 'n',
     exercises: [{ id: `e-${index}`, name: 'E', targetWeight: 1, sets: Array.from({ length: 100 }, (_, i) => ({ id: legacySetId(i), reps: 1, weight: 1, kind: 'warmup' })) }] });
@@ -106,7 +106,7 @@ it('reads strict schema4 by changing only its version digit, including at the ex
   fillLegacySizeCap(full, record);
   expect(JSON.stringify(full).length).toBe(1_000_000);
   const normalized = validateWorkoutData(full);
-  expect(normalized.version).toBe(6);
+  expect(normalized.version).toBe(7);
   expect(JSON.stringify(normalized).length).toBe(1_000_000);
   expect(full.version).toBe(4);
   full.history[0].name += 'x';
@@ -141,36 +141,21 @@ it('adds backup goals to a library without goals and still restores schema4 back
   expect(result).toMatchObject({ addedGoals: 1, addedWorkouts: 0, duplicates: 0 });
   expect(result.data.goals).toEqual([goal()]);
   const legacy = { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 0, data: { version: 4, revision: 3, active: null, history: [] } };
-  expect(mergeWorkoutBackup(library({ goals: [goal()] }), parseWorkoutBackup(JSON.stringify(legacy))).data.version).toBe(6);
+  expect(mergeWorkoutBackup(library({ goals: [goal()] }), parseWorkoutBackup(JSON.stringify(legacy))).data.version).toBe(7);
 });
-it('merges goals through sync as records and exposes concurrent goal edits', () => {
+it('merges goals through sync as records and keeps the device edit when both changed one', () => {
   const base = library({ history: [workout()], goals: [goal()] });
   expect(syncSnapshot(base)).toEqual(base);
   const added = mergeWorkoutSync(base, library({ history: [workout()], goals: [goal(), goal({ id: 'row', name: 'Row' })] }),
     library({ history: [workout()], goals: [goal(), goal({ id: 'dip', name: 'Dip' })] }));
-  expect(added.conflicts).toEqual([]);
   expect(added.data.goals!.map(g => g.id).sort()).toEqual(['dip', 'goal', 'row']);
   const device = library({ history: [workout()], goals: [goal({ reps: 6 })] });
   const cloud = library({ history: [workout()], goals: [goal({ reps: 7 })] });
-  expect(mergeWorkoutSync(base, device, cloud)).toMatchObject({ conflicts: [], goalConflicts: [{ key: 'goal/goal', name: 'Pull-up', device: { reps: 6 }, cloud: { reps: 7 } }] });
-  expect(mergeWorkoutSync(base, device, cloud, { 'goal/goal': 'cloud' }).data.goals![0].reps).toBe(7);
+  expect(mergeWorkoutSync(base, device, cloud).data.goals![0].reps).toBe(6);
   expect(mergeWorkoutSync(base, library({ history: [workout()], goals: [] }), base).data.goals).toEqual([]);
   const rpe = clone(base) as unknown as Loose; (((rpe.history as unknown as Loose[])[0].exercises as unknown as Loose[])[0].sets as unknown as Loose[])[0].rpe = 6;
   expect(mergeWorkoutSync(base, rpe as unknown as WorkoutData, clone(base) as WorkoutData).data.history[0].exercises[0].sets[0].rpe).toBe(6);
 });
-it('offers a choice when two devices created goals for the same exercise', () => {
-  const device = library({ goals: [goal({ id: 'one', weight: 10 })] });
-  const cloud = library({ goals: [goal({ id: 'two', weight: 20 })] });
-  const open = mergeWorkoutSync(library(), device, cloud);
-  expect(open.goalConflicts).toEqual([{ key: 'goal-key/["Pull-up","kg",true]', name: 'Pull-up',
-    device: device.goals![0], cloud: cloud.goals![0] }]);
-  const keepCloud = mergeWorkoutSync(library(), device, cloud, { 'goal-key/["Pull-up","kg",true]': 'cloud' });
-  expect(keepCloud.goalConflicts).toEqual([]);
-  expect(keepCloud.data.goals).toEqual([cloud.goals![0]]);
-  const keepDevice = mergeWorkoutSync(library(), device, cloud, { 'goal-key/["Pull-up","kg",true]': 'device' });
-  expect(keepDevice.data.goals).toEqual([device.goals![0]]);
-});
-
 it('skips a backup goal for an exercise that already has a goal instead of refusing the restore', () => {
   const current = library({ goals: [goal({ id: 'mine', weight: 10 })] });
   const backup = parseWorkoutBackup(createWorkoutBackup(library({ history: [workout()], goals: [goal({ id: 'theirs', weight: 30 })] }), 1));

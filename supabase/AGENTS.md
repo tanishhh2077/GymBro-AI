@@ -1,7 +1,7 @@
 # Account backend
 
-Inherit [root instructions](../AGENTS.md). Task25 permits optional Supabase email
-accounts and manual workout-library sync. Deploying or configuring a real project
+Inherit [root instructions](../AGENTS.md). D-083 selects Supabase email-code
+accounts and automatic workout sync, with body data and videos kept on the device. Deploying or configuring a real project
 requires the user's account action. Only public project configuration belongs in
 the client. Keep admin keys, email tokens and human records out of Git and logs.
 

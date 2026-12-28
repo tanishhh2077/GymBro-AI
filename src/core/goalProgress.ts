@@ -30,7 +30,8 @@ export function goalProgress(history: readonly Workout[], goal: WorkoutGoal): Go
     for (const exercise of workout.exercises) {
       if (exercise.name !== goal.name || (exercise.bodyweight === true) !== (goal.bodyweight === true)) continue;
       for (const set of exercise.sets) {
-        if (set.kind === 'warmup') continue;
+        // A goal counts reps; a timed set has none.
+        if (set.kind === 'warmup' || set.reps === undefined) continue;
         sets.push({ workoutId: workout.id, workoutName: workout.name, finishedAt: workout.finishedAt,
           exerciseId: exercise.id, setId: set.id, reps: set.reps, weight: set.weight });
       }

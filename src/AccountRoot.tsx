@@ -1,79 +1,190 @@
-import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import App from './App';
-import { accountConfiguration, openAccountService, type Account, type AccountService } from '@/core/accountService';
+import { accountConfiguration, forgetStoredSignIn, openAccountService, type Account, type AccountService } from '@/core/accountService';
+import { KeepWorkouts, type KeepOutcome } from '@/components/KeepWorkouts';
 import { SafetyCopyOffer } from '@/components/SafetyCopyOffer';
+import { SignUp } from '@/components/SignUp';
+import { createUnsavedChanges } from '@/components/unsavedChanges';
+import { syncHeadline, useSyncStatus } from '@/components/useSyncStatus';
+import { createAutoSync, createSyncSlot, type SyncView } from '@/store/autoSync';
+import { eraseAccountLibrary } from '@/store/deviceLibrary';
+import { accountLibrary, accountScope, GUEST_LIBRARY, onRememberedAccountChange, readRememberedAccount, writeRememberedAccount,
+  type RememberedAccount } from '@/store/rememberedAccount';
+import { useSessionStore } from '@/store/useSessionStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, workoutStore } from '@/store/useWorkoutStore';
-import { useSessionStore } from '@/store/useSessionStore';
 
-// The panel and its sync preview are opened from Settings, so they load on first use (App owns the fallback).
+// The panel is opened from Settings, so it loads on first use (App owns the fallback).
 const AccountPanel = lazy(() => import('@/components/AccountPanel').then(module => ({ default: module.AccountPanel })));
 
 let configuredService: Promise<AccountService | null> | undefined;
 function loadConfiguredService() {
-  const config = accountConfiguration(import.meta.env);
-  configuredService ??= config ? openAccountService(config) : Promise.resolve(null);
+  if (!configuredService) {
+    const config = accountConfiguration(import.meta.env);
+    configuredService = config ? openAccountService(config) : Promise.resolve(null);
+    // A failed load may be tried again when the connection returns.
+    configuredService.catch(() => { configuredService = undefined; });
+  }
   return configuredService;
 }
-interface Access {
-  service: AccountService | null; account: Account | null; ready: boolean; error: string;
-}
+type Opening = { state: 'opening' | 'failed' } | { state: 'ready'; service: AccountService | null };
+
+/**
+ * Decides whose library is open. A remembered account opens at once, with or without a connection. Without one, a
+ * build that has an account service starts at sign-up; a build without one opens the library kept on this device.
+ */
 export function AccountRoot({ loadService = loadConfiguredService, factory = globalThis.indexedDB }:
   { loadService?: () => Promise<AccountService | null>; factory?: IDBFactory } = {}) {
-  const [access, setAccess] = useState<Access>({ service: null, account: null, ready: false, error: '' });
-  const abandon = useRef<() => void>(() => {});
+  const [account, setAccount] = useState(readRememberedAccount);
+  const [opening, setOpening] = useState<Opening>({ state: 'opening' });
+  const [attempt, setAttempt] = useState(0);
+  /** Counts sign-ins to the account that is already open, so a sync that waited for one continues. */
+  const [signIns, setSignIns] = useState(0);
+  const [arrived, setArrived] = useState(false);
+  const [notice, setNotice] = useState('');
+  const current = useRef(account);
+  const store = useCallback((next: RememberedAccount | null) => { current.current = next; writeRememberedAccount(next); }, []);
+  const remember = useCallback((next: RememberedAccount | null) => { store(next); setAccount(next); }, [store]);
+  useEffect(() => onRememberedAccountChange(next => { current.current = next; setAccount(next); }), []);
+
   useEffect(() => {
-    let live = true; let events = 0; let release: (() => void) | undefined;
-    abandon.current = () => { live = false; release?.(); };
+    let live = true, events = 0; let release: (() => void) | undefined;
+    // A lost or expired sign-in never closes the open library: sync reports it, and only the person signs out.
+    function receive(service: AccountService, found: Account | null) {
+      const known = current.current;
+      if (!found || known?.erase) return;
+      const next = { namespace: service.namespace, id: found.id, email: found.email };
+      if (known && accountScope(known) === accountScope(next)) {
+        if (known.email !== next.email) remember({ ...known, email: next.email });
+        setSignIns(count => count + 1);
+        return;
+      }
+      // The same address with a new account means the old one was deleted elsewhere: its workouts here are still theirs.
+      // Another person's library is never offered.
+      const own = known && known.email.toLowerCase() === next.email.toLowerCase() ? [accountLibrary(known)] : [];
+      setArrived(true); setNotice('');
+      remember({ ...next, ask: [GUEST_LIBRARY, ...own], left: [] });
+    }
     void (async () => {
       try {
         const service = await loadService();
         if (!live) return;
-        if (!service) { setAccess({ service: null, account: null, ready: true, error: '' }); return; }
-        release = service.subscribe(account => {
-          events++;
-          if (live) setAccess({ service, account, ready: true, error: '' });
-        });
-        const account = await service.getAccount();
-        // Session events supersede the startup snapshot, including its failures.
-        if (live && events === 0) setAccess({ service, account, ready: true, error: '' });
-      } catch {
-        if (live && events === 0) setAccess({ service: null, account: null, ready: false,
-          error: 'Sign-in could not be opened. Check account configuration or your connection, then reload the app. You can also continue with your guest library.' });
-      }
+        if (service) {
+          release = service.subscribe(found => { events++; if (live) receive(service, found); });
+          const found = await service.getAccount().catch((error: unknown) => {
+            // Without a remembered account there is nothing else to open; with one, sync reports the problem.
+            if (!current.current && events === 0) throw error;
+            return null;
+          });
+          // Session events supersede the startup snapshot.
+          if (live && events === 0) receive(service, found);
+        }
+        if (live) setOpening({ state: 'ready', service });
+      } catch { release?.(); if (live) setOpening({ state: 'failed' }); }
     })();
     return () => { live = false; release?.(); };
-  }, [loadService]);
-  const identity = access.account ? `${access.service!.namespace}:${access.account.id}` : 'guest';
+  }, [loadService, attempt, remember]);
+  useEffect(() => {
+    if (opening.state !== 'failed') return;
+    const retry = () => setAttempt(count => count + 1);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [opening]);
+
+  const identity = account ? accountScope(account) : 'guest';
   const previous = useRef(identity);
-  // A new identity opens its library on a fresh App, so the screen the person acted on (and its message) is gone.
-  // The first library shown opens quietly; each later change is announced by the App it opens.
-  const shown = access.ready ? identity : null;
-  const [opened, setOpened] = useState<{ identity: string | null; arrival?: { opened: string; failed: string } }>({ identity: shown });
-  if (opened.identity !== shown) {
-    const step = access.account ? `Signed in as ${access.account.email}. This account's workout library` : 'Signed out. The guest workout library';
-    setOpened({ identity: shown, arrival: opened.identity === null || shown === null ? undefined
-      : { opened: `${step} is open.`, failed: `${step} could not be opened.` } });
-  }
+  // The open clip and its link to a set belong to whoever was signed in.
   useLayoutEffect(() => {
     if (previous.current !== identity) useSessionStore.getState().reset();
     previous.current = identity;
   }, [identity]);
-  const libraryName = identity === 'guest' ? 'gymbro-workouts' : `gymbro-account:${identity}`;
-  const workouts = useMemo(() => identity === 'guest' && factory === globalThis.indexedDB ? workoutStore :
-    createWorkoutStore(createWorkoutRepository(factory, libraryName)), [factory, identity, libraryName]);
-  const guest = useMemo(() => createWorkoutRepository(factory), [factory]);
-  if (!access.ready) return <main className="mx-auto max-w-lg space-y-4 p-6">
-    <p role={access.error ? 'alert' : 'status'} className="text-slate-300">{access.error || 'Opening your workout library…'}</p>
-    {access.error && <div className="flex flex-wrap gap-3">
-      <button className="btn-primary" onClick={() => window.location.reload()}>Reload app</button>
-      <button className="btn-ghost" onClick={() => {
-        abandon.current(); setAccess({ service: null, account: null, ready: true, error: '' });
-      }}>Continue as guest</button>
-    </div>}
-  </main>;
-  return <App key={identity} workouts={workouts} restScope={identity} arrival={opened.identity === shown ? opened.arrival : undefined}
-    accountLabel={access.account ? `Signed in · ${access.account.email}` : 'Guest mode'}
-    safetyCopy={<SafetyCopyOffer key={identity} store={workouts} libraryName={libraryName} />}
-    accountPanel={<AccountPanel service={access.service} account={access.account} store={workouts} guest={guest} />} />;
+
+  if (account?.erase) return <Erasing account={account} factory={factory}
+    onDone={() => {
+      // The app may have closed before the sign-in was ended, and it would open the deleted account again.
+      forgetStoredSignIn(); setNotice('Your account was deleted.'); remember(null);
+    }} />;
+  if (account) return <SignedIn key={identity} account={account} service={opening.state === 'ready' ? opening.service : null}
+    signIns={signIns} arrived={arrived} factory={factory} store={store} remember={remember} onSignedOut={() => { setNotice('You are signed out.'); remember(null); }} />;
+  if (opening.state === 'ready') return opening.service ? <SignUp service={opening.service} notice={notice} /> : <DeviceOnly factory={factory} />;
+  return opening.state === 'opening' ? <main className="entry" aria-busy="true"><p role="status" className="sr-only">Opening…</p></main>
+    : <Stopped message="Sign-in could not be opened. Check your connection, then try again." action="Try again"
+        onAction={() => { setOpening({ state: 'opening' }); setAttempt(count => count + 1); }} />;
+}
+
+function Stopped({ message, action, onAction }: { message: string; action: string; onAction: () => void }) {
+  return <main className="entry"><div className="entry-panel">
+    <p role="alert" className="entry-note">{message}</p>
+    <button type="button" className="entry-go" onClick={onAction}>{action}</button>
+  </div></main>;
+}
+
+/** A build without an account service, such as a developer's: the library kept on this device. */
+function DeviceOnly({ factory }: { factory: IDBFactory }) {
+  const [workouts] = useState(() => factory === globalThis.indexedDB ? workoutStore : createWorkoutStore(createWorkoutRepository(factory)));
+  return <App workouts={workouts} safetyCopy={<SafetyCopyOffer store={workouts} libraryName={GUEST_LIBRARY} />} />;
+}
+
+/** Finishes a deletion on this device, also after the app closed halfway. */
+function Erasing({ account, factory, onDone }: { account: RememberedAccount; factory: IDBFactory; onDone: () => void }) {
+  const [failed, setFailed] = useState(false); const [attempt, setAttempt] = useState(0);
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => {
+    let live = true;
+    eraseAccountLibrary(factory, account).then(() => { if (live) done.current(); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [account, factory, attempt]);
+  return failed ? <Stopped message="Your account is deleted, but its workouts are still on this device." action="Remove them"
+      onAction={() => { setFailed(false); setAttempt(count => count + 1); }} />
+    : <main className="entry" aria-busy="true"><p role="status" className="sr-only">Removing your workouts from this device…</p></main>;
+}
+
+function SignedIn({ account, service, signIns, arrived, factory, store, remember, onSignedOut }: {
+  account: RememberedAccount; service: AccountService | null; signIns: number;
+  /** The person has just signed in, rather than opened the app again. */ arrived: boolean;
+  factory: IDBFactory;
+  /** `store` saves without changing the screen. */
+  store: (account: RememberedAccount) => void; remember: (account: RememberedAccount) => void; onSignedOut: () => void;
+}) {
+  const libraryName = accountLibrary(account), { id, email } = account;
+  const [workouts] = useState(() => createWorkoutStore(createWorkoutRepository(factory, libraryName)));
+  const [unsaved] = useState(createUnsavedChanges);
+  const [sync] = useState(createSyncSlot);
+  const [message, setMessage] = useState<{ text: string }>();
+  const [arrival, setArrival] = useState(arrived ? { opened: `Signed in as ${email}.`, failed: `Signed in as ${email}. Your workouts could not be opened.` } : undefined);
+  const asked = account.ask[0];
+  useEffect(() => {
+    if (!service || asked) return;
+    return sync.connect(createAutoSync({ store: workouts, cloud: service.cloud(id), canApply: () => !unsaved.forms.size && !unsaved.editors.size,
+      onClosed: workout => setMessage({ text: `“${workout.name}” was still open on another device. It is now in History.` }) }));
+  }, [service, asked, workouts, unsaved, id, sync]);
+  useEffect(() => { if (sync.getStatus().phase === 'signed-out') void sync.syncNow(); }, [signIns, sync]);
+
+  if (asked) return <KeepWorkouts key={asked} store={workouts} libraryName={asked} factory={factory} onDone={(outcome: KeepOutcome) => {
+    if (outcome === 'added') setArrival({ opened: 'Your workouts are in your account.', failed: 'Your workouts could not be opened.' });
+    remember({ ...account, ask: account.ask.slice(1), left: outcome === 'left' ? [...account.left, asked] : account.left });
+  }} />;
+  return <App workouts={workouts} restScope={accountScope(account)} arrival={arrival} message={message} unsavedChanges={unsaved}
+    accountLabel={<SyncLine email={email} sync={sync} />}
+    safetyCopy={<SafetyCopyOffer store={workouts} libraryName={libraryName} />}
+    accountPanel={<AccountPanel service={service} account={account} sync={sync}
+      onAddLeft={account.left.length ? () => { setArrival(undefined); remember({ ...account, ask: account.left, left: [] }); } : undefined}
+      keepsLeft={account.left.includes(GUEST_LIBRARY)}
+      onSignOut={async () => {
+        if (service) await service.signOut(); else forgetStoredSignIn();
+        onSignedOut();
+      }}
+      onDelete={async () => {
+        if (!service) throw new Error('Connect to the internet to delete your account.');
+        await service.deleteAccount(id);
+        // Saved at once: from here the account is gone, whatever happens to this app or its connection.
+        const gone: RememberedAccount = { ...account, erase: true };
+        store(gone);
+        await service.signOut().catch(() => {});
+        remember(gone);
+      }} />} />;
+}
+function SyncLine({ email, sync }: { email: string; sync: SyncView }) {
+  return <>{email} · {syncHeadline(useSyncStatus(sync))}</>;
 }

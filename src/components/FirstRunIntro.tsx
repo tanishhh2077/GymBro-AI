@@ -15,7 +15,7 @@ const STEPS = [
     title: 'Progress, records and optional backups',
     body: [
       'Progress shows charts and personal records calculated from the sets in your finished workouts.',
-      'Workouts are saved on this device. Backup files and account sync are optional, and you can use the app as a guest.',
+      'Workouts are saved on this device. A backup file keeps an extra copy.',
     ],
   },
   {

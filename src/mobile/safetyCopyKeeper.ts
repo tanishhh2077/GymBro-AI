@@ -6,6 +6,7 @@ import type { WorkoutData } from '@/types/workout';
 export interface SafetyCopyFs {
   readFile(options: { path: string; directory: Directory; encoding: Encoding }): Promise<{ data: string | Blob }>;
   writeFile(options: { path: string; directory: Directory; data: string; encoding: Encoding; recursive: boolean }): Promise<unknown>;
+  deleteFile(options: { path: string; directory: Directory }): Promise<void>;
 }
 /**
  * What start() found. 'offer': a copy to restore (writes are held until the person
@@ -26,6 +27,18 @@ export interface SafetyCopyKeeper {
   dispose: () => Promise<void>;
 }
 
+/** Libraries removed since the app opened; a write already on its way must not bring one back. */
+const erased = new Set<string>();
+const holdPathOf = (libraryName: string) => safetyCopyPaths(libraryName)[0].replace(/-a\.json$/, '-hold.json');
+/** Deletes the safety copies of a library the person removed. A copy that was never written counts as deleted. */
+export async function eraseSafetyCopy(fs: Pick<SafetyCopyFs, 'deleteFile'>, libraryName: string): Promise<void> {
+  erased.add(libraryName);
+  for (const path of [...safetyCopyPaths(libraryName), holdPathOf(libraryName)]) {
+    try { await fs.deleteFile({ path, directory: Directory.Library }); }
+    catch (error) { if (!isMissing(error)) throw error; }
+  }
+}
+
 type SlotRead = { status: 'missing' } | { status: 'unreadable' } | { status: 'ok'; index: 0 | 1; copy: SafetyCopy };
 const HOLD_FORMAT = 'gymbro-ai-safety-copy-hold';
 
@@ -40,7 +53,7 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
   onProblem?: (message: string | null) => void;
 }): SafetyCopyKeeper {
   const paths = safetyCopyPaths(libraryName);
-  const holdPath = paths[0].replace(/-a\.json$/, '-hold.json');
+  const holdPath = holdPathOf(libraryName);
   let allowed = false, stopped = false, failing = false;
   // After an offer is resolved the new library can have a lower revision than the old
   // copy, so the first write replaces both files; otherwise the old copy would win at
@@ -50,7 +63,11 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
   let pending: WorkoutData | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let chain: Promise<void> = Promise.resolve();
-  const put = (path: string, data: string) => fs.writeFile({ path, directory: Directory.Library, data, encoding: Encoding.UTF8, recursive: true });
+  const put = async (path: string, data: string) => {
+    if (erased.has(libraryName)) return;
+    await fs.writeFile({ path, directory: Directory.Library, data, encoding: Encoding.UTF8, recursive: true });
+    if (erased.has(libraryName)) await fs.deleteFile({ path, directory: Directory.Library });
+  };
 
   async function readSlot(index: 0 | 1): Promise<SlotRead> {
     let text: string | Blob;

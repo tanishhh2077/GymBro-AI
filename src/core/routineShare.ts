@@ -1,6 +1,6 @@
 import type { RoutineExerciseInput, RoutineInput, WeightUnit, WorkoutRoutine } from '@/types/workout';
 import { APP_NAME, EXPORT_FILE_PREFIX } from './names';
-import { WorkoutError } from './workouts';
+import { MAX_SET_SECONDS, WorkoutError } from './workouts';
 
 export const ROUTINE_SHARE_FORMAT = 'gymbro-ai-routine' as const;
 export const ROUTINE_SHARE_VERSION = 2 as const;
@@ -13,6 +13,8 @@ export interface RoutineShareExercise {
   readonly targetWeight?: number;
   readonly superset?: boolean | number;
   readonly bodyweight?: boolean;
+  readonly timed?: true;
+  readonly targetSeconds?: number;
 }
 
 export interface RoutineShareData {
@@ -60,6 +62,15 @@ function validateTargets(item: Record<string, unknown>, isBodyweight: boolean) {
       'Enter a whole-number rep target from 1 to 1000, or leave it blank.',
     );
   }
+  if (Object.prototype.hasOwnProperty.call(item, 'timed')) requireValidation(item.timed === true, 'The timed setting must be true or absent.');
+  requireValidation(item.timed !== true || item.targetReps === undefined, 'Set a time target, not a rep target, for a timed exercise.');
+  if (Object.prototype.hasOwnProperty.call(item, 'targetSeconds')) {
+    requireValidation(
+      item.timed === true && typeof item.targetSeconds === 'number' && Number.isInteger(item.targetSeconds) &&
+        item.targetSeconds >= 1 && item.targetSeconds <= MAX_SET_SECONDS,
+      `Enter a whole-second target from 1 to ${MAX_SET_SECONDS} for a timed exercise, or leave it blank.`,
+    );
+  }
   if (Object.prototype.hasOwnProperty.call(item, 'targetWeight')) {
     requireValidation(
       typeof item.targetWeight === 'number' &&
@@ -96,6 +107,8 @@ export function createRoutineShare(routine: WorkoutRoutine): string {
       ...(exercise.targetWeight !== undefined ? { targetWeight: exercise.targetWeight } : {}),
       ...(exercise.superset !== undefined && exercise.superset !== '' ? { superset: groups.get(exercise.superset) } : {}),
       ...(exercise.bodyweight ? { bodyweight: true } : {}),
+      ...(exercise.timed ? { timed: true } : {}),
+      ...(exercise.targetSeconds !== undefined ? { targetSeconds: exercise.targetSeconds } : {}),
     };
     return shareEx;
   });
@@ -166,7 +179,7 @@ export function parseRoutineShare(text: string): RoutineInput {
     'Add 1 to 100 named exercises to each routine.',
   );
 
-  const allowedExerciseKeys = new Set(['name', 'targetSets', 'targetReps', 'targetWeight', 'superset', 'bodyweight']);
+  const allowedExerciseKeys = new Set(['name', 'targetSets', 'targetReps', 'targetWeight', 'superset', 'bodyweight', 'timed', 'targetSeconds']);
   const rawExercises = routineObj.exercises as unknown[];
 
   for (let i = 0; i < rawExercises.length; i++) {
@@ -220,6 +233,8 @@ export function parseRoutineShare(text: string): RoutineInput {
       ...(ex.targetWeight !== undefined ? { targetWeight: ex.targetWeight as number } : {}),
       ...(groupIds[idx] ? { superset: groupIds[idx] } : {}),
       ...(ex.bodyweight === true ? { bodyweight: true as const } : {}),
+      ...(ex.timed === true ? { timed: true as const } : {}),
+      ...(ex.targetSeconds !== undefined ? { targetSeconds: ex.targetSeconds as number } : {}),
     };
     return item;
   });

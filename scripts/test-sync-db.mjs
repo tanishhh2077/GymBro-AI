@@ -14,7 +14,8 @@ function docker(args, input) {
 function sql(text) { return docker(['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-X', '-q'], text); }
 /** PostgreSQL's own byte count and validity verdict for a worst-case library measured at `bytes`. */
 function cloudVerdict(bytes) {
-  const json = JSON.stringify(fillToLibraryLimit(worstCaseLibrary(0), worstCaseWorkout, bytes));
+  // Body data never syncs, so the server's largest library has none.
+  const json = JSON.stringify(fillToLibraryLimit({ ...worstCaseLibrary(0), bodyLog: undefined }, worstCaseWorkout, bytes));
   if (json.includes('$gymbro$')) throw new Error('The fixture contains the SQL quote tag.');
   const measured = measureLibraryJson(json).cloudBytes;
   const [actual, valid] = sql(`\\pset tuples_only on\n\\pset format unaligned\nselect octet_length(x::text), public.gymbro_valid_node(x, 'library') from (select $gymbro$${json}$gymbro$::jsonb as x) t;`)
@@ -42,8 +43,15 @@ try {
     insert into auth.users values ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222');`);
   const migrations = new URL('../supabase/migrations/', import.meta.url);
   for (const file of readdirSync(migrations).filter(name => name.endsWith('.sql')).sort()) {
+    // A copy synced before body data stayed on the device, which that migration must clear.
+    if (file.startsWith('202612270001')) sql(`insert into auth.users values ('55555555-5555-4555-8555-555555555555');
+      insert into public.workout_libraries(user_id, revision, data) values ('55555555-5555-4555-8555-555555555555', 7,
+        '{"version":6,"revision":0,"active":null,"history":[],"goals":[],"bodyLog":[{"id":"b","date":1,"weight":80,"unit":"kg"}]}');`);
     sql(readFileSync(new URL(file, migrations), 'utf8'));
   }
+  sql(`do $$ begin if (select revision <> 7 or data <> '{"version":6,"revision":0,"active":null,"history":[],"goals":[]}'
+    from public.workout_libraries) then raise exception 'Synced body data was not removed'; end if; end $$;
+    delete from auth.users where id = '55555555-5555-4555-8555-555555555555';`);
   sql(readFileSync(new URL('../supabase/tests/sync.sql', import.meta.url), 'utf8'));
   sql("insert into auth.users values ('33333333-3333-4333-8333-333333333333')");
   const race = `set role authenticated; select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', false);

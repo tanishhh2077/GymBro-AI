@@ -18,7 +18,7 @@ function setup() {
     signOut: vi.fn().mockResolvedValue({ error: null }),
     onAuthStateChange: vi.fn(callback => { listener = callback; return { data: { subscription: { unsubscribe: vi.fn() } } }; }),
   };
-  const write = { setHeader: vi.fn().mockResolvedValue({ data: { revision: 1, data: emptyWorkoutData() }, error: null }) };
+  const write = { setHeader: vi.fn().mockResolvedValue({ data: 1, error: null }) };
   const client = { auth, from: vi.fn(() => query), rpc: vi.fn(() => write) };
   return { auth, client, query, write, service: createAccountService(client as unknown as SupabaseClient, 'test'),
     changeAccount: () => { account = { id: '22222222-2222-4222-8222-222222222222', email: 'other@example.invalid' }; },
@@ -55,12 +55,12 @@ it('loads an empty cloud library and writes a validated revision-checked snapsho
   expect(await cloud.read()).toEqual({ revision: 0, data: emptyWorkoutData() });
   expect(query.eq).toHaveBeenCalledWith('user_id', id);
   await cloud.write(0, emptyWorkoutData());
-  expect(client.rpc).toHaveBeenCalledWith('sync_workout_library', { expected_revision: 0, payload: emptyWorkoutData() });
+  expect(client.rpc).toHaveBeenCalledWith('save_workout_library', { expected_revision: 0, payload: emptyWorkoutData() });
 });
 it('rejects another account identity and injected media before remote writes', async () => {
   const { service, client, changeAccount } = setup(); const cloud = service.cloud(id); changeAccount();
-  await expect(cloud.read()).rejects.toThrow(/account changed/i);
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/account changed/i);
+  await expect(cloud.read()).rejects.toThrow(/you are signed out/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/you are signed out/i);
   expect(client.rpc).not.toHaveBeenCalled();
   await expect(service.cloud('22222222-2222-4222-8222-222222222222').write(0, { ...emptyWorkoutData(), video: 'private' } as never)).rejects.toThrow();
   expect(client.rpc).not.toHaveBeenCalled();
@@ -74,13 +74,13 @@ it('explains locally when an older library is larger than cloud sync accepts', a
   expect(measureLibraryJson(JSON.stringify({ ...data, revision: 0 })).cloudBytes).toBeGreaterThan(CLOUD_LIBRARY_BYTES);
   const { service, client } = setup();
   await expect(service.cloud(id).write(0, data)).rejects.toThrow(
-    'This workout log is too large for cloud sync. Nothing was changed. Delete old workouts or body log entries, then preview sync again.');
+    'Your workout log is too large to sync. It is still saved on this device. Delete old workouts to make room.');
   expect(client.rpc).not.toHaveBeenCalled();
 });
 it('reports stale server revisions and rejects malformed server responses', async () => {
   const { service, write, query } = setup();
   write.setHeader.mockResolvedValueOnce({ data: null, error: { code: '40001' } });
-  await expect(service.cloud(id).write(0, emptyWorkoutData())).rejects.toThrow(/preview sync again/i);
+  await expect(service.cloud(id).write(0, emptyWorkoutData())).rejects.toMatchObject({ problem: 'stale' });
   query.setHeader.mockResolvedValueOnce({ data: { revision: 1, data: { version: 99 } }, error: null });
   await expect(service.cloud(id).read()).rejects.toThrow();
 });
@@ -112,7 +112,7 @@ it('aborts a stalled request at the configured 20-second deadline', async () => 
   })));
   await expect(deadlineFetch('https://example.invalid')).rejects.toThrow('timeout');
 });
-it('reports network and server errors on getAccount and signOut', async () => {
+it('reports network and server errors on getAccount', async () => {
   const { service, auth } = setup();
   auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: { status: 500 } } as never);
   await expect(service.getAccount()).rejects.toThrow(/saved sign-in could not be opened/i);
@@ -120,13 +120,28 @@ it('reports network and server errors on getAccount and signOut', async () => {
   await expect(service.getAccount()).rejects.toThrow(/wait a minute/i);
   auth.getSession.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   await expect(service.getAccount()).rejects.toThrow(/Failed to fetch/);
-
-  auth.signOut.mockResolvedValueOnce({ error: { status: 429 } });
-  await expect(service.signOut()).rejects.toThrow(/wait a minute/i);
+});
+it('signs out here even when the service cannot be told', async () => {
+  const { client, auth } = setup(); const forget = vi.fn();
+  const service = createAccountService(client as unknown as SupabaseClient, 'test', forget);
+  await service.signOut();
+  expect(forget).not.toHaveBeenCalled();
   auth.signOut.mockResolvedValueOnce({ error: { status: 500 } });
-  await expect(service.signOut()).rejects.toThrow(/sign-out could not be confirmed/i);
+  await service.signOut();
   auth.signOut.mockRejectedValueOnce(new Error('ECONNRESET'));
-  await expect(service.signOut()).rejects.toThrow(/ECONNRESET/);
+  await service.signOut();
+  expect(forget).toHaveBeenCalledTimes(2);
+});
+it('deletes the account with its own sign-in only', async () => {
+  const { service, client, write, changeAccount } = setup();
+  write.setHeader.mockResolvedValueOnce({ data: null, error: { status: 503 } });
+  await expect(service.deleteAccount(id)).rejects.toThrow('We could not confirm the deletion. Check your connection and try again.');
+  await service.deleteAccount(id);
+  expect(client.rpc).toHaveBeenLastCalledWith('delete_account');
+  expect(write.setHeader).toHaveBeenLastCalledWith('Authorization', `Bearer token-${id}`);
+  changeAccount();
+  await expect(service.deleteAccount(id)).rejects.toThrow(/you are signed out/i);
+  expect(client.rpc).toHaveBeenCalledTimes(2);
 });
 it('handles HTTP 401, 403, 429, 500 and network rejections on cloud operations', async () => {
   const { service, query, write } = setup();
@@ -135,18 +150,18 @@ it('handles HTTP 401, 403, 429, 500 and network rejections on cloud operations',
   query.setHeader.mockResolvedValueOnce({ data: null, error: { status: 429 } });
   await expect(cloud.read()).rejects.toThrow(/wait a minute/i);
   query.setHeader.mockResolvedValueOnce({ data: null, error: { status: 401 } });
-  await expect(cloud.read()).rejects.toThrow(/cloud workouts could not be opened/i);
+  await expect(cloud.read()).rejects.toMatchObject({ problem: 'signed-out' });
   query.setHeader.mockResolvedValueOnce({ data: null, error: { status: 500 } });
-  await expect(cloud.read()).rejects.toThrow(/cloud workouts could not be opened/i);
+  await expect(cloud.read()).rejects.toThrow(/synced workouts could not be opened/i);
   query.setHeader.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   await expect(cloud.read()).rejects.toThrow(/Failed to fetch/);
 
   write.setHeader.mockResolvedValueOnce({ data: null, error: { status: 429 } });
   await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/wait a minute/i);
   write.setHeader.mockResolvedValueOnce({ data: null, error: { status: 403 } });
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/sync could not be confirmed/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/latest workouts could not be synced/i);
   write.setHeader.mockResolvedValueOnce({ data: null, error: { status: 500 } });
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/sync could not be confirmed/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/latest workouts could not be synced/i);
   write.setHeader.mockRejectedValueOnce(new Error('ECONNRESET'));
   await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/ECONNRESET/);
 });
@@ -155,13 +170,13 @@ it('enforces session integrity and rejects expired or corrupted sessions', async
   const cloud = service.cloud(id);
 
   auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
-  await expect(cloud.read()).rejects.toThrow(/account changed/i);
+  await expect(cloud.read()).rejects.toThrow(/you are signed out/i);
 
   auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
-  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/account changed/i);
+  await expect(cloud.write(0, emptyWorkoutData())).rejects.toThrow(/you are signed out/i);
 
   auth.getSession.mockResolvedValueOnce({ data: { session: { user: { id, email: 'test@example.invalid' }, access_token: '' } }, error: null } as never);
-  await expect(cloud.read()).rejects.toThrow(/account changed/i);
+  await expect(cloud.read()).rejects.toThrow(/you are signed out/i);
 
   auth.getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'not-a-uuid', email: 'test@example.invalid' }, access_token: 'token' } }, error: null } as never);
   await expect(cloud.read()).rejects.toThrow(/account session could not be opened/i);
@@ -179,15 +194,15 @@ it('rejects sign-out or session invalidation while a cloud read or write is in f
   await vi.waitFor(() => expect(query.setHeader).toHaveBeenCalled());
   auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
   finishQuery({ data: { revision: 1, data: emptyWorkoutData() }, error: null });
-  await expect(pendingRead).rejects.toThrow(/account changed/i);
+  await expect(pendingRead).rejects.toThrow(/you are signed out/i);
 
   let finishWrite!: (value: unknown) => void;
   write.setHeader.mockImplementationOnce(() => new Promise(resolve => { finishWrite = resolve; }));
   const pendingWrite = cloud.write(0, emptyWorkoutData());
   await vi.waitFor(() => expect(write.setHeader).toHaveBeenCalled());
   auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
-  finishWrite({ data: { revision: 1, data: emptyWorkoutData() }, error: null });
-  await expect(pendingWrite).rejects.toThrow(/account changed/i);
+  finishWrite({ data: 1, error: null });
+  await expect(pendingWrite).rejects.toThrow(/you are signed out/i);
 });
 it('rejects malformed server payloads and OTP verification responses', async () => {
   const { service, auth, query, write } = setup();
@@ -225,8 +240,8 @@ it('coordinates concurrent reads, writes and OTP requests without interference',
   expect(read3).toEqual({ revision: 0, data: emptyWorkoutData() });
 
   const [readResult, writeResult] = await Promise.all([cloud.read(), cloud.write(0, emptyWorkoutData())]);
-  expect(readResult.revision).toBe(0);
-  expect(writeResult.revision).toBe(1);
+  expect(readResult!.revision).toBe(0);
+  expect(writeResult).toBe(1);
 
   await expect(Promise.all([
     service.sendCode('user1@example.invalid'),

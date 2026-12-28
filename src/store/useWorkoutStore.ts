@@ -1,10 +1,12 @@
 import { createStore } from 'zustand/vanilla';
-import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, workoutSnapshot, WorkoutError } from '@/core/workouts';
+import { BODY_MEASUREMENT_NAMES, emptyWorkoutData, MAX_BODY_ENTRIES, MAX_EXERCISE_NOTES, validateBodyNote, validateExerciseNote, validateGroupId, validateRpe, validateSetKind, validateSetValues, validateTimedSetValues, validateWorkoutData, validateWorkoutNote, WORKOUT_LIMIT_MESSAGE, workoutSnapshot, WorkoutError } from '@/core/workouts';
 import type { RoutineExerciseInput, RoutineInput, SetKind, WeightUnit, Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutGoalInput, WorkoutResult, WorkoutRoutine, WorkoutSet } from '@/types/workout';
-import { createWorkoutRepository, type WorkoutRepository, type SyncedWorkoutRepository } from './workoutRepository';
+import { createWorkoutRepository, type WorkoutRepository } from './workoutRepository';
+import { createSyncPass, type SyncOutcome } from './syncPass';
 import { mergeWorkoutBackup, stalePreviewMessage, type MergeSource, type WorkoutBackup } from '@/core/workoutBackup';
+import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { BodyEntry, BodyEntryInput } from '@/types/body';
-import { hasSyncConflicts, mergeWorkoutSync, sameSyncData, syncSnapshot, validateSharedSnapshot, type SyncChoice, type SyncPreview, type WorkoutCloud } from '@/core/workoutSync';
+import type { WorkoutCloud } from '@/core/workoutSync';
 interface WorkoutDeps { id: () => string; now: () => number }
 /**
  * The result of adding a record under the ID its form took from `newId`. A save can land although the app was told
@@ -21,8 +23,8 @@ export interface CompletedWorkoutCorrection {
   name: string;
   /** Omitted keeps the saved note; blank text removes it in the same correction save. */
   note?: string;
-  /** rpe: omitted keeps the saved rating, null clears it, a number replaces it. */
-  exercises: readonly { id: string; sets: readonly { id: string; reps: number; weight: number; kind?: SetKind; rpe?: number | null }[] }[];
+  /** Send `seconds` for a timed exercise's sets and `reps` for all others. rpe: omitted keeps the saved rating, null clears it, a number replaces it. */
+  exercises: readonly { id: string; sets: readonly { id: string; reps?: number; seconds?: number; weight: number; kind?: SetKind; rpe?: number | null }[] }[];
 }
 export interface WorkoutState {
   data: WorkoutData; loaded: boolean; busy: boolean; needsReload: boolean; error: string | null;
@@ -47,14 +49,16 @@ export interface WorkoutState {
   ungroupSuperset: (groupId: string) => Promise<WorkoutResult>;
   /** Bodyweight sets store added load; negative weight is assistance. Switching off is refused while a set is negative. */
   setExerciseBodyweight: (exerciseId: string, on: boolean) => Promise<WorkoutResult>;
+  /** A timed exercise logs seconds instead of reps. Refused once a set is logged, because neither converts to the other. */
+  setExerciseTimed: (exerciseId: string, on: boolean) => Promise<WorkoutResult>;
   /**
-   * rpe is optional; omitted means no rating. Pass the ID the Log set form took from `newId`, and take a new one after
+   * `amount` is reps, or seconds when the exercise is timed. rpe is optional; omitted means no rating. Pass the ID the Log set form took from `newId`, and take a new one after
    * each confirmed save and after a reload that shows the set stored: two identical sets in a row are normal, so only
    * a retry under the same ID can be skipped. See `AddResult` for what happens when that ID is already stored.
    */
-  addSet: (exerciseId: string, reps: number, weight: number, kind?: SetKind, rpe?: number, id?: string) => Promise<AddResult>;
-  /** Omitted kind or rpe keeps the saved value; rpe null clears the rating. */
-  updateSet: (exerciseId: string, setId: string, reps: number, weight: number, kind?: SetKind, rpe?: number | null) => Promise<WorkoutResult>;
+  addSet: (exerciseId: string, amount: number, weight: number, kind?: SetKind, rpe?: number, id?: string) => Promise<AddResult>;
+  /** `amount` as in addSet. Omitted kind or rpe keeps the saved value; rpe null clears the rating. */
+  updateSet: (exerciseId: string, setId: string, amount: number, weight: number, kind?: SetKind, rpe?: number | null) => Promise<WorkoutResult>;
   removeSet: (exerciseId: string, setId: string) => Promise<WorkoutResult>;
   finishWorkout: () => Promise<WorkoutResult>;
   /** Remove empty exercises and finish in one save, only for the reviewed workout/revision. */
@@ -90,10 +94,17 @@ export interface WorkoutState {
   newId: () => string;
   /** Note for one exact (trimmed) exercise name; blank removes it, same text is a no-op. */
   setExerciseNote: (name: string, note: string, expectedRevision?: number) => Promise<WorkoutResult>;
+  /** Replaces the training answers; an empty object removes them. */
+  saveTraining: (training: TrainingSetup) => Promise<WorkoutResult>;
+  /** Replaces the personal details, which never leave this device; an empty object removes them. */
+  savePersonalDetails: (about: PersonalDetails) => Promise<WorkoutResult>;
   /** `source` names where the records came from in a refusal; a chosen backup file by default. */
   restoreBackup: (backup: WorkoutBackup, expectedRevision: number, source?: MergeSource) => Promise<WorkoutResult>;
-  previewSync: (cloud: WorkoutCloud) => Promise<SyncPreview>;
-  confirmSync: (preview: SyncPreview, choices: Readonly<Record<string, SyncChoice>>, cloud: WorkoutCloud) => Promise<WorkoutResult>;
+  /**
+   * Brings this library and its cloud copy together. Saves made meanwhile are kept, and a failure leaves this device's
+   * records and messages alone. `canApply` says whether the library may change under the open screen right now.
+   */
+  sync: (cloud: WorkoutCloud, canApply: () => boolean) => Promise<SyncOutcome>;
 }
 const browserDeps: WorkoutDeps = {
   // getRandomValues also works on the trusted HTTP LAN used for phone testing.
@@ -138,6 +149,13 @@ function routineValues(routine: WorkoutRoutine): string {
     return { ...rest, ...(superset !== undefined ? { superset: groups.get(superset) } : {}) };
   }) });
 }
+/** An empty record is stored as absent, so "nothing answered" has one form. */
+function withDetails<K extends 'training' | 'about'>(data: WorkoutData, key: K, value: NonNullable<WorkoutData[K]>): WorkoutData {
+  if (!value || typeof value !== 'object') invalid('These details could not be read. Reopen them and try again.');
+  const given = Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
+  if (JSON.stringify(given) === JSON.stringify(data[key] ?? {})) return data;
+  return Object.keys(given).length ? { ...data, [key]: given } : without(data, key) as WorkoutData;
+}
 function active(data: WorkoutData): Workout {
   if (!data.active) invalid('Start a workout first.');
   return data.active;
@@ -145,9 +163,15 @@ function active(data: WorkoutData): Workout {
 function without<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
   const copy = { ...value }; delete copy[key]; return copy;
 }
+/** The set's own count under its exercise's field, with the values checked: seconds when timed, reps otherwise. */
+function counted(exercise: WorkoutExercise, amount: number, weight: number): { reps: number } | { seconds: number } {
+  if (!exercise.timed) { validateSetValues(amount, weight, exercise.bodyweight === true); return { reps: amount }; }
+  validateTimedSetValues(amount, weight, exercise.bodyweight === true);
+  return { seconds: amount };
+}
 function setRpe(set: WorkoutSet, rpe: number | null | undefined): WorkoutSet {
   if (rpe === undefined) return set;
-  if (rpe === null) return without(set, 'rpe');
+  if (rpe === null) return without(set, 'rpe') as WorkoutSet;
   validateRpe(rpe);
   return { ...set, rpe };
 }
@@ -212,7 +236,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
     if (data.history.length >= 1000) invalid(WORKOUT_LIMIT_MESSAGE);
     return { ...data, active: null, history: [{ ...draft, finishedAt }, ...data.history] };
   }
-  return createStore<WorkoutState>()((set, get) => {
+  return createStore<WorkoutState>()((set, get, api) => {
     let loading: Promise<WorkoutResult> | null = null;
     const blocked = (message: string): WorkoutResult => ({ ok: false, message });
     async function commit(change: (data: WorkoutData) => WorkoutData,
@@ -274,42 +298,7 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
       dismissError: () => { if (get().error !== null && !get().needsReload) set({ error: null }); },
       readStoredRecord: () => repository.readStored ? repository.readStored()
         : Promise.reject(new WorkoutError('storage', 'Saved data cannot be read directly on this device.')),
-      previewSync: async cloud => {
-        const current = get();
-        if (current.busy || !current.loaded || current.needsReload) invalid('Wait for saved workouts to finish loading before previewing sync.');
-        const syncRepository = repository as SyncedWorkoutRepository;
-        if (!syncRepository.loadSync) invalid('Sync storage is unavailable.');
-        const [shared, remote] = await Promise.all([syncRepository.loadSync(), cloud.read()]);
-        const saved = await repository.load();
-        if (saved.revision !== current.data.revision || get().data.revision !== saved.revision) invalid('Workouts changed. Reload saved workouts and preview sync again.');
-        const cloudSnapshot = validateSharedSnapshot(remote);
-        // The cloud revision only grows, and the baseline is exactly what the cloud confirmed at its revision.
-        // A lower revision, or the same revision with other contents, means the cloud library was replaced or
-        // reset, so the baseline is not a common ancestor: an empty base adds records and deletes none.
-        const replaced = cloudSnapshot.revision < shared.revision
-          || (cloudSnapshot.revision === shared.revision && !sameSyncData(cloudSnapshot.data, shared.data));
-        const base = replaced ? emptyWorkoutData() : syncSnapshot(shared.data);
-        const preview = { localRevision: current.data.revision, local: syncSnapshot(current.data), base, remote: cloudSnapshot };
-        mergeWorkoutSync(preview.base, preview.local, preview.remote.data);
-        return preview;
-      },
-      confirmSync: (preview, choices, cloud) => commit(data => {
-        if (data.revision !== preview.localRevision) invalid('Workouts changed after the preview. Preview sync again.');
-        const merged = mergeWorkoutSync(preview.base, data, preview.remote.data, choices);
-        if (hasSyncConflicts(merged)) invalid('Choose a version for each conflict before confirming sync.');
-        return merged.data;
-      }, async (revision, next) => {
-        const syncRepository = repository as SyncedWorkoutRepository;
-        if (!syncRepository.saveSync) invalid('Sync storage is unavailable.');
-        let shared;
-        try {
-          shared = validateSharedSnapshot(await cloud.write(preview.remote.revision, syncSnapshot(validateWorkoutData(next))));
-          if (!sameSyncData(shared.data, validateWorkoutData(next))) invalid('The cloud confirmation did not match. Preview sync again.');
-        } catch (error) {
-          throw new WorkoutError('validation', error instanceof Error ? error.message : 'Sync could not be confirmed. Preview sync again.');
-        }
-        return syncRepository.saveSync(revision, next, shared);
-      }),
+      sync: createSyncPass(repository, api),
       restoreBackup: (backup, expectedRevision, source) => commit(data => {
         if (data.revision !== expectedRevision) invalid(stalePreviewMessage(source));
         return mergeWorkoutBackup(data, backup, source).data;
@@ -339,11 +328,11 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         }
         return { ...data, active: { ...draft, exercises } };
       }),
-      addSet: (exerciseId, reps, weight, kind = 'regular', rpe, id) => commitAdd(id, 'set', (data, choose) => {
+      addSet: (exerciseId, amount, weight, kind = 'regular', rpe, id) => commitAdd(id, 'set', (data, choose) => {
         const exercises = active(data).exercises, exercise = exercises.find(e => e.id === exerciseId);
         if (!exercise) invalid('This exercise is no longer in the active workout.');
-        validateSetValues(reps, weight, exercise.bodyweight === true); validateSetKind(kind);
-        const prepared = (setId: string) => setRpe({ id: setId, reps, weight, ...(kind === 'warmup' ? { kind } : {}) }, rpe);
+        const count = counted(exercise, amount, weight); validateSetKind(kind);
+        const prepared = (setId: string) => setRpe({ id: setId, ...count, weight, ...(kind === 'warmup' ? { kind } : {}) }, rpe);
         const landed = id === undefined ? undefined : exercise.sets.find(s => s.id === id);
         if (landed && JSON.stringify(prepared(landed.id)) === JSON.stringify(landed)) { choose(landed.id); return data; }
         if (exercise.sets.length >= 100) invalid('This exercise already has 100 sets. Remove one before adding another.');
@@ -352,11 +341,11 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         const set = prepared(choose(id === undefined || taken ? deps.id() : id));
         return editExercise(data, exerciseId, e => ({ ...e, sets: [...e.sets, set] }));
       }),
-      updateSet: (exerciseId, setId, reps, weight, kind, rpe) => commit(data => editExercise(data, exerciseId, exercise => {
-        validateSetValues(reps, weight, exercise.bodyweight === true);
+      updateSet: (exerciseId, setId, amount, weight, kind, rpe) => commit(data => editExercise(data, exerciseId, exercise => {
+        const count = counted(exercise, amount, weight);
         if (kind !== undefined) validateSetKind(kind);
         if (!exercise.sets.some(s => s.id === setId)) invalid('This set is no longer in the workout.');
-        return { ...exercise, sets: exercise.sets.map(s => s.id === setId ? setRpe({ id: s.id, reps, weight,
+        return { ...exercise, sets: exercise.sets.map(s => s.id === setId ? setRpe({ id: s.id, ...count, weight,
           ...((kind ?? s.kind) === 'warmup' ? { kind: 'warmup' as const } : {}), ...(s.rpe !== undefined ? { rpe: s.rpe } : {}) }, rpe) : s) };
       })),
       moveExercise: (exerciseId, direction) => commit(data => {
@@ -399,6 +388,16 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
             invalid('Change assisted (negative weight) sets to 0 or more before turning off bodyweight for this exercise.');
           }
           return without(exercise, 'bodyweight');
+        });
+      }),
+      setExerciseTimed: (exerciseId, on) => commit(data => {
+        if (typeof on !== 'boolean') invalid('Choose whether this exercise is timed.');
+        const found = active(data).exercises.find(e => e.id === exerciseId);
+        if (found && (found.timed === true) === on) return data;
+        return editExercise(data, exerciseId, exercise => {
+          if (exercise.sets.length) invalid('Remove the logged sets before switching this exercise between reps and time.');
+          // A target in the other measure means nothing after the switch.
+          return on ? { ...without(exercise, 'targetReps'), timed: true } : without(without(exercise, 'timed'), 'targetSeconds');
         });
       }),
       removeSet: (exerciseId, setId) => commit(data => editExercise(data, exerciseId, exercise => {
@@ -444,9 +443,10 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         if (!source) invalid('This saved workout is no longer available.');
         const id = deps.id(), copy = freshGroups();
         // Copy only the plan: names, order, targets, supersets and bodyweight. Notes and actual sets stay with the source record.
-        const exercises = source.exercises.map(({ name, targetSets, targetReps, targetWeight, superset, bodyweight }) => ({ id: deps.id(), name,
+        const exercises = source.exercises.map(({ name, targetSets, targetReps, targetWeight, targetSeconds, timed, superset, bodyweight }) => ({ id: deps.id(), name,
           ...(targetSets !== undefined ? { targetSets } : {}), ...(targetReps !== undefined ? { targetReps } : {}),
-          ...(targetWeight !== undefined ? { targetWeight } : {}), sets: [], ...copy({ superset, bodyweight }) }));
+          ...(targetWeight !== undefined ? { targetWeight } : {}), ...(timed ? { timed } : {}),
+          ...(targetSeconds !== undefined ? { targetSeconds } : {}), sets: [], ...copy({ superset, bodyweight }) }));
         return { ...data, active: { id, name: source.name, unit: source.unit, startedAt: deps.now(), finishedAt: null, exercises } };
       }),
       correctCompletedWorkout: (id, expectedRevision, input) => commit(data => {
@@ -462,9 +462,9 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
           return { ...exercise, sets: exercise.sets.map((saved, setIndex) => {
             const set = row.sets[setIndex];
             if (set.id !== saved.id) invalid('Keep the existing set order when correcting a workout.');
-            validateSetValues(set.reps, set.weight, exercise.bodyweight === true);
+            const count = counted(exercise, (exercise.timed ? set.seconds : set.reps) ?? NaN, set.weight);
             const kind = set.kind === undefined ? 'regular' : set.kind; validateSetKind(kind);
-            return setRpe({ id: saved.id, reps: set.reps, weight: set.weight, ...(kind === 'warmup' ? { kind } : {}),
+            return setRpe({ id: saved.id, ...count, weight: set.weight, ...(kind === 'warmup' ? { kind } : {}),
               ...(saved.rpe !== undefined ? { rpe: saved.rpe } : {}) }, set.rpe);
           }) };
         }) };
@@ -550,6 +550,8 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         return { ...data, exerciseNotes: Object.fromEntries(text ? (saved ? Object.entries(notes).map(([key, value]) => [key, key === exercise ? text : value])
           : [...rest, [exercise, text]]) : rest) };
       }),
+      saveTraining: training => commit(data => withDetails(data, 'training', training)),
+      savePersonalDetails: about => commit(data => withDetails(data, 'about', about)),
       deleteGoal: id => commit(data => {
         goal(data, id);
         return { ...data, goals: data.goals!.filter(g => g.id !== id) };

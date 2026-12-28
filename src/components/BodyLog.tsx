@@ -4,25 +4,15 @@ import { bodyLogNewestFirst } from '@/core/bodyLog';
 import { plainNumber } from '@/core/weightDisplay';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
-import type { BodyEntry, BodyMeasurementName } from '@/types/body';
+import type { BodyEntry } from '@/types/body';
 import { BodyEntryForm, type BodyEntryEditing } from './BodyEntryForm';
+import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { BodyTrendChart } from './BodyTrendChart';
 import { useConfirmLeave } from './unsavedChanges';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 import { weightParts } from './weightText';
 
 const BODY_MEASUREMENT_KEYS = BODY_MEASUREMENT_NAMES;
-
-const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
-  neck: 'Neck',
-  chest: 'Chest',
-  waist: 'Waist',
-  hips: 'Hips',
-  leftArm: 'Left arm',
-  rightArm: 'Right arm',
-  leftThigh: 'Left thigh',
-  rightThigh: 'Right thigh',
-};
 
 function toDateInputValue(epochMs: number): string {
   const d = new Date(epochMs);

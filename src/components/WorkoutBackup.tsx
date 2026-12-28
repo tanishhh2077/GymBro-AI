@@ -7,7 +7,7 @@ import { saveWorkoutBackup, saveWorkoutCsv } from '@/mobile/workoutBackupExport'
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutData } from '@/types/workout';
 
-import { BackupBodyNoteCounts } from './BodyNoteConflicts';
+import { BackupBodyNoteCounts } from './BackupBodyNoteCounts';
 import { BackupReminder } from './BackupReminder';
 import { StorageProtectionNote } from './StorageProtectionNote';
 
@@ -197,6 +197,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         <div><dt className="text-slate-400">Routines to add</dt><dd className="mt-1 text-xl font-semibold text-white">{preview.merge.addedRoutines}</dd></div>
         <div><dt className="text-slate-400">Goals to add</dt><dd className="mt-1 text-xl font-semibold text-white">{preview.merge.addedGoals}</dd></div>
         <div><dt className="text-slate-400">Active workout to add</dt><dd className="mt-1 text-white">{preview.merge.addedActive ? 'Yes' : 'No'}</dd></div>
+        {preview.merge.addedDetails && <div><dt className="text-slate-400">Goal, plan and details to add</dt><dd className="mt-1 text-white">Yes</dd></div>}
         <div><dt className="text-slate-400">Identical records skipped</dt><dd className="mt-1 text-white">{preview.merge.duplicates}</dd></div>
       </dl>
       <BackupBodyNoteCounts merge={preview.merge} />

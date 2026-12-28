@@ -6,257 +6,204 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Account, AccountService } from '@/core/accountService';
 import { emptyWorkoutData } from '@/core/workouts';
+import { CloudError, type SharedWorkoutSnapshot } from '@/core/workoutSync';
+import { readRememberedAccount, writeRememberedAccount } from '@/store/rememberedAccount';
+import { useSessionStore } from '@/store/useSessionStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
-import type { SharedWorkoutSnapshot } from '@/core/workoutSync';
+import type { WorkoutData } from '@/types/workout';
 import { AccountRoot } from './AccountRoot';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root; let container: HTMLDivElement; let factory: IDBFactory;
 const user = { id: '11111111-1111-4111-8111-111111111111', email: 'synthetic@example.invalid' };
+const other = { id: '22222222-2222-4222-8222-222222222222', email: 'other@example.invalid' };
+const libraryOf = (id: string) => `gymbro-account:test:${id}`;
+const routine = (name: string): WorkoutData => ({ ...emptyWorkoutData(), routines: [{ id: 'r', name, unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] }] });
+
 function service(initial: Account | null = null) {
   let current = initial; const listeners = new Set<(value: Account | null) => void>();
   let shared: SharedWorkoutSnapshot = { revision: 0, data: emptyWorkoutData() };
   const emit = (value: Account | null) => { current = value; listeners.forEach(callback => callback(value)); };
-  const api: AccountService = { namespace: 'test', getAccount: async () => current,
+  const api: AccountService = { namespace: 'test', getAccount: vi.fn(async () => current),
     subscribe: callback => { listeners.add(callback); return () => { listeners.delete(callback); }; },
     sendCode: vi.fn(async () => {}), verifyCode: vi.fn(async () => { emit(user); return user; }),
-    signOut: vi.fn(async () => { emit(null); }), cloud: () => ({
-      read: async () => shared, write: vi.fn(async (revision, data) => {
-        if (revision !== shared.revision) throw new Error('Preview sync again');
-        shared = { revision: revision + 1, data }; return shared;
-      }),
+    signOut: vi.fn(async () => { emit(null); }), deleteAccount: vi.fn(async () => { emit(null); }),
+    cloud: id => ({
+      read: async known => {
+        if (current?.id !== id) throw new CloudError('signed-out', 'You are signed out. Sign in again to sync.');
+        return known === shared.revision ? null : shared;
+      },
+      write: async (revision, data) => {
+        if (revision !== shared.revision) throw new CloudError('stale', 'Another device saved first.');
+        shared = { revision: revision + 1, data }; return shared.revision;
+      },
     }),
   };
   return { api, emit, listeners, cloud: () => shared, setCloud: (value: SharedWorkoutSnapshot) => { shared = value; } };
 }
 beforeEach(() => {
+  localStorage.clear(); writeRememberedAccount(null);
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   factory = new IDBFactory(); container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
-async function settle(check: () => boolean) {
-  for (let i = 0; i < 100 && !check(); i++) await act(async () => new Promise(resolve => setTimeout(resolve, 5)));
-  expect(check()).toBe(true);
+async function settle(check: () => boolean | Promise<boolean>) {
+  let met = await check();
+  for (let i = 0; i < 200 && !met; i++) { await act(async () => new Promise(resolve => setTimeout(resolve, 5))); met = await check(); }
+  if (!met) throw new Error(`Never settled. The page says: ${document.body.textContent}`);
 }
-async function render(api: AccountService | null) {
-  await act(async () => root.render(<AccountRoot loadService={async () => api} factory={factory} />));
-  await settle(() => !!container.querySelector('h1'));
-  await settle(() => [...document.querySelectorAll('button')].some(item =>
-    ['Start workout', 'Resume workout'].includes(item.getAttribute('aria-label') ?? '') && !item.disabled));
-}
-function button(text: string) {
-  const found = [...document.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === text || item.textContent?.trim() === text);
-  if (!found) throw new Error(`Missing button ${text}`); return found;
-}
+const says = (text: string) => settle(() => document.body.textContent!.includes(text));
+const find = (text: string) => [...document.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === text || item.textContent?.trim() === text);
+const mount = (api: AccountService | null) => act(async () => root.render(<AccountRoot loadService={async () => api} factory={factory} />));
+const homeIsOpen = () => settle(() => [find('Start workout'), find('Resume workout')].some(item => item && !item.disabled));
 async function click(text: string) {
   const target = await prepareNavigation(text);
   if (target === null) return;
-  await act(async () => button(target).click());
+  const found = find(target);
+  if (!found) throw new Error(`Missing button ${target}`);
+  await act(async () => found.click());
   await settleLoadingScreen();
 }
+async function confirmIn(text: string) {
+  const found = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(item => item.textContent === text)!;
+  await act(async () => found.click());
+}
 async function fill(label: string, value: string) {
-  const item = [...container.querySelectorAll('input')].find(input => input.getAttribute('aria-label') === label);
-  expect(item).toBeDefined();
+  const item = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(item, value);
-    item!.dispatchEvent(new Event('input', { bubbles: true })); });
+    item.dispatchEvent(new Event('input', { bubbles: true })); });
 }
-it('keeps logging usable when accounts are unconfigured and explains setup in Account', async () => {
-  await render(null); await settle(() => !button('Start workout').disabled);
-  await click('Account and sync'); expect(container.textContent).toContain('Accounts are not configured');
-  await click('Home'); expect(button('Start workout').disabled).toBe(false);
-});
-it('signs in with a code, opens a separate library and returns to the intact guest library', async () => {
-  const guest = createWorkoutRepository(factory);
-  await guest.save(0, { ...emptyWorkoutData(), active: { id: 'guest', name: 'Guest workout', unit: 'kg', startedAt: 1, finishedAt: null, exercises: [] } });
-  const { api } = service(); await render(api); await click('Account and sync');
-  await fill('Email address', user.email); await click('Send email code');
-  await settle(() => container.textContent!.includes('Verify email code'));
-  await fill('Email code', '123456'); await click('Verify email code');
-  await settle(() => !![...document.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === 'Start workout' && !item.disabled));
-  expect(container.textContent).not.toContain('Guest workout');
-  await act(async () => button('Settings').click());
-  expect(document.body.textContent).toContain('Signed in');
-  await click('Account and sync'); vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Sign out');
-  await settle(() => container.textContent!.includes('Guest workout'));
-  expect((await guest.load()).active?.name).toBe('Guest workout');
-});
-it('says which library opened and focuses its heading after signing in and after signing out', async () => {
-  // Each change of identity opens the other library on a fresh Workout screen; the pressed button goes with the
-  // old screen, so nothing else would tell a screen reader user what happened or where focus is.
-  const statusText = () => [...container.querySelectorAll('[role="status"]')].map(item => item.textContent).join(' | ');
-  const { api } = service(); await render(api); await click('Account and sync');
-  expect(statusText()).not.toContain('Signed in as');
-  await fill('Email address', user.email); await click('Send email code');
-  await settle(() => !!container.querySelector('input[aria-label="Email code"]'));
-  await fill('Email code', '123456'); await click('Verify email code');
-  await settle(() => statusText().includes(`Signed in as ${user.email}. This account's workout library is open.`));
-  expect(document.activeElement).toBe(container.querySelector('main h1'));
-  expect(document.activeElement?.textContent).toBe('Workout');
-  await click('Account and sync'); vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Sign out');
-  await settle(() => statusText().includes('Signed out. The guest workout library is open.'));
-  expect(document.activeElement).toBe(container.querySelector('main h1'));
-  // Opening another screen clears the message, as it does every App notice.
-  await click('Progress');
-  expect(statusText()).not.toContain('Signed out.');
-});
-/** Stores a record that fails validation, so opening that library fails as a damaged one does. */
-async function damage(name: string) {
-  await new Promise<void>((resolve, reject) => {
-    const request = factory.open(name, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('library');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {
-      const database = request.result; const transaction = database.transaction('library', 'readwrite');
-      transaction.objectStore('library').put({ broken: true }, 'current');
-      transaction.oncomplete = () => { database.close(); resolve(); }; transaction.onerror = () => reject(transaction.error);
-    };
-  });
+async function signUp() {
+  await says('Sign up');
+  await click('Continue with email'); await fill('Email', user.email); await click('Send code');
+  await says('Enter the code'); await fill('6-digit code', '123456'); await click('Continue');
 }
-it.each(['sign-in', 'sign-out'] as const)('says the library could not be opened after a %s and offers Reload', async step => {
-  // The alert says the library could not be opened, so the arrival message must not say it is open, and focus goes to
-  // Reload, the one control that can help, rather than to the heading of a screen that cannot be used.
-  const statusText = () => [...container.querySelectorAll('[role="status"]')].map(item => item.textContent).join(' | ');
-  const fake = service(step === 'sign-in' ? null : user);
-  await damage(step === 'sign-in' ? `gymbro-account:test:${user.id}` : 'gymbro-workouts');
-  await render(fake.api); await click('Account and sync');
-  if (step === 'sign-in') {
-    await fill('Email address', user.email); await click('Send email code');
-    await settle(() => !!container.querySelector('input[aria-label="Email code"]'));
-    await fill('Email code', '123456'); await click('Verify email code');
-  } else { vi.spyOn(window, 'confirm').mockReturnValue(true); await click('Sign out'); }
-  const message = step === 'sign-in' ? `Signed in as ${user.email}. This account's workout library could not be opened.`
-    : 'Signed out. The guest workout library could not be opened.';
-  await settle(() => statusText().includes(message));
-  expect(statusText()).not.toContain('library is open');
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain('Saved workouts could not be opened');
-  expect(document.activeElement).toBe(button('Reload saved workouts'));
+const saved = async (name: string) => createWorkoutRepository(factory, name).load();
+
+it('opens the library on this device, without an account page, in a build that has no account service', async () => {
+  await createWorkoutRepository(factory).save(0, routine('Local plan'));
+  await mount(null); await homeIsOpen();
+  await act(async () => find('Settings')!.click());
+  expect(find('Account')).toBeUndefined();
+  expect(document.body.textContent).toContain('Backup and restore');
 });
-it('opens the first library quietly, without moving focus or announcing a sign-in', async () => {
-  const { api } = service(user); await render(api);
-  expect([...container.querySelectorAll('[role="status"]')].some(item => item.textContent?.includes('Signed in as'))).toBe(false);
-  expect(document.activeElement).toBe(document.body);
+it('starts at sign-up and opens Home after the emailed code, with its heading focused', async () => {
+  const { api } = service(); await mount(api);
+  await signUp(); await homeIsOpen();
+  await says(`Signed in as ${user.email}.`);
+  expect(document.activeElement).toBe(container.querySelector('main h1'));
+  expect(readRememberedAccount()).toMatchObject({ id: user.id, ask: [], left: [] });
 });
-it('previews and explicitly copies guest records into the account before manual cloud sync', async () => {
-  const guest = createWorkoutRepository(factory);
-  await guest.save(0, { ...emptyWorkoutData(), routines: [{ id: 'r', name: 'Guest routine', unit: 'kg', exercises: [{ id: 'e', name: 'Bench press' }] }] });
-  const fake = service(user); await render(fake.api); await click('Account and sync');
-  await click('Preview guest copy'); await settle(() => container.textContent!.includes('Copy guest records'));
+it('offers workouts saved before the sign-in once, moves them into the account and syncs them', async () => {
+  await createWorkoutRepository(factory).save(0, routine('Old plan'));
+  const fake = service(); await mount(fake.api);
+  await signUp(); await says('Keep these workouts?');
+  expect(container.textContent).toContain('1 routine was saved here before you signed in.');
   expect(fake.cloud().revision).toBe(0);
-  await click('Copy guest records'); await settle(() => container.textContent!.includes('Guest records copied'));
-  expect((await createWorkoutRepository(factory, `gymbro-account:test:${user.id}`).load()).routines).toHaveLength(1);
-  await click('Preview sync'); await settle(() => !!container.querySelector('[aria-label="Sync preview"]'));
-  expect(fake.cloud().revision).toBe(0);
-  await click('Confirm sync'); await settle(() => container.textContent!.includes('Sync complete'));
-  expect(fake.cloud().data.routines).toHaveLength(1);
-  expect((await guest.load()).routines).toHaveLength(1);
+  await click('Add to my account'); await homeIsOpen();
+  await settle(() => fake.cloud().data.routines?.length === 1);
+  expect((await saved(libraryOf(user.id))).routines?.[0].name).toBe('Old plan');
+  expect((await saved('gymbro-workouts')).routines ?? []).toHaveLength(0);
 });
-it('retains the account library and local logging after cloud reads fail', async () => {
-  const fake = service(user); fake.api.cloud = () => ({ read: async () => { throw new Error('Connection unavailable'); }, write: vi.fn() });
-  await render(fake.api); await click('Account and sync'); await click('Preview sync');
-  await settle(() => container.textContent!.includes('Connection unavailable'));
-  await click('Home'); expect(button('Start workout').disabled).toBe(false);
+it('leaves declined workouts out of the account and offers them again on the account page', async () => {
+  await createWorkoutRepository(factory).save(0, routine('Someone else'));
+  const fake = service(); await mount(fake.api);
+  await signUp(); await says('Keep these workouts?'); await click('Not now'); await homeIsOpen();
+  await settle(() => !fake.cloud().data.routines);
+  expect((await saved('gymbro-workouts')).routines).toHaveLength(1);
+  await click('Account'); await click('Add them'); await says('Keep these workouts?');
+  await click('Add to my account'); await homeIsOpen(); await says('Your workouts are in your account.');
+  expect((await saved(libraryOf(user.id))).routines).toHaveLength(1);
 });
-it('switches authenticated identities without displaying another account library', async () => {
-  const fake = service(user); await render(fake.api);
-  await act(async () => fake.emit({ ...user, id: '22222222-2222-4222-8222-222222222222' }));
-  await settle(() => !button('Start workout').disabled);
-  await act(async () => root.unmount());
-  expect(fake.listeners.size).toBe(0);
-  root = createRoot(container);
+it('opens the remembered account while the service cannot be reached, and says so on the account page', async () => {
+  writeRememberedAccount({ ...user, namespace: 'test', ask: [], left: [] });
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  await act(async () => root.render(<AccountRoot loadService={async () => { throw new Error('offline'); }} factory={factory} />));
+  await homeIsOpen();
+  await click('Account'); await says('Waiting to sync');
+  expect(container.textContent).toContain(user.email);
 });
-it('shows a failed code request and keeps the guest account usable', async () => {
-  const fake = service(); fake.api.sendCode = async () => { throw new Error('Wait before requesting another code'); };
-  await render(fake.api); await click('Account and sync'); await fill('Email address', user.email); await click('Send email code');
-  await settle(() => container.textContent!.includes('Wait before requesting another code'));
-  expect(button('Send email code').disabled).toBe(false);
+it('keeps the library open when the sign-in is lost, and continues after signing in again', async () => {
+  const fake = service(user); await mount(fake.api); await homeIsOpen();
+  await act(async () => fake.emit(null));
+  expect(find('Start workout')).toBeDefined();
+  await click('Account'); await settle(() => !!find('Sync now') && !find('Sync now')!.disabled); await click('Sync now');
+  await says('Sign in again to sync');
+  await click('Email me a code');
+  await act(async () => { const item = container.querySelector('input')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(item, '123456'); item.dispatchEvent(new Event('input', { bubbles: true })); });
+  await click('Sign in'); await says('Synced at');
 });
-it('shows both versions of a conflict and requires a deliberate selection before uploading', async () => {
-  const fake = service(user);
-  const routine = { id: 'r', name: 'Device plan', unit: 'kg' as const, exercises: [{ id: 'e', name: 'Bench press' }] };
-  await createWorkoutRepository(factory, `gymbro-account:test:${user.id}`).save(0, { ...emptyWorkoutData(), routines: [routine] });
-  fake.setCloud({ revision: 1, data: { ...emptyWorkoutData(), routines: [{ ...routine, name: 'Cloud plan' }] } });
-  await render(fake.api); await click('Account and sync'); await click('Preview sync');
-  await settle(() => !!container.querySelector('input[type="radio"]'));
-  expect(container.textContent).toContain('Device plan'); expect(container.textContent).toContain('Cloud plan');
-  expect(button('Confirm sync').disabled).toBe(true);
-  await act(async () => (container.querySelector('input[value="cloud"]') as HTMLInputElement).click());
-  expect(button('Confirm sync').disabled).toBe(false); await click('Confirm sync');
-  await settle(() => container.textContent!.includes('Sync complete'));
-  expect((await createWorkoutRepository(factory, `gymbro-account:test:${user.id}`).load()).routines?.[0].name).toBe('Cloud plan');
+it('signs out to the first screen, clears the open clip and keeps the library for the next sign-in', async () => {
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  const fake = service(user); await mount(fake.api); await homeIsOpen();
+  const reset = vi.spyOn(useSessionStore.getState(), 'reset');
+  await click('Account'); await click('Sign out'); await confirmIn('Sign out');
+  await says('You are signed out.'); await says('Sign up');
+  expect(reset).toHaveBeenCalled();
+  expect(readRememberedAccount()).toBeNull();
+  expect((await saved(libraryOf(user.id))).routines).toHaveLength(1);
+});
+it('never offers one person\'s library to the next person on the device', async () => {
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  const fake = service(user); await mount(fake.api); await homeIsOpen();
+  fake.setCloud({ revision: 0, data: emptyWorkoutData() });
+  await act(async () => fake.emit(other)); await homeIsOpen();
+  expect(readRememberedAccount()).toMatchObject({ id: other.id, ask: [], left: [] });
+  expect((await saved(libraryOf(other.id))).routines ?? []).toHaveLength(0);
+});
+it('offers the old library when the same address has a new account', async () => {
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  const fake = service(user); await mount(fake.api); await homeIsOpen();
+  await act(async () => fake.emit({ ...other, email: user.email }));
+  await says('Keep these workouts?');
+});
+it('deletes the account and everything this device holds for it', async () => {
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  const fake = service(user); await mount(fake.api); await homeIsOpen();
+  await click('Account'); await click('Delete account'); await confirmIn('Delete');
+  await says('Your account was deleted.');
+  expect(fake.api.deleteAccount).toHaveBeenCalledWith(user.id);
+  expect(readRememberedAccount()).toBeNull();
+  expect((await factory.databases()).map(item => item.name)).not.toContain(libraryOf(user.id));
+});
+it('marks the deletion before ending the sign-in, so closing the app in between cannot reopen the account', async () => {
+  const fake = service(user); fake.api.signOut = vi.fn(() => new Promise<void>(() => {}));
+  await mount(fake.api); await homeIsOpen();
+  await click('Account'); await click('Delete account'); await confirmIn('Delete');
+  await settle(() => readRememberedAccount()?.erase === true);
+});
+it('finishes a deletion that the app closed on', async () => {
+  localStorage.setItem('gymbro-ai:sign-in', '{}');
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  writeRememberedAccount({ ...user, namespace: 'test', ask: [], left: [], erase: true });
+  await mount(service(user).api); await says('Your account was deleted.');
+  expect(localStorage.getItem('gymbro-ai:sign-in')).toBeNull();
+  expect((await factory.databases()).map(item => item.name)).not.toContain(libraryOf(user.id));
+});
+it('names a workout that sync closed because a newer one is open here', async () => {
+  const active = (id: string, name: string, startedAt: number) => ({ id, name, unit: 'kg' as const, startedAt, finishedAt: null,
+    exercises: [{ id: `${id}-e`, name: 'Row', sets: [{ id: `${id}-s`, reps: 5, weight: 50 }] }] });
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, { ...emptyWorkoutData(), active: active('here', 'Today', 2_000) });
+  const fake = service(user); fake.setCloud({ revision: 1, data: { ...emptyWorkoutData(), active: active('there', 'Yesterday', 1_000) } });
+  await mount(fake.api);
+  await says('“Yesterday” was still open on another device. It is now in History.');
+});
+it('explains a sign-in service that cannot be opened and tries again', async () => {
+  const fake = service(); let failures = 1;
+  const load = async () => { if (failures-- > 0) throw new Error('chunk load failed'); return fake.api; };
+  await act(async () => root.render(<AccountRoot loadService={load} factory={factory} />));
+  await says('Sign-in could not be opened.');
+  await click('Try again'); await says('Sign up');
 });
 it('does not restore an older identity over a more recent auth event', async () => {
   const fake = service(user); let finish!: (value: Account | null) => void;
   fake.api.getAccount = () => new Promise(resolve => { finish = resolve; });
-  await act(async () => root.render(<AccountRoot loadService={async () => fake.api} factory={factory} />));
-  const other = { id: '22222222-2222-4222-8222-222222222222', email: 'other@example.invalid' };
+  await mount(fake.api);
   await act(async () => { fake.emit(other); finish(user); });
-  await settle(() => !!container.querySelector('h1'));
-  await click('Account and sync');
-  expect(container.textContent).toContain(other.email);
-  await settle(() => !!container.querySelector('button'));
-});
-it('offers full reload recovery after failed service initialization and keeps guest fallback explicit', async () => {
-  await act(async () => root.render(<AccountRoot loadService={async () => { throw new Error('chunk load failed'); }} factory={factory} />));
-  await settle(() => container.textContent!.includes('Sign-in could not be opened'));
-  expect(button('Reload app')).toBeDefined();
-  await click('Continue as guest'); await settle(() => !!container.querySelector('h1'));
-  await settle(() => !button('Start workout').disabled);
-});
-it.each(['account', 'guest'] as const)('keeps a newer %s event usable when the initial session lookup later fails', async mode => {
-  const fake = service(user);
-  let rejectLookup!: (reason: Error) => void;
-  fake.api.getAccount = () => new Promise((_resolve, reject) => { rejectLookup = reject; });
-  const current = mode === 'account' ? user : null;
-  const repository = createWorkoutRepository(factory, current ? `gymbro-account:test:${current.id}` : 'gymbro-workouts');
-  await repository.save(0, { ...emptyWorkoutData(), active: {
-    id: 'current', name: `${mode} saved workout`, unit: 'kg', startedAt: 1, finishedAt: null, exercises: [],
-  } });
-  await act(async () => root.render(<AccountRoot loadService={async () => fake.api} factory={factory} />));
-  await act(async () => fake.emit(current));
-  await settle(() => container.textContent!.includes(`${mode} saved workout`));
-  await click('Account and sync');
-
-  await act(async () => rejectLookup(new Error('Initial session request failed')));
-
-  expect(container.textContent).not.toContain('Sign-in could not be opened');
-  expect(container.querySelector('h1')?.textContent).toBe('Account and sync');
-  expect(container.textContent).toContain(current ? current.email : 'Send email code');
-  await click('Home');
-  expect(button('Resume workout').disabled).toBe(false);
-  expect(container.textContent).toContain(`${mode} saved workout`);
-  expect((await repository.load()).active?.name).toBe(`${mode} saved workout`);
-  expect(fake.listeners.size).toBe(1);
-});
-
-it('keeps a session event delivered during subscription ahead of the initial snapshot', async () => {
-  const fake = service();
-  const subscribe = fake.api.subscribe;
-  fake.api.subscribe = callback => { const release = subscribe(callback); callback(user); return release; };
-  await render(fake.api);
-  await click('Account and sync');
-  expect(container.textContent).toContain(user.email);
-  expect(container.textContent).not.toContain('Send email code');
-});
-
-it('offers guest recovery when the initial session lookup fails before any event', async () => {
-  const fake = service();
-  fake.api.getAccount = async () => { throw new Error('Session unavailable'); };
-  await act(async () => root.render(<AccountRoot loadService={async () => fake.api} factory={factory} />));
-  expect(container.textContent).toContain('Sign-in could not be opened');
-  await click('Continue as guest');
-  await settle(() => !!container.querySelector('h1'));
-  await settle(() => !button('Start workout').disabled);
+  await homeIsOpen();
+  expect(readRememberedAccount()?.id).toBe(other.id);
+  await act(async () => root.unmount());
   expect(fake.listeners.size).toBe(0);
-  await act(async () => fake.emit(user));
-  await click('Account and sync');
-  expect(container.textContent).toContain('Accounts are not configured');
-});
-it('uses the existing themed, phone-sized input treatment for email and code', async () => {
-  const fake = service(); await render(fake.api); await click('Account and sync');
-  const email = container.querySelector('input[aria-label="Email address"]')!;
-  expect(email.classList.contains('bg-ink-900')).toBe(true);
-  expect(email.classList.contains('text-base')).toBe(true);
-  await fill('Email address', user.email); await click('Send email code');
-  await settle(() => !!container.querySelector('input[aria-label="Email code"]'));
-  expect(container.querySelector('input[aria-label="Email code"]')!.className).toBe(email.className);
+  root = createRoot(container);
 });

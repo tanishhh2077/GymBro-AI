@@ -1,6 +1,6 @@
 import type { WorkoutData } from '@/types/workout';
 import { summarizeWorkout, workoutDuration } from '@/core/workoutSummary';
-import { countOf, supersetNames, unbroken, weightParts } from './trainingDetailText';
+import { setAmount, supersetNames, unbroken, weightParts } from './trainingDetailText';
 
 export function WorkoutSummary({ data, id, available, onHome, onHistory }:
   { data: WorkoutData; id?: string; available: boolean; onHome: () => void; onHistory: (id: string) => void }) {
@@ -16,6 +16,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
     ['Logged sets', summary.sets], ['Regular sets', summary.regular], ['Warm-up sets', summary.warmups],
     ['Logged volume', unbroken(`${summary.volume.toLocaleString(undefined, { maximumSignificantDigits: 12 })} ${summary.unit}`)],
     ...(summary.bodyweightSets ? [['Bodyweight sets', summary.bodyweightSets]] : []),
+    ...(summary.timedSets ? [['Timed sets', summary.timedSets]] : []),
   ];
   return <div className="max-w-2xl space-y-6">
     <div><p className="mb-2 text-sm font-medium text-accent">Saved workout</p>
@@ -36,7 +37,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
     </dl>
     <div className="space-y-2 text-sm text-slate-400">
       <p>Logged volume sums reps × entered load, including warm-ups, in this workout’s original unit.</p>
-      <p>Bodyweight exercises are left out of volume because their sets record only added or assisted load, not your body mass; they are counted as bodyweight sets instead. RPE never changes these totals.</p>
+      <p>Bodyweight exercises are left out of volume because their sets record only added or assisted load, not your body mass; they are counted as bodyweight sets instead. Timed sets have no reps, so they are left out as well. RPE never changes these totals.</p>
       <p>Elapsed time includes rests and time away from the app.</p>
     </div>
     <section aria-labelledby="summary-sets" className="space-y-3">
@@ -49,7 +50,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
         <ol role="list" className="mt-2 space-y-1 text-sm text-slate-300">{exercise.sets.map((set, index) => {
           const [weight, alternate] = weightParts(set.weight, workout.unit, exercise.bodyweight, { inSentence: true });
           // Lines break only between values: "(≈" was left alone at a line end, and "22045" apart from its "lb".
-          return <li key={set.id}>{index + 1}. {unbroken(countOf(set.reps, 'rep'))} × {unbroken(weight)}{alternate && <span className="text-xs text-slate-500"> {unbroken(`(≈ ${alternate})`)}</span>}
+          return <li key={set.id}>{index + 1}. {unbroken(setAmount(set))} × {unbroken(weight)}{alternate && <span className="text-xs text-slate-500"> {unbroken(`(≈ ${alternate})`)}</span>}
             {set.rpe !== undefined && ` · ${unbroken(`RPE ${set.rpe}`)}`}{set.kind === 'warmup' && ' · Warm-up'}</li>;
         })}</ol>
       </div>)}

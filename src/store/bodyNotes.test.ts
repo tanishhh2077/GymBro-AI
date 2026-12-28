@@ -92,21 +92,3 @@ it('refuses a note for a 201st exercise but still edits existing notes', async (
   await rejected(store.getState().setExerciseNote('Another', 'Note'), /notes for 200 exercises. Remove one/);
   expect(await store.getState().setExerciseNote('Exercise 0', 'Changed')).toEqual({ ok: true });
 });
-it('refuses to confirm sync while a body or note conflict is unresolved', async () => {
-  const base = { ...emptyWorkoutData(), bodyLog: [{ id: 'b', date: 1, weight: 80, unit: 'kg' as const }], exerciseNotes: { Row: 'Base.' } };
-  const local = { ...base, bodyLog: [{ ...base.bodyLog[0], weight: 81 }], exerciseNotes: { Row: 'Mine.' } };
-  const remote = { ...base, bodyLog: [{ ...base.bodyLog[0], weight: 82 }], exerciseNotes: { Row: 'Theirs.' } };
-  let written: WorkoutData | null = null;
-  const cloud = { read: async () => ({ revision: 4, data: remote }),
-    write: async (_revision: number, data: WorkoutData) => { written = data; return { revision: 5, data }; } };
-  await repository.save(0, local);
-  await repository.saveSync(1, { ...local, revision: 1 }, { revision: 3, data: base });
-  const store = createWorkoutStore(repository, { id: () => `id-${++ids}`, now: () => 1000 });
-  await store.getState().load();
-  const preview = await store.getState().previewSync(cloud);
-  await rejected(store.getState().confirmSync(preview, { 'body/b': 'cloud' }, cloud), /Choose a version for each conflict/);
-  await rejected(store.getState().confirmSync(preview, { 'note/Row': 'cloud' }, cloud), /Choose a version for each conflict/);
-  expect(written).toBeNull();
-  expect(await store.getState().confirmSync(preview, { 'body/b': 'cloud', 'note/Row': 'device' }, cloud)).toEqual({ ok: true });
-  expect((await repository.load())).toMatchObject({ bodyLog: [{ weight: 82 }], exerciseNotes: { Row: 'Mine.' } });
-});

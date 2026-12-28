@@ -26,6 +26,8 @@ export interface BackupMerge {
   /** Incoming exercise notes dropped because this library already has a different note for that exact name. */
   readonly skippedExerciseNotes: number;
   readonly addedActive: boolean;
+  /** The incoming goal, plan or personal details fill in answers this library lacks; saved answers are kept. */
+  readonly addedDetails: boolean;
   /** Incoming records, goals, body entries and notes identical to saved ones. */
   readonly duplicates: number;
 }
@@ -72,7 +74,7 @@ export function parseWorkoutBackup(text: string, source: LibrarySource = 'backup
 // Every stored record field must be listed, or a difference in it would be skipped as identical.
 const recordFields = ['id', 'name', 'unit', 'startedAt', 'finishedAt', 'exercises',
   'sets', 'reps', 'weight', 'kind', 'targetSets', 'targetReps', 'targetWeight', 'note',
-  'rpe', 'superset', 'bodyweight', 'createdAt', 'date', 'lengthUnit', 'measurements', ...BODY_MEASUREMENT_NAMES];
+  'rpe', 'superset', 'bodyweight', 'timed', 'seconds', 'targetSeconds', 'createdAt', 'date', 'lengthUnit', 'measurements', ...BODY_MEASUREMENT_NAMES];
 
 function localDay(date: number) {
   const day = new Date(date);
@@ -100,17 +102,10 @@ const conflictMessages: Record<MergeSource, { record: (names: ConflictNames, act
     active: 'This CSV has an unfinished workout, and a different workout is active here. Nothing was saved. ' +
       'Finish or discard the active workout, then import the CSV again.',
     stale: 'The library changed after the preview. Choose the CSV again.' },
-  // Records copied in once share their IDs with the guest originals, so a later guest edit meets its earlier copy.
-  // Signing out of the account panel opens the guest library, where the guest version can be changed.
-  guest: { record: ({ open, differs }, active) => 'This account and the guest records hold different versions of ' +
-      `${open}${differs ? ` (${differs} in the guest records)` : ''}. Nothing was copied, ` +
-      "and this account's records were kept. " + (active.open || active.incoming
-      ? 'Remove one of the two versions: discard an active workout with Discard workout on the Workout tab, or delete a finished one ' +
-        'in History. Then preview the guest copy again.'
-      : 'Delete one of the two versions, then preview the guest copy again.') + ' Signing out opens the guest library.',
-    active: 'This account and the guest records each have a different active workout. Nothing was copied. ' +
-      'Finish or discard one of them, then preview the guest copy again.',
-    stale: 'Workouts changed after the preview. Preview the guest copy again.' },
+  // moveLibrary leaves out whatever the account already has, so only a defect or another tab reaches these.
+  guest: { record: ({ open }) => `Your account already has a different version of ${open}. Nothing was changed.`,
+    active: 'Your account already has a workout open. Finish it, then try again. Nothing was changed.',
+    stale: 'Your workouts changed in the meantime. Try again.' },
   // The offer calls the library "the workouts open now"; a conflict can also be a routine, goal or body entry.
   // A renamed or redated version is named before the comparison, so nothing comes between it and "open now".
   'safety-copy': { record: ({ open, incoming, differs }, active) => (differs
@@ -152,6 +147,13 @@ function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: re
   return [...records.values()];
 }
 
+/** `mine` plus the answers only `theirs` has. A value and its unit move together, so neither is ever paired with the other's. */
+function fillDetails<T extends object>(mine: T | undefined, theirs: T | undefined, pairs: readonly (readonly [string, string])[]): T | undefined {
+  const units = new Map(pairs.map(([value, unit]) => [unit, value]));
+  const missing = Object.entries(theirs ?? {}).filter(([key]) => !Object.prototype.hasOwnProperty.call(mine ?? {}, units.get(key) ?? key));
+  return missing.length ? { ...mine, ...Object.fromEntries(missing) } as T : mine;
+}
+
 export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, source: MergeSource = 'backup'): BackupMerge {
   const destination = validateWorkoutData(current);
   const incoming = validateBackup(backup, source).data;
@@ -177,6 +179,10 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   const exerciseNotes = Object.fromEntries([...Object.entries(ownNotes), ...newNotes]);
   const addedBodyEntries = bodyLog.length - (destination.bodyLog?.length ?? 0);
   const addedExerciseNotes = newNotes.length;
+  // Answers this library already has win; a restore only fills in the missing ones.
+  const training = fillDetails(destination.training, incoming.training, []);
+  const about = fillDetails(destination.about, incoming.about, [['height', 'lengthUnit'], ['weight', 'unit']]);
+  const addedDetails = training !== destination.training || about !== destination.about;
   const active = workouts.find(item => item.finishedAt === null) ?? null;
   const history = workouts.filter(item => item.finishedAt !== null);
   const addedWorkouts = history.length - destination.history.length;
@@ -188,11 +194,12 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
     (incoming.bodyLog?.length ?? 0) - addedBodyEntries + incomingNotes.length - addedExerciseNotes - skippedExerciseNotes;
   requireMergeLimits(bodyLog.length, Object.keys(exerciseNotes).length);
   // An existing empty body log or notes field is kept so a restore never changes its saved shape.
-  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes ? validateMergedLibrary({
+  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes || addedDetails ? validateMergedLibrary({
     ...destination, active, history, ...(routines.length ? { routines } : {}), ...(goals.length ? { goals } : {}),
     ...(bodyLog.length || destination.bodyLog ? { bodyLog } : {}),
     ...(addedExerciseNotes || destination.exerciseNotes ? { exerciseNotes } : {}),
+    ...(training ? { training } : {}), ...(about ? { about } : {}),
   }) : destination;
   return { data, addedWorkouts, addedRoutines, addedGoals, skippedGoals, addedBodyEntries, addedExerciseNotes, skippedExerciseNotes,
-    addedActive, duplicates };
+    addedActive, addedDetails, duplicates };
 }

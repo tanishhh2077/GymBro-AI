@@ -9,7 +9,7 @@ test('exercise detail navigation honors unsaved goal drafts at phone width', asy
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
     const state = workoutStore.getState();
     const result = await state.restoreBackup({ format: 'gymbro-ai-workout-backup', version: 1,
-      exportedAt: Date.now(), data: { version: 6, revision: 0, active: null, history: [
+      exportedAt: Date.now(), data: { version: 7, revision: 0, active: null, history: [
         { id: 'synthetic-progress', name: 'Synthetic progress', unit: 'kg', startedAt: 1000, finishedAt: 2000,
           exercises: [{ id: 'synthetic-bench', name: 'Bench press', sets: [{ id: 'synthetic-set', reps: 5, weight: 60 }] }] },
       ] } }, state.data.revision);

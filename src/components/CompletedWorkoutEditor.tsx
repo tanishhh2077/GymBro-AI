@@ -3,9 +3,10 @@ import { useStore } from 'zustand';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { SetKind, Workout } from '@/types/workout';
 import { formatDurationLine } from '@/core/workoutClock';
+import { MAX_SET_SECONDS } from '@/core/workouts';
 import { plainNumber } from '@/core/weightDisplay';
 import { WorkoutNoteField } from './WorkoutEditor';
-import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useHoldSync, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeightHint } from './trainingDetail';
 import { BODYWEIGHT_HELP, RPE_HELP } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
@@ -19,14 +20,16 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
   const id = useId();
   const duration = formatDurationLine(workout.startedAt, workout.finishedAt);
   const [name, setName] = useState(workout.name);
+  // A draft set's `reps` holds the seconds of a timed exercise.
   const [exercises, setExercises] = useState(() => workout.exercises.map(exercise => ({ ...exercise,
-    sets: exercise.sets.map(set => ({ id: set.id, reps: String(set.reps), weight: plainNumber(set.weight), kind: set.kind ?? 'regular',
+    sets: exercise.sets.map(set => ({ id: set.id, reps: String(set.reps ?? set.seconds), weight: plainNumber(set.weight), kind: set.kind ?? 'regular',
       rpe: set.rpe === undefined ? '' : String(set.rpe) })) })));
   const [note, setNote] = useState(workout.note ?? '');
   // Opening values; the draft is unsaved while it differs from them.
   const [opened] = useState(() => JSON.stringify({ name, note: note.trim(), exercises }));
   const dirty = JSON.stringify({ name, note: note.trim(), exercises }) !== opened;
   useUnsavedChanges(dirty);
+  useHoldSync();
   const [error, setError] = useState('');
   const dropped = useDroppedInput();
   // This editor's own save raises the revision, and the store shows that before the save's result arrives and the
@@ -52,12 +55,12 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
       return;
     }
     if (exercises.some(e => e.sets.some(set => !set.reps.trim() || !set.weight.trim()))) {
-      setError('Enter reps and weight for every set. Use 0 for no added load.'); return;
+      setError(`Enter ${exercises.some(e => e.timed) ? 'reps or seconds,' : 'reps'} and weight for every set. Use 0 for no added load.`); return;
     }
     setSaving(true);
     const result = await state.correctCompletedWorkout(workout.id, savedRevision, { name, note,
       exercises: exercises.map(e => ({ id: e.id, sets: e.sets.map(set => ({ id: set.id,
-        reps: Number(set.reps), weight: Number(set.weight), kind: set.kind as SetKind,
+        [e.timed ? 'seconds' : 'reps']: Number(set.reps), weight: Number(set.weight), kind: set.kind as SetKind,
         // Blank clears a saved rating; the store rejects anything outside 1-10 in 0.5 steps.
         rpe: set.rpe.trim() ? Number(set.rpe) : null })) })) });
     if (result.ok) setSavedRevision(store.getState().data.revision);
@@ -104,8 +107,8 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
                   the inputs level. The notes under the weight input therefore sit in a second row whose columns repeat
                   the first row's: under the weight field side by side, straight below it when the fields stack. */}
               <div className="mt-2 flex min-w-0 flex-wrap items-end gap-3">
-                <div className="min-w-0 flex-[1_1_5rem]"><label htmlFor={`${prefix}-reps`} className="block text-xs text-slate-400">{label} reps</label>
-                  <input id={`${prefix}-reps`} required type="number" inputMode="numeric" min={1} max={1000} step={1} className={inputClass}
+                <div className="min-w-0 flex-[1_1_5rem]"><label htmlFor={`${prefix}-reps`} className="block text-xs text-slate-400">{label} {exercise.timed ? 'seconds' : 'reps'}</label>
+                  <input id={`${prefix}-reps`} required type="number" inputMode="numeric" min={1} max={exercise.timed ? MAX_SET_SECONDS : 1000} step={1} className={inputClass}
                     ref={dropped.watch(`${key}-reps`)} aria-invalid={repsFlagged || undefined} aria-describedby={repsFlagged ? `${prefix}-reps-dropped` : undefined}
                     value={set.reps} onChange={e => change(exercise.id, set.id, 'reps', e.target.value)} /></div>
                 <div className="min-w-0 flex-[2_1_9rem]"><label htmlFor={`${prefix}-weight`} className="block text-xs text-slate-400">{label} {exercise.bodyweight ? 'added weight' : 'weight'} ({workout.unit})</label>

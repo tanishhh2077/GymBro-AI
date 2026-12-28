@@ -191,7 +191,7 @@ function EditableProgress({ store, registry }: { store: WorkoutStore; registry: 
 async function renderEditable(existing = false) {
   const repository = createWorkoutRepository(new IDBFactory());
   const store = createWorkoutStore(repository);
-  await repository.save(0, { ...data(history, 0), version: 6, ...(existing ? { goals: [
+  await repository.save(0, { ...data(history, 0), version: 7, ...(existing ? { goals: [
     { id: 'goal', name: 'Bench press', unit: 'kg', weight: 100, reps: 5, createdAt: 1 },
   ] } : {}) });
   await store.getState().load();

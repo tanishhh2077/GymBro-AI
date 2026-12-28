@@ -1,6 +1,6 @@
 # Media and pose processing
 
-Current manual records use schema6, with strict version-specific reads of v1–v6.
+Current manual records use schema7, with strict version-specific reads of v1–v7.
 Goals, body entries and exact-name notes join the workout/routine library; video,
 landmarks and analysis results remain session-only. The schema2/schema3 references
 below identify when features were introduced, not the current write format.
@@ -16,8 +16,8 @@ Task26's `workoutSummary` derives elapsed wall time, counts and entered-load vol
 from a validated finished workout. Regular-only progress and type-matched previous
 values use optional schema3 set kinds. Backup and sync retain these manual labels.
 
-Task25's `workoutSync.ts` merges manual libraries against their shared baseline
-and exposes explicit conflicts. `accountService.ts` owns optional email-code
+`workoutSync.ts` merges libraries against their shared baseline without asking or
+dropping a logged set (D-083). `accountService.ts` owns email-code
 authentication and identity-bound Supabase requests. The SDK loads when account
 configuration exists. Backend setup is in [supabase](../../supabase/README.md).
 
