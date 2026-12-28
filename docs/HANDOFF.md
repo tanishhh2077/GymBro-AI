@@ -1,6 +1,6 @@
 # Narova current handoff
 
-Updated 2026-12-27, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-28, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -74,6 +74,13 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   files in `public/models/body/`; read [BODY_FIGURE.md](BODY_FIGURE.md) for
   sources, licences, format and what is unproven. It is the base for the new
   Home and progress on the body, which are not built.
+- **Lifting flow (D-084):** Lift opens black full-screen pages: choose a workout,
+  arrange the list, log one set at a time, rest, summary. Code and rules:
+  [src/lift/AGENTS.md](../src/lift/AGENTS.md) and `src/core/liftPlan.ts`. During a
+  workout the app reopens there. The older one-page screen (`WorkoutEditor`) is
+  behind "Full form"; tests of it go through `openFullForm` (browser) or
+  `testNavigation.ts` (jsdom). Home, History and the other screens still have
+  the old look.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-060,
   D-069, D-070); recent work was data-loss safeguards, the library size
   limit, faster saves, the rescue file and the native safety copy. See the
@@ -373,6 +380,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   commits, fast-forward integration, no force-push, no attribution trailers.
 
 ## Next task
+
+In D-082's build order, first-time setup comes next, after the user has tried the
+lifting flow. Separately, the pilot below still waits for the user.
 
 The next step belongs to the user: download the unsigned iPhone build from a
 current "Mobile prototypes" run (start one from the Actions tab if the last

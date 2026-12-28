@@ -1,6 +1,6 @@
 # Product and development decisions
 
-Updated: 2026-12-27 (America/Chicago).
+Updated: 2026-12-28 (America/Chicago).
 
 The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions below capture explicit conversation clarifications; they are not inferred from the existing prototype. The user confirmed the revised direction with "clear" on 2026-11-02.
 
@@ -8,10 +8,10 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-083. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-084. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
-and clean-up (D-082) and storage and sign-up (D-083), the code still has the
-earlier screens and behavior.
+and clean-up (D-082), storage and sign-up (D-083) and the lifting flow (D-084),
+the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1332,3 +1332,27 @@ rules, the on-device video rule and existing tests still apply to the work.
   training answers. Older libraries and backups still open.
 - Not chosen: passwords, which are one more thing to lose and protect, and Apple
   sign-in for now, which needs a paid developer account.
+
+### D-084 The lifting flow, as built
+
+- On 2026-12-28 the user said yes to starting this step of D-082's build order.
+  It builds D-076 in D-078's look: Lift, choose, arrange the list, log one set at
+  a time, rest, summary. The app reopens on the set that is next (D-075).
+- The points below are Claude's choices within the approved mockup. The user has
+  not been asked about them one by one.
+- Until Mitra, plain rules in `src/core/liftPlan.ts` stand in, and nothing is
+  signed as Mitra's. The first suggestion is the workout done longest ago among
+  the last six weeks' workouts. The summary suggests one weight step more only
+  when every planned set of the main lift was done at one weight.
+- Until first-time setup, the figure comes from the saved About you answer or
+  else is the man, nobody is asked about injuries, and someone with no history
+  is offered a full body day of three sets of eight or more.
+- Until Apple Health, nothing on these screens uses it.
+- "Film this set" is "Check form" on the rest screen, because a video is linked
+  to a set that has been saved.
+- The earlier one-page workout screen stays as "Full form". Removing it needs the
+  user's yes.
+- Not chosen: saving a workout while it is still being arranged, because looking
+  at a plan should not start one; and guessing a starting weight from body size,
+  because that would be an invented number. It starts at an empty bar or a light
+  weight, and says so.
