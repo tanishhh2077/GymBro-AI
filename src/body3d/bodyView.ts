@@ -6,10 +6,13 @@ import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type Camera, type MuscleGroup } 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
 type Framing = readonly [bottom: number, top: number, halfWidth: number, angle: number];
-const FRAMES: Record<'all' | MuscleGroup, Framing> = {
-  all: [-.01, 1, .235, -.42], legs: [-.01, .6, .2, -.42], back: [.5, 1.01, .24, 2.72],
+const FRAMES = {
+  all: [-.01, 1, .235, -.42], allBack: [-.01, 1, .235, 2.72], legs: [-.01, .6, .2, -.42], legsBack: [-.01, .6, .2, 2.72], back: [.5, 1.01, .24, 2.72],
   chest: [.5, 1.01, .24, -.38], shoulders: [.5, 1.01, .24, -.38], arms: [.42, 1.01, .24, -.38], core: [.42, 1.01, .24, -.38],
-};
+} satisfies Record<MuscleGroup | 'all' | 'allBack' | 'legsBack', Framing>;
+export type FrameName = keyof typeof FRAMES;
+/** Where on the canvas the figure stands, in CSS pixels. */
+export interface Place { left: number; top: number; width: number; height: number }
 /** The front of the thighs and the glutes, which do most of a squat's work. */
 const SQUAT_MUSCLES: readonly number[] = [1, 2];
 const REP = { down: 1.3, hold: .15, up: 1.15, rest: .3 }, REP_LENGTH = REP.down + REP.hold + REP.up + REP.rest;
@@ -28,6 +31,12 @@ export function squatDepth(time: number): number {
 export function frameFor([bottom, top, halfWidth, angle]: Framing, tall: number, width: number, height: number): Camera {
   const scale = Math.min(height * .88 / ((top - bottom) * tall), width / (2 * halfWidth * tall));
   return { half: height / 2 / scale, cy: (bottom + top) / 2 * tall, x: 0, y: 0, angle };
+}
+/** The camera for a canvas of this size that puts a framing inside one part of it. */
+export function frameInside(framing: Framing, tall: number, place: Place, width: number, height: number): Camera {
+  const inner = frameFor(framing, tall, place.width, place.height);
+  return { ...inner, half: inner.half * height / place.height,
+    x: (place.left + place.width / 2) / width * 2 - 1, y: 1 - (place.top + place.height / 2) / height * 2 };
 }
 export function gymFrame(width: number, height: number): Camera {
   return { half: height / 2 / Math.min(height * .86 / 2, width * .96 / 1.8), cy: .98, x: 0, y: 0, angle: -.72, up: .06 };
@@ -53,6 +62,8 @@ export class BodyView {
   private camera: Camera | null = null;
   private mode: BodyMode = 'standing';
   private muscle: MuscleGroup | null = null;
+  /** Set by `stand`, for a figure that shares its canvas with a screen's text. */
+  private standing: { frame: FrameName; lights: readonly number[]; place: Place } | null = null;
   private resized: ResizeObserver;
   private closed = new AbortController();
   private measuring = false;
@@ -104,6 +115,19 @@ export class BodyView {
     this.refresh();
   }
 
+  /** Stands the figure in one part of the canvas with these muscle numbers lit. */
+  stand(frame: FrameName, lights: readonly number[], place: Place) {
+    const old = this.standing;
+    if (old && old.frame === frame && String(old.lights) === String(lights) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    // A new view glides there; a resize during a glide keeps gliding.
+    if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
+    else if (old && !this.still && this.camera && this.moved >= 1 && Math.abs(old.place.height - place.height) + Math.abs(old.place.top - place.top) > 2) {
+      this.from = { ...this.camera, angle: this.camera.angle - this.turn }; this.moved = 0;
+    }
+    this.standing = { frame, lights, place };
+    this.refresh();
+  }
+
   /** Follows a finger; the figure keeps a little of the speed when let go. */
   drag(pixels: number, seconds: number) {
     const angle = pixels * TURN_PER_PIXEL;
@@ -126,7 +150,7 @@ export class BodyView {
     if (!width || !height) return;
 
     let busy = false;
-    const lit = this.mode === 'squat' ? SQUAT_MUSCLES : this.muscle ? MUSCLE_GROUPS[this.muscle] as readonly number[] : [];
+    const lit = this.standing ? this.standing.lights : this.mode === 'squat' ? SQUAT_MUSCLES : this.muscle ? MUSCLE_GROUPS[this.muscle] as readonly number[] : [];
     for (let g = 0; g < this.lights.length; g++) {
       const goal = lit.includes(g) ? 1 : 0, left = goal - this.lights[g];
       if (this.still || Math.abs(left) < .004) this.lights[g] = goal;
@@ -142,7 +166,8 @@ export class BodyView {
       if (!this.still) { this.lift += dt; busy = true; }
       this.stage.drawSquat(this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
     } else {
-      let camera = frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);
+      let camera = this.standing ? frameInside(FRAMES[this.standing.frame], this.stage.tall, this.standing.place, width, height)
+        : frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);
       if (this.from && this.moved < 1) {
         this.moved = clamp(this.moved + dt / CAMERA_SECONDS);
         camera = glide(this.from, camera, inOut(this.moved));
@@ -150,7 +175,7 @@ export class BodyView {
       }
       camera.angle += this.turn; this.camera = camera;
       if (this.wake < WAKE_LENGTH) { this.wake = Math.min(WAKE_LENGTH, this.wake + dt); busy = true; }
-      const waking = this.wake < WAKE_LENGTH, glow = this.muscle ? 0 : easeOut(span(this.wake, [1.35, 1.9]));
+      const waking = this.wake < WAKE_LENGTH, glow = this.muscle || this.standing ? 0 : easeOut(span(this.wake, [1.35, 1.9]));
       this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, glow, dt, this.still);
     }
     if (busy || this.held || this.stage.hair.stirring) this.request = requestAnimationFrame(this.frame);

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { frameFor, gymFrame, squatDepth } from './bodyView';
+import { frameFor, frameInside, gymFrame, squatDepth } from './bodyView';
 import { HairSpring } from './hair';
 import { placeOnly, VS, VS_CLIP } from './shaders';
 
@@ -37,4 +37,13 @@ it('keeps only the place of each point for the shadow', () => {
     expect(short.trimEnd()).toMatch(/gl_Position=VP\*M\*vec4\(p,1\.\);\}$/);
     expect(short).not.toContain('U=gi');
   }
+});
+
+it('stands the whole figure inside one part of a larger canvas', () => {
+  const place = { left: 20, top: 100, width: 200, height: 300 }, width = 390, height = 844, tall = 1.75;
+  const camera = frameInside([-.01, 1, .235, 0], tall, place, width, height);
+  const pixels = height / (2 * camera.half), middle = (1 - camera.y) / 2 * height;
+  expect(middle - (tall - camera.cy) * pixels).toBeGreaterThan(place.top);
+  expect(middle + camera.cy * pixels).toBeLessThan(place.top + place.height);
+  expect((camera.x + 1) / 2 * width).toBeCloseTo(place.left + place.width / 2);
 });
