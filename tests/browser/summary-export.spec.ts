@@ -9,7 +9,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
   await page.clock.install({ time: now });
   await page.clock.setFixedTime(now);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   const source = await page.evaluate(async ({ now, week }) => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');

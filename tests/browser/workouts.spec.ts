@@ -1,11 +1,11 @@
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 test('manual rest timer survives navigation, catches up and resets on reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const epoch = Date.UTC(2026, 10, 4, 18);
   await page.clock.install({ time: epoch });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic timer workout');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   const time = page.getByLabel('Rest time remaining', { exact: true });
@@ -27,7 +27,7 @@ test('manual rest timer survives navigation, catches up and resets on reload', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Start rest timer', exact: true }).click();
   await page.reload(); await expect(time).toHaveText('1:30');
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await expect(page.getByRole('heading', { name: 'Synthetic timer workout', exact: true })).toBeVisible();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Discard workout', exact: true }).click();
@@ -38,7 +38,7 @@ test('saves, edits, resumes and reopens a local workout with its original units'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Analyze', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic upper day');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -56,7 +56,7 @@ test('saves, edits, resumes and reopens a local workout with its original units'
   await exercise.getByRole('button', { name: 'Save set', exact: true }).click();
   await expect(exercise.getByRole('cell', { name: /^62\.5 kg/ })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await expect(page.getByRole('cell', { name: /^62\.5 kg/ })).toBeVisible();
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
@@ -74,15 +74,15 @@ test('saves, edits, resumes and reopens a local workout with its original units'
 
 test('a stale second tab reloads instead of overwriting the saved draft', async ({ page, context }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   const other = await context.newPage();
   await other.goto('/');
-  await expect(other.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await expect(other.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('First tab');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'First tab', exact: true })).toBeVisible();
-  await other.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(other);
   await other.getByLabel('Workout name', { exact: true }).fill('Second tab');
   await other.getByRole('button', { name: 'Start workout', exact: true }).click();
   await expect(other.getByRole('alert')).toContainText('another tab');
@@ -94,7 +94,7 @@ test('a stale second tab reloads instead of overwriting the saved draft', async 
 test('long manual names fit the narrow Home and workout views', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('W'.repeat(80));
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('E'.repeat(80));

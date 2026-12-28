@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 import { expectReadable } from './readability';
 
 test('follows live system appearance and retains a manual override after reload', async ({ page }) => {
@@ -29,7 +29,7 @@ for (const mode of ['light', 'dark'] as const) {
     await expectReadable(page.getByRole('combobox', { name: 'Appearance', exact: true }));
     await page.keyboard.press('Escape');
     await expectReadable(page.getByRole('heading', { name: 'Workout', exact: true }));
-    await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+    await openFullForm(page);
     await expectReadable(page.getByLabel('Workout name', { exact: true }));
     await expectReadable(page.getByRole('button', { name: 'Start workout', exact: true }));
     await page.getByLabel('Workout name', { exact: true }).fill(`Synthetic ${mode} workout`);

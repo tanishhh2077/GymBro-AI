@@ -1,9 +1,9 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('exercise detail navigation honors unsaved goal drafts at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
@@ -99,7 +99,7 @@ test('goal Cancel preserves declined drafts and discards only after confirmation
 test('adds, edits and deletes a goal derived from a logged regular set', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic goal day');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('lb');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();

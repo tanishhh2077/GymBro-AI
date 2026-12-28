@@ -1,7 +1,8 @@
 # Narova visual design
 
 > **To be replaced.** On 2026-12-26 the user chose black with ivory light and a
-> metallic body. The app still uses the look below until that is built. See
+> metallic body. The lifting screens have it (`src/lift/lift.css`: near-black, ivory,
+> red muscles, Inter with thin numerals); every other screen still uses the look below. See
 > D-078 in [DECISIONS.md](DECISIONS.md#d-078-black-with-ivory-light-and-a-landing-page).
 
 This page records the visual identity chosen for the phone app and the rules

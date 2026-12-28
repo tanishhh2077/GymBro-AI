@@ -1,9 +1,9 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 import type { Page } from '@playwright/test';
 
 async function workoutWithEmptyExercise(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic finish safety');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   for (const name of ['Bench press', 'Curl']) {

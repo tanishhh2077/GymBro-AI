@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 // Synthetic records only. Larger text on a 360 px phone is the tightest layout.
 function data(): WorkoutData {
@@ -43,7 +43,7 @@ test('progress tables fit a 360 px phone at Larger text without sideways scrolli
 test('the exercise name example fits its field at Larger text', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByRole('button', { name: 'Start workout' }).last().click();
   const field = page.getByPlaceholder(/^e\.g\./).first();
   await expect(field).toBeVisible();

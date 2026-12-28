@@ -44,10 +44,10 @@ export function WorkoutHome({ data, available, busy, onWorkout, onRoutines, onSt
   return <div className="workout-landing">
     <header className="page-heading"><h1 ref={heading} tabIndex={-1}>Workout</h1><p>{today}</p></header>
     <section aria-label="Quick start" className="quick-start">
-      <button type="button" aria-label={data.active ? 'Resume workout' : 'Start workout'} aria-describedby={startDetail} className="training-start" disabled={!available || busy} onClick={onWorkout}>
+      <button type="button" aria-label={data.active ? 'Resume workout' : 'Lift'} aria-describedby={startDetail} className="training-start" disabled={!available || busy} onClick={onWorkout}>
         <span className="training-start__content">
-          <span className="training-start__title">{data.active ? 'Resume workout' : 'Start workout'}</span>
-          <span id={startDetail} className="training-start__detail">{data.active ? data.active.name : 'Add exercises as you go.'}</span>
+          <span className="training-start__title">{data.active ? 'Resume workout' : 'Lift'}</span>
+          <span id={startDetail} className="training-start__detail">{data.active ? data.active.name : 'Choose a workout or build one.'}</span>
         </span>
         <span className="training-start__icon" aria-hidden="true">{data.active ? <ArrowRightIcon /> : <PlusIcon />}</span>
       </button>

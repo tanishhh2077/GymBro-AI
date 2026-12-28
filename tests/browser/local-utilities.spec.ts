@@ -1,9 +1,9 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('equipment profiles survive reload without logging sets at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic equipment workout');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('lb');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -12,7 +12,7 @@ test('equipment profiles survive reload without logging sets at 390px', async ({
   await page.getByLabel('Bar weight (lb)', { exact: true }).fill('35');
   await page.getByRole('button', { name: 'Save equipment profile', exact: true }).click();
   await page.reload();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByText('Plate calculator', { exact: true }).click();
   await page.getByLabel('Total target weight (lb)', { exact: true }).fill('125');
   await page.getByRole('button', { name: 'Load Garage', exact: true }).click();

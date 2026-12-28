@@ -65,11 +65,11 @@ it('finds a saved name whatever the accent encoding or invisible format characte
   // A name typed or imported with a decomposed accent (e + U+0301) or a zero-width space reads the same as one
   // typed with "é"; search must find it, or the picker offers to create a look-alike custom exercise.
   const data = { ...emptyWorkoutData(), routines: [{ id: 'routine', name: 'Plan', unit: 'kg' as const,
-    exercises: [{ id: 'one', name: 'Développé couché' }, { id: 'two', name: 'Hack​ squat' }] }] };
+    exercises: [{ id: 'one', name: 'Développé couché' }, { id: 'two', name: 'Zercher​ squat' }] }] };
   const library = buildExerciseLibrary(data);
   expect(searchExerciseLibrary(library, 'Développé couché').map(item => item.name)).toEqual(['Développé couché']);
   expect(searchExerciseLibrary(library, 'couché').map(item => item.name)).toEqual(['Développé couché']);
-  expect(searchExerciseLibrary(library, 'hack squat').map(item => item.name)).toEqual(['Hack​ squat']);
+  expect(searchExerciseLibrary(library, 'zercher squat').map(item => item.name)).toEqual(['Zercher​ squat']);
   // The exact-name match still ranks first under the same reading.
-  expect(searchExerciseLibrary(library, 'hack​ squat')[0].name).toBe('Hack​ squat');
+  expect(searchExerciseLibrary(library, 'zercher​ squat')[0].name).toBe('Zercher​ squat');
 });

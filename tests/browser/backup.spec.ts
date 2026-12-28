@@ -108,7 +108,7 @@ test('a competing tab save blocks a stale restore and recovery preserves both ad
   const other = await context.newPage();
   try {
     await other.goto('/');
-    await expect(other.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+    await expect(other.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
     await other.evaluate(async () => {
       const path = '/src/store/useWorkoutStore.ts';
       const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
@@ -132,6 +132,8 @@ test('a competing tab save blocks a stale restore and recovery preserves both ad
     await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
     await page.reload();
+    // The app reopens on the workout in progress; Home is one step back.
+    await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toContainText('Synthetic other-tab workout');
     await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'View workout history', exact: true }).click();

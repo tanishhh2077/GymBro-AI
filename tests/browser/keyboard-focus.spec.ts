@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 // Phones are also driven with Bluetooth keyboards and switch control, which move focus with Tab. A focused control
 // must not end up under the docked tab bar or rest timer (WCAG 2.4.11).
 
 async function seed(page: Page) {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
@@ -58,6 +58,7 @@ test('Tab keeps every focused control clear of the tab bar and docked rest timer
   expect(await coveredWhileTabbing(page), 'History detail').toEqual([]);
 
   await page.getByRole('button', { name: 'Repeat workout', exact: true }).click();
+  await openFullForm(page);
   await expect(page.getByRole('region', { name: 'Rest timer', exact: true })).toContainClass('rest-panel--docked');
   await page.getByRole('heading', { level: 1 }).focus();
   expect(await coveredWhileTabbing(page), 'workout with the docked timer').toEqual([]);

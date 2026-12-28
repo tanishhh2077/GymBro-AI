@@ -14,17 +14,28 @@ export async function prepareNavigation(name: string): Promise<string | null> {
     // A rejected discard prompt must keep the draft open, without a second action.
     return find('Manage routines') ? 'Manage routines' : null;
   }
-  if (name === 'Workout') {
-    if (!find('Resume workout') && !find('Start workout')) {
-      await act(async () => find('Workout')!.click());
+  if (name === 'Workout' || (name === 'Start workout' && !find(name)) || (name === 'Resume workout' && find('Workout'))) {
+    // The lifting screens come first now; the older full form is one step behind them.
+    if (!find('Full form') && !find('Back to all exercises')) {
+      if (!find('Resume workout') && !find('Lift')) await act(async () => find('Workout')!.click());
+      const open = find('Resume workout') ?? find('Lift');
+      if (!open) return null;
+      await act(async () => open.click());
     }
-    return find('Resume workout') ? 'Resume workout' : find('Start workout') ? 'Start workout' : null;
+    if (find('Back to all exercises')) await act(async () => find('Back to all exercises')!.click());
+    return 'Full form';
   }
   if (['Backup and restore', 'Body log', 'Account', 'Help', 'Show intro again'].includes(name) && !find(name)) {
     if (find('Skip intro')) await act(async () => find('Skip intro')!.click());
     await act(async () => find('Settings')!.click());
   }
   return name;
+}
+
+/** After a routine or a repeated workout has started on the lifting screens, open it in the full form. */
+export async function showFullForm() {
+  const name = await prepareNavigation('Workout');
+  if (name) await act(async () => find(name)!.click());
 }
 
 /**

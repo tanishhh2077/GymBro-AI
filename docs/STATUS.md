@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-27 (America/Chicago).
+Updated: 2026-12-28 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,19 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2026-12-28 - The lifting flow (D-084)
+
+Claude Code (Opus 5.6). Lift now opens the approved flow: choose, arrange by
+dragging, one set at a time, automatic rest, summary. The older one-page form
+stays behind "Full form". No saved format changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3665 passed; lint;
+  build; 93 browser tests. The screens were looked at in Chromium at 390 x 844,
+  320 x 568 with 125% text, landscape and desktop width. Self-reviewed.
+- Limits: not run on a phone, in WebKit or in the native apps. The Android smoke
+  script was updated for the new route but not run. A rest gives no alert while
+  the phone is locked. The start-up script is 521 kB, over Vite's 500 kB notice.
 
 ### 2026-12-27 - Storage, sign-up and automatic sync (D-083)
 

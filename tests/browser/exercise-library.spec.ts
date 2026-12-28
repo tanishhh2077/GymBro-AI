@@ -1,9 +1,9 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('selects built-in and custom exercises in workouts and routines at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic library workout');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Unsubmitted draft');
@@ -28,7 +28,7 @@ test('selects built-in and custom exercises in workouts and routines at phone wi
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
   await expect(page.getByRole('region', { name: custom, exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByText('Browse exercise library', { exact: true }).click();
   await page.getByLabel('Search exercise library', { exact: true }).fill('ZZZZ');
   await page.getByRole('button', { name: `Use ${custom}`, exact: true }).click();

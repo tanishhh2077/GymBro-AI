@@ -1,11 +1,11 @@
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 test('copies previous values, repeats actual sets and starts opt-in rest after saving', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const epoch = Date.UTC(2026, 10, 5, 18);
   await page.clock.install({ time: epoch });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic previous workout');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -24,7 +24,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic current workout');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -65,14 +65,14 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await expect(exercise.getByRole('cell', { name: '9', exact: true })).toBeVisible();
   await expect(remaining).toHaveText('0:25');
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await expect(autoRest).toBeChecked();
   await expect(remaining).toHaveText('0:25');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.reload();
   await expect(autoRest).not.toBeChecked();
   await expect(remaining).toHaveText('1:30');
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await expect(exercise.getByRole('row')).toHaveCount(3);
   await expect(exercise.getByRole('cell', { name: '9', exact: true })).toBeVisible();
 });

@@ -19,7 +19,7 @@ test('text size scales the page, persists after reload and does not overflow at 
 test('reduced motion removes transition time', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const start = page.getByRole('button', { name: 'Start workout', exact: true });
+  const start = page.getByRole('button', { name: 'Lift', exact: true });
   await expect(start).toBeEnabled();
   const duration = await start.evaluate(button => getComputedStyle(button).transitionDuration);
   expect(Number(duration.replace(/s$/, ''))).toBeLessThan(0.001);

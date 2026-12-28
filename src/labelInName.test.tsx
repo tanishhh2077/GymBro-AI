@@ -9,7 +9,7 @@ import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout } from '@/types/workout';
-import { settleLoadingScreen } from './testNavigation';
+import { settleLoadingScreen, showFullForm } from './testNavigation';
 import { accessibleName, labelInNameMismatches, visibleLabel, type NameExemption } from './testNames';
 import { waitUntil } from './testWait';
 import App from './App';
@@ -21,8 +21,8 @@ vi.setConfig({ testTimeout: 30_000 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const EXEMPT: readonly NameExemption[] = [
-  // The big Start or Resume button shows a second line (the workout name or a hint) that is its description.
-  { visible: /^(Start|Resume) workout /, name: /^(Start|Resume) workout$/, reason: 'second line is the description' },
+  // The big Lift or Resume button shows a second line (the workout name or a hint) that is its description.
+  { visible: /^(Lift|Resume workout) /, name: /^(Lift|Resume workout)$/, reason: 'second line is the description' },
   // A Progress row shows its exercise, then the workout count, which is the row's description.
   { visible: / \d+ workouts? ›$/, name: /^Open details for /, reason: 'count is the description' },
   // An exercise library entry shows its exercise name above a muscle and equipment line; its name is "Use" and the
@@ -143,7 +143,7 @@ it('names every control in the undocked rest timer, the finished summary, Analyz
   const duration = [...document.querySelectorAll('label')].find(label => label.textContent === 'Rest duration')!;
   await choose(document.getElementById(duration.htmlFor) as HTMLSelectElement, 'custom');
   await expectNamesHoldWords('Custom duration');
-  await press('Workout', 'Resume workout', 'Finish workout'); await expectNamesHoldWords('Workout complete');
+  await press('Workout'); await showFullForm(); await press('Finish workout'); await expectNamesHoldWords('Workout complete');
   await press('Analyze'); await expectNamesHoldWords('Exercise for this analysis');
   await press('Settings', 'Show intro again'); await expectNamesHoldWords('Skip intro');
 });

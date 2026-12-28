@@ -1,4 +1,4 @@
-import { prepareNavigation, settleLoadingScreen } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen, showFullForm } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -73,6 +73,7 @@ it('creates ordered targets and starts a workout with no completed sets or fabri
   expect(template.exercises[0]).toMatchObject({ targetReps: 12 });
   await click('Start routine Upper day');
   expect(store.getState().data.active?.exercises.every(e => !e.sets.length)).toBe(true);
+  await showFullForm();
   expect(container.textContent).toContain('Planned target:'); expect(container.querySelector('tbody')).toBeNull();
   await click('Home');
   expect(store.getState().data.history).toHaveLength(0);

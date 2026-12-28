@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('uses body log from Home and saves exercise notes through the workout editor', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -22,7 +22,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByRole('button', { name: 'Body log', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Body log entry for 2026-11-07' })).toContainText('80 kg');
   await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic notes');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
@@ -49,7 +49,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?']);
   await exerciseName.fill('');
   await page.reload();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
   await page.getByText('Exercise note', { exact: true }).first().click();
   await expect(page.getByRole('form', { name: 'Exercise note for Bench press' }).getByLabel('Exercise note', { exact: true })).toHaveValue('Synthetic seat setting 3');

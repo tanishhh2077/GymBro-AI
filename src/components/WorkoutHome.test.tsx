@@ -20,8 +20,8 @@ const description = (element: Element) => (element.getAttribute('aria-describedb
 it('describes the start slab with its visible detail line', async () => {
   await render(emptyWorkoutData());
   const start = host.querySelector('.training-start')!;
-  expect(start.getAttribute('aria-label')).toBe('Start workout');
-  expect(description(start)).toBe('Add exercises as you go.');
+  expect(start.getAttribute('aria-label')).toBe('Lift');
+  expect(description(start)).toBe('Choose a workout or build one.');
 });
 
 it('describes the resume slab with the active workout name', async () => {

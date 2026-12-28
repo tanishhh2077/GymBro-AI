@@ -55,7 +55,7 @@ async function settle(check: () => boolean | Promise<boolean>) {
 const says = (text: string) => settle(() => document.body.textContent!.includes(text));
 const find = (text: string) => [...document.querySelectorAll('button')].find(item => item.getAttribute('aria-label') === text || item.textContent?.trim() === text);
 const mount = (api: AccountService | null) => act(async () => root.render(<AccountRoot loadService={async () => api} factory={factory} />));
-const homeIsOpen = () => settle(() => [find('Start workout'), find('Resume workout')].some(item => item && !item.disabled));
+const homeIsOpen = () => settle(() => [find('Lift'), find('Resume workout')].some(item => item && !item.disabled));
 async function click(text: string) {
   const target = await prepareNavigation(text);
   if (target === null) return;
@@ -126,7 +126,7 @@ it('opens the remembered account while the service cannot be reached, and says s
 it('keeps the library open when the sign-in is lost, and continues after signing in again', async () => {
   const fake = service(user); await mount(fake.api); await homeIsOpen();
   await act(async () => fake.emit(null));
-  expect(find('Start workout')).toBeDefined();
+  expect(find('Lift')).toBeDefined();
   await click('Account'); await settle(() => !!find('Sync now') && !find('Sync now')!.disabled); await click('Sync now');
   await says('Sign in again to sync');
   await click('Email me a code');

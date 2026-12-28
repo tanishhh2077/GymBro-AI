@@ -1,8 +1,8 @@
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 test('RPE, supersets, bodyweight loads and dual units work at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/');
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic detail day');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();

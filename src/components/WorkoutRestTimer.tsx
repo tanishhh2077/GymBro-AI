@@ -11,9 +11,15 @@ function clock(seconds: number) { return `${Math.floor(seconds / 60)}:${String(s
 export interface WorkoutRestTimerHandle {
   afterSetLogged: (seconds?: number, exerciseName?: string) => void;
   startForExercise: (seconds: number, exerciseName: string) => void;
+  adjust: (deltaSeconds: number) => void;
+  stop: () => void;
 }
 
-export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: boolean }>(function WorkoutRestTimer({ docked = false }, ref) {
+export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, {
+  docked?: boolean;
+  /** When the running rest ends (epoch ms), or null while none runs. The one-set-at-a-time screens show it their own way. */
+  onRunning?: (endsAt: number | null) => void;
+}>(function WorkoutRestTimer({ docked = false, onRunning }, ref) {
   const id = useId();
   const [controlsOpen, setControlsOpen] = useState(false);
   const [duration, setDuration] = useState(90);
@@ -65,7 +71,13 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, { docked?: bo
   useImperativeHandle(ref, () => ({
     afterSetLogged(seconds = duration, name = '') { if (autoStart) begin(seconds, name); },
     startForExercise: begin,
-  }), [autoStart, begin, duration]);
+    adjust,
+    stop() { armed.current = false; setRest({ phase: 'idle' }); },
+  }));
+  const endsAt = rest.phase === 'running' ? rest.endsAt : null;
+  // Before paint, so the rest screen never flashes the next set first.
+  useLayoutEffect(() => { onRunning?.(endsAt); }, [onRunning, endsAt]);
+  useLayoutEffect(() => () => onRunning?.(null), [onRunning]);
 
   // The docked panel covers the page above the tab bar. The page's scroll padding (index.css) reads its height, so a
   // control reached with Tab scrolls into view above the panel instead of behind it. Opening the controls grows it.

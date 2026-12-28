@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect } from './app';
+import { test, expect, openFullForm } from './app';
 
 // Synthetic records only. A number field drops a comma it cannot read, so "22,5" becomes 225 in a point locale;
 // the Workout screen flags that. Retyping over the whole value must clear the flag without losing a keystroke.
@@ -20,7 +20,7 @@ async function open(page: Page) {
     await repository.save(current.revision, { ...incoming, revision: current.revision });
   }, data());
   await page.reload();
-  await page.getByRole('button', { name: /Resume workout/ }).click();
+  await openFullForm(page);
   return page.getByRole('form', { name: 'Log a set for Bench press' });
 }
 

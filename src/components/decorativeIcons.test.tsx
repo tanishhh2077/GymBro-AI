@@ -37,7 +37,7 @@ it('hides Home icons and keeps every Home button named', async () => {
   expect(host.querySelectorAll('svg').length).toBeGreaterThanOrEqual(5);
   expect(exposedIcons(host)).toEqual([]);
   const names = buttonNames(host);
-  for (const name of ['Start workout', 'Manage routines', 'Create a routine', 'View workout history', 'Repeat last workout'])
+  for (const name of ['Lift', 'Manage routines', 'Create a routine', 'View workout history', 'Repeat last workout'])
     expect(names).toContain(name);
   expect(names.some(name => name?.startsWith('Synthetic upper day'))).toBe(true);
 });

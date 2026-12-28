@@ -1,4 +1,4 @@
-import { prepareNavigation, settleLoadingScreen } from './testNavigation';
+import { prepareNavigation, settleLoadingScreen, showFullForm } from './testNavigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
@@ -139,6 +139,7 @@ it('repeats a finished workout into a fresh active workout with previous-value h
   const active = store.getState().data.active!;
   expect(active.name).toBe('Push'); expect(active.exercises[0].sets).toEqual([]);
   expect(container.querySelector('h1')?.textContent).toBe('Push');
+  await showFullForm();
   expect(container.textContent).toContain('Previous workout');
 });
 
@@ -162,7 +163,7 @@ it('saves optional routine target weights and shows them apart from logged sets'
   const [bench, row] = store.getState().data.routines![0].exercises;
   expect(bench.targetWeight).toBe(135); expect(row).not.toHaveProperty('targetWeight');
   expect(container.textContent).toContain('3\u00a0sets · 8\u00a0reps per set · 135\u00a0lb');
-  await click('Start routine Heavy day');
+  await click('Start routine Heavy day'); await showFullForm();
   expect(container.textContent).toContain('Planned target: 3\u00a0sets · 8\u00a0reps\u00a0per\u00a0set · 135\u00a0lb.');
   expect(container.querySelector('tbody')).toBeNull();
 });

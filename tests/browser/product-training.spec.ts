@@ -1,9 +1,9 @@
-import { test, expect, setRestControlsOpen } from './app';
+import { test, expect, setRestControlsOpen, openFullForm } from './app';
 
 test('a long session keeps next-set entry, finish and the rest clock within reach', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Start workout', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await page.evaluate(async () => {
     const path = '/src/store/useWorkoutStore.ts';
     const { workoutStore } = await import(path) as typeof import('../../src/store/useWorkoutStore');
@@ -20,7 +20,7 @@ test('a long session keeps next-set entry, finish and the rest clock within reac
       for (let i = 0; i < 5; i++) await action().addSet(exercise, 8, 60);
     }
   });
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   const entry = page.getByRole('form', { name: 'Log a set for Bench press', exact: true });
   const timer = page.getByLabel('Rest time remaining', { exact: true });
@@ -46,7 +46,7 @@ test('large text on a narrow phone keeps logging and expanded timer controls usa
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/');
   await page.evaluate(() => { document.documentElement.dataset.textSize = 'larger'; });
-  await page.getByRole('button', { name: 'Start workout', exact: true }).click();
+  await openFullForm(page);
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
   await page.getByLabel('Exercise name', { exact: true }).fill('Dumbbell shoulder press');
   await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
@@ -66,7 +66,7 @@ test('large text on a narrow phone keeps logging and expanded timer controls usa
   await page.getByRole('button', { name: 'History', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pause timer', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume workout', exact: true }).click();
+  await openFullForm(page);
   await expect(page.getByRole('button', { name: 'Pause timer', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
