@@ -17,13 +17,14 @@ function library(overrides: Partial<WorkoutData> = {}): WorkoutData { return { .
 function loose(value: Loose): WorkoutData { return library({ bodyLog: [value as unknown as BodyEntry] }); }
 
 it('starts at schema6 and accepts a body log and exercise notes', () => {
-  expect(emptyWorkoutData()).toEqual({ version: 6, revision: 0, active: null, history: [] });
+  expect(emptyWorkoutData()).toEqual({ version: 7, revision: 0, active: null, history: [] });
   const data = library({ bodyLog: [entry(), { id: 'b2', date: 2, weight: 1000, unit: 'lb' },
     { id: 'b3', date: 0, measurements: Object.fromEntries(BODY_MEASUREMENT_NAMES.map(name => [name, 500])), lengthUnit: 'in' }],
   exerciseNotes: { 'Bench press': 'Grip: ring finger on the ring.\n\tTuck elbows.', Row: 'x'.repeat(500) } });
   expect(validateWorkoutData(data)).toBe(data);
   expect(validateWorkoutData(library({ bodyLog: [], exerciseNotes: {} }))).toBeTruthy();
-  expect(BODY_MEASUREMENT_NAMES).toEqual(['neck', 'chest', 'waist', 'hips', 'leftArm', 'rightArm', 'leftThigh', 'rightThigh']);
+  expect(BODY_MEASUREMENT_NAMES).toEqual(['neck', 'shoulders', 'chest', 'waist', 'hips', 'leftArm', 'rightArm',
+    'leftThigh', 'rightThigh', 'leftCalf', 'rightCalf']);
 });
 it.each([
   [{ weight: 0 }, /body weight greater than 0 and at most 1000/],
@@ -93,7 +94,7 @@ it('bounds exercise notes at 200 names and rejects a non-object map', () => {
   expect(() => validateWorkoutData(library({ exerciseNotes: notes(201) }))).toThrow(/notes for up to 200 exercises/);
   for (const value of [[], 'note', null, 5]) expect(() => validateWorkoutData(library({ exerciseNotes: value as never }))).toThrow();
   // Prototype-like names are ordinary own keys after JSON parsing.
-  const odd = JSON.parse('{"version":6,"revision":0,"active":null,"history":[],"exerciseNotes":{"__proto__":"A","constructor":"B"}}') as WorkoutData;
+  const odd = JSON.parse('{"version":7,"revision":0,"active":null,"history":[],"exerciseNotes":{"__proto__":"A","constructor":"B"}}') as WorkoutData;
   expect(exerciseNoteFor(validateWorkoutData(odd), '__proto__')).toBe('A');
   expect(exerciseNoteFor(odd, 'constructor')).toBe('B');
   expect(exerciseNoteFor(library(), 'constructor')).toBeNull();
@@ -103,11 +104,11 @@ it.each([1, 2, 3, 4, 5])('rejects schema6 fields in schema%s and rejects future 
   expect(() => validateWorkoutData({ ...library({ bodyLog: [entry()] }), version })).toThrow();
   expect(() => validateWorkoutData({ ...library({ bodyLog: [] }), version })).toThrow();
   expect(() => validateWorkoutData({ ...library({ exerciseNotes: { Row: 'n' } }), version })).toThrow();
-  expect(() => validateWorkoutData({ ...library(), version: 7 })).toThrow();
+  expect(() => validateWorkoutData({ ...library(), version: 8 })).toThrow();
 });
 it('reads strict schema5 by changing only its version digit, including at the exact size cap', () => {
   const legacy = { version: 5, revision: 2, active: null, history: [] as unknown[], goals: [] };
-  expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 6 });
+  expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 7 });
   expect(legacy.version).toBe(5);
   const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg', startedAt: 1, finishedAt: 2, note: 'n',
     exercises: [{ id: `e-${index}`, name: 'E', sets: Array.from({ length: 100 }, (_, i) => ({ id: legacySetId(i), reps: 1, weight: 1, rpe: 8 })) }] });
@@ -115,7 +116,7 @@ it('reads strict schema5 by changing only its version digit, including at the ex
   fillLegacySizeCap(full, record);
   expect(JSON.stringify(full).length).toBe(1_000_000);
   const normalized = validateWorkoutData(full);
-  expect(normalized.version).toBe(6);
+  expect(normalized.version).toBe(7);
   expect(JSON.stringify(normalized).length).toBe(1_000_000);
   expect(full.version).toBe(5);
   full.history[0].name += 'x';
@@ -180,30 +181,18 @@ it('restores schema5 backups into a schema6 library and keeps an empty body log 
     parseWorkoutBackup(createWorkoutBackup(library({ bodyLog: [entry()] }), 1)))).toThrow('Merging these would exceed the limit of 1000 body log entries. Delete some entries first.');
 });
 
-it('merges body entries and notes through sync and exposes concurrent edits as choosable conflicts', () => {
+it('merges notes through sync and leaves the body log on this device', () => {
   const base = library({ bodyLog: [entry()], exerciseNotes: { Row: 'Pause.' } });
-  expect(syncSnapshot(base)).toEqual(base);
+  expect(syncSnapshot(base)).toEqual(library({ exerciseNotes: { Row: 'Pause.' } }));
   const added = mergeWorkoutSync(base, library({ bodyLog: [entry(), entry({ id: 'dev' })], exerciseNotes: { Row: 'Pause.', Dip: 'Lean.' } }),
-    library({ bodyLog: [entry(), entry({ id: 'cld' })], exerciseNotes: { Row: 'Pause.', Squat: 'Brace.' } }));
-  expect(added).toMatchObject({ conflicts: [], goalConflicts: [], bodyConflicts: [], noteConflicts: [] });
-  expect(added.data.bodyLog!.map(e => e.id).sort()).toEqual(['b1', 'cld', 'dev']);
+    library({ bodyLog: [entry({ id: 'cld' })], exerciseNotes: { Row: 'Pause.', Squat: 'Brace.' } }));
+  expect(added.data.bodyLog!.map(e => e.id)).toEqual(['b1', 'dev']);
   expect(added.data.exerciseNotes).toEqual({ Row: 'Pause.', Dip: 'Lean.', Squat: 'Brace.' });
-  const device = library({ bodyLog: [entry({ weight: 81 })], exerciseNotes: { Row: 'Mine.' } });
-  const cloud = library({ bodyLog: [entry({ weight: 82 })], exerciseNotes: { Row: 'Theirs.' } });
-  const open = mergeWorkoutSync(base, device, cloud);
-  expect(open.bodyConflicts).toEqual([{ key: 'body/b1', date: entry().date, device: device.bodyLog![0], cloud: cloud.bodyLog![0] }]);
-  expect(open.noteConflicts).toEqual([{ key: 'note/Row', name: 'Row', device: 'Mine.', cloud: 'Theirs.' }]);
-  const chosen = mergeWorkoutSync(base, device, cloud, { 'body/b1': 'cloud', 'note/Row': 'device' });
-  expect(chosen).toMatchObject({ bodyConflicts: [], noteConflicts: [] });
-  expect(chosen.data.bodyLog).toEqual(cloud.bodyLog);
-  expect(chosen.data.exerciseNotes).toEqual({ Row: 'Mine.' });
-  // One side deletes while the other edits: still a choice, never a silent loss.
-  const removed = mergeWorkoutSync(base, library({ bodyLog: [], exerciseNotes: {} }), cloud);
-  expect(removed.bodyConflicts).toEqual([{ key: 'body/b1', date: entry().date, device: null, cloud: cloud.bodyLog![0] }]);
-  expect(removed.noteConflicts).toEqual([{ key: 'note/Row', name: 'Row', device: null, cloud: 'Theirs.' }]);
-  expect(mergeWorkoutSync(base, library({ bodyLog: [], exerciseNotes: {} }), base).data).toMatchObject({ bodyLog: [], exerciseNotes: {} });
-  // Both sides set the same new note for an exercise: no conflict.
-  expect(mergeWorkoutSync(library(), library({ exerciseNotes: { Dip: 'Lean.' } }), library({ exerciseNotes: { Dip: 'Lean.' } })).noteConflicts).toEqual([]);
+  const device = library({ exerciseNotes: { Row: 'Mine.' } }), cloud = library({ exerciseNotes: { Row: 'Theirs.' } });
+  expect(mergeWorkoutSync(base, device, cloud).data.exerciseNotes).toEqual({ Row: 'Mine.' });
+  // One side removes a note while the other edits it: the edit is kept.
+  expect(mergeWorkoutSync(base, library({ exerciseNotes: {} }), cloud).data.exerciseNotes).toEqual({ Row: 'Theirs.' });
+  expect(mergeWorkoutSync(base, library({ exerciseNotes: {} }), base).data.exerciseNotes).toEqual({});
   // A schema5 cloud without the new fields keeps the device's body log and notes.
   const legacyCloud = { version: 5, revision: 0, active: null, history: [] } as unknown as WorkoutData;
   expect(mergeWorkoutSync(library(), base, legacyCloud).data).toEqual(base);
@@ -231,7 +220,6 @@ it('says a merge would exceed the body log or note limit on restore and sync, ke
   expect(mergeWorkoutBackup(library({ bodyLog: entries('a', 600), exerciseNotes: notes('A', 150) }),
     parseWorkoutBackup(createWorkoutBackup(library({ bodyLog: entries('b', 400), exerciseNotes: notes('B', 50) }), 1))))
     .toMatchObject({ addedBodyEntries: 400, addedExerciseNotes: 50 });
-  expect(() => mergeWorkoutSync(library(), library({ bodyLog: entries('a', 600) }), library({ bodyLog: entries('b', 401) }))).toThrow(bodyLimit);
   expect(() => mergeWorkoutSync(library(), library({ exerciseNotes: notes('A', 150) }), library({ exerciseNotes: notes('B', 51) }))).toThrow(noteLimit);
   expect(() => validateWorkoutData(library({ bodyLog: entries('a', 1001) }))).toThrow('Save up to 1000 body log entries on this device.');
 });

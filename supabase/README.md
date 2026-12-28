@@ -1,8 +1,9 @@
-# Optional accounts and sync setup
+# Accounts and sync setup
 
-Task25 uses Supabase email codes and a manually synchronized workout library.
-Guest use works without service configuration. The project owner performs the
-cloud-account and dashboard actions below. Local development needs Node22.23.2.
+Narova uses Supabase for sign-up by emailed code and automatic workout sync
+(D-083). Without configuration the app keeps workouts on the device and shows no
+account page. The project owner performs the account and dashboard actions below.
+Local development needs Node 22.23.2.
 
 ## Connect your project
 
@@ -14,19 +15,21 @@ cloud-account and dashboard actions below. Local development needs Node22.23.2.
    [schema3 set kinds](migrations/202611060002_set_kinds.sql), then
    [schema4 notes and target weights](migrations/202611070001_notes_target_weight.sql),
    then [schema5 training detail](migrations/202611070002_training_detail.sql),
-   then [schema6 body log and exercise notes](migrations/202611080001_body_log_exercise_notes.sql).
+   then [schema6 body log and exercise notes](migrations/202611080001_body_log_exercise_notes.sql),
+   then [schema7 timed sets, private body data and account deletion](migrations/202612270001_timed_sets_and_private_body_data.sql).
    For an existing project, apply only the migrations it does not have yet, in
-   that order. Current clients save schema6 records, including set RPE,
-   supersets, bodyweight exercises with assisted (negative) loads, goals, body
-   weight and measurement entries and exact-name exercise notes, so sync fails
-   with an invalid-library error until the fifth migration is applied. Update
-   both app clients before testing cross-device sync.
-3. Enable email authentication. In Authentication → Email Templates → Magic Link,
-   include `{{ .Token }}` in the message body so users receive a numeric code.
-   The app verifies an email OTP. The default link-only template needs this change.
-4. For initial tests, use an address permitted by the project's email provider.
-   Supabase's default email service restricts recipients to project-team addresses
-   and has rate limits. Configure your own SMTP provider before public signup.
+   that order. Current clients write schema7, so sync fails with an
+   invalid-library error until the sixth migration is applied. That migration
+   also deletes body entries synced by earlier versions from the server.
+3. Set up your own SMTP sender under Authentication. The built-in email service
+   reaches only the project's team and sends 2 messages an hour. On the Free plan,
+   projects created since 2026-06-03 also cannot edit email templates without a
+   custom sender or hook
+   ([email templates](https://supabase.com/docs/guides/auth/auth-email-templates)).
+   Enter the sender's password in the dashboard only.
+4. In Authentication → Email Templates, put `{{ .Token }}` in both **Confirm sign
+   up** (a new address) and **Magic link or OTP** (a known one). The app asks for
+   the 6-digit code; the default link-only emails cannot finish sign-up.
 5. Copy [.env.example](../.env.example) to `.env.local` in the project root. Set
    `VITE_SUPABASE_URL` to the project origin and
    `VITE_SUPABASE_PUBLISHABLE_KEY` to the publishable key from the dashboard.
@@ -41,37 +44,24 @@ Recipient and sending restrictions follow its
 Database access follows the
 [row-level security documentation](https://supabase.com/docs/guides/database/postgres/row-level-security).
 
-## Use the app
+## What people see
 
-- Open Settings → Account and sync. Enter your email, request a code and verify it.
-- A signed-in account has its own local workout library. Guest records are in the
-  guest library. Use Preview guest copy and Copy guest records to bring a copy
-  into the signed-in account. Review errors if record IDs or active workouts clash.
-- Use Preview sync on each device. Review the merged counts and any conflicting
-  records. Choose device or cloud for every conflict, then Confirm sync.
-- Offline edits save locally. Sync requires a connection. Re-preview after another
-  device changes the cloud version. Two different active workouts require finishing
-  one on its device before sync can combine the libraries.
-- If the cloud library was reset or replaced (its row deleted, or another device's
-  upload at the same or a lower revision than this device last synced, with
-  different contents), preview adds records from both sides and deletes none on
-  this device. Records this device deleted since its last sync come back, and
-  same-ID differences become conflicts. A replacement at a higher revision cannot
-  be detected, so compare the merged counts before confirming.
-- Never edit a library row's `data` in the dashboard without raising its
-  `revision`: sync compares each device's last-synced copy with the cloud by
-  revision and content.
-- Sign out to return to guest mode. Account records remain in that device's local
-  account library and reopen when that account signs in. Browser/app-data clearing
-  removes local libraries and saved authentication. Keep JSON backups as needed.
+- The app opens on sign-up. After the code, workouts already on the device are
+  offered once: add them or leave them for later.
+- Sync runs by itself after a save, on opening and on reconnecting. Logging never
+  waits for it. Account shows the state and offers a retry.
+- Two devices' changes merge without questions. No logged set is dropped.
+- If the cloud library was reset or replaced at the same or a lower revision, the
+  next sync adds records from both sides and deletes none, so earlier deletions
+  can return. Never edit a row's `data` without raising its `revision`.
+- Signing out keeps the account's library on the device for its next sign-in.
+  Deleting the account removes the sign-in, the synced library and that account's
+  records on this device. Another signed-in device keeps
+  its local copy.
 
-Only validated manual workout records, routines, goals, body log entries and
-exercise notes enter the sync path. Media,
-landmarks, analysis links, appearance and rest timers have separate lifetimes.
-Exercise rest defaults are device-local and scoped to guest or account use.
-Signing out or changing account resets the in-memory video session and screen
-drafts. Authentication tokens use the SDK's browser storage behavior, including
-memory-only fallback when persistent storage is unavailable.
+Workouts, routines, goals, exercise notes and training answers sync. The body
+log, personal details, videos, landmarks, analysis links, appearance, rest
+defaults and timers never leave the device.
 
 ## Verify locally
 
@@ -92,6 +82,8 @@ app saves syncs, and that one byte over the cloud limit is refused. It removes i
 own labeled container in `finally`. Existing containers and volumes are preserved.
 
 SQL tests establish local PostgreSQL behavior. Client tests use synthetic service
-responses. Actual Supabase email delivery, hosted auth/API configuration and
-physical iPhone cross-device sync require a configured project and a user-present
-test. Account deletion and automatic/background sync are subsequent product work.
+responses. On 2026-12-27 the final structure was applied to the user's own
+project as one migration, because migrations 2 to 5 only introduce validators
+that the sixth replaces. Function bodies matched the repository, and a
+rolled-back run with synthetic identities passed. Email delivery, sign-in through
+the hosted API and two physical devices are still unchecked.

@@ -4,7 +4,7 @@ import type { WorkoutRoutine } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { RoutineEditor } from './RoutineEditor';
 import { LiveStatus } from './LiveStatus';
-import { countOf, supersetNames, unbroken } from './trainingDetailText';
+import { durationText, countOf, supersetNames, unbroken } from './trainingDetailText';
 import { formatWeight } from '@/core/weightDisplay';
 
 const RoutineShare = lazy(() => import('./RoutineShare').then(module => ({ default: module.RoutineShare })).catch(() => ({
@@ -104,6 +104,7 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
           <ol role="list" className="my-4 list-inside list-decimal space-y-2 text-sm text-slate-300">{routine.exercises.map(e => <li key={e.id} className="break-words">
             {e.name}{e.targetSets !== undefined && <span className="text-slate-400"> · {unbroken(countOf(e.targetSets, 'set'))}</span>}
             {e.targetReps !== undefined && <span className="text-slate-400"> · {unbroken(countOf(e.targetReps, 'rep'))} per set</span>}
+            {e.targetSeconds !== undefined && <span className="text-slate-400"> · {unbroken(durationText(e.targetSeconds))} per set</span>}
             {e.targetWeight !== undefined && <span className="text-slate-400"> · {unbroken(formatWeight(e.targetWeight, routine.unit, { bodyweight: e.bodyweight === true }))}</span>}
             {/* A zero added-load target already reads "Bodyweight". */}
             {e.bodyweight && e.targetWeight !== 0 && <span className="text-slate-400"> · Bodyweight</span>}

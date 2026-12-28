@@ -1,110 +1,93 @@
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
-import { IDBFactory } from 'fake-indexeddb';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AccountService } from '@/core/accountService';
-import { createWorkoutStore } from '@/store/useWorkoutStore';
-import { createWorkoutRepository } from '@/store/workoutRepository';
-import type { Workout, WorkoutRoutine } from '@/types/workout';
+import { createSyncSlot, type SyncStatus, type SyncView } from '@/store/autoSync';
 import { labelInNameMismatches } from '@/testNames';
-import { AccountPanel, RecordVersion } from './AccountPanel';
+import { AccountPanel, type AccountPanelProps } from './AccountPanel';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-async function text(value: Workout | WorkoutRoutine) {
-  const container = document.createElement('div'); const root = createRoot(container);
-  await act(async () => root.render(<RecordVersion value={value} />));
-  const result = container.textContent; await act(async () => root.unmount()); return result;
+let root: Root; let container: HTMLDivElement;
+const account = { id: '11111111-1111-4111-8111-111111111111', email: 'synthetic@example.invalid' };
+function fakeSync(initial: Partial<SyncStatus> = {}) {
+  let status: SyncStatus = { phase: 'synced', message: '', syncedAt: 1_000, ...initial };
+  const listeners = new Set<() => void>();
+  const sync: SyncView = { getStatus: () => status, syncNow: vi.fn(async () => {}),
+    subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
+  return { sync, set: (next: Partial<SyncStatus>) => { status = { ...status, ...next }; listeners.forEach(listener => listener()); } };
 }
-it('shows workout notes and target weights so conflict versions that differ only there are distinguishable', async () => {
-  const workout: Workout = { id: 'w', name: 'Push', unit: 'kg', startedAt: 1, finishedAt: 2, note: 'Device note',
-    exercises: [{ id: 'e', name: 'Bench press', targetSets: 3, targetWeight: 60, sets: [{ id: 's', reps: 8, weight: 60 }] }] };
-  expect(await text(workout)).toContain('Note: Device note');
-  expect(await text(workout)).toContain('Planned: 3 sets · 60 kg');
-  expect(await text({ ...workout, note: 'Cloud note' })).not.toEqual(await text(workout));
-  const routine: WorkoutRoutine = { id: 'r', name: 'Heavy', unit: 'lb', exercises: [{ id: 'x', name: 'Row', targetReps: 8, targetWeight: 135 }] };
-  expect(await text(routine)).toContain('— sets / 8 reps / 135 lb planned');
-  expect(await text({ ...routine, exercises: [{ id: 'x', name: 'Row', targetReps: 8 }] })).toContain('— sets / 8 reps planned');
-});
+function fakeService(): AccountService {
+  return { namespace: 'test', getAccount: async () => account, subscribe: () => () => {}, sendCode: vi.fn(async () => {}),
+    verifyCode: vi.fn(async () => account), signOut: vi.fn(async () => {}), deleteAccount: vi.fn(async () => {}), cloud: vi.fn() };
+}
+async function render(props: Partial<AccountPanelProps> = {}) {
+  const all: AccountPanelProps = { service: fakeService(), account, sync: fakeSync().sync, onSignOut: vi.fn(async () => {}), onDelete: vi.fn(async () => {}), ...props };
+  await act(async () => root.render(<AccountPanel {...all} />));
+  return all;
+}
+const find = (text: string) => [...document.querySelectorAll('button')].find(item => item.textContent?.trim() === text);
+async function press(text: string) {
+  const target = find(text);
+  if (!target) throw new Error(`Missing button ${text}`);
+  await act(async () => target.click());
+}
+const alerts = () => [...document.querySelectorAll('[role="alert"]')].map(item => item.textContent).join('');
+beforeEach(() => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
+afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
 
-it('writes routine target weights in a conflict as the routine list writes them', async () => {
-  const routine: WorkoutRoutine = { id: 'r', name: 'Light', unit: 'kg', exercises: [{ id: 'x', name: 'Row', targetReps: 8, targetWeight: 0.0000001 }] };
-  expect(await text(routine)).toContain('8 reps / 0.0000001 kg planned');
-  // An assisted target is negative added load, which reads as assistance rather than a hyphenated number.
-  const assisted: WorkoutRoutine = { ...routine, exercises: [{ id: 'x', name: 'Pull-up', bodyweight: true, targetReps: 8, targetWeight: -20 }] };
-  expect(await text(assisted)).toContain('8 reps / −20 kg assist planned');
-});
-
-it('labels sign-in form and moves focus to code input when email code is sent', async () => {
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  let resolveSend: () => void = () => {};
-  const mockService: AccountService = {
-    namespace: 'test',
-    getAccount: async () => null,
-    subscribe: () => () => {},
-    sendCode: vi.fn(async () => new Promise<void>(res => { resolveSend = res; })),
-    verifyCode: vi.fn(async () => ({ id: 'u1', email: 'user@example.test' })),
-    signOut: vi.fn(async () => {}),
-    cloud: vi.fn(),
-  };
-  const repository = createWorkoutRepository(new IDBFactory());
-  const store = createWorkoutStore(repository);
-  await store.getState().load();
-  const guest = createWorkoutRepository(new IDBFactory(), 'guest');
-
-  await act(async () => {
-    root.render(<AccountPanel service={mockService} account={null} store={store} guest={guest} />);
-  });
-
-  const form = container.querySelector('form');
-  expect(form?.getAttribute('aria-label')).toBe('Sign in');
-
-  const emailInput = container.querySelector<HTMLInputElement>('input[type="email"]')!;
-  expect(emailInput.id).toBeTruthy();
-  const emailLabel = container.querySelector(`label[for="${emailInput.id}"]`);
-  expect(emailLabel?.textContent).toContain('Email address');
-
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(emailInput, 'user@example.test');
-    emailInput.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-
-  await act(async () => {
-    form!.requestSubmit();
-  });
-  resolveSend();
-  for (let i = 0; i < 5; i++) {
-    await act(async () => {
-      await new Promise(res => setTimeout(res, 0));
-    });
-  }
-
-  const codeInput = container.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
-  expect(codeInput).toBeTruthy();
-  expect(codeInput.id).toBeTruthy();
-  const codeLabel = container.querySelector(`label[for="${codeInput.id}"]`);
-  expect(codeLabel?.textContent).toContain('Email code');
-  expect(document.activeElement).toBe(codeInput);
-  // Voice control finds a field or button by the words a person sees.
+it('says whose account it is and follows the sync without a confirmation step', async () => {
+  const fake = fakeSync(); await render({ sync: fake.sync });
+  expect(container.textContent).toContain(account.email);
+  expect(container.textContent).toContain('Synced at');
+  expect(container.textContent).toContain('Videos and body measurements stay on this device.');
+  await press('Sync now');
+  expect(fake.sync.syncNow).toHaveBeenCalledOnce();
+  await act(async () => fake.set({ phase: 'syncing' }));
+  expect(find('Sync now')!.disabled).toBe(true);
+  await act(async () => fake.set({ phase: 'problem', message: 'Your workout log is too large to sync.' }));
+  expect(container.textContent).toContain('Not syncing');
+  expect(container.textContent).toContain('Your workout log is too large to sync.');
   expect(labelInNameMismatches(container)).toEqual([]);
-
-  await act(async () => root.unmount());
-  container.remove();
 });
-
-it('keeps Preview sync and Sign out aligned when they wrap onto two lines', async () => {
-  // At 320 px with Larger text the two buttons do not fit on one line. A left margin on Sign out indented it under
-  // Preview sync once it wrapped; a wrapping row with a gap aligns them, as the Confirm sync row does.
-  const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
-  const store = createWorkoutStore(createWorkoutRepository(new IDBFactory())); await store.getState().load();
-  const service: AccountService = { namespace: 'test', getAccount: async () => null, subscribe: () => () => {}, sendCode: vi.fn(),
-    verifyCode: vi.fn(), signOut: vi.fn(), cloud: vi.fn() };
-  await act(async () => root.render(<AccountPanel service={service} account={{ id: 'a', email: 'lifter@example.test' }} store={store}
-    guest={createWorkoutRepository(new IDBFactory(), 'guest')} />));
-  const button = (label: string) => [...container.querySelectorAll('button')].find(item => item.textContent === label)!;
-  expect(button('Sign out').classList.contains('ml-2')).toBe(false);
-  expect(button('Sign out').parentElement).toBe(button('Preview sync').parentElement);
-  expect(button('Preview sync').parentElement!.className).toBe('flex flex-wrap gap-3');
-  await act(async () => root.unmount()); container.remove();
+it('stays useful before the account service has opened', async () => {
+  await render({ service: null, sync: createSyncSlot() });
+  expect(container.textContent).toContain('Waiting to sync');
+  expect(container.textContent).toContain('Your workouts are saved on this device');
+  expect(find('Sync now')!.disabled).toBe(true);
+});
+it('signs the same address in again when the sign-in has expired', async () => {
+  const service = fakeService(); await render({ service, sync: fakeSync({ phase: 'signed-out', message: 'Your sign-in has expired. Sign in again to sync.' }).sync });
+  expect(find('Sync now')).toBeUndefined();
+  await press('Email me a code');
+  expect(service.sendCode).toHaveBeenCalledWith(account.email);
+  const code = container.querySelector('input')!;
+  expect(code.closest('label')?.textContent).toContain('6-digit code from your email');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(code, '123 456'); code.dispatchEvent(new Event('input', { bubbles: true })); });
+  await press('Sign in');
+  expect(service.verifyCode).toHaveBeenCalledWith(account.email, '123456');
+});
+it('asks before signing out and says the workouts stay here', async () => {
+  const props = await render();
+  await press('Sign out');
+  expect(props.onSignOut).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Your workouts stay on this device');
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(item => item.textContent === 'Sign out')!.click());
+  expect(props.onSignOut).toHaveBeenCalledOnce();
+});
+it('deletes only after the warning, and keeps the account open when the deletion could not be confirmed', async () => {
+  const onDelete = vi.fn(async () => { throw new Error('We could not confirm the deletion. Check your connection and try again.'); });
+  await render({ onDelete });
+  await press('Delete account');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain("It can't be undone.");
+  await press('Keep it');
+  expect(onDelete).not.toHaveBeenCalled();
+  await press('Delete account'); await press('Delete');
+  expect(onDelete).toHaveBeenCalledOnce();
+  expect(alerts()).toContain('We could not confirm the deletion');
+  expect(find('Delete')!.disabled).toBe(false);
+});
+it('offers workouts that were left out only while there are some', async () => {
+  const onAddLeft = vi.fn(); await render({ onAddLeft });
+  await press('Add them'); expect(onAddLeft).toHaveBeenCalledOnce();
+  await render(); expect(find('Add them')).toBeUndefined();
 });

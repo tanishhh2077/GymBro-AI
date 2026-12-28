@@ -1,21 +1,29 @@
 import type { BodyMeasurementName } from '@/types/body';
+import type { CoachVoice, MuscleGroup, TrainingGoal } from '@/types/training';
 import type { SetKind, WorkoutData } from '@/types/workout';
 import { fitsLibrary, fitWithAddedDigits, measureLibraryFit, MAX_COMPLETED_WORKOUTS, type LibraryFit } from './librarySize';
 import { APP_NAME } from './names';
 
-export const WORKOUT_SCHEMA_VERSION = 6;
+export const WORKOUT_SCHEMA_VERSION = 7;
 export const MAX_BODY_ENTRIES = 1000;
 export const MAX_EXERCISE_NOTES = 200;
-/** The schema6 tape measurements, in display order. */
+/** The tape measurements, in display order. */
 export const BODY_MEASUREMENT_NAMES: readonly BodyMeasurementName[] =
-  ['neck', 'chest', 'waist', 'hips', 'leftArm', 'rightArm', 'leftThigh', 'rightThigh'];
+  ['neck', 'shoulders', 'chest', 'waist', 'hips', 'leftArm', 'rightArm', 'leftThigh', 'rightThigh', 'leftCalf', 'rightCalf'];
+/** Added in schema7; a schema6 entry that holds one is damaged. */
+const schema7Measurements: readonly string[] = ['shoulders', 'leftCalf', 'rightCalf'];
+/** Ten hours, far beyond any held set, still catches minutes typed as milliseconds. */
+export const MAX_SET_SECONDS = 36_000;
+export const MUSCLE_GROUPS: readonly MuscleGroup[] = ['chest', 'back', 'shoulders', 'arms', 'core', 'legs'];
+const trainingGoals: readonly TrainingGoal[] = ['strength', 'muscle', 'fitness', 'event'];
+const coachVoices: readonly CoachVoice[] = ['calm', 'friend', 'tough', 'brief'];
 
 export class WorkoutError extends Error {
   constructor(readonly kind: 'validation' | 'storage' | 'conflict', message: string) {
     super(message); this.name = 'WorkoutError';
   }
 }
-export function emptyWorkoutData(): WorkoutData { return { version: 6, revision: 0, active: null, history: [] }; }
+export function emptyWorkoutData(): WorkoutData { return { version: 7, revision: 0, active: null, history: [] }; }
 export const WORKOUT_LIMIT_MESSAGE = `Your workout log is full: it holds ${MAX_COMPLETED_WORKOUTS} finished workouts. ` +
   'This change was not saved and nothing was deleted. Export a backup, then delete old workouts to make room.';
 export const STORAGE_LIMIT_MESSAGE = 'Your workout log is full: it has reached its storage limit. ' +
@@ -82,6 +90,15 @@ function timestamp(value: unknown) { requireValue(typeof value === 'number' && N
 /** On a bodyweight exercise the weight is added load; a negative value records assistance. */
 export function validateSetValues(reps: number, weight: number, bodyweight = false): void {
   requireValue(Number.isInteger(reps) && reps >= 1 && reps <= 1000, 'Enter whole-number reps from 1 to 1000.');
+  setWeight(weight, bodyweight);
+}
+/** A set held for time: whole seconds instead of reps, with the same weight rules. */
+export function validateTimedSetValues(seconds: number, weight: number, bodyweight = false): void {
+  requireValue(Number.isInteger(seconds) && seconds >= 1 && seconds <= MAX_SET_SECONDS,
+    `Enter whole seconds from 1 to ${MAX_SET_SECONDS}.`);
+  setWeight(weight, bodyweight);
+}
+function setWeight(weight: number, bodyweight: boolean): void {
   if (bodyweight) {
     requireValue(Number.isFinite(weight) && weight >= -1000 && weight <= 10000,
       'Enter added weight from -1000 to 10000. Use 0 for bodyweight only and a negative number for assistance.');
@@ -110,6 +127,7 @@ function supersets(exercises: readonly Record<string, unknown>[]) {
 function exerciseDetail(exercise: Record<string, unknown>) {
   if (Object.prototype.hasOwnProperty.call(exercise, 'superset')) validateGroupId(exercise.superset);
   if (Object.prototype.hasOwnProperty.call(exercise, 'bodyweight')) requireValue(exercise.bodyweight === true);
+  if (Object.prototype.hasOwnProperty.call(exercise, 'timed')) requireValue(exercise.timed === true);
 }
 export function validateSetKind(kind: unknown): asserts kind is SetKind {
   requireValue(kind === 'regular' || kind === 'warmup', 'Choose Regular or Warm-up for this set.');
@@ -129,7 +147,7 @@ export function validateBodyNote(value: unknown): asserts value is string { note
 const own = (item: object, key: string) => Object.prototype.hasOwnProperty.call(item, key);
 const bodyFields = ['weight', 'unit', 'measurements', 'lengthUnit', 'note'];
 /** A unit appears exactly when its values do, so a stored unit never describes a missing value. */
-function bodyValues(item: Record<string, unknown>) {
+function bodyValues(item: Record<string, unknown>, version: number) {
   requireValue(typeof item.date === 'number' && Number.isSafeInteger(item.date) && item.date >= 0 && item.date <= 8.64e15,
     'Choose a valid date for this body log entry.');
   requireValue(own(item, 'weight') || own(item, 'measurements'), 'Enter a body weight or at least one measurement for this entry.');
@@ -144,7 +162,7 @@ function bodyValues(item: Record<string, unknown>) {
     const names = Object.keys(values);
     requireValue(names.length > 0, 'Enter at least one measurement, or leave measurements out.');
     for (const name of names) {
-      requireValue((BODY_MEASUREMENT_NAMES as readonly string[]).includes(name),
+      requireValue((BODY_MEASUREMENT_NAMES as readonly string[]).includes(name) && (version >= 7 || !schema7Measurements.includes(name)),
         `Unknown body measurement "${name.slice(0, 40)}". Use ${BODY_MEASUREMENT_NAMES.join(', ')}.`);
       const value = (values as Record<string, unknown>)[name];
       requireValue(typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 500,
@@ -154,12 +172,12 @@ function bodyValues(item: Record<string, unknown>) {
   } else requireValue(!own(item, 'lengthUnit'), 'Choose cm or in only with measurements.');
   if (own(item, 'note')) validateBodyNote(item.note);
 }
-function bodyLog(value: unknown) {
+function bodyLog(value: unknown, version: number) {
   requireValue(Array.isArray(value) && value.length <= MAX_BODY_ENTRIES, `Save up to ${MAX_BODY_ENTRIES} body log entries on this device.`);
   const ids = new Set<string>();
   for (const entry of value) {
     const item = record(entry, ['id', 'date'], bodyFields);
-    identifier(item.id, ids); bodyValues(item);
+    identifier(item.id, ids); bodyValues(item, version);
   }
 }
 /** Keys are exact exercise names, so a note follows only that spelling, like Progress groups. */
@@ -173,12 +191,53 @@ function exerciseNotes(value: unknown) {
     validateExerciseNote(note);
   }
 }
+function choice(item: Record<string, unknown>, key: string, allowed: readonly unknown[]) {
+  if (own(item, key)) requireValue(allowed.includes(item[key]));
+}
+function training(value: unknown) {
+  const item = record(value, [], ['goal', 'daysPerWeek', 'plan', 'coachVoice']);
+  choice(item, 'goal', trainingGoals); choice(item, 'coachVoice', coachVoices);
+  choice(item, 'daysPerWeek', [1, 2, 3, 4, 5, 6, 7]);
+  if (!own(item, 'plan')) return;
+  const plan = record(item.plan, ['name', 'days']);
+  name(plan.name);
+  requireValue(Array.isArray(plan.days) && plan.days.length >= 1 && plan.days.length <= 7, 'Plan 1 to 7 days.');
+  for (const value of plan.days) {
+    const day = record(value, ['muscles'], ['exercises']);
+    requireValue(Array.isArray(day.muscles) && day.muscles.length >= 1 && new Set(day.muscles).size === day.muscles.length &&
+      day.muscles.every(muscle => MUSCLE_GROUPS.includes(muscle as MuscleGroup)), 'Choose at least one muscle for each day.');
+    if (!own(day, 'exercises')) continue;
+    requireValue(Array.isArray(day.exercises) && day.exercises.length >= 1 && day.exercises.length <= 100 &&
+      new Set(day.exercises).size === day.exercises.length);
+    day.exercises.forEach(name);
+  }
+}
+function about(value: unknown) {
+  const item = record(value, [], ['name', 'height', 'lengthUnit', 'weight', 'unit', 'birthYear', 'figure', 'injuries']);
+  const amount = (key: string, max: number, message: string) => requireValue(typeof item[key] === 'number' &&
+    Number.isFinite(item[key]) && (item[key] as number) > 0 && (item[key] as number) <= max, message);
+  if (own(item, 'name')) name(item.name);
+  if (own(item, 'height')) amount('height', 300, 'Enter a height greater than 0 and at most 300.');
+  if (own(item, 'weight')) amount('weight', 1000, 'Enter a body weight greater than 0 and at most 1000.');
+  requireValue(own(item, 'height') === own(item, 'lengthUnit') && own(item, 'weight') === own(item, 'unit'));
+  choice(item, 'lengthUnit', ['cm', 'in']); choice(item, 'unit', ['kg', 'lb']); choice(item, 'figure', ['man', 'woman']);
+  if (own(item, 'birthYear')) requireValue(Number.isInteger(item.birthYear) && (item.birthYear as number) >= 1900 &&
+    (item.birthYear as number) <= 2200, 'Enter a valid birth year.');
+  if (own(item, 'injuries')) {
+    requireValue(Array.isArray(item.injuries) && item.injuries.length >= 1 && item.injuries.length <= 20, 'Save up to 20 injuries.');
+    item.injuries.forEach(name);
+  }
+}
 function targets(item: Record<string, unknown>) {
   // A bodyweight target is added load, so a negative value plans assistance.
   if (Object.prototype.hasOwnProperty.call(item, 'targetWeight')) requireValue(typeof item.targetWeight === 'number' &&
     Number.isFinite(item.targetWeight) && item.targetWeight >= (item.bodyweight === true ? -1000 : 0) && item.targetWeight <= 10000,
   item.bodyweight === true ? 'Enter a target added weight from -1000 to 10000, or leave it blank.'
     : 'Enter a target weight from 0 to 10000, or leave it blank.');
+  if (own(item, 'targetSeconds')) requireValue(item.timed === true && typeof item.targetSeconds === 'number' &&
+    Number.isInteger(item.targetSeconds) && item.targetSeconds >= 1 && item.targetSeconds <= MAX_SET_SECONDS,
+  `Enter a whole-second target from 1 to ${MAX_SET_SECONDS}, or leave it blank.`);
+  requireValue(!own(item, 'targetReps') || item.timed !== true, 'Set a time target, not a rep target, for a timed exercise.');
   for (const [key, max] of [['targetSets', 100], ['targetReps', 1000]] as const) {
     if (Object.prototype.hasOwnProperty.call(item, key)) requireValue(typeof item[key] === 'number' &&
       Number.isInteger(item[key]) && item[key] >= 1 && item[key] <= max,
@@ -187,7 +246,7 @@ function targets(item: Record<string, unknown>) {
 }
 function targetFields(version: number) {
   return [...(version >= 4 ? ['targetSets', 'targetReps', 'targetWeight'] : version >= 2 ? ['targetSets', 'targetReps'] : []),
-    ...(version >= 5 ? ['superset', 'bodyweight'] : [])];
+    ...(version >= 5 ? ['superset', 'bodyweight'] : []), ...(version >= 7 ? ['timed', 'targetSeconds'] : [])];
 }
 function goals(value: unknown) {
   requireValue(Array.isArray(value) && value.length <= 100, 'Save up to 100 goals on this device.');
@@ -225,10 +284,12 @@ function workout(value: unknown, complete: boolean, ids: Set<string>, version: n
     targets(exercise); exerciseDetail(exercise);
     requireValue(Array.isArray(exercise.sets) && exercise.sets.length <= 100 && (!complete || exercise.sets.length > 0));
     for (const value of exercise.sets) {
-      const set = record(value, ['id', 'reps', 'weight'], [...(version >= 3 ? ['kind'] : []), ...(version >= 5 ? ['rpe'] : [])]);
+      const amount = exercise.timed === true ? 'seconds' : 'reps';
+      const set = record(value, ['id', amount, 'weight'], [...(version >= 3 ? ['kind'] : []), ...(version >= 5 ? ['rpe'] : [])]);
       identifier(set.id, entries);
-      requireValue(typeof set.reps === 'number' && typeof set.weight === 'number');
-      validateSetValues(set.reps, set.weight, exercise.bodyweight === true);
+      const count = set[amount];
+      requireValue(typeof count === 'number' && typeof set.weight === 'number');
+      (exercise.timed === true ? validateTimedSetValues : validateSetValues)(count, set.weight, exercise.bodyweight === true);
       if (Object.prototype.hasOwnProperty.call(set, 'kind')) validateSetKind(set.kind);
       if (Object.prototype.hasOwnProperty.call(set, 'rpe')) validateRpe(set.rpe);
     }
@@ -240,9 +301,10 @@ function workout(value: unknown, complete: boolean, ids: Set<string>, version: n
 export function validateWorkoutData(value: unknown): WorkoutData {
   if (value !== null && typeof value === 'object' && checkedDocuments.has(value)) return value as WorkoutData;
   const version = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).version : undefined;
-  const known = version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6;
+  const known = version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6 || version === 7;
   const item = record(value, ['version', 'revision', 'active', 'history'],
-    version === 6 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes'] : version === 5 ? ['routines', 'goals']
+    version === 7 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes', 'training', 'about']
+      : version === 6 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes'] : version === 5 ? ['routines', 'goals']
       : known && version !== 1 ? ['routines'] : []);
   requireValue(known && typeof item.revision === 'number' && Number.isSafeInteger(item.revision) && item.revision >= 0);
   requireValue(Array.isArray(item.history));
@@ -268,8 +330,10 @@ export function validateWorkoutData(value: unknown): WorkoutData {
     }
   });
   if (Object.prototype.hasOwnProperty.call(item, 'goals')) once(item.goals, 'goals', () => goals(item.goals));
-  if (own(item, 'bodyLog')) once(item.bodyLog, 'bodyLog', () => bodyLog(item.bodyLog));
+  if (own(item, 'bodyLog')) once(item.bodyLog, `bodyLog:${version}`, () => bodyLog(item.bodyLog, version));
   if (own(item, 'exerciseNotes')) once(item.exerciseNotes, 'exerciseNotes', () => exerciseNotes(item.exerciseNotes));
+  if (own(item, 'training')) once(item.training, 'training', () => training(item.training));
+  if (own(item, 'about')) once(item.about, 'about', () => about(item.about));
   // Measured against the backup file and cloud limits; every record within the old cap stays valid.
   const fit = measureLibraryFit(JSON.stringify(value));
   requireValue(fitsLibrary(fit), STORAGE_LIMIT_MESSAGE);
@@ -347,7 +411,7 @@ const libraryMessages: Record<LibrarySource, { newer?: string; count: string; st
   device: sameMessage('The workouts saved on this device did not pass the backup checks, so no backup was made. Nothing on this device was changed.'),
   'safety-copy': { newer: `The safety copy on this phone was saved by a newer version of ${APP_NAME}. Update the app on this phone, then restore it. ` +
     'Nothing was changed.', ...sameMessage("The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.") },
-  guest: sameMessage("The guest records on this device did not pass the workout log's checks, so they cannot be copied into this account. " +
+  guest: sameMessage("The workouts saved here before you signed in did not pass the workout log's checks, so they cannot be added. " +
     'Nothing was changed.'),
 };
 function sameMessage(message: string) { return { count: message, storage: message, invalid: message }; }

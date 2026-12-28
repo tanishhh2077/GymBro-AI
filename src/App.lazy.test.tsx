@@ -141,7 +141,7 @@ async function openScreen(name: string) {
 it.each([
   ['@/components/WorkoutHistory', 'History', 'Workout history', renderApp],
   ['@/components/WorkoutRoutines', 'Routines', 'Routines', renderApp],
-  ['@/components/AccountPanel', 'Account and sync', 'Account and sync', renderAccountRoot],
+  ['@/components/AccountPanel', 'Account', 'Account', renderAccountRoot],
   ['@/components/WorkoutProgress', 'Progress', 'Progress', renderApp],
   ['@/components/WorkoutBackup', 'Backup and restore', 'Backup and restore', renderApp],
   ['@/components/BodyLog', 'Body log', 'Body log', renderApp],
@@ -165,7 +165,7 @@ it.each([
   ['@/components/HelpCenter', 'Help', renderApp],
   ['@/components/WorkoutHistory', 'History', renderApp],
   ['@/components/WorkoutRoutines', 'Routines', renderApp],
-  ['@/components/AccountPanel', 'Account and sync', renderAccountRoot],
+  ['@/components/AccountPanel', 'Account', renderAccountRoot],
   ['@/components/WorkoutProgress', 'Progress', renderApp],
   ['@/components/BodyLog', 'Body log', renderApp],
   ['@/components/WorkoutBackup', 'Backup and restore', renderApp],
@@ -193,7 +193,9 @@ it('shows reload recovery when history cannot load and keeps other screens usabl
 
 async function renderAccountRoot() {
   const { AccountRoot } = await import('./AccountRoot');
-  // A configured account service is not needed: the panel is offered whenever the root renders it.
+  // The panel is offered once an account is remembered, also while its service has not opened.
+  localStorage.setItem('gymbro-ai:account', JSON.stringify({ namespace: 'test', id: '11111111-1111-4111-8111-111111111111',
+    email: 'synthetic@example.invalid', ask: [], left: [] }));
   await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
   await until(() => container.textContent!.includes('Start workout'));
 }

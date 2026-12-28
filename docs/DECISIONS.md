@@ -8,9 +8,10 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 and D-082. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-083. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
-and the clean-up in D-082, the code still has the earlier screens and behavior.
+and clean-up (D-082) and storage and sign-up (D-083), the code still has the
+earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -25,7 +26,8 @@ and the clean-up in D-082, the code still has the earlier screens and behavior.
 | D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it is Narova |
 | D-065 (2026-11-16): ships only as phone apps | D-072 (2026-12-23): phone and website |
 | D-065: the user picks the exercise; no rep counts or technique tips | D-077 (2026-12-25): the app names it, counts and gives a takeaway, once accurate |
-| D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-074 (2026-12-25): sign-up first |
+| D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-074 (2026-12-25) and D-083: sign-up first, automatic sync |
+| D-032 (2026-11-04) and the body log's sync: body entries sync with workouts | D-083 (2026-12-27): body data stays on the device |
 | D-071 (2026-12-11): separate Vega account and data, no gym records sent | D-074 (2026-12-23): one account, one set of data |
 | D-071: optional, endurance only, no chat or weekly plans | D-073 (2026-12-25 and 26): the main coach, for everything |
 | Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25): new phone Home; laptop Home is open |
@@ -1184,7 +1186,8 @@ rules, the on-device video rule and existing tests still apply to the work.
   Offering an account only when useful was turned down. This replaces guest
   first use (D-031, D-044).
 - D-032's rule that videos are never uploaded stands. That pose data also stays
-  on the device is an assumption the user has not confirmed.
+  on the device is an assumption the user has not confirmed. What syncs was
+  settled on 2026-12-27 (D-083).
 
 ### D-075 Phone opening, setup and Home
 
@@ -1254,12 +1257,13 @@ rules, the on-device video rule and existing tests still apply to the work.
 
 - Which AI runs the coach. The aim is no cost per message. The current proposal
   is Apple's on-device model first, with the AI behind the coach swappable.
-- What stays on the phone, given sign-up, one shared set of data and a website.
+- What may be sent to the coach's AI. What syncs is settled in D-083.
 - The laptop Home and signed-in website, which are not designed.
 - Whether the light theme (D-042) stays alongside the black look.
 - What people who only do cardio get, now that Endurance has no button.
 - How accurate form check must be before people see it.
-- The sign-in method, and what Android uses in place of Apple Health.
+- Whether Apple or Google sign-in joins the emailed code (D-083), and what
+  Android uses in place of Apple Health.
 - What happens to draft PRs 2 and 3, whose designs were not approved.
 
 ### D-081 Squat count in development builds
@@ -1299,3 +1303,32 @@ rules, the on-device video rule and existing tests still apply to the work.
   backups. The app id can only change freely before the first store release.
 - Turned down for now: removing guest use, the welcome pop-up or `vega/` before
   their replacements work.
+
+### D-083 Storage, sign-up and what syncs
+
+- On 2026-12-27 the user agreed that workouts and progress sync to the account
+  while videos and body measurements stay on the device. The reason given was
+  that the website's analysis screen needs the workouts. The same day they said
+  to use Supabase for it.
+- The points below are Claude's design choices within that answer. The user has
+  not been asked about them one by one.
+- Synced: workouts, routines, goals, exercise notes and the training answers
+  (goal, days, plan, coach voice). Never sent: videos, pose data, the body log
+  and personal details. The app removes them before a write, and the database
+  refuses a library that carries a body log.
+- The app opens on sign-up with a 6-digit emailed code (D-074). A remembered
+  account opens at once, also offline. Builds without a configured service keep
+  working on the device alone, so development does not need an account.
+- Sync runs by itself, and the preview and conflict screens are gone. Edits to
+  different records merge. When two devices changed the same thing, no logged
+  set is dropped. The app does not ask people to choose, because that interrupts
+  training with a question they cannot judge.
+- Workouts logged before signing in are offered once, never added silently,
+  because a phone can be shared.
+- Deleting the account removes the sign-in, the synced library and that
+  account's records on the device. Workouts from before signing in stay, and
+  the confirmation says so.
+- Schema 7 adds timed sets, shoulder and calf measurements, personal details and
+  training answers. Older libraries and backups still open.
+- Not chosen: passwords, which are one more thing to lose and protect, and Apple
+  sign-in for now, which needs a paid developer account.

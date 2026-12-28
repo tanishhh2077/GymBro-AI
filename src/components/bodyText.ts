@@ -6,6 +6,7 @@ import { weightParts } from './weightText';
 /** Visible names of the fixed body measurements, in sentence case. */
 export const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
   neck: 'Neck',
+  shoulders: 'Shoulders',
   chest: 'Chest',
   waist: 'Waist',
   hips: 'Hips',
@@ -13,6 +14,8 @@ export const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementName, string> = {
   rightArm: 'Right arm',
   leftThigh: 'Left thigh',
   rightThigh: 'Right thigh',
+  leftCalf: 'Left calf',
+  rightCalf: 'Right calf',
 };
 
 /** An entry's local day as the Body log screen heads it ("Dec 1, 2026"), so other screens name the same entry alike. */

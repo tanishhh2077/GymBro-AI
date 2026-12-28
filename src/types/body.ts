@@ -1,8 +1,9 @@
 import type { WeightUnit } from './workout';
 
 export type LengthUnit = 'cm' | 'in';
-/** The fixed schema6 set of tape measurements; any other name is rejected. */
-export type BodyMeasurementName = 'neck' | 'chest' | 'waist' | 'hips' | 'leftArm' | 'rightArm' | 'leftThigh' | 'rightThigh';
+/** The fixed tape measurements; any other name is rejected. Schema7 added the shoulders and calves. */
+export type BodyMeasurementName = 'neck' | 'shoulders' | 'chest' | 'waist' | 'hips' | 'leftArm' | 'rightArm'
+  | 'leftThigh' | 'rightThigh' | 'leftCalf' | 'rightCalf';
 /** Each value is in the entry's `lengthUnit`, greater than 0 and at most 500. */
 export type BodyMeasurements = { readonly [K in BodyMeasurementName]?: number };
 /**

@@ -1,7 +1,7 @@
 # Application source
 
 React/TypeScript shared app for GymBro AI's browser/native prototypes. `main.tsx`
-starts React through `AccountRoot.tsx`, which selects the guest/account library.
+starts React through `AccountRoot.tsx`, which selects sign-up or the account library.
 `App.tsx` connects the interface, native lifecycle and session store;
 CSS supplies presentation, including device safe areas.
 

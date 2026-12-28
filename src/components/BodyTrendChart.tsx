@@ -5,18 +5,12 @@ import type { BodyEntry, BodyTrendKey, LengthUnit } from '@/types/body';
 import type { WeightUnit } from '@/types/workout';
 import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import { exactNumber, middleNumber } from './axisNumber';
+import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { countOf } from './trainingDetailText';
 
 const BODY_TREND_LABELS: Record<BodyTrendKey, string> = {
   weight: 'Body weight',
-  neck: 'Neck',
-  chest: 'Chest',
-  waist: 'Waist',
-  hips: 'Hips',
-  leftArm: 'Left arm',
-  rightArm: 'Right arm',
-  leftThigh: 'Left thigh',
-  rightThigh: 'Right thigh',
+  ...BODY_MEASUREMENT_LABELS,
 };
 
 const ALL_BODY_TREND_KEYS: readonly BodyTrendKey[] = [

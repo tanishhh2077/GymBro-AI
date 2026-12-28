@@ -84,7 +84,7 @@ describe('explicit analysis matching and name binding', () => {
   it('binds a link to the exact name selected, while retaining live set values', () => {
     let data = library(); const link = { workoutId: 'w1', exerciseId: 'e2', setId: 's3' };
     expect(resolveLinkedSet(data, link, 'Squat')?.set.reps).toBe(5);
-    data = { ...data, active: { ...data.active!, exercises: data.active!.exercises.map(e => e.id === 'e2' ? { ...e, sets: e.sets.map(s => ({ ...s, reps: 7 })) } : e) } };
+    data = { ...data, active: { ...data.active!, exercises: data.active!.exercises.map(e => e.id === 'e2' ? { ...e, sets: e.sets.map(s => ({ id: s.id, weight: s.weight, reps: 7 })) } : e) } };
     expect(resolveLinkedSet(data, link, 'Squat')?.set.reps).toBe(7);
     expect(resolveLinkedSet(data, link, undefined)).toBeNull();
     expect(resolveLinkedSet(data, link, 'Back squat')).toBeNull();

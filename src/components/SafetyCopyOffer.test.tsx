@@ -52,6 +52,7 @@ beforeEach(() => {
   fs = {
     readFile: vi.fn(async ({ path }) => { const data = files.get(path); if (data === undefined) throw Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' }); return { data }; }),
     writeFile: vi.fn(async ({ path, data }) => { files.set(path, data); }),
+    deleteFile: vi.fn(async ({ path }) => { files.delete(path); }),
   };
   store = createWorkoutStore(createWorkoutRepository(new IDBFactory()));
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);

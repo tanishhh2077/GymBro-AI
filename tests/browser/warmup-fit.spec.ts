@@ -5,7 +5,7 @@ import { test, expect } from './app';
 // 102.5 showed as "102" and 62.5 as "62", so the lifter could not read the load about to be logged.
 function data(): WorkoutData {
   const day = 86_400_000;
-  return { version: 6, revision: 0,
+  return { version: 7, revision: 0,
     history: [{ id: 'h', name: 'Synthetic push', unit: 'kg', startedAt: day, finishedAt: day + 3_600_000,
       exercises: [{ id: 'he', name: 'Bench press', sets: [{ id: 'hs', reps: 5, weight: 102.5 }] }] }],
     active: { id: 'a', name: 'Synthetic', unit: 'kg', startedAt: 10 * day, finishedAt: null,

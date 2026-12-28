@@ -1,8 +1,8 @@
 # Session state and media ownership
 
-Current manual writes use schema6; strict v1–v6 reads preserve version-specific
-validation and normalize without writing or adding optional fields. Goals, body
-entries and exercise notes share the manual library/sync boundary; media and AI
+Current manual writes use schema7; strict v1–v7 reads preserve version-specific
+validation and normalize without writing or adding optional fields. Goals and
+exercise notes sync with the library; body entries, personal details, media and AI
 results do not. Task16/Task26 schema descriptions below are historical.
 Future inference jobs must preserve the ownership/account rules below; see the
 [feasibility safeguards](../../docs/engineering/FEASIBILITY_AND_RISKS.md) before
@@ -24,11 +24,12 @@ the version digit, with no write or defaults. Missing kind means Regular.
 `useExerciseRest` keeps bounded exact-name durations in guest/account-scoped device
 localStorage, with session fallback. Timer running state stays in memory.
 
-Task25 adds account-scoped repository databases and a `shared` baseline beside
-the manual `current` document. `confirmSync` checks preview revisions, writes
-through the authenticated cloud adapter, then commits merged data and baseline
-atomically. Guest uses the established singleton/database. Local failures require
-reload, and remote failures preserve the ability to keep logging locally.
+Each account has its own repository database, with a `shared` baseline and a
+`pending` write beside the `current` document. `syncPass.ts` reads the cloud,
+merges, writes and commits the merged data with its baseline; `autoSync.ts`
+decides when. A remote failure never blocks logging, and an uncertain local save
+requires a reload. `rememberedAccount.ts` keeps who is signed in, and
+`deviceLibrary.ts` moves or erases whole libraries (D-083).
 
 Task18's restore method merges validated backup records through the same atomic
 repository save. Preview revisions reject stale actions, identical imports avoid

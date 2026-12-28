@@ -42,10 +42,11 @@ const TOPICS = [
     ],
   },
   {
-    title: 'Privacy, storage and optional accounts',
+    title: 'Privacy, storage and your account',
     paragraphs: [
-      'Guest workout records are stored locally on this device. Clearing browser or app data can remove them. Each account has a separate local library; signing out does not erase its cached records. Copying guest records into an account is an explicit action with a preview. If this account and the guest records hold different versions of the same record, nothing is copied and the message names the record to delete or discard first.',
-      'Account and sync in Settings offers optional email-code accounts and manual sync of workouts, routines, goals, body log and exercise notes; both require service setup. Sync sends these records to the configured account service, never your videos. Review conflicts before confirming sync. Live email delivery and real cross-device sync remain unverified while setup is pending.',
+      'Workouts are saved on this device first, so logging works without a connection. When you are signed in, workouts, routines, goals, exercise notes and training answers also sync to your account by themselves. Body weight, measurements and personal details stay on this device. Keep a backup file for those.',
+      'If you change the same workout on two devices, sync keeps the sets logged on both. For any other detail changed on both, the device that syncs last keeps its version. Account in Settings shows when workouts last synced.',
+      'Signing out keeps your workouts on this device and opens them again when you sign back in. Delete account removes your workouts and details from your account and from the device you delete it on. Other devices keep their own copy until you delete it there.',
       'Selecting a video gives the app local access; it does not upload the video to a server. Pose processing uses the on-device model and runtime. Analysis and links to logged sets last only for the session and are not saved in workout records.',
     ],
   },

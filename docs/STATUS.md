@@ -10,6 +10,28 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-27 - Storage, sign-up and automatic sync (D-083)
+
+Claude Code (Opus 5.6). Schema 7 adds timed sets, more measurements, personal
+details and training answers. The app opens on sign-up when a service is
+configured, merges two devices without asking and syncs by itself, and can
+delete the account. The guest-copy, sync-preview and conflict screens are gone.
+
+- A fresh Claude session reviewed the branch: no critical finding, three
+  important ones (a set lost when one device timed an exercise, a discarded
+  workout returning after a lost answer, records left after deletion) and three
+  small ones. All six are fixed with tests; the fixes were self-reviewed.
+- Checks in a cloud session: 252 test files, 3611 passed, 2 skipped; lint;
+  build; 84 of 84 browser tests; SQL checks on local PostgreSQL 16. The screens
+  were used in Chromium against a synthetic service, in Dark and Light.
+- Hosted database: the final structure is in the user's Supabase project, its
+  function bodies match the repository, and nine access, write and deletion
+  checks passed with synthetic identities in a rolled-back transaction. Its
+  linter warns that signed-in users can call the write and deletion functions,
+  which is intended.
+- Limits: no real email, hosted sign-in, phone, screen reader or Android
+  emulator run. Sign-up there waits for an email sender.
+
 ### 2026-12-27 - The 3D body in the app (D-082, first step)
 
 Claude Code (Opus 5.6). Settings has a new "3D body" screen: a sculpted man or

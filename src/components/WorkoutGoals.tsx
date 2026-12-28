@@ -6,7 +6,7 @@ import { goalProgress, type GoalProgress } from '@/core/goalProgress';
 import { plainNumber } from '@/core/weightDisplay';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, WorkoutData, WorkoutGoal, WorkoutGoalInput } from '@/types/workout';
-import { confirmDiscard, useUnsavedChanges } from './unsavedChanges';
+import { confirmDiscard, useHoldSync, useUnsavedChanges } from './unsavedChanges';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { nameSpellings } from './nameSpellings';
@@ -191,6 +191,7 @@ function GoalForm({ store, editing, onReopen, onClose }: {
   const repsFlagged = dropped.flagged('reps');
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(editing.draft), [draft, editing.draft]);
   useUnsavedChanges(dirty);
+  useHoldSync();
   const disabled = !state.loaded || state.busy || state.needsReload;
   const change = (field: keyof Draft, value: string | boolean) => setDraft(current => ({ ...current, [field]: value }));
 

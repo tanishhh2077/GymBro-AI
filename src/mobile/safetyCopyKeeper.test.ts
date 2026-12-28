@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSafetyCopy, parseSafetyCopy, safetyCopyPaths } from '@/core/safetyCopy';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { WorkoutData } from '@/types/workout';
-import { createSafetyCopyKeeper, type SafetyCopyFs } from './safetyCopyKeeper';
+import { createSafetyCopyKeeper, eraseSafetyCopy, type SafetyCopyFs } from './safetyCopyKeeper';
 
 vi.mock('@capacitor/filesystem', () => ({ Directory: { Library: 'LIBRARY' }, Encoding: { UTF8: 'utf8' } }));
 
@@ -30,6 +30,7 @@ function fakeFs(files = new Map<string, string>()) {
       if (fs.failWrites) throw new Error('disk full');
       files.set(path, data);
     }),
+    deleteFile: vi.fn(async ({ path }) => { if (!files.delete(path)) throw notFound(); }),
   };
   return fs;
 }
@@ -187,5 +188,17 @@ describe('safety copy keeper', () => {
     expect(await keeper.start(library(3))).toEqual({ kind: 'none' });
     keeper.schedule(library(4)); await keeper.flush();
     expect([revisionIn(fs, slotA), revisionIn(fs, slotB)]).toEqual([4, 4]);
+  });
+
+  it('erases every file of a removed library, also one a late write would bring back', async () => {
+    const fs = fakeFs();
+    const keeper = createSafetyCopyKeeper({ fs, libraryName: 'removed' });
+    await keeper.start(emptyWorkoutData());
+    keeper.schedule(library(1)); await keeper.flush();
+    expect(fs.files.size).toBe(1);
+    keeper.schedule(library(2));
+    await eraseSafetyCopy(fs, 'removed');
+    await keeper.dispose();
+    expect(fs.files.size).toBe(0);
   });
 });
