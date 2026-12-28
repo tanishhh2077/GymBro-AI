@@ -83,7 +83,7 @@ html:has(.app-lifting) { background: #0a0a0a; }
 .lift-option > svg, .lift-row > svg { flex-shrink: 0; color: var(--lift-dim); }
 .lift-list .lift-option small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
-.lift-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .5rem; margin-bottom: .875rem; }
+.lift-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(5rem, 30%), 1fr)); gap: .5rem; margin-bottom: .875rem; }
 .lift-chips button { min-height: 2.875rem; border: 1px solid var(--lift-line); border-radius: 1rem; background: var(--lift-raised); font-size: .9375rem; font-weight: 500; }
 .lift-chips button[aria-pressed="true"] { border-color: var(--lift-ink); background: var(--lift-ink); color: var(--lift-bg); }
 
