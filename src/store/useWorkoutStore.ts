@@ -41,6 +41,12 @@ export interface WorkoutState {
   startWorkout: (name: string, unit: WeightUnit) => Promise<WorkoutResult>;
   /** Pass the ID the Add exercise form took from `newId`; take a new one after a confirmed add or a reload that shows it. */
   addExercise: (name: string, id?: string) => Promise<AddResult>;
+  /** Starts a workout with a whole plan in one save, so a failure never leaves half of it. No set is logged. */
+  startPlanned: (plan: RoutineInput) => Promise<WorkoutResult>;
+  /** Adds an exercise with its targets, in one save. `replaces` names an exercise without sets whose place it takes. */
+  placeExercise: (input: RoutineExerciseInput, replaces?: string) => Promise<WorkoutResult>;
+  /** Puts the active exercises in this order. It must name each of them once and keep supersets together. */
+  orderExercises: (exerciseIds: readonly string[]) => Promise<WorkoutResult>;
   removeExercise: (id: string) => Promise<WorkoutResult>;
   /** Moves a superset as one unit and steps over a neighbouring superset as one unit. */
   moveExercise: (exerciseId: string, direction: 'up' | 'down') => Promise<WorkoutResult>;
@@ -317,6 +323,32 @@ export function createWorkoutStore(repository: WorkoutRepository, deps: WorkoutD
         const taken = id !== undefined && draft.exercises.some(e => e.id === id || e.sets.some(s => s.id === id));
         const exercise = prepared(choose(id === undefined || taken ? deps.id() : id));
         return { ...data, active: { ...draft, exercises: [...draft.exercises, exercise] } };
+      }),
+      startPlanned: plan => commit(data => {
+        if (data.active) invalid('Finish or discard the active workout before starting another.');
+        const { id, name, unit, exercises } = preparedRoutine(deps.id(), plan);
+        return { ...data, active: { id, name, unit, startedAt: deps.now(), finishedAt: null, exercises: exercises.map(e => ({ ...e, sets: [] })) } };
+      }),
+      placeExercise: (input, replaces) => commit(data => {
+        const draft = active(data), old = replaces === undefined ? undefined : draft.exercises.find(e => e.id === replaces);
+        if (replaces !== undefined && !old) invalid('This exercise is no longer in the active workout.');
+        if (old?.sets.length) invalid('This exercise already has logged sets. Add the other one as a new exercise.');
+        if (!old && draft.exercises.length >= 100) invalid('This workout already has 100 exercises. Remove one before adding another.');
+        const exercise: WorkoutExercise = { ...freshGroups()(without(input, 'superset') as RoutineExerciseInput), id: deps.id(), name: cleanName(input.name),
+          ...(old?.superset !== undefined ? { superset: old.superset } : {}), sets: [] };
+        return { ...data, active: { ...draft, exercises: old ? draft.exercises.map(e => e === old ? exercise : e) : [...draft.exercises, exercise] } };
+      }),
+      orderExercises: exerciseIds => commit(data => {
+        const draft = active(data), ordered = exerciseIds.map(id => draft.exercises.find(e => e.id === id));
+        if (ordered.length !== draft.exercises.length || new Set(ordered).size !== ordered.length || ordered.includes(undefined)) {
+          invalid('The exercises changed while you were moving them. Try again.');
+        }
+        const exercises = ordered as WorkoutExercise[];
+        if (exercises.every((e, i) => e === draft.exercises[i])) return data;
+        if (exercises.some((e, i) => e.superset !== undefined && exercises[i - 1]?.superset !== e.superset && exercises.slice(0, i).some(o => o.superset === e.superset))) {
+          invalid('Keep the exercises of a superset next to each other.');
+        }
+        return { ...data, active: { ...draft, exercises } };
       }),
       removeExercise: id => commit(data => {
         const draft = active(data), removed = draft.exercises.find(e => e.id === id);

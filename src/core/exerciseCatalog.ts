@@ -5,6 +5,8 @@ interface CatalogExercise {
   readonly muscle: string;
   readonly equipment: string;
   readonly aliases?: readonly string[];
+  /** Held for time instead of counted in reps. */
+  readonly timed?: true;
 }
 export interface ExerciseOption extends CatalogExercise { readonly source: 'Built-in' | 'Saved exercise' }
 
@@ -34,6 +36,7 @@ export const BUILT_IN_EXERCISES: readonly CatalogExercise[] = [
   { name: 'Bulgarian split squat', muscle: 'Legs', equipment: 'Dumbbell' },
   { name: 'Lunge', muscle: 'Legs', equipment: 'Dumbbell', aliases: ['lunges'] },
   { name: 'Leg press', muscle: 'Legs', equipment: 'Machine' },
+  { name: 'Hack squat', muscle: 'Legs', equipment: 'Machine' },
   { name: 'Leg extension', muscle: 'Legs', equipment: 'Machine' },
   { name: 'Seated leg curl', muscle: 'Legs', equipment: 'Machine' },
   { name: 'Lying leg curl', muscle: 'Legs', equipment: 'Machine' },
@@ -64,6 +67,8 @@ export const BUILT_IN_EXERCISES: readonly CatalogExercise[] = [
   { name: 'Hanging knee raise', muscle: 'Core', equipment: 'Bodyweight', aliases: ['abs'] },
   { name: 'Leg raise', muscle: 'Core', equipment: 'Bodyweight', aliases: ['abs'] },
   { name: 'Russian twist', muscle: 'Core', equipment: 'Bodyweight', aliases: ['abs'] },
+  { name: 'Plank', muscle: 'Core', equipment: 'Bodyweight', aliases: ['abs'], timed: true },
+  { name: 'Side plank', muscle: 'Core', equipment: 'Bodyweight', aliases: ['abs', 'obliques'], timed: true },
   { name: 'Back extension', muscle: 'Back', equipment: 'Bodyweight' },
   { name: 'Shrug', muscle: 'Shoulders', equipment: 'Dumbbell', aliases: ['traps'] },
 ];

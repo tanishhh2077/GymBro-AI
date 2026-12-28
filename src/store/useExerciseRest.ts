@@ -5,6 +5,8 @@ const SESSION_NOTICE = 'Rest defaults apply for this session. Device settings st
 interface RestSnapshot { values: ReadonlyMap<string, number>; notice: string }
 export interface ExerciseRestSettings {
   getDuration: (name: string) => number;
+  /** The rest the person chose for this exercise, if they chose one. */
+  getChosen: (name: string) => number | undefined;
   setDuration: (name: string, seconds: number) => void;
   notice: string;
 }
@@ -54,5 +56,5 @@ export function createExerciseRestPreferences(scope: string) {
 export function useExerciseRest(scope: string): ExerciseRestSettings {
   const controller = useMemo(() => createExerciseRestPreferences(scope), [scope]);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
-  return { getDuration: name => state.values.get(name) ?? 90, setDuration: controller.setDuration, notice: state.notice };
+  return { getDuration: name => state.values.get(name) ?? 90, getChosen: name => state.values.get(name), setDuration: controller.setDuration, notice: state.notice };
 }
