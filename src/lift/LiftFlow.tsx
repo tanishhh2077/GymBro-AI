@@ -12,6 +12,7 @@ import { countOf } from '@/components/trainingDetailText';
 import { plainNumber } from '@/core/weightDisplay';
 import * as plan from '@/core/liftPlan';
 import type { WorkoutDraft } from '@/core/liftPlan';
+import { careAreas, draftForMuscles, draftFromPlanDay, nextPlanDay, planDays, usualUnit, type NamedDay } from '@/core/trainingPlan';
 import { BodyRoom, BodySlot, type BodyScene } from './LiftBody';
 import { ExerciseChooser } from './ExerciseChooser';
 import { ExerciseList, type ListRow } from './ExerciseList';
@@ -72,8 +73,11 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
   const pending = useRef<string | null>(null);
 
   const newest = useMemo(() => [...data.history].sort((a, b) => b.finishedAt! - a.finishedAt!)[0], [data.history]);
-  const unit = unitChoice ?? newest?.unit ?? data.about?.unit ?? 'lb';
+  const unit = unitChoice ?? newest?.unit ?? data.about?.unit ?? (data.about?.lengthUnit ? data.about.lengthUnit === 'cm' ? 'kg' : 'lb' : usualUnit());
   const offers = useMemo(() => plan.workoutOffers(data.history, today), [data.history, today]);
+  const wishes = { goal: data.training?.goal, areas: careAreas(data.about?.injuries) };
+  const planned = useMemo(() => nextPlanDay(data.training?.plan, data.history), [data.training?.plan, data.history]);
+  const planOf = (day: NamedDay) => draftFromPlanDay(day, unit, data.history, newId, wishes);
   const exercise = screen === 'log' ? active?.exercises.find(item => item.id === place.exerciseId) : undefined;
   const editing = exercise?.sets.find(set => set.id === place.setId);
   const resting = !!exercise && !editing && seconds > 0 && place.restFor?.exerciseId === exercise.id;
@@ -139,6 +143,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
 
   const scene = ((): BodyScene => {
     if (screen === 'pick') return { frame: turned ? 'allBack' : 'all', lights: groups.flatMap(group => plan.GROUP_LIGHTS[group]) };
+    if (screen === 'choose' && planned) return { frame: 'all', lights: planned.day.muscles.flatMap(group => plan.GROUP_LIGHTS[group]) };
     if (screen === 'choose') { const first = offers.next ?? offers.last; return first ? { frame: 'all', lights: sceneFor(first.exercises).lights } : ALL; }
     if (screen === 'sum' && active) return { frame: 'all', lights: sceneFor(active.exercises.filter(item => item.sets.length)).lights };
     if (exercise) return sceneFor([exercise]);
@@ -162,7 +167,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
       <BodySlot onTap={toggle} />
       <div className="lift-foot">
         <div className="lift-chips" role="group" aria-label="Muscles">{plan.GROUPS.map(group => <button key={group} type="button" aria-pressed={groups.includes(group)} onClick={() => toggle(group)}>{plan.GROUP_NAMES[group]}</button>)}</div>
-        <button type="button" className="lift-go" disabled={!groups.length} onClick={() => openDraft(plan.draftFromMuscles(groups, unit, data.history, newId))}>Build workout</button>
+        <button type="button" className="lift-go" disabled={!groups.length} onClick={() => openDraft(draftForMuscles(groups, unit, data.history, newId, wishes))}>Build workout</button>
         <div className="lift-links"><button type="button" className="lift-quiet" onClick={() => openDraft({ name: 'Workout', unit, exercises: [] })}>Start with an empty list</button></div>
       </div>
     </>;
@@ -170,7 +175,8 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
       {bar({ label: 'Back', to: () => go(LIFT_START) })}
       <BodySlot />
       <div className="lift-foot lift-foot--list"><h1 ref={heading} tabIndex={-1}>My workouts</h1>
-        <ul role="list" className="lift-list">{(data.routines ?? []).map(routine => <li key={routine.id}><button type="button" className="lift-option" onClick={() => openDraft(plan.draftFromRoutine(routine, newId))}>
+        <ul role="list" className="lift-list">{planDays(data.training?.plan).map(day => <li key={`plan:${day.name}`}><button type="button" className="lift-option" onClick={() => openDraft(planOf(day))}>
+          <span><b>{day.name}</b><small>In your plan</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>)}{(data.routines ?? []).map(routine => <li key={routine.id}><button type="button" className="lift-option" onClick={() => openDraft(plan.draftFromRoutine(routine, newId))}>
           <span><b>{routine.name}</b><small>{routine.exercises.map(item => item.name).join(', ')}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>)}</ul>
         <div className="lift-links"><button type="button" className="lift-quiet" onClick={onRoutines}>Edit my workouts</button></div>
       </div>
@@ -213,12 +219,13 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
       <h1 ref={heading} tabIndex={-1} className="sr-only">Lift</h1>
       <BodySlot />
       <div className="lift-foot">
-        {first ? <button type="button" className="lift-pick" onClick={() => openDraft(plan.draftFromWorkout(first, newId))}><span><b>{first.name}</b><small>Up next, last done {agoText(first.finishedAt!, today)}</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>
-          : !last && <button type="button" className="lift-pick" onClick={() => openDraft(plan.draftFromMuscles(groupsToday, unit, data.history, newId))}><span><b>Full Body</b><small>A good first workout</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>}
-        {last && (first ? option('last', `Repeat ${last.name}`, `Done ${agoText(last.finishedAt!, today)}`, () => openDraft(plan.draftFromWorkout(last, newId)))
+        {planned ? <button type="button" className="lift-pick" onClick={() => openDraft(planOf(planned.day))}><span><b>{planned.day.name}</b><small>{planned.last ? `Next in your plan, last done ${agoText(planned.last.finishedAt!, today)}` : 'Next in your plan'}</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>
+          : first ? <button type="button" className="lift-pick" onClick={() => openDraft(plan.draftFromWorkout(first, newId))}><span><b>{first.name}</b><small>Up next, last done {agoText(first.finishedAt!, today)}</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>
+          : !last && <button type="button" className="lift-pick" onClick={() => openDraft(draftForMuscles(groupsToday, unit, data.history, newId, wishes))}><span><b>Full Body</b><small>A good first workout</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>}
+        {last && (planned || first ? option('last', `Repeat ${last.name}`, `Done ${agoText(last.finishedAt!, today)}`, () => openDraft(plan.draftFromWorkout(last, newId)))
           : <button type="button" className="lift-pick" onClick={() => openDraft(plan.draftFromWorkout(last, newId))}><span><b>{last.name}</b><small>Repeat it, done {agoText(last.finishedAt!, today)}</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>)}
         {option('new', 'Start new', 'Tap the muscles you want', () => { setGroups([]); setTurned(false); go({ screen: 'pick' }); })}
-        {!!data.routines?.length && option('saved', 'My workouts', `${data.routines.length} saved by you`, () => go({ screen: 'saved' }))}
+        {(planned || !!data.routines?.length) && option('saved', 'My workouts', [planned && 'Your plan', data.routines?.length && `${data.routines.length} saved by you`].filter(Boolean).join(', '), () => go({ screen: 'saved' }))}
       </div>
     </>;
   }
@@ -240,6 +247,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
     return <>
       {bar(active ? { label: 'Back to Home', to: onHome } : { label: 'Back', to: () => go(place.from && place.from !== 'list' ? { screen: place.from } : LIFT_START) })}
       <h1 ref={heading} tabIndex={-1}>{name}</h1>
+      {draft?.note && <p className="lift-dim">{draft.note}</p>}
       <div className="lift-split"><BodySlot />
         {(days !== undefined || best !== undefined) && <dl className="lift-stats">
           {days !== undefined && <div><dd>{days === 0 ? 'Today' : <>{days} <small>{days === 1 ? 'day' : 'days'}</small></>}</dd><dt>{days === 0 ? 'Last done' : 'Since last time'}</dt></div>}
