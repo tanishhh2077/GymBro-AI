@@ -43,8 +43,24 @@ it('lights the muscles of catalog exercises and of plain names people type', () 
   expect(lightsFor('Squat')).toEqual([1, 2]);
   expect(groupFor('Barbell row')).toBe('back');
   expect(groupFor('DB shoulder press')).toBe('shoulders');
-  expect(groupFor('Hanging leg raises')).toBe('legs');
   expect(lightsFor('Sled push')).toEqual([]); expect(groupFor('Sled push')).toBeNull();
+});
+
+it.each([
+  ['Chest supported row', 'back'], ['Incline bench rows', 'back'], ['Lateral pulldown', 'back'], ['BENT OVER ROWS', 'back'],
+  ['Nordic curl', 'legs'], ['Nordic hamstring curls', 'legs'], ['Leg curls', 'legs'], ['Lateral lunge', 'legs'], ['Single-leg RDL', 'legs'],
+  ['Hanging leg raises', 'core'], ['Leg lifts', 'core'], ['Weighted crunches', 'core'],
+  ['Upright rows', 'shoulders'], ['Rear delt row', 'shoulders'], ['Lat raise', 'shoulders'], ['Lateral raises', 'shoulders'],
+  ['Dips', 'arms'], ['Bench dips', 'arms'], ['Tricep pulldown', 'arms'], ['Wrist curl', 'arms'], ['Chest dips', 'chest'], ['Close grip bench', 'chest'],
+])('counts a typed %s as %s', (name, group) => {
+  expect(groupFor(name)).toBe(group);
+});
+
+it('finds the same group for a catalog exercise typed in lower case, in the plural or without hyphens', () => {
+  for (const { name } of BUILT_IN_EXERCISES) {
+    const typed = name.toLowerCase().replace(/-/g, ' ');
+    expect([typed, groupFor(typed), groupFor(`${typed}s`)]).toEqual([typed, groupFor(name), groupFor(name)]);
+  }
 });
 
 it('repeats a workout as a plan, never as logged sets', () => {
