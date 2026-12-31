@@ -20,13 +20,11 @@ do {
     let text = words.joined(separator: " ")
     print("Empty-shell screen text: \(text)")
     let normalized = text.lowercased().filter { $0.isLetter || $0.isNumber }
-    // A fresh install opens on Home under the first-run intro. The brand alone
-    // is on the splash too, so one interface label must also be visible.
+    // A fresh install plays its opening, then waits at setup's first question.
+    // The question and an answer must both be visible; the splash has neither.
     // scripts/simulator-screen-labels.test.mjs keeps these lists tied to the app.
-    let brandLabels = ["narova"]
-    let screenLabels = ["logworkouts", "chooseaworkout"]
-    guard brandLabels.allSatisfy({ normalized.contains($0) }),
-          screenLabels.contains(where: { normalized.contains($0) }) else {
+    let screenLabels = ["whatsyourgoal", "buildmuscle"]
+    guard screenLabels.allSatisfy({ normalized.contains($0) }) else {
         fputs("Narova startup interface is not visible yet.\n", stderr)
         exit(1)
     }

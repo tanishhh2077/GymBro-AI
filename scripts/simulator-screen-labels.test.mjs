@@ -16,21 +16,13 @@ function labels(name) {
 }
 
 describe("iOS simulator startup check", () => {
-  // A fresh install opens on Home with the first-run intro on top of it.
+  // A fresh install waits at the first question of setup.
   const startup = normalize([
-    read("../src/App.tsx"),
-    read("../src/core/names.ts"),
-    read("../src/components/FirstRunIntro.tsx"),
-    read("../src/components/WorkoutHome.tsx"),
+    read("../src/welcome/Setup.tsx"),
+    read("../src/core/trainingPlan.ts"),
   ].join(" "));
 
-  it("requires the brand fragment that the startup screen shows", () => {
-    const brand = labels("brandLabels");
-    expect(brand.length).toBeGreaterThan(0);
-    for (const label of brand) expect(startup).toContain(label);
-  });
-
-  it("accepts only interface labels that the startup screen shows", () => {
+  it("requires interface labels that the startup screen shows", () => {
     const screen = labels("screenLabels");
     expect(screen.length).toBeGreaterThan(0);
     for (const label of screen) expect(startup).toContain(label);
