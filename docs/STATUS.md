@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2026-12-31 - The app opening and first-time setup (D-next, first-time setup)
+### 2026-12-31 - The app opening and first-time setup (D-085)
 
 Claude Code (Opus 5.6). The app opens on the 3D body waking up, asks its setup
 questions once, greets by name and goes Home. Lift follows the chosen plan and

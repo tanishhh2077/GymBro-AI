@@ -7,7 +7,7 @@ Before any product, design or feature work, read
 in the decision record. The user changed the product in December 2026, including
 its platforms, accounts, coach, Home, look and names. Where a product rule below
 is older and disagrees, the later decision wins. Apart from the names, a first
-clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084) and the app opening and setup (D-next, first-time setup), those changes are not built, so the
+clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084) and the app opening and setup (D-085), those changes are not built, so the
 rest of the code still shows the earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 

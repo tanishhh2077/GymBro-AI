@@ -8,10 +8,10 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-084. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-085. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084) and
-the app opening and setup (D-next, first-time setup), the code still has the earlier screens and behavior.
+the app opening and setup (D-085), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1357,7 +1357,7 @@ rules, the on-device video rule and existing tests still apply to the work.
   because that would be an invented number. It starts at an empty bar or a light
   weight, and says so.
 
-### D-next (first-time setup) The app opening and setup, as built
+### D-085 The app opening and setup, as built
 
 - On 2026-12-31 the user said yes to starting this step of D-082's build order.
   It builds D-075's opening and setup in D-078's look. The body wakes up; the

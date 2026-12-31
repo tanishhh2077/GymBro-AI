@@ -74,7 +74,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   files in `public/models/body/`; read [BODY_FIGURE.md](BODY_FIGURE.md) for
   sources, licences, format and what is unproven. It is the base for the new
   Home and progress on the body, which are not built.
-- **Opening and setup (D-next, first-time setup):** the body wakes up, setup asks
+- **Opening and setup (D-085):** the body wakes up, setup asks
   its questions once per library, and a greeting leads Home. Code and rules:
   [src/welcome/AGENTS.md](../src/welcome/AGENTS.md) and `src/core/trainingPlan.ts`.
   Tests start past it: `testSetup.ts` (jsdom) and `opening` in `tests/browser/app.ts`.
