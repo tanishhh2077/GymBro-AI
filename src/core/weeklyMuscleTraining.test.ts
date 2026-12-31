@@ -81,6 +81,14 @@ describe('weeklyMuscleTraining', () => {
     expect(week.sets.chest).toBe(2);
   });
 
+  it('counts an afternoon and a late night as one day, though UTC puts them on two', () => {
+    const history = [workout('afternoon', local(10, 15)), workout('late-night', local(10, 23, 30))];
+    const [week] = weeklyMuscleTraining(history, local(11, 12), 1);
+
+    expect(new Date(local(10, 15)).getUTCDate()).not.toBe(new Date(local(10, 23, 30)).getUTCDate());
+    expect(week.daysTrained).toBe(1);
+  });
+
   it('skips warm-ups and counts all other sets for just the main group', () => {
     const exercises: WorkoutExercise[] = [
       { ...bench, sets: [
