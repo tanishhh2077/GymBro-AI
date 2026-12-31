@@ -7,7 +7,7 @@ Before any product, design or feature work, read
 in the decision record. The user changed the product in December 2026, including
 its platforms, accounts, coach, Home, look and names. Where a product rule below
 is older and disagrees, the later decision wins. Apart from the names, a first
-clean-up (D-082), storage and sign-up (D-083) and the lifting flow (D-084), those changes are not built, so the
+clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084) and the app opening and setup (D-085), those changes are not built, so the
 rest of the code still shows the earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 
@@ -288,8 +288,8 @@ it only when the identity itself changes.
 - Android tests: `npm run test:android` drives the debug app on its own
   emulator; read the [suite guide](tests/android/README.md) first.
 - Current counts and hosted/device evidence live in
-  [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-28):
-  `npm test` 3665 passed, `npm run test:browser` 93
+  [STATUS.md](docs/STATUS.md). Latest when this was written (2026-12-31):
+  `npm test` 3684 passed, `npm run test:browser` 99
   passed.
 - Offline ML tooling: from `ml/`, `.venv/Scripts/python -m pytest` and
   `.venv/Scripts/python -m gymbro_ml pipeline --synthetic --out runs/demo`

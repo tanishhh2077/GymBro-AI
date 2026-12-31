@@ -10,6 +10,22 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-31 - The app opening and first-time setup (D-085)
+
+Claude Code (Opus 5.6). The app opens on the 3D body waking up, asks its setup
+questions once, greets by name and goes Home. Lift follows the chosen plan and
+goes easy on named areas. No saved format changed: the answers use schema 7's
+`training` and `about`.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3684 passed; lint;
+  build; 99 browser tests. The screens were looked at in Chromium at 390 x 844,
+  320 x 568 with 125% text and landscape. Self-reviewed.
+- Limits: not run on a phone, in WebKit or in the native apps, so how smoothly
+  the opening plays on an iPhone is unknown. The Android smoke script was updated
+  for the new route but not run. The wait for the first sync was tested with a
+  stand-in, not the real service. The list of lifts per sore area was not reviewed
+  by a professional.
+
 ### 2026-12-28 - The lifting flow (D-084)
 
 Claude Code (Opus 5.6). Lift now opens the approved flow: choose, arrange by

@@ -7,10 +7,6 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import App from './App';
 
-// The shared test setup hides the intro from every other App test; this file
-// checks the real first-run behaviour.
-vi.unmock('@/components/introPreference');
-
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let container: HTMLDivElement;
@@ -44,12 +40,14 @@ async function click(element: HTMLElement) { await act(async () => element.click
 async function press(key: string) {
   await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })));
 }
-const homeHeading = () => [...container.querySelectorAll('h1')].find(element => element.textContent === 'Workout')!;
+async function openIntro() { await click(button('Settings')); await click(button('Show intro again')); }
 
-it('shows a labelled three-step intro on first run and remembers Get started', async () => {
+it('shows a labelled three-step intro from Settings, never by itself', async () => {
   await render();
+  expect(dialog()).toBeNull();
+  await openIntro();
   const intro = dialog();
-  expect(intro, 'first run shows the intro').not.toBeNull();
+  expect(intro, 'Settings opens the intro').not.toBeNull();
   expect(intro!.getAttribute('aria-modal')).toBe('true');
   const title = document.getElementById(intro!.getAttribute('aria-labelledby')!);
   expect(title?.textContent).toBe('Welcome to Narova');
@@ -83,17 +81,16 @@ it('shows a labelled three-step intro on first run and remembers Get started', a
 
   await click(button('Get started', dialog()!));
   expect(dialog()).toBeNull();
-  expect(localStorage.getItem('gymbro-intro-v1')).toBe('seen');
-  expect(document.activeElement).toBe(homeHeading());
+  expect(document.activeElement).toBe(button('Settings'));
 });
 
-it('closes with Skip intro or Escape on any step and remembers the choice', async () => {
+it('closes with Skip intro or Escape on any step', async () => {
   await render();
+  await openIntro();
   await click(button('Next', dialog()!));
   await click(button('Skip intro', dialog()!));
   expect(dialog()).toBeNull();
-  expect(localStorage.getItem('gymbro-intro-v1')).toBe('seen');
-  expect(document.activeElement).toBe(homeHeading());
+  expect(document.activeElement).toBe(button('Settings'));
 
   await click(button('Settings'));
   await click(button('Show intro again'));
@@ -138,7 +135,6 @@ it.each([
   ['before the Settings sheet has finished closing', true],
   ['after the Settings sheet has finished closing', false],
 ])('returns focus to the Settings button when back closes a reopened intro %s', async (_when, early) => {
-  localStorage.setItem('gymbro-intro-v1', 'seen');
   await render();
   const endAnimation = holdSheetCloseAnimation();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -156,7 +152,6 @@ it.each([
 });
 
 it('still returns focus to the Settings button when the sheet closes without the intro', async () => {
-  localStorage.setItem('gymbro-intro-v1', 'seen');
   await render();
   const endAnimation = holdSheetCloseAnimation();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -175,6 +170,7 @@ it('still returns focus to the Settings button when the sheet closes without the
 
 it('keeps Tab focus inside the open intro', async () => {
   await render();
+  await openIntro();
   await click(button('Next', dialog()!));
   const [skip, , next] = dialog()!.querySelectorAll('button');
   next.focus();
@@ -184,53 +180,9 @@ it('keeps Tab focus inside the open intro', async () => {
   expect(document.activeElement).toBe(next);
 });
 
-it('does not show the intro again once it was seen, but Home can reopen it', async () => {
-  localStorage.setItem('gymbro-intro-v1', 'seen');
+it('returns focus to the Settings button after Get started', async () => {
   await render();
-  expect(dialog()).toBeNull();
-  await click(button('Settings'));
-  await click(button('Show intro again'));
-  expect(heading().textContent).toBe('Log workouts and routines');
-  await click(button('Skip intro', dialog()!));
-  expect(document.activeElement).toBe(button('Settings'));
-  // Finishing a reopened intro returns focus the same way.
-  await click(button('Settings'));
-  await click(button('Show intro again'));
+  await openIntro();
   for (const step of ['Next', 'Next', 'Get started']) await click(button(step, dialog()!));
   expect(document.activeElement).toBe(button('Settings'));
-});
-
-it('closes for this session only when the device cannot save the choice', async () => {
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
-  await render();
-  await click(button('Skip intro', dialog()!));
-  expect(dialog()).toBeNull();
-  expect(container.querySelector('[role="alert"]')).toBeNull();
-  expect(container.textContent).toContain('The intro may show again next time you open the app.');
-});
-
-it('shows the intro when the device setting cannot be read', async () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
-  await render();
-  expect(dialog()).not.toBeNull();
-});
-
-// A screen reader announces a status region when its text changes, not when the region is inserted with its text.
-it('says the session-only intro notice in a region already on the page, and again after the next close', async () => {
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
-  await render();
-  const notice = 'The intro may show again next time you open the app.';
-  const main = container.querySelector('main')!;
-  const regions = [...main.querySelectorAll(':scope > [role="status"]')];
-  expect(regions.map(region => region.textContent)).not.toContain(notice);
-  await click(button('Skip intro', dialog()!));
-  const page = [...main.querySelectorAll('[role="status"]')].find(region => region.textContent === notice);
-  expect(regions).toContain(page);
-  expect(page!.className).toBe('mb-4 text-xs text-warn');
-  await click(button('Settings'));
-  await click(button('Show intro again'));
-  // Emptied while the intro is open, so closing it again is a change the region announces.
-  expect(page!.textContent).toBe('');
-  await click(button('Skip intro', dialog()!));
-  expect(page!.textContent).toBe(notice);
 });

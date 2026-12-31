@@ -1,6 +1,6 @@
 # Narova current handoff
 
-Updated 2026-12-28, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2026-12-31, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -74,6 +74,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   files in `public/models/body/`; read [BODY_FIGURE.md](BODY_FIGURE.md) for
   sources, licences, format and what is unproven. It is the base for the new
   Home and progress on the body, which are not built.
+- **Opening and setup (D-085):** the body wakes up, setup asks
+  its questions once per library, and a greeting leads Home. Code and rules:
+  [src/welcome/AGENTS.md](../src/welcome/AGENTS.md) and `src/core/trainingPlan.ts`.
+  Tests start past it: `testSetup.ts` (jsdom) and `opening` in `tests/browser/app.ts`.
 - **Lifting flow (D-084):** Lift opens black full-screen pages: choose a workout,
   arrange the list, log one set at a time, rest, summary. Code and rules:
   [src/lift/AGENTS.md](../src/lift/AGENTS.md) and `src/core/liftPlan.ts`. During a
@@ -381,8 +385,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## Next task
 
-In D-082's build order, first-time setup comes next, after the user has tried the
-lifting flow. Separately, the pilot below still waits for the user.
+In D-082's build order, Apple Health comes next. Home still has the old look, which
+now stands out between the opening and Lift. Separately, the pilot below still waits for the user.
 
 The next step belongs to the user: download the unsigned iPhone build from a
 current "Mobile prototypes" run (start one from the Actions tab if the last

@@ -40,7 +40,6 @@ const finished = (id: string, day: number): Workout => ({ id, name: `Push ${id}`
 beforeEach(async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  localStorage.setItem('gymbro-intro-v1', 'seen');
   repository = createWorkoutRepository(new IDBFactory());
   await repository.save(0, { ...emptyWorkoutData(), history: [finished('a', 10), finished('b', 12)],
     routines: [{ id: 'r1', name: 'Upper day', unit: 'kg', exercises: [{ id: 're1', name: 'Bench press', targetSets: 3, targetReps: 5, superset: 'g' },

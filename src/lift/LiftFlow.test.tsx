@@ -16,7 +16,7 @@ const past = (name: string, ago: number, exercise: string, weight: number): Work
   exercises: [{ id: `${name.replace(' ', '-')}-e`, name: exercise, targetSets: 2, targetReps: 5, sets: [{ id: `${name.replace(' ', '-')}-1`, reps: 5, weight }, { id: `${name.replace(' ', '-')}-2`, reps: 5, weight }] }, { id: `${name.replace(' ', '-')}-f`, name: 'Plank', timed: true, bodyweight: true, targetSets: 1, targetSeconds: 45, sets: [{ id: `${name.replace(' ', '-')}-3`, seconds: 45, weight: 0 }] }] });
 beforeEach(async () => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false); vi.spyOn(window, 'confirm').mockReturnValue(true);
-  localStorage.clear(); localStorage.setItem('gymbro-intro-v1', 'seen');
+  localStorage.clear();
   repository = createWorkoutRepository(new IDBFactory());
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });

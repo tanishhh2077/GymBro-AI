@@ -3,7 +3,7 @@ import type { RoutineExerciseInput, SetKind, WeightUnit, Workout, WorkoutData, W
 import { BUILT_IN_EXERCISES } from './exerciseCatalog';
 
 /** A workout being arranged before it starts. Nothing is saved until Start workout. */
-export interface WorkoutDraft { readonly name: string; readonly unit: WeightUnit; readonly exercises: readonly DraftExercise[] }
+export interface WorkoutDraft { readonly name: string; readonly unit: WeightUnit; readonly exercises: readonly DraftExercise[]; /** Why this list differs from the usual one. */ readonly note?: string }
 export interface DraftExercise extends RoutineExerciseInput { readonly id: string }
 
 export const GROUPS: readonly MuscleGroup[] = ['legs', 'chest', 'back', 'shoulders', 'arms', 'core'];
