@@ -23,14 +23,27 @@ const MORE_LIGHTS: Record<string, readonly number[]> = {
 };
 const CATALOG = new Map(BUILT_IN_EXERCISES.map(exercise => [exercise.name, exercise]));
 const NONE: readonly number[] = [];
-/** Names people type themselves, by the plain word in them, and the catalog exercise that trains the same muscles. */
+/** A name as people type it: any case, with or without hyphens. */
+const plain = (name: string) => name.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+const PLAIN_NAMES = new Map(BUILT_IN_EXERCISES.map(exercise => [plain(exercise.name), exercise.name]));
+/**
+ * Names people type themselves, by the plain word in them, and the catalog exercise that trains the same muscles.
+ * The first match wins, so the word for the movement comes before a word for the bench, grip or position: a chest
+ * supported row is a row, and a Nordic curl is a leg curl.
+ */
 const TYPED: readonly (readonly [RegExp, string])[] = [
-  [/\b(leg raise|plank|crunch|sit-?ups?|abs?|core)\b/i, 'Cable crunch'], [/\b(calf|calves)\b/i, 'Standing calf raise'], [/\b(leg curl|hamstring)/i, 'Lying leg curl'],
-  [/\b(leg extension|quads?)\b/i, 'Leg extension'], [/\b(squats?|leg press|lunges?|legs?|step-?ups?)\b/i, 'Back squat'], [/\b(rdl|romanian|stiff)/i, 'Romanian deadlift'],
-  [/\bdeadlifts?\b/i, 'Deadlift'], [/\b(glutes?|hip thrusts?)\b/i, 'Hip thrust'], [/\b(shoulder|overhead press|military|delts?|lateral|side raise|ohp)/i, 'Overhead press'],
-  [/\b(tricep|bicep|curls?|skull|pushdown)/i, 'Barbell curl'], [/\b(bench|chest|push-?ups?|pecs?|dips?)\b/i, 'Bench press'], [/\b(rows?|pull-?ups?|chin-?ups?|pull-?downs?|lats?|back)\b/i, 'Bent-over row'],
+  [/\b(calf|calves)\b/, 'Standing calf raise'], [/\b(leg (raise|lift)s?|planks?|crunch(es)?|sit ?ups?|abs?|core)\b/, 'Cable crunch'],
+  [/\b(leg curl|hamstring|nordic)/, 'Lying leg curl'], [/\b(leg extension|quads?)\b/, 'Leg extension'], [/\b(rdl|romanian|stiff)/, 'Romanian deadlift'],
+  [/\b(glutes?|hip thrusts?)\b/, 'Hip thrust'], [/\b(squats?|leg press|lunges?|legs?|step ?ups?)\b/, 'Back squat'], [/\bdeadlifts?\b/, 'Deadlift'],
+  [/\b(tricep|bicep|curls?|skull|push ?down)/, 'Barbell curl'], [/\b(upright rows?|rear delt|lat raises?)/, 'Lateral raise'],
+  [/\b(rows?|pull ?ups?|chin ?ups?|pull ?downs?)\b/, 'Bent-over row'], [/\b(shoulder|overhead press|military|delts?|lateral|side raise|ohp)/, 'Overhead press'],
+  [/^(?!.*\bchest\b).*\bdips?\b/, 'Dip'], [/\b(bench|chest|push ?ups?|pecs?|dips?)\b/, 'Bench press'], [/\b(lats?|back)\b/, 'Bent-over row'],
 ];
-function knownAs(name: string): string { return CATALOG.has(name) ? name : TYPED.find(([word]) => word.test(name))?.[1] ?? name; }
+function knownAs(name: string): string {
+  if (CATALOG.has(name)) return name;
+  const typed = plain(name);
+  return PLAIN_NAMES.get(typed) ?? PLAIN_NAMES.get(typed.replace(/s$/, '')) ?? TYPED.find(([word]) => word.test(typed))?.[1] ?? name;
+}
 
 /** The muscles to light for an exercise; none for a name that says nothing about them. */
 export function lightsFor(name: string): readonly number[] {
