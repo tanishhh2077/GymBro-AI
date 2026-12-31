@@ -7,6 +7,8 @@ import * as shaders from './shaders';
 
 /** What the camera sees: half the height of the frame in metres, the height it looks at, where the middle sits, and the turn. */
 export interface Camera { half: number; cy: number; x: number; y: number; angle: number; up?: number }
+/** A part of the body to ring, by the joints it covers. */
+export interface BodyMark { readonly key: string; readonly joints: readonly string[]; readonly on: boolean }
 /** How strongly each of the ten muscle numbers is lit, 0 to 1. */
 export type MuscleLight = Float32Array<ArrayBuffer>;
 /** The muscle numbers stored in the figure files. */
@@ -302,6 +304,29 @@ export class BodyStage {
     const hit = near.filter(s => s.depth < front + .10).sort((a, b) => a.gap - b.gap)[0];
     if (!hit) return null;
     return (Object.keys(MUSCLE_GROUPS) as MuscleGroup[]).find(name => (MUSCLE_GROUPS[name] as readonly number[]).includes(hit.muscle)) ?? null;
+  }
+
+  private *markPlaces(marks: readonly BodyMark[]) {
+    for (const mark of marks) for (const name of mark.joints) {
+      if (this.head.names.includes(name)) { const [x, y] = this.toScreen(this.joint(name)); yield { mark, x, y }; }
+    }
+  }
+  markAt(marks: readonly BodyMark[], x: number, y: number): string | null {
+    const [near] = [...this.markPlaces(marks)].map(place => ({ key: place.mark.key, gap: Math.hypot(place.x - x, place.y - y) })).sort((a, b) => a.gap - b.gap);
+    return near && near.gap < 28 ? near.key : null;
+  }
+  /** Rings over the figure just drawn: small dots to tap, and larger rings for the chosen ones. */
+  drawMarks(marks: readonly BodyMark[]) {
+    const c = this.overlay, w = this.canvas.width, h = this.canvas.height;
+    if (!c || !w) return;
+    if (this.bones.width !== w || this.bones.height !== h) { this.bones.width = w; this.bones.height = h; }
+    this.bones.style.display = ''; c.clearRect(0, 0, w, h);
+    const ratio = w / this.canvas.clientWidth, tall = Math.abs(this.toScreen([0, this.tall, 0])[1] - this.toScreen([0, 0, 0])[1]);
+    for (const { mark, x, y } of this.markPlaces(marks)) {
+      c.beginPath(); c.arc(x * ratio, y * ratio, (mark.on ? Math.min(13, tall * .036) : Math.min(5, tall * .016)) * ratio, 0, 7);
+      if (mark.on) { c.lineWidth = 5 * ratio; c.strokeStyle = 'rgba(10,10,10,.55)'; c.stroke(); } else { c.fillStyle = 'rgba(10,10,10,.6)'; c.fill(); }
+      c.lineWidth = (mark.on ? 2.6 : 1.5) * ratio; c.strokeStyle = mark.on ? '#f1ece2' : 'rgba(241,236,226,.85)'; c.stroke();
+    }
   }
 
   /** While waking, the joints light first and each limb reaches for the next. */

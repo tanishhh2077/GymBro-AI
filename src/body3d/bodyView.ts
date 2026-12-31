@@ -1,7 +1,7 @@
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
-import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type Camera, type MuscleGroup } from './stage';
+import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
@@ -9,14 +9,15 @@ type Framing = readonly [bottom: number, top: number, halfWidth: number, angle: 
 const FRAMES = {
   all: [-.01, 1, .235, -.42], allBack: [-.01, 1, .235, 2.72], legs: [-.01, .6, .2, -.42], legsBack: [-.01, .6, .2, 2.72], back: [.5, 1.01, .24, 2.72],
   chest: [.5, 1.01, .24, -.38], shoulders: [.5, 1.01, .24, -.38], arms: [.42, 1.01, .24, -.38], core: [.42, 1.01, .24, -.38],
-} satisfies Record<MuscleGroup | 'all' | 'allBack' | 'legsBack', Framing>;
+  head: [.795, 1.015, .175, -.42],
+} satisfies Record<MuscleGroup | 'all' | 'allBack' | 'legsBack' | 'head', Framing>;
 export type FrameName = keyof typeof FRAMES;
 /** Where on the canvas the figure stands, in CSS pixels. */
 export interface Place { left: number; top: number; width: number; height: number }
 /** The front of the thighs and the glutes, which do most of a squat's work. */
 const SQUAT_MUSCLES: readonly number[] = [1, 2];
 const REP = { down: 1.3, hold: .15, up: 1.15, rest: .3 }, REP_LENGTH = REP.down + REP.hold + REP.up + REP.rest;
-const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9;
+const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9, NO_MARKS: readonly BodyMark[] = [];
 
 /** How deep the squat is at a moment: down, a short hold, up, and a breath at the top. */
 export function squatDepth(time: number): number {
@@ -63,7 +64,7 @@ export class BodyView {
   private mode: BodyMode = 'standing';
   private muscle: MuscleGroup | null = null;
   /** Set by `stand`, for a figure that shares its canvas with a screen's text. */
-  private standing: { frame: FrameName; lights: readonly number[]; place: Place } | null = null;
+  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[] } | null = null;
   private resized: ResizeObserver;
   private closed = new AbortController();
   private measuring = false;
@@ -115,16 +116,16 @@ export class BodyView {
     this.refresh();
   }
 
-  /** Stands the figure in one part of the canvas with these muscle numbers lit. */
-  stand(frame: FrameName, lights: readonly number[], place: Place) {
+  /** Stands the figure in one part of the canvas with these muscle numbers lit and these joints ringed. */
+  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS) {
     const old = this.standing;
-    if (old && old.frame === frame && String(old.lights) === String(lights) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    if (old && old.frame === frame && String(old.lights) === String(lights) && JSON.stringify(old.marks) === JSON.stringify(marks) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
     // A new view glides there; a resize during a glide keeps gliding.
     if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
     else if (old && !this.still && this.camera && this.moved >= 1 && Math.abs(old.place.height - place.height) + Math.abs(old.place.top - place.top) > 2) {
       this.from = { ...this.camera, angle: this.camera.angle - this.turn }; this.moved = 0;
     }
-    this.standing = { frame, lights, place };
+    this.standing = { frame, lights, place, marks };
     this.refresh();
   }
 
@@ -139,6 +140,9 @@ export class BodyView {
   turnBy(angle: number) { this.turn += angle; this.spin = 0; this.refresh(); }
 
   muscleAt(x: number, y: number) { return this.mode === 'standing' ? this.stage.muscleAt(x, y) : null; }
+
+  /** The ringed joint under a finger. */
+  markAt(x: number, y: number) { return this.stage.markAt(this.standing?.marks ?? NO_MARKS, x, y); }
 
   private refresh() { if (!this.request && !this.measuring) { this.last = 0; this.stage.pace.rest(); this.request = requestAnimationFrame(this.frame); } }
 
@@ -177,6 +181,7 @@ export class BodyView {
       if (this.wake < WAKE_LENGTH) { this.wake = Math.min(WAKE_LENGTH, this.wake + dt); busy = true; }
       const waking = this.wake < WAKE_LENGTH, glow = this.muscle || this.standing ? 0 : easeOut(span(this.wake, [1.35, 1.9]));
       this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, glow, dt, this.still);
+      if (this.standing?.marks.length && !waking) this.stage.drawMarks(this.standing.marks);
     }
     if (busy || this.held || this.stage.hair.stirring) this.request = requestAnimationFrame(this.frame);
   };

@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { BodyView, FrameName, Place } from '@/body3d/bodyView';
 import type { Figure } from '@/body3d/figureFile';
+import type { BodyMark } from '@/body3d/stage';
 import type { MuscleGroup } from '@/types/training';
 
 /** What the figure shows on the current screen. */
-export interface BodyScene { readonly frame: FrameName; readonly lights: readonly number[] }
+export interface BodyScene { readonly frame: FrameName; readonly lights: readonly number[]; /** Joints to ring. */ readonly marks?: readonly BodyMark[] }
 const TAP = 8;
 
 /** Keeps the figure standing in whichever slot is on screen, whatever changes first: the screen, the layout or the scene. */
@@ -25,7 +26,7 @@ class Room {
     this.canvas.parentElement?.toggleAttribute('data-empty', tight);
     if (tight) return;
     const place: Place = { left: box.left - whole.left, top: box.top - whole.top, width: box.width, height: box.height };
-    this.view.stand(this.scene.frame, this.scene.lights, place);
+    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks);
   }
   drag(dx: number, seconds: number) { this.view?.drag(dx, seconds); }
   release(spin: boolean) { this.view?.release(spin); }
@@ -33,6 +34,11 @@ class Room {
     if (!this.view || !this.canvas) return null;
     const whole = this.canvas.getBoundingClientRect();
     return this.view.muscleAt(x - whole.left, y - whole.top) ?? null;
+  }
+  markAt(x: number, y: number): string | null {
+    if (!this.view || !this.canvas) return null;
+    const whole = this.canvas.getBoundingClientRect();
+    return this.view.markAt(x - whole.left, y - whole.top);
   }
 }
 const RoomContext = createContext<Room | null>(null);
@@ -45,38 +51,45 @@ function canDraw() {
  * One figure behind every screen of the flow, so it glides from view to view instead of loading again. Screens leave
  * room for it with BodySlot. Nothing here is needed to log a workout, so a figure that cannot be drawn is left out.
  */
-export function BodyRoom({ figure, scene, children }: { figure: Figure; scene: BodyScene; children: ReactNode }) {
+export function BodyRoom({ figure, scene, wake = false, onShown, children }: {
+  figure: Figure; /** For the whole screen; without it each slot brings its own. */ scene?: BodyScene; /** Start asleep and wake up; the first figure only. */ wake?: boolean;
+  /** Called once: true when the figure is on screen, false when it cannot be. */ onShown?: (drawn: boolean) => void; children: ReactNode;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null), bones = useRef<HTMLCanvasElement>(null);
   const [room] = useState(() => new Room());
+  const shown = useRef(onShown), wakes = useRef(wake);
   useEffect(() => {
-    if (!canDraw()) return;
+    const tell = (drawn: boolean) => { shown.current?.(drawn); shown.current = undefined; };
+    if (!canDraw()) { tell(false); return; }
     const stop = new AbortController(), still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let opened: BodyView | null = null;
     void (async () => {
       try {
         const { BodyView } = await import('@/body3d/bodyView');
         if (stop.signal.aborted || !canvas.current || !bones.current) return;
-        const view = await BodyView.open(canvas.current, bones.current, figure, { still, wake: false, signal: stop.signal,
+        const view = await BodyView.open(canvas.current, bones.current, figure, { still, wake: wakes.current, signal: stop.signal,
           onLost: () => { canvas.current?.removeAttribute('data-ready'); } });
         if (stop.signal.aborted) { view.dispose(); return; }
-        opened = view;
+        opened = view; wakes.current = false;
         room.hold(view, canvas.current);
         canvas.current.dataset.ready = 'true';
-      } catch (error) { if (!stop.signal.aborted) console.warn('3D body', error); }
+        tell(true);
+      } catch (error) { if (!stop.signal.aborted) { console.warn('3D body', error); tell(false); } }
     })();
     return () => { stop.abort(); opened?.dispose(); room.hold(null, null); };
   }, [figure, room]);
-  useLayoutEffect(() => { room.show(scene); });
+  useLayoutEffect(() => { if (scene) room.show(scene); });
   return <RoomContext.Provider value={room}>
-    <div className="lift-room" aria-hidden="true"><canvas ref={canvas} /><canvas ref={bones} /></div>
+    <div className="lift-room" aria-hidden="true"><canvas key={figure} ref={canvas} /><canvas key={`${figure}-bones`} ref={bones} /></div>
     {children}
   </RoomContext.Provider>;
 }
 
-/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger. */
-export function BodySlot({ className = '', onTap }: { className?: string; onTap?: (group: MuscleGroup) => void }) {
+/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, and with `onMark` the ringed joint. */
+export function BodySlot({ className = '', scene, onTap, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onMark?: (key: string) => void }) {
   const room = useContext(RoomContext), slot = useRef<HTMLDivElement>(null);
   const finger = useRef<{ id: number; x: number; from: [number, number]; at: number; dragging: boolean } | null>(null);
+  useLayoutEffect(() => { if (scene) room?.show(scene); });
   useLayoutEffect(() => {
     const element = slot.current;
     if (!room || !element) return;
@@ -111,8 +124,9 @@ export function BodySlot({ className = '', onTap }: { className?: string; onTap?
     finger.current = null;
     // Holding still before letting go means stop here, not spin.
     if (f.dragging) { room?.release(!cancelled && event.timeStamp - f.at < 80); return; }
-    if (cancelled || !onTap || Math.hypot(event.clientX - f.from[0], event.clientY - f.from[1]) >= TAP) return;
-    const group = room?.muscleAt(event.clientX, event.clientY);
+    if (cancelled || Math.hypot(event.clientX - f.from[0], event.clientY - f.from[1]) >= TAP) return;
+    const mark = onMark && room?.markAt(event.clientX, event.clientY), group = onTap && room?.muscleAt(event.clientX, event.clientY);
+    if (mark) onMark(mark);
     if (group) onTap(group);
   }
   // It only turns a decoration, and every muscle has a button too, so it stays out of the tab order and screen readers.
