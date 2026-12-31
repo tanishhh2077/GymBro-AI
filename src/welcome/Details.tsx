@@ -1,0 +1,57 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
+import { useStore } from 'zustand';
+import { areaWords, GOAL_NAMES } from '@/core/trainingPlan';
+import { plainNumber } from '@/core/weightDisplay';
+import type { PersonalDetails, TrainingSetup } from '@/types/training';
+import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { BodyRoom, BodySlot } from '@/lift/LiftBody';
+import { Setup } from './Setup';
+import { saveAnswers, type Topic } from './setupAnswers';
+import '@/lift/lift.css';
+import './welcome.css';
+
+function planText({ plan, daysPerWeek }: TrainingSetup): string {
+  const days = daysPerWeek === undefined ? '' : daysPerWeek === 1 ? '1 day a week' : `${daysPerWeek} days a week`;
+  return [plan?.name ?? 'No plan', days].filter(Boolean).join(', ');
+}
+function aboutText({ name, height, lengthUnit, weight, unit, birthYear }: PersonalDetails): string {
+  const size = height === undefined ? '' : lengthUnit === 'cm' ? `${plainNumber(height)} cm` : `${Math.floor(Math.round(height) / 12)} ft ${Math.round(height) % 12} in`;
+  return [name, size, weight === undefined ? '' : `${plainNumber(weight)} ${unit}`, birthYear === undefined ? '' : `born ${birthYear}`].filter(Boolean).join(', ') || 'Not set';
+}
+const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1);
+
+/** The setup answers in one place, each changed on its own. */
+export function Details({ store, onClose }: { store: WorkoutStore; onClose: () => void }) {
+  const { data, loaded, busy, needsReload } = useStore(store), training = data.training ?? {}, about = data.about ?? {};
+  const [open, setOpen] = useState<readonly [Topic, ...Topic[]] | null>(null);
+  const [chosen, setChosen] = useState<'man' | 'woman' | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null), from = useRef<Topic | null>(null);
+  const figure = chosen ?? about.figure ?? 'man';
+  useLayoutEffect(() => {
+    if (open) { from.current = open[0]; return; }
+    // Back on the list, focus returns to the row that was opened.
+    if (from.current) document.querySelector<HTMLElement>(`[data-topic="${from.current}"]`)?.focus();
+  }, [open]);
+  const close = () => { setChosen(null); setOpen(null); };
+  const row = (topics: readonly [Topic, ...Topic[]], title: string, value: string) => <li key={title}><button type="button" data-topic={topics[0]} className="lift-option" disabled={!loaded || busy || needsReload} onClick={() => setOpen(topics)}>
+    <span><b>{title}</b><small>{value}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>;
+  return <BodyRoom figure={figure === 'woman' ? 'female' : 'male'}>
+    {open ? <Setup key={open[0]} data={data} topics={open} first={false} figure={figure} onFigure={setChosen} onBack={close} onFinish={async answers => {
+      if (!await saveAnswers(store, answers)) return false;
+      close(); return true;
+    }} /> : <div className="lift-screen" data-screen="details">
+      <div className="lift-bar"><button type="button" data-app-back className="lift-icon lift-back" aria-label="Back to Home" onClick={onClose}><ChevronLeftIcon aria-hidden="true" width="26" height="26" /></button></div>
+      <BodySlot scene={{ frame: 'head', lights: [] }} />
+      <div className="lift-foot">
+        <h1 ref={heading} tabIndex={-1}>You and your plan</h1>
+        <ul role="list" className="welcome-answers">
+          {row(['goal'], 'Goal', training.goal ? GOAL_NAMES[training.goal] : 'Not set')}
+          {row(['days', 'split'], 'Plan', planText(training))}
+          {row(['care'], 'Work around', sentence(areaWords(about.injuries ?? [])) || 'Nothing')}
+          {row(['about'], 'About you', aboutText(about))}
+        </ul>
+      </div>
+    </div>}
+  </BodyRoom>;
+}

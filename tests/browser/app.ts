@@ -5,13 +5,15 @@ import process from 'node:process';
 // Set the pinned runner's error-snapshot switch in this worker as well.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
 
-export const test = base.extend<{ firstRunIntro: boolean }>({
-  // Specs start as a returning user so the first-run intro does not cover Home.
-  // intro.spec.ts opts in with test.use({ firstRunIntro: true }).
-  firstRunIntro: [false, { option: true }],
-  page: async ({ page, context, baseURL, firstRunIntro }, run, testInfo) => {
-    if (!firstRunIntro) await context.addInitScript(() => {
-      try { window.localStorage.setItem('gymbro-intro-v1', 'seen'); } catch { /* storage-failure specs */ }
+export const test = base.extend<{ opening: boolean }>({
+  // Specs start on Home, as after a page reload, without the opening and first-time setup.
+  // welcome.spec.ts opts in with test.use({ opening: true }).
+  opening: [false, { option: true }],
+  page: async ({ page, context, baseURL, opening }, run, testInfo) => {
+    if (!opening) await context.addInitScript(() => {
+      // Setup is remembered for each library, so every library reads as done.
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) { return /^gymbro-(opened$|setup-v1:)/.test(key) ? 'done' : read.call(this, key); };
     });
     const origin = new URL(baseURL!).origin;
     const outgoing: string[] = [];

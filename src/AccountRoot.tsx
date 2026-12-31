@@ -165,7 +165,7 @@ function SignedIn({ account, service, signIns, arrived, factory, store, remember
     if (outcome === 'added') setArrival({ opened: 'Your workouts are in your account.', failed: 'Your workouts could not be opened.' });
     remember({ ...account, ask: account.ask.slice(1), left: outcome === 'left' ? [...account.left, asked] : account.left });
   }} />;
-  return <App workouts={workouts} restScope={accountScope(account)} arrival={arrival} message={message} unsavedChanges={unsaved}
+  return <App workouts={workouts} restScope={accountScope(account)} arrival={arrival} message={message} unsavedChanges={unsaved} sync={sync}
     accountLabel={<SyncLine email={email} sync={sync} />}
     safetyCopy={<SafetyCopyOffer store={workouts} libraryName={libraryName} />}
     accountPanel={<AccountPanel service={service} account={account} sync={sync}

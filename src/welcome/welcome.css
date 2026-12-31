@@ -1,0 +1,80 @@
+/* The app opening and first-time setup, in the lifting screens' black and ivory (lift.css). */
+.welcome-open { align-items: center; text-align: center; }
+.app-lifting main .welcome-open h1 { margin-top: 1.25rem; }
+.welcome-open .lift-slot { align-self: stretch; margin-block: 1rem 0; }
+.welcome-mark p { margin-top: .375rem; color: var(--lift-dim); }
+.app-lifting main .welcome-mark h1 { font-size: 2.5rem; letter-spacing: -.02em; }
+.welcome-waiting { position: absolute; inset: auto 0 calc(var(--app-safe-bottom) + 1.5rem); color: var(--lift-dim); font-size: .9375rem; }
+.welcome-tap { position: absolute; inset: 0; }
+.welcome-screen button:active:not(:disabled), .lift-screen .welcome-tap:active:not(:disabled) { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-open > h1, .welcome-mark { animation: welcome-in .7s .15s both ease-out; }
+  .welcome-screen > .lift-foot { animation: welcome-in .3s both ease-out; }
+}
+@keyframes welcome-in { from { opacity: 0; } }
+
+.welcome-gap { width: 3rem; }
+.welcome-skip { min-width: 3rem; margin-right: -.5rem; }
+.welcome-steps { display: flex; gap: .3125rem; width: 7.5rem; }
+.welcome-steps i { flex: 1; height: .25rem; border-radius: .125rem; background: rgb(241 236 226 / .18); transition: background .3s; }
+.welcome-steps i[data-on] { background: var(--lift-ink); }
+.welcome-note { margin: .5rem 0 1rem; color: var(--lift-dim); font-size: .9375rem; text-wrap: pretty; }
+
+.welcome-options { margin-top: .5rem; }
+.welcome-options .lift-option { min-height: 3.75rem; transition: opacity .15s; }
+.welcome-options .lift-option[aria-pressed="true"] b::after { content: ""; display: inline-block; width: .4375rem; height: .4375rem; margin-left: .625rem; border-radius: 50%; background: currentColor; vertical-align: .125em; }
+.welcome-options .lift-option[data-taken="false"] { opacity: .35; }
+.welcome-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); gap: .375rem; margin-top: 1.25rem; }
+.welcome-days button { min-height: 4rem; border: 1px solid var(--lift-line); border-radius: 1rem; background: var(--lift-raised); font-size: 1.4375rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+.welcome-days button[aria-pressed="true"] { border-color: var(--lift-ink); background: var(--lift-ink); color: var(--lift-bg); }
+
+.welcome-answers { margin-top: .5rem; }
+.welcome-answers li + li { border-top: 1px solid var(--lift-line); }
+
+.welcome-day { display: flex; align-items: center; justify-content: space-between; margin-bottom: -.25rem; }
+.welcome-day .lift-icon { margin-right: -.6875rem; }
+.welcome-ways { display: grid; flex-shrink: 0; grid-template-columns: 1fr 1fr; margin-block: .75rem; overflow: hidden; border: 1px solid var(--lift-line); border-radius: 1rem; }
+.welcome-ways button { min-height: 2.875rem; padding-inline: .5rem; color: var(--lift-dim); font-size: .9375rem; font-weight: 500; }
+.welcome-ways button[aria-pressed="true"] { background: var(--lift-ink); color: var(--lift-bg); }
+.lift-screen .welcome-ways button:focus-visible { outline-offset: -4px; }
+.welcome-ways button[aria-pressed="true"]:focus-visible { outline-color: var(--lift-bg); }
+.lift-screen > .welcome-choose { max-height: 74%; }
+.welcome-choose > * { flex-shrink: 0; }
+.welcome-choose > .welcome-list { flex: 1 1 15rem; min-height: 7rem; margin-top: .5rem; overflow-y: auto; overscroll-behavior: contain; }
+.welcome-list > li:first-child { border-top: 0; }
+.welcome-list .lift-row { min-height: 3.125rem; padding-inline: .125rem; }
+.welcome-list svg { flex-shrink: 0; color: var(--lift-ink); }
+.lift-screen .welcome-list button:focus-visible { outline-offset: -2px; }
+.welcome-chosen { min-height: 1.25rem; margin-block: .5rem .625rem; overflow: hidden; color: var(--lift-dim); font-size: .875rem; line-height: 1.25rem; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-areas { grid-template-columns: 1fr 1fr; }
+.welcome-areas button { min-height: 3.125rem; }
+
+.welcome-fields { display: grid; gap: .75rem; }
+.welcome-fields label, .welcome-label, .welcome-row > span { display: block; margin-bottom: .3125rem; color: var(--lift-dim); font-size: .875rem; }
+.welcome-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.welcome-row > span { margin: 0; }
+.welcome-row .lift-units button { min-width: 5rem; padding-inline: .5rem; }
+.welcome-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr)); gap: .625rem; }
+.welcome-sizes:has(.welcome-pair) { grid-template-columns: 1fr 1fr; }
+.welcome-sizes > :has(.welcome-pair) { grid-column: 1 / -1; }
+.welcome-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; }
+.welcome-box { position: relative; }
+.welcome-box .lift-field { min-height: 3rem; }
+.welcome-box:has(span) .lift-field { padding-right: 2.25rem; }
+.welcome-box > span { position: absolute; right: .75rem; top: 50%; transform: translateY(-50%); color: var(--lift-dim); font-size: .875rem; pointer-events: none; }
+.welcome-box .lift-field[aria-invalid="true"] { border-color: #ff9d7a; }
+.welcome-fields + .lift-problem { min-height: 1.375rem; margin-block: .375rem .5rem; }
+
+@media (max-height: 700px) {
+  .welcome-options .lift-option { min-height: 3rem; padding-block: .375rem; }
+  .welcome-options .lift-option b { font-size: 1.125rem; }
+  .welcome-days button { min-height: 3.25rem; }
+  .welcome-note { margin-bottom: .625rem; }
+  .welcome-fields { gap: .5rem; }
+}
+@media (max-height: 600px) {
+  .lift-screen > .welcome-choose { max-height: none; }
+  .welcome-choose > .welcome-list { flex: none; height: 14rem; }
+}
+/* A phone on its side: the opening is all figure, so it keeps it. */
+@media (max-height: 480px) { .welcome-open > .lift-slot { display: block; } .welcome-day .lift-icon { display: none; } }

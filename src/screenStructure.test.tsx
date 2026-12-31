@@ -62,7 +62,6 @@ beforeEach(async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  localStorage.setItem('gymbro-intro-v1', 'seen');
   repository = createWorkoutRepository(new IDBFactory());
   store = createWorkoutStore(repository);
   session = createSessionStore({ createObjectURL: () => 'blob:synthetic', revokeObjectURL: () => {} });

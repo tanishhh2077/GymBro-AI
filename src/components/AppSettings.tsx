@@ -3,7 +3,7 @@ import { GearIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui-sheet';
 
-type Destination = 'backup' | 'account' | 'body' | 'figure' | 'help';
+type Destination = 'details' | 'backup' | 'account' | 'body' | 'figure' | 'help';
 
 export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, introOpen }: {
   open: boolean; onOpenChange: (open: boolean) => void;
@@ -37,7 +37,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
     }}>
       <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your workouts.</SheetDescription></SheetHeader>
       <div className="settings-group space-y-4">{appearance}</div>
-      <div className="settings-group">{([['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
+      <div className="settings-group">{([['details', 'You and your plan'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
         <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" /></Button>)}
         {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
       </div>

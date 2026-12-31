@@ -27,7 +27,11 @@ import { CalendarIcon, BarChartIcon, VideoIcon, ListBulletIcon } from '@radix-ui
 import { AppSettings } from '@/components/AppSettings';
 import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
-import { useFirstRunIntro } from '@/components/useFirstRunIntro';
+import { useIntro } from '@/components/useIntro';
+import { Details } from '@/welcome/Details';
+import { Welcome } from '@/welcome/Welcome';
+import { hasOpened, rememberOpened, rememberSetup, setupDone } from '@/welcome/welcomeMemory';
+import type { SyncView } from '@/store/autoSync';
 import { confirmDiscard, createUnsavedChanges, UnsavedChangesContext, type UnsavedChanges } from '@/components/unsavedChanges';
 import { useKeepFocusThroughSave } from '@/components/useKeepFocusThroughSave';
 
@@ -75,18 +79,19 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-type View = 'home' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
-export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges }:
+type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
+export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges, sync }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
     /** Said once as this App opens a library after a sign-in or sign-out (AccountRoot), by whether it opened; absent for the first one. */
     arrival?: { opened: string; failed: string };
     /** Something that happened outside this App, such as sync finishing a workout; a new object is said again. */ message?: { text: string };
-    /** Shared with automatic sync, which waits while a form is open. */ unsavedChanges?: UnsavedChanges } = {}) {
+    /** Shared with automatic sync, which waits while a form is open. */ unsavedChanges?: UnsavedChanges;
+    /** The account's sync, which the opening waits for before it asks anything. */ sync?: SyncView } = {}) {
   const appearance = useAppearance();
   const keyboardVisible = useNativeKeyboard();
   const restSettings = useExerciseRest(restScope);
-  const intro = useFirstRunIntro();
+  const intro = useIntro();
   useEffect(() => connectNativeLifecycle({
     isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
@@ -106,9 +111,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     const timer = window.setTimeout(() => setStorageSpeaks(true));
     return () => window.clearTimeout(timer);
   }, [settled]);
-  const [view, setView] = useState<View>('home');
-  // The lifting screens are black in both appearances (D-078), so the system bars follow them.
-  useNativeAppearance(view === 'lift' ? 'dark' : appearance.resolved);
+  const [view, setView] = useState<View>(() => hasOpened() && setupDone(restScope) ? 'home' : 'welcome');
+  // Reloading the page is not opening the app again.
+  useEffect(rememberOpened, []);
+  // These screens are black in both appearances (D-078), so the system bars follow them.
+  const black = view === 'lift' || view === 'welcome' || view === 'details';
+  useNativeAppearance(black ? 'dark' : appearance.resolved);
   const [liftPlace, setLiftPlace] = useState<LiftPlace>(LIFT_START);
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   // Which of the two ways of logging is in use, so leaving to a set's video comes back to the same one.
@@ -117,8 +125,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const [reopened, setReopened] = useState(false);
   if (state.loaded && !reopened) {
     setReopened(true);
-    if (state.data.active && view === 'home') { setLiftPlace(resumePlace(state.data.active)); setView('lift'); }
+    if (state.data.active && (view === 'home' || view === 'welcome')) { setLiftPlace(resumePlace(state.data.active)); setView('lift'); }
   }
+  // The message and Reload are on Home.
+  if (state.loadFailed && view === 'welcome') setView('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<string | undefined>();
   // A new object for every message, so the status region can tell the same text said twice from no change.
@@ -194,22 +204,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     focusScreen();
     focusSet.current = null;
   }
-  // Return focus after the intro closes, not to <body>. On first run nothing opened the intro, so focus goes to the
-  // screen heading. Show intro again closes its Settings sheet first, so the button that opened that sheet is the
-  // nearest control still on screen; the heading would send someone who was in Settings back to the screen's start.
+  // Return focus after the intro closes, not to <body>. Show intro again closes its Settings sheet first, so the
+  // button that opened that sheet is the nearest control still on screen.
   const introWasOpen = useRef(intro.open);
-  const introFromSettings = useRef(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (introWasOpen.current && !intro.open) {
-      if (introFromSettings.current && settingsButton.current) settingsButton.current.focus();
-      else {
-        const heading = main.current?.querySelector('h1');
-        if (heading && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-        (heading ?? main.current)?.focus();
-      }
-      introFromSettings.current = false;
-    }
+    if (introWasOpen.current && !intro.open) settingsButton.current?.focus();
     introWasOpen.current = intro.open;
   }, [intro.open]);
   const available = state.loaded && !state.needsReload;
@@ -262,10 +262,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     },
     onView: () => navigate('analysis'),
   };
-  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${view === 'lift' ? ' app-lifting' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
+  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${black ? ' app-lifting' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
     <header className="app-header app-safe-top"><div className="app-toolbar"><span>{view === 'home' || view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
-        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { introFromSettings.current = true; setSettingsOpen(false); intro.show(); } }} /></>}
+        appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
         accountLabel={accountLabel} hasAccount={!!accountPanel} introOpen={intro.open}
         onNavigate={target => {
           if (!navigate(target)) return false;
@@ -295,11 +295,10 @@ export default function App({ workouts = workoutStore, session = useSessionStore
           This copy keeps its text then, out of sight and quiet, so the notice is said once and closing the sheet says
           nothing again. */}
       <LiveStatus message={appearance.notice} quiet={settingsOpen} className={settingsOpen ? 'sr-only' : 'mb-4 text-sm text-warn'} />
-      {/* Empty while the intro is open, so the notice from closing it again is a change. */}
-      <LiveStatus message={intro.open ? '' : intro.notice} quiet={settingsOpen}
-        className={settingsOpen ? 'sr-only' : 'mb-4 text-xs text-warn'} />
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
+      {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onDone={() => { rememberSetup(restScope); setView('home'); }} />}
+      {view === 'details' && <Details store={workouts} onClose={() => navigate('home')} />}
       {view === 'home' && <WorkoutHome data={state.data} available={available} busy={state.busy}
         onWorkout={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
         onRoutines={() => navigate('routines')}

@@ -218,7 +218,6 @@ function assertScreenAccessibility(screen: AllowlistEntry['screen']) {
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem('gymbro-intro-v1', 'seen');
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   repository = createWorkoutRepository(new IDBFactory());
   store = createWorkoutStore(repository);
