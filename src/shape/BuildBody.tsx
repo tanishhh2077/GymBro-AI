@@ -150,7 +150,7 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
       <p>This is a beta. The same numbers may look a little different after an update.</p>
       <div className="lift-rows">
         <Switch label="Show a body fat estimate" on={choices.fat} onChange={fat => choose({ fat })} />
-        {choices.fat && <p className="lift-row" role="status">{missing.length ? `Add your ${new Intl.ListFormat('en', { type: 'conjunction' }).format(missing)} first.`
+        {choices.fat && <p className="lift-row" role="status">{missing.length ? `Add your ${missing.join(', ').replace(/, ([^,]*)$/, ' and $1')} first.`
           : shape && worn === measures ? `Roughly ${Math.max(3, Math.round(shape.fat - 4))} to ${Math.round(shape.fat + 4)}%. A tape can miss by more than that.` : 'Show your shape to see it.'}</p>}
         <button type="button" className="lift-row" onClick={onBodyLog}>Change or delete saved numbers<span className="lift-dim">Body log</span></button>
       </div>

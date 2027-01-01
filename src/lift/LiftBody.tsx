@@ -43,12 +43,12 @@ class Room {
     if (this.fitting) return;
     this.fitting = true;
     try {
-      for (let done: unknown = this; this.view && done !== this.measures;) {
-        const { view, measures } = this, shape = measures && await view.shapeFor(measures);
+      for (let done: Measures | null | undefined; this.view && done !== this.measures;) {
+        const view: BodyView = this.view, measures: Measures | null = this.measures, shape: BodyShape | null = measures && await view.shapeFor(measures);
         // Let the screen draw between two bodies.
         await new Promise(next => window.setTimeout(next));
         done = measures;
-        if (view !== this.view) { done = this; continue; }
+        if (view !== this.view) { done = undefined; continue; }
         if (measures !== this.measures && !measures !== !this.measures) continue;
         view.reshape(shape, this.seconds);
         if (measures === this.measures) this.told?.(shape);
