@@ -1525,3 +1525,28 @@ rules, the on-device video rule and existing tests still apply to the work.
   makes two iPhone packages: a plain one, and one that carries the permission.
 - Not chosen: saving a copy for quicker starts or longer history, because of the
   iCloud rule; and a daily readiness score, because nothing supports one.
+
+### D-next (check your form): A squat replayed on the 3D body
+
+- The first version of D-077's form check and the last step of D-082's build
+  order. The user chose a replay with a takeaway such as "Rep 6 was higher" over
+  a replay alone, and expects the app to know the exercise (2026-12-25).
+- The points below are Claude's choices.
+- **Naming the lift.** When nobody has chosen an exercise, the app names a squat,
+  a deadlift or a bench press from where the torso, hips and hands go, and stays
+  silent otherwise. These are families: a front squat reads as a squat. A choice
+  by the person always wins, and a video linked to a logged set is never renamed.
+- **The replay.** A counted squat set plays on the 3D figure in step with the
+  video. The figure copies only hip depth and timing, on a fixed scale (the hips'
+  drop as a share of their own standing height), and the screen says so.
+  Deadlifts and bench presses have no replay yet, because the app does not hold
+  those figure files.
+- **The takeaway.** A rep is named only when its depth clearly differs, by the
+  limits tested on 2026-12-27: 12 of 12 takeaways were right, and 8 of 20 uneven
+  reps were missed. A set that could not be compared is never called even.
+- The count and takeaway stay in development builds, as in D-081. Turning them on
+  in the phone app is the user's choice. Released builds show the replay alone.
+- Nothing is saved. `squatTrace` holds only times and depths, so that a later
+  feature can keep a squat without keeping a video or body positions.
+- Not chosen: copying the whole body onto the figure. One camera does not
+  measure depth toward it, so the back and knees would be invented.
