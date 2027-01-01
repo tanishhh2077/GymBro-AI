@@ -4,8 +4,9 @@ import type { Clip, ProcessingFailureKind } from "@/types";
 import type { AnalysisExercise } from "@/core/analysisExercises";
 import { SkeletonOverlay } from "./SkeletonOverlay";
 import { JointTimeline } from "./JointTimeline";
-import { SetFindings } from "./SetFindings";
+import { FormCheck } from "./FormCheck";
 import { supportsRepFindings } from "@/core/repFindings";
+import type { Figure } from "@/body3d/figureFile";
 import { AnnotationPanel } from "./AnnotationPanel";
 import {
   AlertIcon,
@@ -19,6 +20,8 @@ interface VideoStageProps {
   clip: Clip;
   accent?: string;
   exercise?: AnalysisExercise | null;
+  /** The 3D figure that replays a squat. */
+  figure?: Figure;
   /** Lease the clip's URL while this player shows it; returns the release. */
   retainMedia: (id: string) => () => void;
 }
@@ -40,6 +43,7 @@ function VideoStagePlayer({
   clip,
   accent = "#f472b6",
   exercise = null,
+  figure = "male",
   retainMedia,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -317,10 +321,9 @@ function VideoStagePlayer({
           )}
         </div>
       </div>
+      {playable && clip.pose && showModel && exercise && supportsRepFindings(exercise) &&
+        <FormCheck pose={clip.pose} figure={figure} playing={playing} time={time} getTime={getLabelTime} onSeek={scrub} />}
       {clip.pose && showModel && <CoverageSummary clip={clip} />}
-      {/* Development builds only, until counts pass a test agreed with the user. */}
-      {import.meta.env.DEV && playable && clip.pose && showModel && exercise && supportsRepFindings(exercise) &&
-        <SetFindings pose={clip.pose} onSeek={scrub} />}
       {playable && clip.pose && showModel && (exercise
         ? <JointTimeline pose={clip.pose} joint={exercise.primaryJoint} time={time} onSeek={scrub} />
         : <p className="px-4 py-3 text-sm text-slate-400">Choose an exercise to see its main joint angle.</p>)}
