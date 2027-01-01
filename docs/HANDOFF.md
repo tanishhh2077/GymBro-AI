@@ -1,6 +1,6 @@
 # Narova current handoff
 
-Updated 2026-12-31, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2027-01-01, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -105,6 +105,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   a frame of the old screen.
 - **Accounts and sync (D-083):** with a configured service the app opens on
   sign-up by emailed code, syncs workouts by itself and can delete the account.
+  These screens and Settings have the black and ivory look (D-087).
   Body data and videos stay on the device. Records use schema 7. The user's
   Supabase project has the final database structure, but sign-up cannot work
   there until it has its own email sender and code templates
