@@ -1,4 +1,4 @@
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 test('workout note, exercise order, repeat and unsaved-change prompts work at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/');
@@ -15,7 +15,7 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
   // Unsaved typed text: dismissing the prompt keeps the user on the workout.
   let prompt = '';
   page.once('dialog', dialog => { prompt = dialog.message(); void dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   expect(prompt).toBe('Discard unsaved changes?');
   await expect(page.getByLabel('Workout note', { exact: true })).toHaveValue('Synthetic note');
   await page.getByRole('button', { name: 'Save note', exact: true }).click();
@@ -53,7 +53,7 @@ test('workout note, exercise order, repeat and unsaved-change prompts work at ph
   await expect(page.getByRole('heading', { name: 'Corrected synthetic day', level: 1 })).toBeVisible();
   expect(await revision()).toBe(before + 1);
   await page.reload();
-  await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await goTo(page, 'History');
   await page.getByRole('button', { name: /Corrected synthetic day/ }).click();
   await expect(page.getByText('Corrected synthetic note', { exact: true })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Saved sets for Row' }).getByRole('cell', { name: '12', exact: true })).toBeVisible();

@@ -92,7 +92,7 @@ async function choose(field: HTMLInputElement | HTMLSelectElement, value: string
 }
 
 it('names every control on Home, History, its calendar, a saved workout, its summary and the correction editor', async () => {
-  await expectNamesHoldWords('Repeat last workout');
+  await expectNamesHoldWords('Push a is next');
   await press('History'); await expectNamesHoldWords('Workout history');
   await press('Show calendar'); await expectNamesHoldWords('Completed workouts by local day');
   await press(/^Push b/); await expectNamesHoldWords('Edit completed workout');
@@ -127,7 +127,7 @@ it('names every control on Backup, its restore preview, CSV import and its previ
 });
 
 it('names every control on Routines, the routine editor, routine sharing and its import preview', async () => {
-  await press('Workout', 'Manage routines'); await expectNamesHoldWords('Your exercise plans');
+  await press('Settings', 'Routines'); await expectNamesHoldWords('Your exercise plans');
   await press(/^Edit$/); await expectNamesHoldWords('Ungroup superset');
   await press('Cancel routine edit', /^Share$/);
   const routine = createRoutineShare({ id: 'x', name: 'Synthetic legs', unit: 'kg', exercises: [{ id: 'y', name: 'Back squat', targetSets: 3 }] });
@@ -142,7 +142,7 @@ it('names every control in the undocked rest timer, the finished summary, Analyz
   const duration = [...document.querySelectorAll('label')].find(label => label.textContent === 'Rest duration')!;
   await choose(document.getElementById(duration.htmlFor) as HTMLSelectElement, 'custom');
   await expectNamesHoldWords('Custom duration');
-  await press('Workout'); await showFullForm(); await press('Finish workout'); await expectNamesHoldWords('Workout complete');
+  await press('Home'); await showFullForm(); await press('Finish workout'); await expectNamesHoldWords('Workout complete');
   await press('Analyze'); await expectNamesHoldWords('Exercise for this analysis');
   await press('Settings', 'Show intro again'); await expectNamesHoldWords('Skip intro');
 });

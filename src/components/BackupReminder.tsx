@@ -44,7 +44,7 @@ export function BackupReminder({ blocked, onBackup, showSettings = true, onHidde
     <h2 className="text-lg font-semibold text-white">Weekly backup reminder</h2>
     {showSettings && <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={preference.value.enabled} disabled={pending}
       onChange={event => update({ enabled: event.target.checked, nextDue: event.target.checked ? Date.now() + WEEK : null })} />Remind me to back up weekly</label>}
-    <p className="text-sm text-slate-400">Optional, on this device only. Reminders appear here while using the app; no background notifications. First reminder is one week after enabling. Preferences are not included in backups.</p>
+    {showSettings && <p className="text-sm text-slate-400">Optional, on this device only. Reminders appear here while using the app; no background notifications. First reminder is one week after enabling. Preferences are not included in backups.</p>}
     {/* Every change saves a new preference, so a notice standing from an earlier unsaved change is said again. */}
     <LiveStatus message={preference.notice} repeat={preference} className="text-sm text-warn" />
     {due ? <div className="space-y-3"><p className="text-sm text-slate-300">Time to make a recovery copy. Exporting requests a file. Check that you kept it, then select Mark as done.</p>

@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('a long session keeps next-set entry, finish and the rest clock within reach', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -63,9 +63,9 @@ test('large text on a narrow phone keeps logging and expanded timer controls usa
   await page.getByLabel('Rest duration', { exact: true }).selectOption('30');
   await setRestControlsOpen(page, false);
   await page.getByRole('button', { name: 'Start rest timer', exact: true }).click();
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await goTo(page, 'History');
   await expect(page.getByRole('button', { name: 'Pause timer', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await openFullForm(page);
   await expect(page.getByRole('button', { name: 'Pause timer', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

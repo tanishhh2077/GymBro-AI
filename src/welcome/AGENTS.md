@@ -4,7 +4,8 @@ Inherit [source guidance](../AGENTS.md). These are the screens of D-075: the bod
 wakes up, setup asks its questions once, a greeting leads Home. `Details.tsx`
 opens the same questions one at a time from Settings.
 
-- They share the lifting screens' look (`lift/lift.css`) and figure (`BodyRoom`).
+- They share the lifting screens' look (`lift/lift.css`) and figure (`BodyRoom`,
+  which `App.tsx` holds for all of them).
 - Every question can be skipped, and nothing here may hold someone up: no WebGL, a
   slow load, no connection and a failed save all lead on.
 - `training` syncs. `about`, including areas to work around, stays on the device.

@@ -30,13 +30,13 @@ a background notification. No saved-workout schema, media or native API changes.
 
 Task16 adds `WorkoutRoutines.tsx` and `RoutineEditor.tsx`: named local templates,
 ordered exercise rows, independent optional numeric targets and CRUD/start actions.
-App adds Routines navigation plus Home Manage routines. Editor captures its source
+Settings opens Routines. Editor captures its source
 routine and expected revision together at open, preserves failed inputs, and
 requires reopening after a stale-editor reload. Saving/deleting is confirmed by
 the repository before success UI; deletion requires confirmation. WorkoutEditor
 shows copied targets above actual sets; template edits cannot rewrite snapshots.
 
-Task17 adds `WorkoutProgress.tsx` through Home's View progress. It selects exact
+Task17 adds `WorkoutProgress.tsx` through the Progress tab and Home's All progress. It selects exact
 exercise/unit groups, displays heaviest and most-reps actual sets, and links back
 to their saved workouts. History and per-weight rep-record tables begin with 20
 rows each. Group/revision changes reset paging. `WorkoutProgressChart.tsx` draws

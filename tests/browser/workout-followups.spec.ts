@@ -1,4 +1,4 @@
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 test('a copied routine starts independently and exercise history preserves set drafts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -23,7 +23,7 @@ test('a copied routine starts independently and exercise history preserves set d
         ] } }, state.data.revision);
     if (!result.ok) throw new Error(result.message);
   });
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'Duplicate routine Synthetic push', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic push (copy)', exact: true })).toBeVisible();
   const copied = await page.evaluate(async () => {

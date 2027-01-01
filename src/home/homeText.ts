@@ -1,0 +1,49 @@
+import { daysBetween, regularCount } from '@/core/liftPlan';
+import type { MainLift } from '@/core/muscleProgress';
+import type { NextUp } from '@/core/nextUp';
+import { plainNumber } from '@/core/weightDisplay';
+import { agoText } from '@/lift/liftText';
+import type { Workout, WorkoutData } from '@/types/workout';
+
+export const shortDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+export const measured = (value: number, measure: MainLift['measure']) => `${plainNumber(value)} ${measure === 'reps' && value === 1 ? 'rep' : measure}`;
+
+/** "Today", "Yesterday" or "6 days ago", standing on its own. */
+export function sinceText(then: number | undefined, now: number): string {
+  if (then === undefined) return 'Not yet';
+  const days = daysBetween(then, now);
+  return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
+}
+
+/** The one line above Lift: what comes next, and the fact behind it. */
+export function nextLine(next: NextUp, latest: Workout | undefined, now: number): { title: string; note: string } {
+  const doneToday = !!latest && daysBetween(latest.finishedAt!, now) === 0;
+  if (next.why === 'first') return { title: `Start with ${next.name}`, note: 'A good first workout' };
+  if (next.why === 'again') return doneToday ? { title: 'Done for today', note: next.name } : { title: `Repeat ${next.name}`, note: `Done ${agoText(next.last!.finishedAt!, now)}` };
+  return { title: `${next.name} is next`, note: doneToday ? `${latest.name} done today` : next.last ? `Last done ${agoText(next.last.finishedAt!, now)}` : 'In your plan, not done yet' };
+}
+
+const WHY: Record<NextUp['why'], string> = {
+  plan: 'The day in your plan you did longest ago', turn: 'The one you did longest ago', again: 'Your last workout', first: 'It works every muscle and helps you find your weights',
+};
+export const whyText = (next: NextUp) => next.why === 'plan' && !next.last ? 'A day in your plan you haven’t done yet' : WHY[next.why];
+
+/** The muscles the reasons name. With nothing logged, every line would only say so again. */
+export const sheetGroups = (data: WorkoutData, next: NextUp) => data.history.length ? next.groups.slice(0, 3) : [];
+/** The class that fits the reasons sheet, and the figure above it, to its number of lines. */
+export const nextSheetSize = (data: WorkoutData, next: NextUp) => `home-next-${sheetGroups(data, next).length + 1}`;
+
+/** How a lift moved over the points shown: "Back squat, up 17.5 kg since 1 Nov". */
+export function trendText({ name, measure, points }: MainLift): string {
+  const first = points[0], change = points.at(-1)!.value - first.value;
+  if (points.length === 1) return name;
+  return `${name}, ${change === 0 ? 'the same' : `${change > 0 ? 'up' : 'down'} ${measured(Math.abs(change), measure)}`} since ${shortDate(first.at)}`;
+}
+
+/** "4 of 13 sets done", or only the count when some exercise has no planned number. */
+export function progressText(workout: Workout): string {
+  const done = workout.exercises.reduce((sum, exercise) => sum + regularCount(exercise), 0);
+  const planned = workout.exercises.every(exercise => exercise.targetSets !== undefined)
+    ? workout.exercises.reduce((sum, exercise) => sum + Math.max(exercise.targetSets!, regularCount(exercise)), 0) : 0;
+  return planned ? `${done} of ${planned} sets done` : done === 1 ? '1 set done' : `${done} sets done`;
+}

@@ -7,7 +7,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
   const workout = available ? data.history.find(value => value.id === id) : undefined;
   if (!workout) return <div className="space-y-4"><h1 className="text-3xl font-bold text-white">Workout summary</h1>
     <p className="text-slate-400">{available ? 'This saved workout is no longer available.' : 'Reload saved workouts to open the summary.'}</p>
-    <button type="button" className="btn-ghost" onClick={onHome}>Back to Workout</button></div>;
+    <button type="button" className="btn-ghost" onClick={onHome}>Back to Home</button></div>;
   const summary = summarizeWorkout(workout);
   const groups = supersetNames(workout.exercises);
   // No-break spaces keep "1h 30m 0s" and "9,200 kg" whole; Larger text on a 320 px phone split them across lines.
@@ -55,7 +55,7 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
         })}</ol>
       </div>)}
     </section>
-    <div className="flex flex-wrap gap-3"><button type="button" className="btn-primary" onClick={onHome}>Back to Workout</button>
+    <div className="flex flex-wrap gap-3"><button type="button" className="btn-primary" onClick={onHome}>Back to Home</button>
       <button type="button" className="btn-ghost" onClick={() => onHistory(workout.id)}>View saved workout</button></div>
   </div>;
 }

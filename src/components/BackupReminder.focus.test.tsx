@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { saveReminder } from '@/core/localUtilities';
 import { emptyWorkoutData } from '@/core/workouts';
 import { BackupReminder } from './BackupReminder';
-import { WorkoutHome } from './WorkoutHome';
+import { Home } from '@/home/Home';
 
 // Mark as done, Snooze and Dismiss end the due reminder, which removes all three buttons and leaves focus on the
 // page. Home shows the reminder only while it is due, so there the whole section goes.
@@ -30,10 +30,10 @@ it.each(['Mark as done', 'Snooze 1 day', 'Dismiss for 1 week'])('focuses the nex
 });
 
 it('focuses the Home heading after Mark as done hides the reminder there', async () => {
-  await act(async () => root.render(<WorkoutHome data={emptyWorkoutData()} available busy={false} onWorkout={() => {}}
-    onRoutines={() => {}} onStartRoutine={() => {}} onHistory={() => {}} onBackup={() => {}} />));
+  await act(async () => root.render(<Home data={emptyWorkoutData()} available busy={false} newId={() => 'x'} onLift={() => {}}
+    onOpenDraft={() => {}} onCheckForm={() => {}} onProgress={() => {}} onBackup={() => {}} />));
   await press('Mark as done');
   expect(host.querySelector('section[aria-label="Backup reminder"]')).toBeNull();
   expect(document.activeElement?.tagName).toBe('H1');
-  expect(document.activeElement?.textContent).toBe('Workout');
+  expect(document.activeElement?.textContent).toBe('Home');
 });

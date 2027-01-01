@@ -65,15 +65,21 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   health data each need a decision. The
   [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs) still
   needs a signed device.
-- **Look and navigation:** four-tab bar (Workout, History, Progress,
-  Analyze) with other screens in the settings sheet, and the chalk-and-iron
+- **Look and navigation:** the opening, Home and Lift are black with ivory
+  light and show no tab bar. The other screens keep the four-tab bar (Home,
+  History, Progress, Analyze), the settings sheet and the chalk-and-iron
   identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
   and is checked as rendered screenshots in Dark and Light.
 - **3D body:** Settings, 3D body shows the sculpted man or woman (turn, light a
   muscle group, watch a squat). `src/body3d/` draws it with WebGL 2 from packed
   files in `public/models/body/`; read [BODY_FIGURE.md](BODY_FIGURE.md) for
-  sources, licences, format and what is unproven. It is the base for the new
-  Home and progress on the body, which are not built.
+  sources, licences, format and what is unproven.
+- **Home (D-086):** the body, one line about what is next, Lift and Check form;
+  a muscle opens its progress. Code and rules:
+  [src/home/AGENTS.md](../src/home/AGENTS.md), `src/core/nextUp.ts` and
+  `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
+  the opening, Home and Lift share. Browser specs move around with `goTo` in
+  `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
 - **Opening and setup (D-085):** the body wakes up, setup asks
   its questions once per library, and a greeting leads Home. Code and rules:
   [src/welcome/AGENTS.md](../src/welcome/AGENTS.md) and `src/core/trainingPlan.ts`.
@@ -83,7 +89,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   [src/lift/AGENTS.md](../src/lift/AGENTS.md) and `src/core/liftPlan.ts`. During a
   workout the app reopens there. The older one-page screen (`WorkoutEditor`) is
   behind "Full form"; tests of it go through `openFullForm` (browser) or
-  `testNavigation.ts` (jsdom). Home, History and the other screens still have
+  `testNavigation.ts` (jsdom). History and the other screens still have
   the old look.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-060,
   D-069, D-070); recent work was data-loss safeguards, the library size
@@ -93,7 +99,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   heading when they arrive. Chromium drops focus from a control the save
   disables; an App-level hook returns it after the save, and Workout,
   Routines, Body log and Backup place focus where the pressed control
-  disappears. Back buttons say "Back to Workout". A file read that a
+  disappears. Back buttons say "Back to Home". A file read that a
   screen's development-only effect replay aborted now ends instead of
   staying on "Reading...", and starting a workout switches view without
   a frame of the old screen.
@@ -185,7 +191,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    entry): whether Enter in the Reps, RPE or exercise name
    field should move focus (it closes the phone keyboard, and focus falls
    to the page); whether Progress, itself a tab, keeps its "Back to
-   Workout" link.
+   Home" link.
 9. From the Analyze, sync preview and interface fixes (third 2026-12-15
    STATUS entry): the top bar's rule (current tab name, section names
    such as "Training", or no label); whether a clip's blind-labeling
@@ -199,7 +205,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    first); whether "spelling N" is the right marker for look-alike
    names; whether tapping History while viewing a workout returns to
    the list; whether a second-tab conflict should offer to keep typed
-   edits; and the Summary's "Back to Workout" label when opened from
+   edits; and the Summary's "Back to Home" label when opened from
    History.
 11. From the 2026-12-16 STATUS entry: read a comma as a decimal point
    or only flag it (flagging now); the start form's unit default (always
@@ -385,8 +391,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## Next task
 
-In D-082's build order, Apple Health comes next. Home still has the old look, which
-now stands out between the opening and Lift. Separately, the pilot below still waits for the user.
+In D-082's build order, Apple Health comes next. History, Progress, Analyze and the
+settings sheet still have the old look, which now stands out next to Home and Lift. Separately, the pilot below still waits for the user.
 
 The next step belongs to the user: download the unsigned iPhone build from a
 current "Mobile prototypes" run (start one from the Actions tab if the last

@@ -80,7 +80,6 @@ async function click(name: string) {
   name = target;
   await act(async () => { button(name).click(); await idle(); }); await settleLazy(); }
 async function nav(name: string) {
-  if (name === 'Home') name = 'Workout';
   const found = [...container.querySelectorAll('nav button')].find(el => el.textContent?.trim() === name) as HTMLButtonElement;
   await act(async () => { found.click(); await idle(); });
   await settleLazy();

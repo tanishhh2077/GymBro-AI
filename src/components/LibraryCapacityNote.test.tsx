@@ -6,7 +6,7 @@ import { emptyWorkoutData, nextRevisionSnapshot, workoutSnapshot } from '@/core/
 import { MAX_LIBRARY_BYTES } from '@/core/librarySize';
 import { fillToLibraryLimit, worstCaseLibrary, worstCaseWorkout } from '../../tests/libraryLimit';
 import { LibraryCapacityNote } from './LibraryCapacityNote';
-import { WorkoutHome } from './WorkoutHome';
+import { Home } from '@/home/Home';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
 beforeEach(() => { host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
@@ -57,9 +57,9 @@ it('reuses the size a save checked instead of serializing the log again', async 
     expect(stringify).not.toHaveBeenCalled();
   } finally { stringify.mockRestore(); }
 });
-it('shows the capacity note on the workout landing', async () => {
+it('shows the capacity note on Home', async () => {
   const none = () => undefined;
-  await act(async () => root.render(<WorkoutHome data={finished(950)} available busy={false} onWorkout={none}
-    onHistory={none} onRoutines={none} onStartRoutine={none} onBackup={none} />));
+  await act(async () => root.render(<Home data={finished(950)} available busy={false} newId={() => 'x'} onLift={none}
+    onOpenDraft={none} onCheckForm={none} onProgress={none} onBackup={none} />));
   expect(host.textContent).toContain('Your workout log is 95% full');
 });

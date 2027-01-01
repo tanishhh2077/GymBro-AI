@@ -1,6 +1,6 @@
 # Product and development decisions
 
-Updated: 2026-12-28 (America/Chicago).
+Updated: 2026-12-31 (America/Chicago).
 
 The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions below capture explicit conversation clarifications; they are not inferred from the existing prototype. The user confirmed the revised direction with "clear" on 2026-11-02.
 
@@ -8,10 +8,11 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-085. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-086. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
-and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084) and
-the app opening and setup (D-085), the code still has the earlier screens and behavior.
+and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
+app opening and setup (D-085) and the phone Home (D-086), the code still has the
+earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -30,7 +31,7 @@ the app opening and setup (D-085), the code still has the earlier screens and be
 | D-032 (2026-11-04) and the body log's sync: body entries sync with workouts | D-083 (2026-12-27): body data stays on the device |
 | D-071 (2026-12-11): separate Vega account and data, no gym records sent | D-074 (2026-12-23): one account, one set of data |
 | D-071: optional, endurance only, no chat or weekly plans | D-073 (2026-12-25 and 26): the main coach, for everything |
-| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25): new phone Home; laptop Home is open |
+| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25) and D-086: new phone Home; laptop Home is not built |
 | D-058 and Q39 (2026-11-07): three-screen intro | D-075 and D-078: first-time setup and a landing page |
 | D-058 and Q38: test rep counting on the user's own videos | D-077 (2026-12-26): internet videos are fine |
 | DESIGN.md (2026-12-12): chalk and iron | D-078 (2026-12-26): black with ivory light |
@@ -1385,3 +1386,32 @@ rules, the on-device video rule and existing tests still apply to the work.
   filling in from Apple Health; the new Home.
 - Not chosen: waiting longer than five seconds for the body, because a slow phone
   would hold people up; and asking everything again on each device.
+
+### D-086 The phone Home, as built
+
+- On 2026-12-31 the user said yes to starting the new Home. It builds D-075's
+  phone Home in D-078's look: the body, the days trained this week, one line
+  about what is next, a wide Lift and a small round Check form.
+- The points below are Claude's choices within the approved mockup. The user has
+  not been asked about them one by one.
+- Tapping a muscle, or its name beside the body, lights it and shows the lift
+  trained most often for it over the last 120 days, the sets this week and when
+  it was last trained. The other muscles and All progress are one tap further.
+- Tapping the line gives its reasons as plain facts from the log and opens that
+  workout's list. Nothing starts until Start workout.
+- With a workout in progress, Home shows its sets done and Resume workout.
+- The body has no pointers for the heart or the mind until Apple Health brings
+  real data (D-075), and no line is signed as Mitra's.
+- Home shows no tab bar, as in the mockup. The days trained open History, Check
+  form opens Analyze, and Routines is now a row in Settings. The other screens
+  keep the tab bar, where the first tab is now called Home instead of Workout.
+- The gear stays at the top right until the You page exists.
+- The old Home's routine list, Repeat last workout and last workout are gone from
+  it. Lift offers the first two and History has the third.
+- One figure is shared by the opening, Home and the lifting screens, so it moves
+  from one to the next without loading again. If it cannot be drawn, Home shows a
+  button for each muscle.
+- Not chosen: a chart that starts at zero, because small gains would look flat;
+  and one number for a bodyweight exercise done both with and without added
+  weight, because no single number shows its progress.
+- Not included: the laptop Home, the You page, Apple Health.

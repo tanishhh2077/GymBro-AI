@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 type StoredLibrary = Omit<WorkoutData, 'version'> & { version: number };
 async function library(page: Page, replacement?: unknown): Promise<StoredLibrary> {
@@ -18,8 +18,7 @@ async function library(page: Page, replacement?: unknown): Promise<StoredLibrary
   }), replacement);
 }
 async function draft(page: Page, name = 'Synthetic push day') {
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'New routine', exact: true }).click();
   await page.getByLabel('Routine name', { exact: true }).fill(name);
   await page.getByLabel('Routine weight unit', { exact: true }).selectOption('kg');
@@ -38,7 +37,7 @@ test('routine CRUD, order and target snapshots keep actual workout history accur
   await expect(page.getByLabel('Target reps for exercise 1', { exact: true })).toHaveValue('12');
   await page.getByRole('button', { name: 'Save routine', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic push day', exact: true })).toBeVisible();
-  await page.reload(); await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await page.reload(); await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'Start routine Synthetic push day', exact: true }).click();
   await openFullForm(page);
   await expect(page.getByRole('heading', { name: 'Synthetic push day', exact: true })).toBeVisible();
@@ -56,17 +55,16 @@ test('routine CRUD, order and target snapshots keep actual workout history accur
   }
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   expect((await library(page)).history[0].exercises.reduce((n, e) => n + e.sets.length, 0)).toBe(2);
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'Start routine Synthetic push day', exact: true }).click();
   await openFullForm(page);
   await expect(page.getByRole('heading', { name: 'Synthetic push day', exact: true })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
   expect((await library(page)).active!.id).not.toBe(active.id);
   page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: 'Discard workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'Edit routine Synthetic push day', exact: true }).click();
   await page.getByLabel('Routine name', { exact: true }).fill('R'.repeat(80));
   await page.getByLabel('Routine weight unit', { exact: true }).selectOption('lb');
@@ -102,7 +100,7 @@ test('native IndexedDB legacy records stay unchanged on load and survive the fir
   expect(upgraded.version).toBe(7); expect(upgraded.revision).toBe(8);
   expect(upgraded.active).toEqual(legacy.active); expect(upgraded.history).toEqual(legacy.history);
   await expect(page.getByRole('button', { name: 'Start routine Migration routine', exact: true })).toBeDisabled();
-  await page.reload(); await page.getByRole('button', { name: 'Back to Home', exact: true }).click(); await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await page.reload(); await page.getByRole('button', { name: 'Back to Home', exact: true }).click(); await goTo(page, 'History');
   await page.getByRole('button', { name: /Legacy finished/ }).click();
   await expect(page.getByRole('cell', { name: /^20 kg/ })).toBeVisible();
 });
@@ -111,7 +109,7 @@ test('a stale routine editor cannot overwrite another tab after conflict and rel
   await draft(page); await page.getByRole('button', { name: 'Save routine', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic push day', exact: true })).toBeVisible();
   const other = await context.newPage(); await other.goto('/');
-  await other.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(other, 'Routines');
   await other.getByRole('button', { name: 'Edit routine Synthetic push day', exact: true }).click();
   await other.getByLabel('Routine name', { exact: true }).fill('Stale edit');
   await page.getByRole('button', { name: 'Edit routine Synthetic push day', exact: true }).click();

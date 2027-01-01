@@ -306,6 +306,13 @@ export class BodyStage {
     return (Object.keys(MUSCLE_GROUPS) as MuscleGroup[]).find(name => (MUSCLE_GROUPS[name] as readonly number[]).includes(hit.muscle)) ?? null;
   }
 
+  /** Where a pointer to this muscle ends, in CSS pixels on the canvas. */
+  spot(muscle: 'chest' | 'legs'): [number, number] {
+    const p = muscle === 'legs' ? between(this.joint('Thigh_L'), this.joint('Shin_L'), .55) : between(this.joint('Neck'), this.joint('UpperArm_L'), .6);
+    const [x, y] = this.toScreen(muscle === 'legs' ? [p[0] + .03, p[1], .07] : [p[0], p[1] - .1, p[2] + .11]);
+    return [x, y];
+  }
+
   private *markPlaces(marks: readonly BodyMark[]) {
     for (const mark of marks) for (const name of mark.joints) {
       if (this.head.names.includes(name)) { const [x, y] = this.toScreen(this.joint(name)); yield { mark, x, y }; }

@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('copies previous values, repeats actual sets and starts opt-in rest after saving', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -22,7 +22,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await expect(exercise.getByRole('row')).toHaveCount(3);
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
 
   await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic current workout');
@@ -64,7 +64,7 @@ test('copies previous values, repeats actual sets and starts opt-in rest after s
   await exercise.getByRole('button', { name: 'Save set', exact: true }).click();
   await expect(exercise.getByRole('cell', { name: '9', exact: true })).toBeVisible();
   await expect(remaining).toHaveText('0:25');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await openFullForm(page);
   await expect(autoRest).toBeChecked();
   await expect(remaining).toHaveText('0:25');

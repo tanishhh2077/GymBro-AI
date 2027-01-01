@@ -5,7 +5,7 @@ import { areaWords, GOAL_NAMES } from '@/core/trainingPlan';
 import { plainNumber } from '@/core/weightDisplay';
 import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
-import { BodyRoom, BodySlot } from '@/lift/LiftBody';
+import { BodySlot } from '@/lift/LiftBody';
 import { Setup } from './Setup';
 import { saveAnswers, type Topic } from './setupAnswers';
 import '@/lift/lift.css';
@@ -22,7 +22,7 @@ function aboutText({ name, height, lengthUnit, weight, unit, birthYear }: Person
 const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1);
 
 /** The setup answers in one place, each changed on its own. */
-export function Details({ store, onClose }: { store: WorkoutStore; onClose: () => void }) {
+export function Details({ store, onFigure, onClose }: { store: WorkoutStore; /** Shows the man or the woman while one is being chosen; null goes back to the saved one. */ onFigure: (figure: 'man' | 'woman' | null) => void; onClose: () => void }) {
   const { data, loaded, busy, needsReload } = useStore(store), training = data.training ?? {}, about = data.about ?? {};
   const [open, setOpen] = useState<readonly [Topic, ...Topic[]] | null>(null);
   const [chosen, setChosen] = useState<'man' | 'woman' | null>(null);
@@ -33,11 +33,11 @@ export function Details({ store, onClose }: { store: WorkoutStore; onClose: () =
     // Back on the list, focus returns to the row that was opened.
     if (from.current) document.querySelector<HTMLElement>(`[data-topic="${from.current}"]`)?.focus();
   }, [open]);
-  const close = () => { setChosen(null); setOpen(null); };
+  const choose = (next: 'man' | 'woman' | null) => { setChosen(next); onFigure(next); };
+  const close = () => { choose(null); setOpen(null); };
   const row = (topics: readonly [Topic, ...Topic[]], title: string, value: string) => <li key={title}><button type="button" data-topic={topics[0]} className="lift-option" disabled={!loaded || busy || needsReload} onClick={() => setOpen(topics)}>
     <span><b>{title}</b><small>{value}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>;
-  return <BodyRoom figure={figure === 'woman' ? 'female' : 'male'}>
-    {open ? <Setup key={open[0]} data={data} topics={open} first={false} figure={figure} onFigure={setChosen} onBack={close} onFinish={async answers => {
+  return open ? <Setup key={open[0]} data={data} topics={open} first={false} figure={figure} onFigure={choose} onBack={close} onFinish={async answers => {
       if (!await saveAnswers(store, answers)) return false;
       close(); return true;
     }} /> : <div className="lift-screen" data-screen="details">
@@ -52,6 +52,5 @@ export function Details({ store, onClose }: { store: WorkoutStore; onClose: () =
           {row(['about'], 'About you', aboutText(about))}
         </ul>
       </div>
-    </div>}
-  </BodyRoom>;
+    </div>;
 }

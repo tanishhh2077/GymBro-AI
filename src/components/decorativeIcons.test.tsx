@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import * as icons from './icons';
 import { AppSettings } from './AppSettings';
-import { WorkoutHome } from './WorkoutHome';
+import { Home } from '@/home/Home';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -32,14 +32,13 @@ it('hides every shared icon from screen readers unless the caller says otherwise
 it('hides Home icons and keeps every Home button named', async () => {
   const workout = { id: 'w', name: 'Synthetic upper day', unit: 'kg' as const, startedAt: 1, finishedAt: Date.UTC(2026, 10, 3),
     exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
-  await act(async () => root.render(<WorkoutHome data={{ ...emptyWorkoutData(), history: [workout] }} available busy={false}
-    onWorkout={noop} onRoutines={noop} onStartRoutine={noop} onHistory={noop} onBackup={noop} onRepeatLast={noop} />));
-  expect(host.querySelectorAll('svg').length).toBeGreaterThanOrEqual(5);
+  await act(async () => root.render(<Home data={{ ...emptyWorkoutData(), history: [workout] }} available busy={false} newId={() => 'x'} onLift={noop}
+    onOpenDraft={noop} onCheckForm={noop} onProgress={noop} onBackup={noop} />));
+  expect(host.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2);
   expect(exposedIcons(host)).toEqual([]);
   const names = buttonNames(host);
-  for (const name of ['Lift', 'Manage routines', 'Create a routine', 'View workout history', 'Repeat last workout'])
-    expect(names).toContain(name);
-  expect(names.some(name => name?.startsWith('Synthetic upper day'))).toBe(true);
+  for (const name of ['Lift', 'Check form', 'Legs']) expect(names).toContain(name);
+  expect(names.some(name => name?.includes('Synthetic upper day'))).toBe(true);
 });
 
 it('hides Settings icons and keeps the gear, close and destination buttons named', async () => {

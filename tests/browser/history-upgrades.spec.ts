@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, goTo } from './app';
 import type { Page } from '@playwright/test';
 
 test.use({ timezoneId: 'America/Chicago' });
@@ -20,7 +20,7 @@ async function seed(page: Page) {
       ] } }, state.data.revision);
     if (!result.ok) throw new Error(result.message);
   });
-  await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await goTo(page, 'History');
 }
 
 test('mobile history calendar filters local days and completed corrections save explicitly', async ({ page }) => {
@@ -48,7 +48,7 @@ test('mobile history calendar filters local days and completed corrections save 
   await expect(page.getByRole('cell', { name: /^62\.5 kg/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /Warm-up/ })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await goTo(page, 'History');
   await page.getByLabel('Search workouts or exercises', { exact: true }).fill('corrected');
   await expect(page.getByRole('status').filter({ hasText: '1 of 2 workouts match' })).toBeVisible();
   await page.getByRole('button', { name: 'Show calendar', exact: true }).click();
@@ -68,7 +68,7 @@ test('completed correction rejects another tab and keeps the old draft after rel
   await page.getByRole('button', { name: 'Edit completed workout', exact: true }).click();
   await page.getByLabel('Workout name', { exact: true }).fill('Stale typed draft');
   const other = await context.newPage(); await other.goto('/');
-  await other.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await goTo(other, 'History');
   await other.getByRole('button', { name: /Synthetic upper/ }).click();
   await other.getByRole('button', { name: 'Edit completed workout', exact: true }).click();
   await other.getByLabel('Workout name', { exact: true }).fill('Other tab correction');

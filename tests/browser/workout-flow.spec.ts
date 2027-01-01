@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('warm-up labels, saved exercise rest and finish summary survive the normal workout flow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -39,8 +39,8 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await expect(page.getByText('684 kg', { exact: true })).toBeVisible();
   await expect(page.getByText('3m 0s', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await goTo(page, 'Progress');
   // \s matches the no-break spaces that keep each value with its unit.
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true }).getByText(/^60\.5\skg × 8\sreps/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Most reps in a set', exact: true })).toContainText('8 reps at 60.5 kg');

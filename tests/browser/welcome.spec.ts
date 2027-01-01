@@ -45,7 +45,7 @@ for (const [width, height, size] of [[390, 844, ''], [320, 568, '125%'], [844, 3
     await title(page, 'Anything we should work around?'); await fits(page, 'care'); await press(page, 'Shoulders'); await press(page, 'Continue');
     await title(page, 'About you'); await fits(page, 'about, metric or not'); await press(page, 'lb, ft'); await fits(page, 'about in pounds');
     await page.getByLabel('Name', { exact: true }).fill('Asha'); await press(page, 'kg, cm'); await press(page, 'Done');
-    await title(page, 'Welcome, Asha'); await title(page, 'Workout');
+    await title(page, 'Welcome, Asha'); await title(page, 'Home');
     expect(await saved(page)).toMatchObject({ training: { goal: 'muscle', daysPerWeek: 3, plan: { name: 'Push, pull, legs' } }, about: { name: 'Asha', injuries: ['Shoulders'] } });
 
     await press(page, 'Lift'); await press(page, /^Push Day/);
@@ -55,7 +55,7 @@ for (const [width, height, size] of [[390, 844, ''], [320, 568, '125%'], [844, 3
     await press(page, 'Settings'); await press(page, 'You and your plan'); await title(page, 'You and your plan'); await fits(page, 'details');
 
     // Reloading the page is not opening the app, so nothing plays again.
-    await page.reload(); await title(page, 'Workout');
+    await page.reload(); await title(page, 'Home');
   });
 }
 
@@ -67,7 +67,7 @@ test('later openings greet over the whole body, and a tap goes on', async ({ pag
   await expect(page.locator('.lift-room canvas[data-ready]')).toBeAttached({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeHidden();
   await press(page, 'Continue');
-  await title(page, 'Workout');
+  await title(page, 'Home');
 });
 
 test('a body that cannot be drawn holds nothing up', async ({ page }) => {

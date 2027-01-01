@@ -180,7 +180,7 @@ it('asks before navigation discards typed set values and never asks for unchange
   expect(unload.defaultPrevented).toBe(true);
   await fill('Weight (kg)', '60'); await submit('Log a set for Bench press');
   confirm.mockClear(); await click('Home');
-  expect(confirm).not.toHaveBeenCalled(); expect(container.querySelector('h1')?.textContent).toBe('Workout');
+  expect(confirm).not.toHaveBeenCalled(); expect(container.querySelector('h1')?.textContent).toBe('Home');
   const clean = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(clean);
   expect(clean.defaultPrevented).toBe(false);
 });
