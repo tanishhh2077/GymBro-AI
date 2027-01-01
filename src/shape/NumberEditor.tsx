@@ -46,7 +46,7 @@ export function NumberEditor({ field, figure, unit, onUnit, value, guess, side, 
       <button type="button" aria-label={`Less, ${label.toLowerCase()}`} onClick={() => set(shown - step)}>−</button>
       {feet ? <output data-guess={value === undefined || undefined}>{amountText(field, at, unit)}</output>
         : <label><span className="sr-only">{label}, {unitName(field, unit)}</span><input type="text" inputMode="decimal" autoComplete="off" maxLength={5} value={text ?? (value === undefined ? '' : numberText(field, value, unit))}
-          placeholder={String(Math.round(shown))} aria-invalid={wrong || undefined} aria-describedby={`${id}-how ${id}-note`} onChange={event => type(event.target.value)}
+          placeholder={String(Math.round(shown))} style={{ width: `${Math.max(2, (text ?? (value === undefined ? String(Math.round(shown)) : numberText(field, value, unit))).length) * .62 + .4}em` }} aria-invalid={wrong || undefined} aria-describedby={`${id}-how ${id}-note`} onChange={event => type(event.target.value)}
           onBlur={() => { if (!wrong) setText(null); }} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /><span aria-hidden="true">{unitName(field, unit)}</span></label>}
       <button type="button" aria-label={`More, ${label.toLowerCase()}`} onClick={() => set(shown + step)}>+</button>
     </div>

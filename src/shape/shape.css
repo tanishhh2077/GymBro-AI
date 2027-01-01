@@ -14,13 +14,13 @@
 .shape-numbers b { font-size: 1.0625rem; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shape-numbers b[data-guess] { color: var(--lift-dim); font-weight: 400; }
 
-.shape-units { margin-bottom: .25rem; }
+.shape-units { margin-bottom: 1rem; }
 .shape-units button { min-width: 5rem; }
 .shape-amount { display: grid; grid-template-columns: 3.25rem 1fr 3.25rem; align-items: center; gap: .5rem; }
 .shape-amount button { width: 3.25rem; height: 3.25rem; border: 1px solid var(--lift-line); border-radius: 50%; background: var(--lift-raised); font-size: 1.75rem; line-height: 1; touch-action: manipulation; }
 .shape-amount label { display: flex; align-items: baseline; justify-content: center; gap: .25rem; min-width: 0; color: var(--lift-dim); font-size: 1.25rem; }
 .shape-amount input, .shape-amount output { min-width: 0; color: var(--lift-ink); font-size: 3.5rem; font-weight: 200; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; }
-.shape-amount input { width: 2.9em; padding: 0; border: 0; border-radius: .5rem; background: none; box-shadow: none; }
+.shape-amount input { padding: 0; border: 0; border-radius: .5rem; background: none; box-shadow: none; }
 .shape-amount input::placeholder { color: var(--lift-dim); opacity: 1; }
 .shape-amount input:focus-visible { outline: 1px solid var(--lift-line); }
 .shape-amount output { font-size: 2.75rem; white-space: nowrap; }

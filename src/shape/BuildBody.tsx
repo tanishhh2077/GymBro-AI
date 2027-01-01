@@ -23,13 +23,16 @@ const SCENES = Object.fromEntries(BODY_FIELDS.map(field => [field, { frame: FIEL
 /** Body fat needs these taped, not estimated. */
 const FAT_NEEDS = { man: ['neck', 'waist'], woman: ['neck', 'waist', 'hips'] } as const;
 
+/** Anything logged today counts, also what is saved while this screen is open. */
+const endOfToday = () => new Date().setHours(23, 59, 59, 999);
+
 /** Someone's own shape on the 3D figure, from height, weight and any tape measurements. For people 18 and over (D-093). */
 export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }: {
   store: WorkoutStore; /** Whose choices these are. */ scope: string; figure: 'man' | 'woman';
   /** Shows the man or the woman before it is saved; null goes back to the saved one. */ onFigure: (figure: 'man' | 'woman' | null) => void;
   onBodyLog: () => void; onClose: () => void;
 }) {
-  const state = useStore(store), { data } = state, [now] = useState(() => Date.now()), drawn = useBodyDrawn();
+  const state = useStore(store), { data } = state, [now, setNow] = useState(endOfToday), drawn = useBodyDrawn();
   const [choices, setChoices] = useState(() => shapeChoices(scope));
   const [unit, setUnit] = useState<WeightUnit>(() => unitFor(data));
   // What was changed on this screen and not saved yet; null is an older number set aside for the estimate.
@@ -80,7 +83,7 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
       if (!result.ok) return;
       entryId.current = null;
     }
-    setChanged({}); onFigure(null); setNotice({ text: 'Saved.' });
+    setChanged({}); setNow(endOfToday()); onFigure(null); setNotice({ text: 'Saved.' });
     heading.current?.focus();
   }
 
@@ -129,7 +132,7 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
       {title}
       <LiveStatus message={notice.text || line} className="lift-dim shape-line" />
       {shape?.held && worn && <p className="shape-held">The figure doesn’t go any slimmer than this. If you’re losing weight without meaning to, or food and weight are often on your mind, please talk to a doctor or someone you trust.</p>}
-      <ul role="list" className="shape-numbers">{BODY_FIELDS.map(field => {
+      <ul role="list" className="shape-numbers">{BODY_FIELDS.filter(field => measures || field === 'height' || field === 'weight' || numbers[field] !== undefined).map(field => {
         const value = numbers[field], about = guess(field), { label } = FIELD_TEXT[field];
         return <li key={field}><button type="button" data-field={field} onClick={() => setEditing(field)}>
           <span>{label}</span>{value !== undefined ? <b>{amountText(field, value, unit)}</b> : about !== undefined ? <b data-guess><span className="sr-only">about </span>{guessText(field, about, unit)}</b> : <b data-guess>Add</b>}
