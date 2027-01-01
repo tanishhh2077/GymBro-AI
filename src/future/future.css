@@ -1,7 +1,8 @@
 /* Meet the future you, in the lifting screens' black and ivory (lift/lift.css). */
 .future-screen .lift-slot { flex: 0 0 auto; height: max(15rem, 41dvh); margin-block: .25rem .5rem; }
 .future-screen p { text-wrap: pretty; }
-.future-lift { display: flex; align-items: center; gap: .375rem; align-self: flex-start; min-height: 2.75rem; text-align: left; font-size: 1.0625rem; }
+/* In front of the fade that starts above the text, which reaches it when a low screen has no room for the bodies. */
+.future-lift { position: relative; z-index: 1; display: flex; align-items: center; gap: .375rem; align-self: flex-start; min-height: 2.75rem; text-align: left; font-size: 1.0625rem; }
 .future-lift span { min-width: 0; overflow-wrap: anywhere; }
 .future-empty { margin-block: .5rem; }
 .future-screen .future-pair { display: grid; grid-template: repeat(3, auto) / 1fr 1fr; column-gap: .75rem; text-align: center; }
