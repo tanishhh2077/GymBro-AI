@@ -156,7 +156,7 @@ it('says nothing while the library loads, before the person has done anything', 
 it('keeps one h1 on Home and a dialog title in the first-run intro', async () => {
   await render(library());
   await press('Show intro again');
-  expect(check('Intro', null).headings).toEqual(['[Welcome to Narova] h2 Welcome to Narova', '[Welcome to Narova] h3 Log workouts and routines']);
+  expect(check('Intro', null).headings).toEqual(['[Welcome to Sorma] h2 Welcome to Sorma', '[Welcome to Sorma] h3 Log workouts and routines']);
   await press('Next');
   check('Intro step 2', null);
   await press('Skip intro');

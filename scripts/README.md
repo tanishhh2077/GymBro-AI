@@ -37,7 +37,7 @@ and `vitest.config.ts` through `tsconfig.node.json` with Node types only.
 Native compilation, real offline inference and phone performance remain separate.
 
 `check-simulator-screen.swift` is a macOS-only CI smoke check using Apple's local
-Vision text recognition. It requires the visible Narova startup interface,
+Vision text recognition. It requires the visible Sorma startup interface,
 so a blank screen or splash cannot pass merely because the process launched.
 It requires the first setup question and one of its answers, which a fresh install
 waits at after its opening. `simulator-screen-labels.test.mjs` checks on any

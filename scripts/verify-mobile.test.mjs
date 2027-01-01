@@ -24,7 +24,7 @@ function patchConfig(path, patch) {
 
 beforeEach(() => {
   mkdirSync(parent, { recursive: true }); fixture = mkdtempSync(join(parent, "fixture-"));
-  const config = JSON.stringify({ appId: "com.gymbroai.app", appName: "Narova", webDir: "dist" });
+  const config = JSON.stringify({ appId: "com.gymbroai.app", appName: "Sorma", webDir: "dist" });
   write("ios/App/App/capacitor.config.json", config);
   write("android/app/src/main/assets/capacitor.config.json", config);
   write("ios/App/App.xcodeproj/project.pbxproj", "PRODUCT_BUNDLE_IDENTIFIER = com.gymbroai.app;");

@@ -126,7 +126,7 @@ export function verifyMobile(rootDir = process.cwd()) {
 
   for (const platform of platforms) {
     const config = JSON.parse(read(root, platform.config).toString());
-    if (config?.appId !== appId || config.appName !== "Narova" || config.webDir !== "dist") {
+    if (config?.appId !== appId || config.appName !== "Sorma" || config.webDir !== "dist") {
       fail(`${platform.name} copied config identity/appId/webDir mismatch.`);
     }
     if ("server" in config) fail(`${platform.name} native server overrides are not allowed.`);

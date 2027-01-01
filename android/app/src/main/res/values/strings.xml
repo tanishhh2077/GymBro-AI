@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Narova</string>
-    <string name="title_activity_main">Narova</string>
+    <string name="app_name">Sorma</string>
+    <string name="title_activity_main">Sorma</string>
     <string name="package_name">com.gymbroai.app</string>
     <string name="custom_url_scheme">com.gymbroai.app</string>
 </resources>

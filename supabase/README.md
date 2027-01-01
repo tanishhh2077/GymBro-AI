@@ -1,6 +1,6 @@
 # Accounts and sync setup
 
-Narova uses Supabase for sign-up by emailed code and automatic workout sync
+Sorma uses Supabase for sign-up by emailed code and automatic workout sync
 (D-083). Without configuration the app keeps workouts on the device and shows no
 account page. The project owner performs the account and dashboard actions below.
 Local development needs Node 22.23.2.
@@ -8,7 +8,7 @@ Local development needs Node 22.23.2.
 ## Connect your project
 
 1. Create a Supabase project in your own account, or select a dedicated existing
-   Narova project. Choose its region and plan in the dashboard.
+   Sorma project. Choose its region and plan in the dashboard.
 2. Open its SQL editor and apply migrations once in filename order. Start with
    [workout sync](migrations/202611060001_workout_sync.sql), which creates the
    per-user table and revision-checked write RPC, then apply

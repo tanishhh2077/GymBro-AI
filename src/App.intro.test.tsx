@@ -50,7 +50,7 @@ it('shows a labelled three-step intro from Settings, never by itself', async () 
   expect(intro, 'Settings opens the intro').not.toBeNull();
   expect(intro!.getAttribute('aria-modal')).toBe('true');
   const title = document.getElementById(intro!.getAttribute('aria-labelledby')!);
-  expect(title?.textContent).toBe('Welcome to Narova');
+  expect(title?.textContent).toBe('Welcome to Sorma');
   // DESIGN.md: no all-caps labels and no eyebrow text above headings. The welcome is the title.
   expect(title?.tagName).toBe('H2');
   expect(intro!.querySelector('.uppercase')).toBeNull();

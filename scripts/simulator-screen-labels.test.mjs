@@ -29,6 +29,6 @@ describe("iOS simulator startup check", () => {
   });
 
   it("does not accept the splash image's own text as the interface", () => {
-    for (const label of labels("screenLabels")) expect(["narova"]).not.toContain(label);
+    for (const label of labels("screenLabels")) expect(["sorma"]).not.toContain(label);
   });
 });

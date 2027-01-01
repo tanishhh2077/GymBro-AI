@@ -81,7 +81,7 @@ describe('safety copy refusals', () => {
     expect(() => parseSafetyCopy(wrap(bad()))).toThrow(
       "The safety copy on this phone did not pass the workout log's checks, so it cannot be restored. Nothing was changed.");
     expect(() => parseSafetyCopy(wrap({ ...library(3), version: 8 }))).toThrow('The safety copy on this phone was saved by a newer ' +
-      'version of Narova. Update the app on this phone, then restore it. Nothing was changed.');
+      'version of Sorma. Update the app on this phone, then restore it. Nothing was changed.');
     expect(parseSafetyCopy(wrap(library(3))).backup.data.history).toHaveLength(1);
   });
 });

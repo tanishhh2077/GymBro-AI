@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Narova</string>
+        <string>Sorma</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,9 +29,9 @@
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Narova opens the camera only when you choose Take Video to record a set for on-device analysis. Videos are not uploaded.</string>
+	<string>Sorma opens the camera only when you choose Take Video to record a set for on-device analysis. Videos are not uploaded.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Recording a set with Take Video also records sound. Narova does not analyze it, and videos are not uploaded.</string>
+	<string>Recording a set with Take Video also records sound. Sorma does not analyze it, and videos are not uploaded.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
