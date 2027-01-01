@@ -60,6 +60,6 @@ it('reuses the size a save checked instead of serializing the log again', async 
 it('shows the capacity note on Home', async () => {
   const none = () => undefined;
   await act(async () => root.render(<Home data={finished(950)} available busy={false} newId={() => 'x'} onLift={none}
-    onOpenDraft={none} onCheckForm={none} onProgress={none} onBackup={none} />));
+    onOpenDraft={none} onCheckForm={none} onProgress={none} onFuture={() => undefined} onBackup={none} />));
   expect(host.textContent).toContain('Your workout log is 95% full');
 });

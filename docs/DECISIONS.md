@@ -1525,3 +1525,28 @@ rules, the on-device video rule and existing tests still apply to the work.
   makes two iPhone packages: a plain one, and one that carries the permission.
 - Not chosen: saving a copy for quicker starts or longer history, because of the
   iCloud rule; and a daily readiness score, because nothing supports one.
+
+### D-next (future-you) Meet the future you
+
+- On 2027-01-01 the user said yes to a twin that lives ahead of the person: two
+  futures side by side, trying a choice on it first, and predictions checked
+  against what happened. They chose the line "meet the future you", and asked for
+  goals that start easy and end with something amazing.
+- The points below are Claude's choices. The user has not been asked about them.
+- Home opens it. One body parts into two: the person if nothing changes, and with
+  their plan, one more training day, or three weeks off. Under each is a range for
+  a lift at the end of the month, of the season and of the year.
+- The ranges come from the person's own log by the rules in
+  [FORECAST.md](FORECAST.md). They are always called estimates. Nothing is stored,
+  so this needs no change to saved data.
+- "How close it would have been" reruns the estimate with only what was logged
+  four weeks before recent workouts, and shows the misses too.
+- Goals start with this week's training days and end at the top of the range.
+- Both bodies have the same shape. The brighter muscles mark the larger gain. A
+  changed shape waits for an honest way to estimate it.
+- Body weight goes twelve weeks ahead at most, and is not shown to anyone 18 or
+  younger or where the trend leads to underweight.
+- Not included: sleep in the numbers, the single change that matters most
+  tomorrow, Mitra speaking as future you, and goals by sport.
+- Not chosen: one exact number, because it would look surer than it is; and
+  storing each prediction, because the log can give the same check at once.

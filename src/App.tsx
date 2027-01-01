@@ -51,6 +51,7 @@ const BodyFigure = lazy(() => import('@/components/BodyFigure').then(module => (
 // opened from the first screen, not shown on it; the active-workout editor stays in the startup bundle.
 const WorkoutHistory = lazy(() => import('@/components/WorkoutHistory').then(module => ({ default: module.WorkoutHistory })));
 const WorkoutRoutines = lazy(() => import('@/components/WorkoutRoutines').then(module => ({ default: module.WorkoutRoutines })));
+const FutureYou = lazy(() => import('@/future/FutureYou').then(module => ({ default: module.FutureYou })));
 const WorkoutBackup = lazy(() => import('@/components/WorkoutBackup').then(module => ({ default: module.WorkoutBackup })));
 // Help carries the bundled license texts (about 30 kB), which the first screen never shows.
 const HelpCenter = lazy(() => import('@/components/HelpCenter').then(module => ({ default: module.HelpCenter })));
@@ -88,7 +89,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
 /** The account page belongs to AccountRoot; only the way back is this App's. */
 function AccountPage({ panel, onHome }: { panel: (onHome: () => void) => ReactNode; onHome: () => void }) { return <>{panel(onHome)}</>; }
 
-type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'health' | 'help';
+type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'health' | 'future' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges, sync }:
   { workouts?: WorkoutStore; session?: SessionStore; /** The account page, given the way back Home. */ accountPanel?: (onHome: () => void) => ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -125,7 +126,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // Reloading the page is not opening the app again.
   useEffect(rememberOpened, []);
   // These screens are black in both appearances (D-078), so the system bars follow them. They share one 3D figure.
-  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account' || view === 'health';
+  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account' || view === 'health' || view === 'future';
   // Scrolling pages in the same black and ivory (components/pages.css), with the tab bar and no figure.
   const page = view === 'history' || view === 'progress' || view === 'analysis' || view === 'summary';
   // The man or woman being looked at in setup, before it is saved.
@@ -319,7 +320,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'home' && <Home data={state.data} health={reading} available={available} busy={state.busy} newId={state.newId}
         onLift={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
         onOpenDraft={draft => { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }}
-        onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} />}
+        onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />}
+      {view === 'future' && <AnalysisBoundary screen="Future you"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening future you…</p>}>
+        <FutureYou data={state.data} available={available} onClose={() => navigate('home')} />
+        <ScreenReady onReady={() => screenAppeared('future')} />
+      </Suspense></AnalysisBoundary>}
       {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings}
         onHome={() => navigate('home')} onRoutines={() => navigate('routines')}
         onFullForm={() => navigate('workout')} onCheckForm={link => (analysis.openLink && sameSetLink(analysis.openLink, link) ? analysis.onView() : analysis.onAnalyze(link))}

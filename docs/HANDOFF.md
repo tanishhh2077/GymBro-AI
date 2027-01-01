@@ -84,6 +84,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
   GitHub's Mac and has never run on an iPhone.
+- **Meet the future you (D-next, future-you):** Home opens two likely versions of the
+  person, with ranges for a lift, goals and past checks. Code and rules:
+  [src/future/AGENTS.md](../src/future/AGENTS.md), `src/core/forecast.ts` and
+  [FORECAST.md](FORECAST.md). Tested on made-up logs only.
 - **Opening and setup (D-085):** the body wakes up, setup asks
   its questions once per library, and a greeting leads Home. Code and rules:
   [src/welcome/AGENTS.md](../src/welcome/AGENTS.md) and `src/core/trainingPlan.ts`.

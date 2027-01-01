@@ -14,7 +14,7 @@ export const FORECAST = {
   usualGain: .003, usualSpread: .004,
   /** One day's best against another's with nothing changed, and how many workouts that belief is worth. */ dayToDay: .04, dayToDayWeight: 6,
   /** Unplanned life, growing with the square root of the weeks ahead. */ drift: .006,
-  /** Gains slow as training adds up: someone with this many weeks behind them or more, up to the cap. */ leastTrained: 26, mostTrained: 156,
+  /** Gains slow as training adds up: someone with this many weeks behind them or more, up to the cap. */ leastTrained: 16, mostTrained: 156,
   /** Days a week at which usualGain holds. Twice the days gives about 1.4 times the gain. */ usualDays: 3,
   /** Strength holds this many weeks without training, then goes by this share a week, down to the floor. */ holds: 4, loss: .005, floor: .2,
   /** Eight in ten, if the assumptions hold. */ z: 1.28,

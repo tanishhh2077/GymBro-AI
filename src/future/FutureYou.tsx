@@ -1,0 +1,104 @@
+import { useMemo, useState } from 'react';
+import { ChevronDownIcon, ChevronLeftIcon } from '@radix-ui/react-icons';
+import { FORECAST, forecastLift, forecastLifts, forecastWeight, futureDates, goalSteps, pastForecasts, plannedDays, recentDays, roundRange, weightFor, type ForecastLift, type Habit } from '@/core/forecast';
+import { groupFor, GROUP_LIGHTS, lightsFor } from '@/core/liftPlan';
+import { weeklyMuscleTraining } from '@/core/weeklyMuscleTraining';
+import { shortDate } from '@/home/homeText';
+import { useNow } from '@/home/useNow';
+import { WHOLE_BODY, type BodyScene } from '@/lift/bodyScene';
+import { BodySlot, useBodyDrawn } from '@/lift/LiftBody';
+import { LiftSheet } from '@/lift/LiftSheet';
+import type { WorkoutData } from '@/types/workout';
+import { FutureChart, type Ahead } from './FutureChart';
+import { daysText, gapText, rangeNumbers, rangeText, repsText, weightText } from './futureText';
+import '@/lift/lift.css';
+import '@/home/home.css';
+import './future.css';
+
+interface Choice { readonly id: 'plan' | 'more' | 'break'; readonly chip: string; readonly title: string; readonly note: string; readonly habit: Habit }
+/** What can be tried against today's habit: the plan when it asks for more, a day more, and three weeks away. */
+function choicesFor(daysNow: number, planned: number | undefined): Choice[] {
+  const more = Math.round(daysNow) + 1, ahead = planned !== undefined && planned >= daysNow + .5;
+  return [
+    ...(ahead ? [{ id: 'plan' as const, chip: 'Your plan', title: 'If you follow your plan', note: daysText(planned), habit: { days: planned } }] : []),
+    ...(more <= 6 && !(ahead && planned === more) ? [{ id: 'more' as const, chip: 'One more day', title: 'With one more day', note: daysText(more), habit: { days: more } }] : []),
+    ...(daysNow > 0 ? [{ id: 'break' as const, chip: 'Three weeks off', title: 'After three weeks off', note: 'Then as now', habit: { days: daysNow, breakWeeks: 3 } }] : []),
+  ];
+}
+const WEEK = 7 * 86_400_000, SAMPLES = 10;
+
+/** Two likely versions of the person on a date, from their own log, with goals on the way and how earlier estimates did. */
+export function FutureYou({ data, available, onClose }: { data: WorkoutData; available: boolean; onClose: () => void }) {
+  const now = useNow(), lifts = useMemo(() => available ? forecastLifts(data.history, now) : [], [data.history, now, available]);
+  const [key, setKey] = useState<string | null>(null), lift = lifts.find(item => item.key === key) ?? lifts[0];
+  return <div className="lift-screen future-screen" data-screen="future">
+    <div className="lift-bar"><button type="button" data-app-back className="lift-icon lift-back" aria-label="Back to Home" onClick={onClose}><ChevronLeftIcon aria-hidden="true" width="26" height="26" /></button></div>
+    <h1 tabIndex={-1}>Meet the future you</h1>
+    {lift ? <Futures key={lift.key} data={data} lifts={lifts} lift={lift} now={now} onLift={setKey} /> : <>
+      <BodySlot scene={WHOLE_BODY} />
+      <p className="lift-foot future-empty">{available ? 'Log the same lift in three workouts over two weeks or more. Then you can see where it is likely to be by the end of the year. Exercises without weight can’t be estimated yet.' : 'Your workouts could not be opened just now.'}</p>
+    </>}
+  </div>;
+}
+
+function Futures({ data, lifts, lift, now, onLift }: { data: WorkoutData; lifts: readonly ForecastLift[]; lift: ForecastLift; now: number; onLift: (key: string) => void }) {
+  const drawn = useBodyDrawn(), [choosing, setChoosing] = useState(false), [picked, setPicked] = useState(2), [tried, setTried] = useState<Choice['id'] | null>(null);
+  const daysNow = useMemo(() => recentDays(data.history, now), [data.history, now]), planned = plannedDays(data), choices = choicesFor(daysNow, planned);
+  const choice = choices.find(item => item.id === tried) ?? choices[0], dates = futureDates(now), date = dates[picked], { unit, reps, name } = lift;
+  const at = (habit: Habit, when: number) => forecastLift(lift, habit, daysNow, now, when), asNow: Habit = { days: daysNow };
+  const today = at(asNow, now), left = at(asNow, date), right = at(choice.habit, date), leftShown = roundRange(left, unit), rightShown = roundRange(right, unit);
+  // Each body's muscles light by its share of the larger gain, so the brighter one is the one that grows more.
+  const gains = [left, right].map(range => Math.max(0, range.middle - today.middle)), most = Math.max(...gains), share = (gain: number) => most > 0 ? Math.round(gain / most * 20) / 20 : 0;
+  const group = groupFor(name), named = lightsFor(name), lights = named.length ? named : group ? GROUP_LIGHTS[group] : [];
+  const scene: BodyScene = { frame: 'all', lights, pair: [share(gains[0]), share(gains[1])] };
+  const ahead = Array.from({ length: SAMPLES + 1 }, (_, i): Ahead => { const when = now + (dates[2] - now) * i / SAMPLES; return { at: when, left: at(asNow, when), right: at(choice.habit, when) }; });
+  const last = lift.sessions.at(-1)!, shown = lift.sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
+  const plan = choices.find(item => item.id === 'plan'), goals = goalSteps(lift, plan?.habit ?? asNow, daysNow, now);
+  const checks = useMemo(() => pastForecasts(data.history, lift), [data.history, lift]), weight = forecastWeight(data.bodyLog, data.about, now, date);
+  const first = Math.max(1, Math.min(planned ?? 7, Math.ceil(daysNow)));
+  const doneDays = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained;
+  const side = (title: string, note: string, range: typeof left) => <div><h2>{title}</h2><p className="future-range" aria-hidden="true">{rangeNumbers(range)} <small>{unit}</small></p><p className="sr-only">{rangeText(range, unit)}</p><p className="lift-dim">{note}</p></div>;
+  return <>
+    <button type="button" className="future-lift" aria-haspopup={lifts.length > 1 ? 'dialog' : undefined} disabled={lifts.length < 2} onClick={() => setChoosing(true)}>
+      <span>{name}, {repsText(reps)}</span>{lifts.length > 1 && <ChevronDownIcon aria-hidden="true" width="20" height="20" />}</button>
+    {drawn !== false && <BodySlot scene={scene} />}
+    <div className="lift-foot">
+      <div className="future-pair">{side('If nothing changes', daysText(daysNow), leftShown)}{side(choice.title, choice.note, rightShown)}</div>
+      <div className="lift-chips future-dates" role="group" aria-label="Date">{dates.map((when, i) => <button key={when} type="button" aria-pressed={picked === i} onClick={() => setPicked(i)}>{shortDate(when)}</button>)}</div>
+      <p className="future-gap" aria-live="polite">{gapText(left, right, unit)}</p>
+      <p className="lift-dim">An estimate from your own log. The range is where the lift is most likely to land, and it can still be wrong.</p>
+
+      <section aria-labelledby="future-try"><h2 id="future-try">Try it on the future you</h2>
+        {planned !== undefined && !plan && daysNow > 0 && <p className="lift-dim">You already train about as often as you planned.</p>}
+        <div className="lift-chips future-choices" role="group" aria-labelledby="future-try">{choices.map(item => <button key={item.id} type="button" aria-pressed={choice.id === item.id} onClick={() => setTried(item.id)}>{item.chip}</button>)}</div>
+        <FutureChart label={`${name}: ${rangeText(leftShown, unit)} if nothing changes and ${rangeText(rightShown, unit)} ${choice.title.charAt(0).toLowerCase()}${choice.title.slice(1)}, by ${shortDate(date)}`} sessions={shown} reps={reps} ahead={ahead} picked={date} />
+        <p className="future-key"><span><i />If nothing changes</span><span><i data-other="" />{choice.chip}</span></p>
+      </section>
+
+      <section aria-labelledby="future-goals"><h2 id="future-goals">Goals on the way</h2>
+        <p className="lift-dim">They move as your log does.</p>
+        <ol role="list" className="future-list">
+          <li><span>This week</span><b>Train {first === 1 ? 'once' : `${first} days`}{doneDays > 0 && <small>{doneDays >= first ? 'Done' : `${doneDays} done so far`}</small>}</b></li>
+          {goals.map(goal => <li key={goal.date}><span>{shortDate(goal.date)}{goal.kind === 'stretch' && <small>A stretch, at the top of the range</small>}</span><b>{weightText(goal.weight, unit)} for {repsText(reps)}</b></li>)}
+        </ol></section>
+
+      <section aria-labelledby="future-past"><h2 id="future-past">How close it would have been</h2>
+        {checks.length ? <>
+          <p>{checks.length === 1 ? checks[0].within ? 'The one result so far landed inside its range.' : 'The one result so far landed outside its range.' : `${checks.filter(check => check.within).length} of your last ${checks.length} results landed inside the range.`}</p>
+          <ul role="list" className="future-list">{checks.map(({ session, range, value, within }) => <li key={session.at}>
+            <span>{shortDate(session.at)}<small>Estimate, {rangeText(range, unit)}</small></span>
+            <b>{weightText(session.weight, unit)} × {session.reps}<small>{session.reps !== reps && `Like ${weightText(Math.round(weightFor(session.strength, reps)), unit)} for ${reps}. `}{within ? 'Inside' : value > range.high ? 'Above' : 'Below'}</small></b></li>)}</ul>
+          <p className="lift-dim">Worked out today, using only what you had logged four weeks before each workout.</p>
+        </> : <p className="lift-dim">Once you have logged this lift for about six weeks, you can see here how the estimates compare with what you lifted.</p>}</section>
+
+      {weight && <section aria-labelledby="future-weight"><h2 id="future-weight">Body weight</h2>
+        <p>{rangeText(weight.range, weight.unit)} by {shortDate(weight.date)}, if your recent trend goes on.</p></section>}
+
+      <details className="future-more"><summary>How this is worked out<ChevronDownIcon aria-hidden="true" width="20" height="20" /></summary>
+        <p>It follows the trend in your best set of each workout, turned into the weight you could lift for {repsText(reps)}. Gains slow down as months go by, more training days help a little less each time, and strength holds for about four weeks without training. The range widens further ahead.</p>
+        <p>Sleep, food and injuries are not counted. It has not been tested on a large group of people, so trust your own results above it.</p></details>
+    </div>
+    {choosing && <LiftSheet title="Choose a lift" onClose={() => setChoosing(false)}><div className="lift-rows">{lifts.map(item =>
+      <button key={item.key} type="button" className="lift-row" aria-pressed={item.key === lift.key} onClick={() => { setChoosing(false); onLift(item.key); }}><span>{item.name}</span><span className="lift-dim">{repsText(item.reps)}, {item.unit}</span></button>)}</div></LiftSheet>}
+  </>;
+}

@@ -22,9 +22,9 @@ import '@/lift/lift.css';
 import './home.css';
 
 /** Home (D-075): the body, one line about what is next, Lift and a small Check form. Details open on a tap. */
-export function Home({ data, health = null, available, busy, newId, onLift, onOpenDraft, onCheckForm, onProgress, onBackup }: {
+export function Home({ data, health = null, available, busy, newId, onLift, onOpenDraft, onCheckForm, onProgress, onBackup, onFuture }: {
   data: WorkoutData; /** Apple Health, while it is on. */ health?: HealthReading | null; /** False until the library is open and while it needs a reload. */ available: boolean; busy: boolean; newId: () => string;
-  onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onCheckForm: () => void; onProgress: () => void; onBackup: () => void;
+  onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onCheckForm: () => void; onProgress: () => void; onBackup: () => void; onFuture: () => void;
 }) {
   const now = useNow(), heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState<Part | 'next' | null>(null);
@@ -48,6 +48,8 @@ export function Home({ data, health = null, available, busy, newId, onLift, onOp
     <BodySlot {...(shown ? {} : { scene })} onTap={openPart} onOrgan={openPart} />
     {available && <BodyPointers hidden={!!shown} organs={pointers} onOpen={openPart} onOrgan={openPart} />}
     <div className="lift-foot home-foot">
+      {/* With nothing logged there is no future to work out yet. */}
+      {available && !active && data.history.length > 0 && <button type="button" className="home-future" onClick={onFuture}>Meet the future you<ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>}
       {available && (active ? <p className="lift-option home-line"><span><small>{active.name}</small> <b>{progressText(active)}</b></span></p>
         : <button type="button" className="lift-option home-line" onClick={() => setOpen('next')}>
           <span><small>{line.note}</small> <b>{line.title}</b></span><ChevronRightIcon aria-hidden="true" width="24" height="24" /></button>)}
