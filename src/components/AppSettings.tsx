@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react';
-import { GearIcon, ChevronRightIcon } from '@radix-ui/react-icons';
+import * as Dialog from '@radix-ui/react-dialog';
+import { ChevronRightIcon, Cross2Icon, GearIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
-import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui-sheet';
+import '@/lift/lift.css';
+import './account.css';
 
 type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'help';
 
@@ -27,22 +29,29 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
     if (introOpen) introTookFocus.current = true;
     else if (open) introTookFocus.current = false;
   }, [introOpen, open]);
-  return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetTrigger asChild><Button ref={triggerRef} variant="ghost" size="icon" aria-label="Settings"><GearIcon aria-hidden="true" /></Button></SheetTrigger>
-    <SheetContent side="bottom" className="settings-sheet" onCloseAutoFocus={event => {
-      // A destination screen (or the intro) owns focus after navigation.
-      if (navigating.current || introTookFocus.current) event.preventDefault();
-      if (navigating.current) onNavigated?.();
-      navigating.current = false;
-    }}>
-      <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your workouts.</SheetDescription></SheetHeader>
-      <div className="settings-group space-y-4">{appearance}</div>
-      <div className="settings-group">{([['details', 'You and your plan'], ['routines', 'Routines'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
-        <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" /></Button>)}
-        {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
-      </div>
-      <p className="text-xs leading-relaxed text-slate-400">{hasAccount ? 'Videos and body measurements stay on this device. A backup file keeps a copy of your measurements.'
-        : 'Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.'}</p>
-    </SheetContent>
-  </Sheet>;
+  const places: Array<[Destination, string]> = [['details', 'You and your plan'], ...(hasAccount ? [['account', 'Account'] as [Destination, string]] : []),
+    ['routines', 'Routines'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ['help', 'Help']];
+  return <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Trigger asChild><Button ref={triggerRef} variant="ghost" size="icon" aria-label="Settings"><GearIcon aria-hidden="true" /></Button></Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="lift-shade" />
+      <Dialog.Content className="lift-theme lift-sheet settings-sheet" onCloseAutoFocus={event => {
+        // A destination screen (or the intro) owns focus after navigation.
+        if (navigating.current || introTookFocus.current) event.preventDefault();
+        if (navigating.current) onNavigated?.();
+        navigating.current = false;
+      }}>
+        <div className="lift-sheet-head">
+          <div><Dialog.Title>Settings</Dialog.Title>{hasAccount && <p className="lift-dim settings-who">{accountLabel}</p>}</div>
+          <Dialog.Close className="lift-icon" aria-label="Close"><Cross2Icon aria-hidden="true" width="22" height="22" /></Dialog.Close>
+        </div>
+        <Dialog.Description className="sr-only">Preferences and your workouts.</Dialog.Description>
+        <div className="lift-rows">{places.map(([target, label]) =>
+          <button key={target} type="button" className="lift-row settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" width="22" height="22" /></button>)}</div>
+        <div className="settings-looks">{appearance}</div>
+        <p className="settings-note">{hasAccount ? 'Videos and body measurements stay on this device. A backup file keeps a copy of your measurements.'
+          : 'Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.'}</p>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
 }

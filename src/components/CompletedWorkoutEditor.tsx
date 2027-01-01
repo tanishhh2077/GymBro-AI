@@ -99,7 +99,7 @@ export function CompletedWorkoutEditor({ store, workout, expectedRevision, onClo
             const key = `${exercise.id}-${set.id}`;
             const flagged = dropped.flagged(key);
             const repsFlagged = dropped.flagged(`${key}-reps`);
-            return <div key={set.id} className="min-w-0 rounded-lg border border-white/10 p-3">
+            return <div key={set.id} className="page-panel min-w-0">
               <p className="text-sm text-slate-300">Set {index + 1}</p>
               {/* Each field starts wide enough for its longest usual value ("1000" reps, "0.0000001" kg) with the number
                   arrows; a row too narrow for both, such as 360 px with Larger text, gives each field its own line.

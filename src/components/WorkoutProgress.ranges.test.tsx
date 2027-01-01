@@ -84,7 +84,7 @@ it('keeps the exact exercise/unit selected when a period has no sets and restore
   expect(container.querySelector<HTMLSelectElement>('#progress-exercise')?.value).toBe(key);
   expect(container.querySelector('[data-progress-status]')?.textContent)
     .toBe('No regular sets in this periodEarlier records for Row (lb) are still saved.Show all time');
-  expect(container.querySelector('svg')).toBeNull();
+  expect(container.querySelector('svg[role="img"]')).toBeNull();
   expect(container.querySelector('table[aria-label="Workout progress history"]')).toBeNull();
   expect(container.querySelector('table[aria-label="Rep records by weight"]')).toBeNull();
   expect(container.querySelector('[aria-label="Heaviest logged set"]')).toBeNull();
@@ -110,7 +110,7 @@ it('keeps the period cutoff time with its AM or PM', async () => {
   await render();
   await select('progress-period', 'month');
   // A narrow phone could end a line with "12:00:00" and start the next with "PM.".
-  expect(container.querySelector('#progress-period + p')?.textContent).toContain(` through ${localDateTime(now)}. Rolling`);
+  expect(container.querySelector('#progress-period + details p')?.textContent).toContain(` through ${localDateTime(now)}. Rolling`);
 });
 
 it('moves focus to the first revealed row when the last Show more takes its button away', async () => {

@@ -81,7 +81,13 @@ it('keeps native status and navigation content in contrast with resolved app app
   // Home is black in both appearances, so the phone's own text over it stays light.
   expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
   await act(async () => [...container.querySelectorAll<HTMLButtonElement>('nav button')].find(el => el.textContent === 'History')!.click());
+  expect(container.querySelector('.app-page')).not.toBeNull();
+  // So are History, Progress and Analyze.
+  expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+  // The pages behind Settings still follow the appearance. Opening one closes Settings.
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(el => el.textContent === 'Help')!.click());
   expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'LIGHT' });
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Settings"]')!.click());
   await system(true);
   expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
   await choose('light');

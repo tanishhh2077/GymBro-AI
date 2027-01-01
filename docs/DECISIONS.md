@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-088. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-090. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085) and the phone Home (D-086), the code still has the
@@ -1429,7 +1429,38 @@ rules, the on-device video rule and existing tests still apply to the work.
   D-082, so earlier backups and routine files still open. Earlier dated entries
   keep the name in use when they were written.
 
-### D-088 Exercises not to suggest
+### D-088 Sign-up, Settings and the account page in the new look
+
+- On 2026-12-31 the user asked to "clean the ui ux so that it matches wiht our
+  app" about sign-up. The points below are Claude's reading of that.
+- Sign-up, the question about earlier workouts, the account page, the Settings
+  sheet and the sign-out and delete questions use the black and ivory pieces in
+  `src/lift/lift.css`, in both appearances.
+- Sign-up shows the same 3D figure as setup, so it leads into it. The still
+  picture it used is gone. Without a figure the page still works.
+- Settings is opened from the black Home, so leaving it blue would have kept the
+  break on the way to Account. Its places come first and its two preferences
+  last. Their explanations are now read only by screen readers.
+- In the delete question, Keep it is the button that stands out. A filled Delete
+  was turned down because it draws the thumb to the one step with no way back.
+- History, Progress, Analyze and the other pages kept the earlier look at this
+  step; D-089 changed the first three.
+
+### D-089 History, Progress and Analyze in the new look
+
+- On 2026-12-31 the user said yes to giving History, Progress and Analyze the
+  black and ivory look, as the last main screens still in the old blue.
+- They use the colors of `src/lift/lift.css` in both appearances, as Home does,
+  and keep the tab bar. What they record and count did not change.
+- The workout summary and the correction form are included, because they open
+  from a saved workout and would otherwise turn blue halfway.
+- Longer notes on how Progress counts moved behind a tap, following the user's
+  2026-12-25 wish for reading "on a click of a button". Filming advice and the
+  limits of the video estimates stay in view, because people need them first.
+- On a saved workout, Repeat workout comes first and is the one filled button.
+- The pose lines are ivory with a dark edge, so they show on pale clothes too.
+
+### D-090 Exercises not to suggest
 
 - On 2026-12-31 the user asked for a way to keep exercises they never do out of
   the suggestions, such as overhead triceps work with dumbbells or skull

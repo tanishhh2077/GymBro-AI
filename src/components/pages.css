@@ -1,0 +1,101 @@
+/* History, Progress, Analyze and the workout summary, in the lifting screens' black and ivory (lift/lift.css), in both
+   appearances. They scroll as ordinary pages and keep the tab bar. lift.css turns the app's color tokens ivory here. */
+.app-page > .app-header { border: 0; }
+.app-page .app-toolbar { max-width: 46rem; padding: .25rem min(1.25rem, 5vw) 0; }
+.app-page .app-toolbar > :last-child { width: 3rem; height: 3rem; margin-right: -.75rem; border-radius: 50%; color: var(--lift-ink); }
+.app-page .app-toolbar > :last-child svg { width: 1.5rem; height: 1.5rem; }
+.app-page > main { max-width: 46rem; padding-inline: min(1.25rem, 5vw); padding-top: .25rem; }
+/* Said to screen readers, as on Home; the page itself shows what was saved. */
+.app-page .storage-status { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.app-page > .bottom-navigation { background: var(--lift-bg); border-color: var(--lift-rule); }
+.app-page > .bottom-navigation button { font-weight: 500; }
+.app-page > .bottom-navigation button[aria-current="page"]::before { height: 2px; }
+
+.app-page main h1 { color: var(--lift-ink); font-family: inherit; font-size: 2.1875rem; font-weight: 300; line-height: 1.1; letter-spacing: -.032em; text-wrap: balance; }
+.app-page main :is(h2, h3, h4, h5, legend) { color: var(--lift-ink); font-weight: 500; letter-spacing: -.015em; }
+.app-page main :is(h2, legend) { font-size: 1.3125rem; line-height: 1.2; }
+.app-page main h3 { font-size: 1.0625rem; line-height: 1.3; }
+.app-page main .space-y-6 > section:not(:first-child) { margin-top: 2.25rem; }
+.app-page main p { text-wrap: pretty; }
+.app-page th { color: var(--lift-dim); font-size: .8125rem; font-weight: 400; }
+/* Four columns of numbers on the narrowest phones. */
+@media (max-width: 359px) { .app-page main table.text-sm { font-size: .8125rem; letter-spacing: -.01em; } .app-page table .text-xs { font-size: .6875rem; } }
+.app-page tbody th { color: var(--lift-ink); font-size: inherit; }
+
+.app-page .btn, .app-page .btn-primary, .app-page .btn-ghost { min-height: 3rem; padding-inline: 1.25rem; border-radius: 1.5rem; font-size: .9375rem; font-weight: 500; }
+.app-page .btn-ghost { border-color: var(--lift-line); background: var(--lift-raised); }
+.app-page .btn-primary:disabled { opacity: 1; background: #24221f; color: #a39e95; }
+.app-page .page-go { width: 100%; max-width: 27.5rem; min-height: 3.75rem; border-radius: 1.875rem; font-size: 1.125rem; }
+.app-page main :is([role="region"], [role="group"]).rounded-xl { border-radius: 1.625rem; }
+.app-page main .rounded-xl { border-radius: 1rem; }
+.app-page button:is(.rounded-md, .rounded-lg) { border-radius: 1.375rem; }
+.app-page main button.underline { text-decoration-color: rgb(241 236 226 / .4); }
+.app-page main button:active:not(:disabled) { opacity: .72; }
+.app-page main button:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
+
+/* :is() gives all three the weight of its longest selector, which the app's own rule for field height also has. */
+.app-page main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) { min-height: 3.25rem; padding-block: .625rem; border-radius: 1rem; background-color: var(--lift-raised); font-size: 1.0625rem; }
+.app-page main :is(input, select, textarea):focus-visible { outline: 1px solid var(--lift-ink); outline-offset: 0; border-color: var(--lift-ink); }
+.app-page main input[type="range"]:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
+.app-page main select {
+  appearance: none; padding-right: 2.5rem; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a39e95' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.500l6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right .75rem center; background-repeat: no-repeat; background-size: 1.25rem;
+}
+
+.page-back { display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; margin-left: -.25rem; color: var(--lift-dim); font-size: .9375rem; }
+.page-back svg { width: 1.25rem; height: 1.25rem; }
+.page-back + * { margin-top: .5rem !important; }
+.page-actions { display: flex; flex-wrap: wrap; gap: .625rem; }
+.page-actions .btn-primary { flex: 1 1 100%; min-height: 3.75rem; border-radius: 1.875rem; font-size: 1.125rem; }
+.page-actions .btn-ghost { flex: 1 1 auto; padding-inline: .8125rem; }
+.page-quiet { min-height: 2.75rem; color: var(--lift-dim); font-size: .9375rem; font-weight: 500; }
+/* The arrow comes first in the page so the name and its details stay a row's first and last words. */
+.page-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .3125rem 1rem; width: 100%; min-height: 4.375rem; padding-block: .75rem; text-align: left; }
+.page-row > svg { grid-area: 1 / 2 / span 2; width: 1.25rem; height: 1.25rem; color: var(--lift-dim); }
+.page-row > span { grid-column: 1; color: var(--lift-dim); font-size: .875rem; line-height: 1.35; }
+.page-row > svg + span { color: var(--lift-ink); font-size: 1.3125rem; font-weight: 500; line-height: 1.15; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.page-row--one { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .5rem; min-height: 3.375rem; }
+.page-row--one > svg { grid-area: 1 / 3; }
+.page-row--one > span { grid-column: 2; }
+.page-row--one > svg + span { grid-column: 1; font-size: 1.0625rem; }
+/* Two dates side by side, or one under the other when the text is large. */
+.page-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.75rem, 100%), 1fr)); gap: .75rem .625rem; }
+
+.page-calendar button[data-day] { border-radius: 1rem; color: var(--lift-dim); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.page-calendar button[data-day] span + span { font-size: .6875rem; line-height: 1.1; }
+.page-calendar button[data-trained] { background: #24221f; color: var(--lift-ink); }
+.page-calendar button[aria-pressed="true"] { background: var(--lift-ink); color: var(--lift-bg); font-weight: 500; }
+
+.page-note { padding-top: .875rem; border-top: 1px solid var(--lift-rule); }
+.app-page main .page-note h2 { color: var(--lift-dim); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
+.page-note p { margin-top: .25rem; }
+.page-sets tbody tr { border-top: 1px solid var(--lift-rule); }
+.page-sets td { font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.page-sets td:first-child { font-size: .9375rem; }
+.page-sets td button { color: var(--lift-dim); font-size: .875rem; }
+
+/* A record is a rule, what it is, and the number. */
+.page-record { min-width: 0; padding-block: 1rem; border-top: 1px solid var(--lift-rule); }
+.page-record > * + * { margin-top: .375rem; }
+.page-figure { color: var(--lift-ink); font-size: 2.125rem; font-weight: 200; line-height: 1.15; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.page-figure span { margin-left: .375rem; font-size: .875rem; letter-spacing: 0; }
+.page-records { display: grid; column-gap: 2rem; }
+.app-page main .page-records h3 { color: var(--lift-dim); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
+@media (min-width: 640px) { .page-records { grid-template-columns: 1fr 1fr; } }
+.page-panel { padding: 1.25rem; border-radius: 1.625rem; background: var(--lift-raised); }
+.app-page main .page-panel :is(input:not([type="checkbox"]), select) { background-color: #0f0e0d; }
+.app-page .weekly-metrics dd, .app-page main dd.text-2xl { color: var(--lift-ink); font-family: inherit; font-size: 1.9375rem; font-weight: 200; line-height: 1.1; letter-spacing: -.045em; }
+.app-page .weekly-metrics > div:nth-child(n+4) dd { font-size: 1.5rem; font-weight: 300; }
+.app-page .home-section { margin-top: 2rem; border-color: var(--lift-rule); }
+
+.page-more { color: var(--lift-dim); font-size: .875rem; }
+.page-more summary { display: inline-flex; align-items: center; gap: .375rem; cursor: pointer; list-style: none; }
+.page-more summary::-webkit-details-marker { display: none; }
+.page-more summary::after { content: ""; width: .4375rem; height: .4375rem; margin-top: -.1875rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.page-more[open] summary::after { margin-top: .1875rem; transform: rotate(-135deg); }
+.page-more p { padding-bottom: .5rem; line-height: 1.5; }
+
+/* The rest timer, which stays at the end of the page during a workout. */
+.app-page .rest-panel { border: 0; border-radius: 1.625rem; padding: 1.25rem; }
+.app-page .rest-panel__status output { font-family: inherit; font-weight: 200; letter-spacing: -.03em; }

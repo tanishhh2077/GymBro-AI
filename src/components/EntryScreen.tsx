@@ -1,12 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ArrowLeftIcon } from '@radix-ui/react-icons';
-import figure from '@/assets/sign-in-figure.webp';
+import { ChevronLeftIcon } from '@radix-ui/react-icons';
 import { APP_NAME } from '@/core/names';
+import { BodyRoom, BodySlot } from '@/lift/LiftBody';
 import { useNativeAppearance } from '@/mobile/useNativeAppearance';
+import '@/lift/lift.css';
+import './account.css';
 
 /**
- * The full-screen page before Home, in the black and ivory look of D-078, whatever appearance the app uses. The figure
- * shows head and shoulders because these screens are mostly text.
+ * The full-screen page before Home, in the look and with the figure of the setup questions that follow it (D-078),
+ * whatever appearance the app uses. The figure shows head and shoulders because these screens are mostly text.
  */
 export function EntryScreen({ title, note, notice = '', onBack, children }: {
   title: string; note: ReactNode;
@@ -20,17 +22,23 @@ export function EntryScreen({ title, note, notice = '', onBack, children }: {
   useEffect(() => {
     if (!document.activeElement || document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
   }, [title]);
-  return <main className="entry">
-    <div className="entry-bar">
-      {onBack && <button type="button" className="entry-back" aria-label="Back" onClick={onBack}><ArrowLeftIcon aria-hidden="true" width="24" height="24" /></button>}
+  return <div className="app-lifting"><BodyRoom on figure="male"><main><div className="lift-screen">
+    <div className="lift-bar">
+      {onBack ? <button type="button" data-app-back className="lift-icon lift-back" aria-label="Back" onClick={onBack}><ChevronLeftIcon aria-hidden="true" width="26" height="26" /></button> : <span className="entry-gap" />}
+      <p className="entry-mark">{APP_NAME}</p>
+      <span className="entry-gap" />
     </div>
-    <p className="entry-mark">{APP_NAME}</p>
-    <img className="entry-figure" src={figure} alt="" width="960" height="918" />
-    <div className="entry-panel">
+    <BodySlot scene={{ frame: 'head', lights: [] }} />
+    <div className="lift-foot">
       <p role="status" className="entry-notice">{notice}</p>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       <p className="entry-note">{note}</p>
       {children}
     </div>
-  </main>;
+  </div></main></BodyRoom></div>;
+}
+
+/** The moment before one of these pages, or the app, can open. */
+export function EntryWait({ children }: { children: string }) {
+  return <div className="app-lifting"><main aria-busy="true"><p role="status" className="sr-only">{children}</p></main></div>;
 }

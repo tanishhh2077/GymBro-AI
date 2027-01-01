@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2026-12-31 - Exercises not to suggest (D-088)
+### 2026-12-31 - Exercises not to suggest (D-090)
 
 Claude Code (Opus 5.6). "Don't suggest this" on an exercise swaps it for another one
 for the same muscle and keeps it out of the workouts Lift builds or offers next.
@@ -24,8 +24,32 @@ which needs a new Supabase migration.
 - A fresh independent review found no data loss or sync defect. Fixed from it:
   other spellings of a marked exercise, marks in a plan day, an edit made while a
   mark is saving, and a browser test's schema number.
-- Limits: not run on a phone or in the native apps. The user's Supabase project
-  does not have the migration yet.
+- Limits: not run on a phone or in the native apps. Account sync needs the new
+  migration in the user's Supabase project.
+
+### 2026-12-31 - History, Progress and Analyze in the new look (D-089)
+
+Claude Code (Opus 5.6). These screens, the workout summary and the correction form
+now share Home's black and ivory. No saved format, count or analysis changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`, lint, build and the
+  browser suite. Screens were looked at in Chromium with synthetic workouts and a
+  synthetic pose at 390 x 844 in Dark and Light, 320 x 568 with Larger text, and
+  1280 x 800. Self-reviewed.
+- Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
+  or over a real lifting video.
+
+### 2026-12-31 - Sign-up, Settings and account in the new look (D-088)
+
+Claude Code (Opus 5.6). These screens now share the black and ivory look and the
+3D figure of setup and Home. No saved format or account behavior changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3743 passed, 2 skipped;
+  lint; build; 103 browser tests. The screens were looked at in Chromium against
+  a stand-in account service at 390 x 844 in Dark and Light, 320 x 568 with 125%
+  text and landscape. Self-reviewed.
+- Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
+  or with the real account service.
 
 ### 2026-12-31 - The app is named Sorma (D-087)
 

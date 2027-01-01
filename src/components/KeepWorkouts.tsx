@@ -4,7 +4,7 @@ import { mergeWorkoutBackup, type WorkoutBackup } from '@/core/workoutBackup';
 import { hasRecords } from '@/core/safetyCopy';
 import { moveLibrary, readLibrary, withoutRecordsOf } from '@/store/deviceLibrary';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
-import { EntryScreen } from './EntryScreen';
+import { EntryScreen, EntryWait } from './EntryScreen';
 import { countOf } from './trainingDetailText';
 
 /** 'empty': there was nothing to ask about. 'left': the records stay where they are. */
@@ -41,7 +41,7 @@ export function KeepWorkouts({ store, libraryName, factory, onDone }: {
   }, [store, factory, libraryName]);
   // The app itself explains a damaged account library and offers its rescue; the question waits on the account page.
   useEffect(() => { if (loadFailed) done.current('left'); }, [loadFailed]);
-  if (!found || !loaded) return <main className="entry" aria-busy="true"><p role="status" className="sr-only">Opening your workouts…</p></main>;
+  if (!found || !loaded) return <EntryWait>Opening your workouts…</EntryWait>;
   let replaced = false;
   // A preview that cannot be made is explained when the person asks to add the records.
   try {
@@ -58,8 +58,8 @@ export function KeepWorkouts({ store, libraryName, factory, onDone }: {
   }
   return <EntryScreen title="Keep these workouts?" note={`${question(found)}${
     replaced ? ' If both have a goal or note for the same exercise, your account’s stays.' : ''}`}>
-    <p role="alert" className="entry-error">{error}</p>
-    <button type="button" className="entry-go" disabled={working || busy} onClick={() => { void keep(); }}>{working ? 'Adding…' : 'Add to my account'}</button>
-    <button type="button" className="entry-link" disabled={working} onClick={() => done.current('left')}>Not now</button>
+    <p role="alert" className="lift-problem">{error}</p>
+    <button type="button" className="lift-go" disabled={working || busy} onClick={() => { void keep(); }}>{working ? 'Adding…' : 'Add to my account'}</button>
+    <button type="button" className="lift-quiet entry-link" disabled={working} onClick={() => done.current('left')}>Not now</button>
   </EntryScreen>;
 }

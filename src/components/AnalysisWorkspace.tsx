@@ -85,7 +85,7 @@ export function AnalysisWorkspace({
   const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
   const selected = selectedId ? analysisExercise(selectedId) : null;
   const exerciseName = selected?.name ?? 'Choose an exercise';
-  const accent = '#da9b62';
+  const accent = '#f1ece2';
   const linked = clips.some(c => c.link);
   const pickerLocked = linked || (!!pendingAnalysis && (clips.length > 0 || suggestedId !== null));
   const terms = search.toLowerCase().trim().split(/[\s_-]+/).filter(Boolean);
@@ -122,7 +122,7 @@ export function AnalysisWorkspace({
           subtitle="Choose an exercise for filming advice and its main joint angle, then add one video."
           headingRef={addHeadingRef}
         >
-          <p className="mb-3 text-sm font-semibold text-pink-300">{exerciseName} &middot; Unvalidated</p>
+          {selected && <p className="mb-3 text-sm text-slate-300">{exerciseName} &middot; Unvalidated</p>}
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-sm text-slate-300">
               <span className="mb-1 block">Search exercises</span>
@@ -200,7 +200,7 @@ export function AnalysisWorkspace({
                       {/* The labels wrap beside the remove button: a truncated file name hid its end at Larger text. */}
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                          <span className="text-xs font-semibold text-pink-300">
+                          <span className="text-sm text-slate-300">
                             {exerciseName} &middot; Unvalidated
                           </span>
                           <span className="min-w-0 text-xs text-slate-500 [overflow-wrap:anywhere]">
@@ -287,7 +287,7 @@ function Hero() {
   return (
     // No entrance of its own: the shared screen fade already answers opening Analyze (DESIGN.md).
     <div className="mb-8 mt-2">
-      <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+      <h1 className="text-3xl text-white">
         See your exercise pose,
         <br />
         sample by sample.
@@ -306,7 +306,7 @@ function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
   return (
     // Advice belongs to this section, so it is a heading and text rather than a box (DESIGN.md).
     <div className="mb-5 text-sm text-slate-300">
-      <h3 className="mb-1.5 font-semibold text-white">For the clearest overlay</h3>
+      <h3 className="mb-1.5">For the clearest overlay</h3>
       <p className="mb-2">{exercise ? `Recommended camera: ${exercise.view} view. This is unvalidated filming advice; the app does not verify the view.` : 'Choose an exercise to see its recommended camera view.'}</p>
       {exercise?.note && <p className="mb-2">{exercise.note}</p>}
       <ul role="list" className="list-disc space-y-1 pl-5 text-slate-400">
@@ -351,7 +351,7 @@ function Section({
         <h2
           ref={headingRef}
           tabIndex={headingRef ? -1 : undefined}
-          className="text-lg font-bold text-white focus:outline-none"
+          className="text-lg focus:outline-none"
         >
           {title}
         </h2>
