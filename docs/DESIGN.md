@@ -1,8 +1,10 @@
 # Sorma visual design
 
 > **To be replaced.** On 2026-12-26 the user chose black with ivory light and a
-> metallic body. The opening, Home and the lifting screens have it (`src/lift/lift.css`: near-black, ivory,
-> red muscles, Inter with thin numerals); every other screen still uses the look below. See
+> metallic body. Sign-up, the opening, Home, the lifting screens, Settings and the account page have it
+> (`src/lift/lift.css`: near-black, ivory, red muscles, Inter with thin numerals), and so do History,
+> Progress, Analyze and the workout summary (`src/components/pages.css`, on the same tokens); every
+> other screen still uses the look below. See
 > D-078 in [DECISIONS.md](DECISIONS.md#d-078-black-with-ivory-light-and-a-landing-page).
 
 This page records the visual identity chosen for the phone app and the rules

@@ -1,6 +1,6 @@
 # Session state and media ownership
 
-Current manual writes use schema7; strict v1–v7 reads preserve version-specific
+Current manual writes use schema8; strict v1–v8 reads preserve version-specific
 validation and normalize without writing or adding optional fields. Goals and
 exercise notes sync with the library; body entries, personal details, media and AI
 results do not. Task16/Task26 schema descriptions below are historical.

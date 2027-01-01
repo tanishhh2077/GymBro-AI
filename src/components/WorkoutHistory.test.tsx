@@ -53,7 +53,7 @@ async function click(name: string) {
     });
   });
 }
-function rows() { return [...container.querySelectorAll('li button span:first-child')].map(el => el.textContent); }
+function rows() { return [...container.querySelectorAll('li button svg + span')].map(el => el.textContent); }
 async function openFirst() { await act(async () => container.querySelector<HTMLButtonElement>('li button')!.click()); }
 
 it('adds the finish time only to workouts that share a day, so same-named sessions can be told apart', async () => {

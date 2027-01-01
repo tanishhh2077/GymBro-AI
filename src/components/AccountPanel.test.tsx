@@ -21,11 +21,11 @@ function fakeService(): AccountService {
     verifyCode: vi.fn(async () => account), signOut: vi.fn(async () => {}), deleteAccount: vi.fn(async () => {}), cloud: vi.fn() };
 }
 async function render(props: Partial<AccountPanelProps> = {}) {
-  const all: AccountPanelProps = { service: fakeService(), account, sync: fakeSync().sync, onSignOut: vi.fn(async () => {}), onDelete: vi.fn(async () => {}), ...props };
+  const all: AccountPanelProps = { service: fakeService(), account, sync: fakeSync().sync, onHome: vi.fn(), onSignOut: vi.fn(async () => {}), onDelete: vi.fn(async () => {}), ...props };
   await act(async () => root.render(<AccountPanel {...all} />));
   return all;
 }
-const find = (text: string) => [...document.querySelectorAll('button')].find(item => item.textContent?.trim() === text);
+const find = (text: string) => [...document.querySelectorAll('button')].find(item => (item.querySelector('b') ?? item).textContent?.trim() === text);
 async function press(text: string) {
   const target = find(text);
   if (!target) throw new Error(`Missing button ${text}`);
@@ -88,6 +88,15 @@ it('deletes only after the warning, and keeps the account open when the deletion
 });
 it('offers workouts that were left out only while there are some', async () => {
   const onAddLeft = vi.fn(); await render({ onAddLeft });
-  await press('Add them'); expect(onAddLeft).toHaveBeenCalledOnce();
-  await render(); expect(find('Add them')).toBeUndefined();
+  await press('Add earlier workouts'); expect(onAddLeft).toHaveBeenCalledOnce();
+  await render(); expect(find('Add earlier workouts')).toBeUndefined();
+});
+it('leads back to Home, and makes keeping the account the button that stands out', async () => {
+  const props = await render();
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Back to Home"]')!.click());
+  expect(props.onHome).toHaveBeenCalledOnce();
+  await press('Delete account');
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.querySelector('.lift-go')!.textContent).toBe('Keep it');
+  expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent).toContain("It can't be undone.");
 });

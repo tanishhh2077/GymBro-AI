@@ -17,7 +17,7 @@ function library(overrides: Partial<WorkoutData> = {}): WorkoutData { return { .
 function loose(value: Loose): WorkoutData { return library({ bodyLog: [value as unknown as BodyEntry] }); }
 
 it('starts at schema6 and accepts a body log and exercise notes', () => {
-  expect(emptyWorkoutData()).toEqual({ version: 7, revision: 0, active: null, history: [] });
+  expect(emptyWorkoutData()).toEqual({ version: 8, revision: 0, active: null, history: [] });
   const data = library({ bodyLog: [entry(), { id: 'b2', date: 2, weight: 1000, unit: 'lb' },
     { id: 'b3', date: 0, measurements: Object.fromEntries(BODY_MEASUREMENT_NAMES.map(name => [name, 500])), lengthUnit: 'in' }],
   exerciseNotes: { 'Bench press': 'Grip: ring finger on the ring.\n\tTuck elbows.', Row: 'x'.repeat(500) } });
@@ -104,11 +104,11 @@ it.each([1, 2, 3, 4, 5])('rejects schema6 fields in schema%s and rejects future 
   expect(() => validateWorkoutData({ ...library({ bodyLog: [entry()] }), version })).toThrow();
   expect(() => validateWorkoutData({ ...library({ bodyLog: [] }), version })).toThrow();
   expect(() => validateWorkoutData({ ...library({ exerciseNotes: { Row: 'n' } }), version })).toThrow();
-  expect(() => validateWorkoutData({ ...library(), version: 8 })).toThrow();
+  expect(() => validateWorkoutData({ ...library(), version: 9 })).toThrow();
 });
 it('reads strict schema5 by changing only its version digit, including at the exact size cap', () => {
   const legacy = { version: 5, revision: 2, active: null, history: [] as unknown[], goals: [] };
-  expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 7 });
+  expect(validateWorkoutData(legacy)).toEqual({ ...legacy, version: 8 });
   expect(legacy.version).toBe(5);
   const record = (index: number) => ({ id: `w-${index}`, name: 'W', unit: 'kg', startedAt: 1, finishedAt: 2, note: 'n',
     exercises: [{ id: `e-${index}`, name: 'E', sets: Array.from({ length: 100 }, (_, i) => ({ id: legacySetId(i), reps: 1, weight: 1, rpe: 8 })) }] });
@@ -116,7 +116,7 @@ it('reads strict schema5 by changing only its version digit, including at the ex
   fillLegacySizeCap(full, record);
   expect(JSON.stringify(full).length).toBe(1_000_000);
   const normalized = validateWorkoutData(full);
-  expect(normalized.version).toBe(7);
+  expect(normalized.version).toBe(8);
   expect(JSON.stringify(normalized).length).toBe(1_000_000);
   expect(full.version).toBe(5);
   full.history[0].name += 'x';

@@ -483,13 +483,12 @@ describe("VideoStage", () => {
     expect(box.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("draws the progress ring in the theme's pink so it stays visible on the light overlay", () => {
-    // The fixed dark-theme pink is about 2.5:1 on the light overlay; a progress graphic needs 3:1.
+  it("draws the progress ring in ivory, which stands out on the black overlay", () => {
     const c = clip("processing", "ring");
     c.progress = { fraction: 0.42, processedFrames: 21, estimatedTotalFrames: 50, currentTime: 1.5, duration: 5 };
     render(c);
     const rings = container.querySelectorAll('[role="progressbar"] circle');
-    expect(rings[1]?.getAttribute("stroke")).toBe("rgb(var(--pink-rgb))");
+    expect(rings[1]?.getAttribute("stroke")).toBe("rgb(var(--accent-rgb))");
   });
 
   // At 360 px with Larger text the buttons and time left the slider a few pixels wide.

@@ -11,6 +11,45 @@ clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the app
 rest of the code still shows the earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 
+## Mistakes that must not come back
+
+The user has already corrected each of these at least once. Read the list before
+starting, and go through it again before showing any work. When the user corrects
+something new, add a line here in the same change, and a test where one can catch it.
+"(test)" marks what `scripts/past-mistakes.test.mjs` or `src/body3d/sameBody.test.ts` checks;
+the rest needs your eyes.
+
+3D body, in the app, the website, mockups and videos:
+
+- **Old fingers.** They were repaired and approved, then came back from an older copy
+  of the body. Start from `public/models/body/`, never from a mockup's file, and
+  look at both hands up close, standing and in every lift, on the man and the woman.
+  Shipped figure files must be listed in [BODY_FIGURE.md](docs/BODY_FIGURE.md) (test).
+- Reshaping the body must not bend the fingers or leave rings at the clothing edges.
+- No stiff, helmet-like hair; it sways a little when the head moves (test for the sway).
+- Chest, shoulders, arms and joints look natural, on the man and the woman.
+- Worked muscles are red with visible fibers, never white or cream (test for the color).
+- Metal looks like a finished material, not glossy plastic.
+- A shadow fades out on the floor; it never ends in a hard edge.
+- Where text fills half a phone screen, show the face close up, not a tiny whole body.
+
+Words and screens:
+
+- No slogans or lines that sound like AI wrote them. Say what the thing does (test
+  for the lines already turned down).
+- Little text at first; more opens on a tap. No tutorial in a window over the screen.
+- No streaks, trophies or other game features (test). No dropped names (test).
+- Starting a workout offers a choice and never drops people into the first exercise.
+- Nothing fiddly or generic: see [Visual design](#visual-design).
+
+Working:
+
+- Repair every copy of a thing, or make one copy, not only the one that was pointed at.
+- Don't ask again what [DECISIONS.md](docs/DECISIONS.md) or
+  [PRODUCT_DIRECTION.md](docs/PRODUCT_DIRECTION.md) already answers, and don't undo
+  an accepted decision without asking.
+- Ask before every merge. Show a design as a picture, not only in words.
+
 ## Development pace
 
 The user requested a working full app sooner on 2026-11-05. These rules take

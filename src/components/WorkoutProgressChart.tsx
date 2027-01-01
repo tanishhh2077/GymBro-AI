@@ -46,7 +46,7 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
     };
   });
 
-  return <section aria-labelledby={`${id}-heading`} className="border-y border-white/10 py-5">
+  return <section aria-labelledby={`${id}-heading`} className="border-t border-white/10 pt-5">
     <h3 id={`${id}-heading`} className="font-semibold text-white">Heaviest {measure} per workout</h3>
     <p className="mt-1 text-sm text-slate-400">Each point is one completed workout, evenly spaced in finish order.</p>
     <p className="mb-3 mt-3 text-xs text-slate-400">{bodyweight ? `Added weight (${unit}); negative values are assistance` : `Logged weight (${unit})`}</p>
@@ -75,8 +75,12 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
             stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-white/10" />)}
           {singleWorkout ? <path d={`M ${firstPoint.x} ${firstPoint.y} l 0.001 0`} fill="none" stroke="currentColor"
             strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" /> :
-            <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round"
+            <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round"
               strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" />}
+          {/* As on Home, each workout is a dot, until there are too many to tell apart. The drawing stretches, so a dot is
+              a round-capped line of no length, which keeps its shape. */}
+          {!singleWorkout && workouts.length <= 24 && <path d={coordinates.map(({ x, y }) => `M ${x.toFixed(3)} ${y.toFixed(3)} l 0.001 0`).join(' ')}
+            fill="none" stroke="currentColor" strokeWidth={7} strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" />}
         </svg>
         <div aria-hidden="true" className={`mt-2 flex gap-3 px-[4%] text-xs text-slate-400 ${singleWorkout ? 'justify-center' : 'justify-between'}`}>
           <span>{new Date(workouts[0].finishedAt).toLocaleDateString()}</span>

@@ -34,6 +34,12 @@ it('takes the workout done longest ago, or the only one again', () => {
   expect(again.draft('kg', newId)).toMatchObject({ name: 'Push Day', unit: 'lb' });
 });
 
+it('offers a workout again without exercises not to be suggested, but repeats the last one as it was', () => {
+  const arms = done('Arm Day', 5, 'Skull crusher'), legs = done('Leg Day', 1, 'Back squat'), training = { avoid: ['skull crusher'] };
+  expect(nextUp(data({ history: [legs, arms], training }), now).draft('kg', newId).exercises.map(item => item.name)).toEqual(['Triceps pushdown']);
+  expect(nextUp(data({ history: [arms], training }), now).draft('kg', newId).exercises.map(item => item.name)).toEqual(['Skull crusher']);
+});
+
 it('uses the unit lifted in last, then the one from About you', () => {
   expect(unitFor(data({ about: { unit: 'kg' }, history: [done('Push Day', 1, 'Bench press')] }))).toBe('lb');
   expect(unitFor(data({ about: { unit: 'kg' } }))).toBe('kg');

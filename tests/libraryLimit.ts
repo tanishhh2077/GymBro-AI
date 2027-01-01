@@ -1,4 +1,4 @@
-// Synthetic schema7 libraries at the measured size limit. Shared by Vitest and
+// Synthetic schema8 libraries at the measured size limit. Shared by Vitest and
 // scripts/test-sync-db.mjs (Node strips the types), so imports name their .ts files.
 import { measureLibraryJson, MAX_LIBRARY_BYTES } from '../src/core/librarySize.ts';
 
@@ -39,7 +39,7 @@ function workoutContent(index: number) {
 /** A library with one of every other record kind, also carrying multi-byte text and exponent numbers. */
 export function worstCaseLibrary(revision = 9) {
   return {
-    version: 7 as const, revision,
+    version: 8 as const, revision,
     active: { ...workoutContent(-1), finishedAt: null },
     history: [] as ReturnType<typeof worstCaseWorkout>[],
     routines: [{ id: longId('r'), name: '€'.repeat(80), unit: 'lb' as const,

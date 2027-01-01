@@ -5,6 +5,7 @@ import type { Workout, WorkoutExercise, WorkoutSet } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { REST_DURATIONS, type ExerciseRestSettings } from '@/store/useExerciseRest';
 import { barWeight, equipmentFor, groupsOf, nameInSentence, plannedExercise, suggestedSet, usualRest, warmupWeight, weightStep } from '@/core/liftPlan';
+import { isAvoided, withAvoided } from '@/core/trainingPlan';
 import { calculatePlates } from '@/core/plateCalculator';
 import { plainNumber } from '@/core/weightDisplay';
 import { useUnsavedChanges } from '@/components/unsavedChanges';
@@ -71,6 +72,8 @@ export function SetMore({ store, workout, exercise, set, entry, onChange, weight
           <Switch label="Bodyweight exercise" on={bodyweight} disabled={disabled} onChange={on => { void store.getState().setExerciseBodyweight(exercise.id, on); }} />
           <Switch label="Count seconds, not reps" on={exercise.timed === true} disabled={disabled} onChange={on => { void store.getState().setExerciseTimed(exercise.id, on); }} />
         </>}
+        <Switch label="Don’t suggest this" on={isAvoided(exercise.name, data.training?.avoid)} disabled={disabled}
+          onChange={on => { void store.getState().saveTraining(withAvoided(store.getState().data.training, exercise.name, on)); }} />
         <div className="lift-note"><label htmlFor={noteId}>Workout note</label>
           <textarea id={noteId} className="lift-field" rows={2} maxLength={1000} value={note ?? saved} onChange={event => setNote(event.target.value)} /></div>
         {fresh && <button type="button" className="lift-row" disabled={disabled} onClick={() => setOpen('swap')}><span>Swap exercise</span><ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>}

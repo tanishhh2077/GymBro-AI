@@ -165,7 +165,7 @@ function VideoStagePlayer({
   };
 
   return (
-    <div role="region" aria-label="Video player" className="overflow-hidden rounded-xl border border-white/5 bg-ink-900">
+    <div role="region" aria-label="Video player" className="overflow-hidden rounded-xl bg-ink-900">
       {/* One grid cell holds the video's box and a failure message, so a message
           bigger than a small portrait clip widens and grows the stage instead of
           spilling over the controls. */}
@@ -261,7 +261,7 @@ function VideoStagePlayer({
             }}
           />
 
-          <span className="ml-auto shrink-0 font-mono text-xs tabular-nums text-slate-400">
+          <span className="ml-auto shrink-0 text-sm tabular-nums text-slate-400">
             {fmt(time)} / {fmt(displayDuration)}
           </span>
         </div>
@@ -294,7 +294,7 @@ function VideoStagePlayer({
                 disabled={!playable}
                 className={`min-h-11 min-w-11 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                   speed === s
-                    ? "bg-accent/20 text-accent-100"
+                    ? "bg-accent text-on-accent"
                     : "bg-white/5 text-slate-400 hover:bg-white/10"
                 }`}
               >
@@ -375,8 +375,7 @@ function ProcessingLayer({ clip }: { clip: Clip }) {
                 cy="40"
                 r="34"
                 fill="none"
-                // The theme token, not the fixed accent: the overlay is light in Light mode.
-                stroke="rgb(var(--pink-rgb))"
+                stroke="rgb(var(--accent-rgb))"
                 strokeWidth="6"
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * 34}
@@ -384,7 +383,7 @@ function ProcessingLayer({ clip }: { clip: Clip }) {
                 style={{ transition: "stroke-dashoffset 0.2s linear" }}
               />
             </svg>
-            <div className="absolute inset-0 flex items-center justify-center font-mono text-sm font-semibold text-white">
+            <div className="absolute inset-0 flex items-center justify-center text-lg font-light tabular-nums text-white">
               {pct}%
             </div>
           </div>

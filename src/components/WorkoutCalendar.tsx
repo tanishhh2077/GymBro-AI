@@ -1,3 +1,4 @@
+import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { useId, useRef, useState } from 'react';
 import type { Workout } from '@/types/workout';
 
@@ -66,17 +67,17 @@ export function WorkoutCalendar({ history, from, to, onSelect }: {
     nextBtn?.focus();
   }
 
-  return <section aria-label="Workout calendar" className="min-w-0 space-y-3 rounded-xl border border-white/10 p-3">
+  return <section aria-label="Workout calendar" className="min-w-0 page-calendar space-y-3">
     <div className="flex items-center justify-between gap-2">
-      <button type="button" aria-label="Previous month" className="btn-ghost px-3" onClick={() => {
+      <button type="button" aria-label="Previous month" className="lift-icon" onClick={() => {
         setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
         setFocusedDay(null);
-      }}>‹</button>
+      }}><ChevronLeftIcon width={22} height={22} aria-hidden="true" /></button>
       <h2 id={id} aria-live="polite" className="text-center font-semibold text-white">{title}</h2>
-      <button type="button" aria-label="Next month" className="btn-ghost px-3" onClick={() => {
+      <button type="button" aria-label="Next month" className="lift-icon" onClick={() => {
         setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1));
         setFocusedDay(null);
-      }}>›</button>
+      }}><ChevronRightIcon width={22} height={22} aria-hidden="true" /></button>
     </div>
     <p className="text-xs text-slate-400">Completed workouts by local day. Choose a day to set both date filters. Counts include all saved workouts.</p>
     <div className="grid grid-cols-7 gap-1 text-center text-xs text-slate-400" aria-hidden="true">
@@ -97,14 +98,15 @@ export function WorkoutCalendar({ history, from, to, onSelect }: {
           tabIndex={d === activeDay ? 0 : -1}
           aria-label={label}
           aria-pressed={isSelected}
-          className={`min-h-11 min-w-0 rounded-lg border py-1 text-sm focus-visible:outline focus-visible:outline-accent ${isSelected ? 'border-accent bg-accent/10 text-white' : 'border-white/10 text-slate-300'}`}
+          data-trained={workouts > 0 || undefined}
+          className="min-h-11 min-w-0 py-1"
           onClick={() => {
             setFocusedDay(d);
             onSelect(key);
           }}
           onFocus={() => setFocusedDay(d)}
           onKeyDown={e => handleKeyDown(e, d)}
-        ><span className="block">{d}</span><span className="block text-[0.625rem] text-accent" aria-hidden="true">{workouts > 0 ? workouts : '\u00a0'}</span></button>;
+        ><span className="block">{d}</span><span className="block" aria-hidden="true">{workouts > 0 ? workouts : '\u00a0'}</span></button>;
       })}
     </div>
     {!count && <p className="text-sm text-slate-400">No completed workouts this month.</p>}

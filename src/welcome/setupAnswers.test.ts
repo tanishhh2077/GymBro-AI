@@ -11,6 +11,7 @@ it('asks only for what this device does not have', () => {
   // Training answers sync and personal ones do not, so a second phone has only the first.
   expect(topicsFor({ ...data, training: { goal: 'muscle' } })).toEqual(['care', 'about']);
   expect(topicsFor({ ...data, about: { figure: 'woman' } })).toEqual(['goal', 'days', 'split']);
+  expect(topicsFor({ ...data, training: { avoid: ['Dip'] } })).toEqual(['goal', 'days', 'split', 'care', 'about']);
   expect(topicsFor({ ...data, training: {}, about: {} })).toEqual([]);
 });
 

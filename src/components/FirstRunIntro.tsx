@@ -78,5 +78,5 @@ export function FirstRunIntro({ onClose }: { onClose: () => void }) {
 }
 
 export function ShowIntroAgain({ intro }: { intro: IntroState }) {
-  return <button type="button" className="btn-ghost" onClick={intro.show}>Show intro again</button>;
+  return <button type="button" className="lift-row" onClick={intro.show}>Show intro again</button>;
 }

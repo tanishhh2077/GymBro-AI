@@ -146,14 +146,14 @@ it('says where the app\'s other JSON files belong instead of calling them unsupp
 it('says a backup from a newer app or with damaged data is the file\'s problem, not the saved log\'s', () => {
   const envelope = (data: unknown) => JSON.stringify({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 1000, data });
   // A phone on a newer app version can export a schema this device does not know yet.
-  expect(() => parseWorkoutBackup(envelope({ ...library(), version: 8 }))).toThrow(
+  expect(() => parseWorkoutBackup(envelope({ ...library(), version: 9 }))).toThrow(
     'This backup comes from a newer version of Sorma. Update the app on this device, then restore it. Nothing was changed.');
   expect(() => parseWorkoutBackup(envelope(library({ history: [{ ...workout('w'), name: '' }] })))).toThrow(
     'This file has workout data that is not valid, so nothing was changed. Choose another file, such as an unedited backup.');
 });
 it('refuses a newer data format from a CSV, this device or the guest records with that source\'s own wording', () => {
   // Only a backup or the safety copy can come from a newer app, so these sources keep their invalid-data wording.
-  const newer = { ...library(), version: 8 } as unknown as WorkoutData;
+  const newer = { ...library(), version: 9 } as unknown as WorkoutData;
   expect(() => validateFileLibrary(newer, 'csv')).toThrow('This CSV has a workout the workout log cannot hold, for example more than ' +
     '100 sets of one exercise, more than 100 exercises, or a start before 1970 in UTC. Nothing was saved. ' +
     'Correct it in the source app and export again, or check the UTC offset.');
