@@ -43,3 +43,4 @@
 .shape-changes td:last-child { font-weight: 500; }
 .shape-about p { margin-bottom: .75rem; color: #d0cabf; }
 .shape-about .lift-rows p { margin: 0; }
+.shape-links { column-gap: .75rem; }

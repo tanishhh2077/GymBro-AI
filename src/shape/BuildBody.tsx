@@ -51,8 +51,8 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
   const measures = useMemo(() => measuresFrom(numbers), [numbers]);
   const [past, setPast] = useState<typeof measures>(null);
   const worn = !open || choices.hidden ? null : overTime ? past : measures;
-  const [shape, setShape] = useState<BodyShape | null>(null), [failed, setFailed] = useState(false);
-  const told = useCallback((next: BodyShape | null) => { setShape(next); setFailed(!!worn && !next); }, [worn]);
+  const [shape, setShape] = useState<BodyShape | null>(null), [known, setKnown] = useState<{ of: typeof measures; figure: string; tapes: BodyShape['tapes'] } | null>(null), [failed, setFailed] = useState(false);
+  const told = useCallback((next: BodyShape | null) => { setShape(next); setFailed(!!worn && !next); if (next) setKnown({ of: worn, figure, tapes: next.tapes }); }, [worn, figure]);
   useBodyShape(worn, told, editing || overTime ? .3 : .65);
 
   const typed = Object.fromEntries(Object.entries(changed).filter(([, value]) => value !== null)) as BodyNumbers;
@@ -66,7 +66,7 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
   }, [editing]);
 
   const choose = (next: Partial<ShapeChoices>) => { const all = { ...choices, ...next }; setChoices(all); rememberShape(scope, all); };
-  const estimates = useMemo(() => measures && (worn === measures && shape ? shape.tapes : expectTapes(figure === 'woman' ? 'female' : 'male', measures).all), [measures, worn, shape, figure]);
+  const estimates = useMemo(() => measures && (known?.of === measures && known.figure === figure ? known.tapes : expectTapes(figure === 'woman' ? 'female' : 'male', measures).all), [measures, known, figure]);
   const guess = (field: BodyField) => field === 'height' || field === 'weight' ? undefined : estimates?.[field];
   const writable = state.loaded && !state.busy && !state.needsReload;
   async function save() {
@@ -140,10 +140,10 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
       })}</ul>
       {state.error && <p role="alert" className="lift-problem">{state.error}</p>}
       <button type="button" className="lift-go" disabled={!dirty || !writable} onClick={() => void save()}>Save this body</button>
-      <div className="lift-links">
-        {Object.keys(changed).length > 0 && <button type="button" className="lift-quiet" onClick={() => { setChanged({}); setNotice({ text: '' }); }}>Undo changes</button>}
+      <div className="lift-links shape-links">
+        {Object.keys(changed).length > 0 && <button type="button" className="lift-quiet" onClick={() => { setChanged({}); setNotice({ text: '' }); }}>Undo</button>}
         {days.length > 1 && <button type="button" className="lift-quiet" onClick={() => { setPast(days.at(-1)!.measures); setOverTime(true); }}>Over time</button>}
-        <button type="button" className="lift-quiet" onClick={() => choose({ hidden: !choices.hidden })}>{choices.hidden ? 'My shape' : 'Standard figure'}</button>
+        {measures && <button type="button" className="lift-quiet" onClick={() => { setNotice({ text: '' }); choose({ hidden: !choices.hidden }); }}>{choices.hidden ? 'My shape' : 'Standard figure'}</button>}
         <button type="button" className="lift-quiet" onClick={() => setAbout(true)}>How close is it?</button>
       </div>
     </div>
