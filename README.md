@@ -2,7 +2,7 @@
 
 **Your second set of eyes.**
 
-Sorma (called GymBro AI, then Narova, before January 2027) is a phone app for people who lift.
+Sorma (called GymBro AI, then Narova, until December 2026) is a phone app for people who lift.
 It has two halves:
 
 - **A workout log.** Log exercises, sets, reps and weights; save routines; see

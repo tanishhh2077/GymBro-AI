@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-01 - The app is named Sorma (D-087)
+### 2026-12-31 - The app is named Sorma (D-087)
 
 Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and
 exported files start with `sorma-`. Identifiers for saved data did not change.

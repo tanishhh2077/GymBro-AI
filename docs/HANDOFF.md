@@ -12,7 +12,7 @@ update docs once per task (D-036).
 
 ## What the product is
 
-Sorma ("Your second set of eyes", called Narova until 2027-01-01 and GymBro AI before that) ships only as iOS and Android apps
+Sorma ("Your second set of eyes", called Narova until 2026-12-31 and GymBro AI before that) ships only as iOS and Android apps
 (D-065); PC and browser runs are developer checks. It is a manual workout log
 (workouts, routines, progress, body log, backup/restore, sign-up and automatic
 workout sync through Supabase) plus on-device video analysis: the user picks one exercise from

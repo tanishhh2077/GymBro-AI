@@ -24,7 +24,7 @@ earlier screens and behavior.
 
 | Older decision | Replaced by |
 | --- | --- |
-| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it is Narova; D-087 (2027-01-01): it is Sorma |
+| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it is Narova; D-087 (2026-12-31): it is Sorma |
 | D-065 (2026-11-16): ships only as phone apps | D-072 (2026-12-23): phone and website |
 | D-065: the user picks the exercise; no rep counts or technique tips | D-077 (2026-12-25): the app names it, counts and gives a takeaway, once accurate |
 | D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-074 (2026-12-25) and D-083: sign-up first, automatic sync |
@@ -1153,7 +1153,7 @@ rules, the on-device video rule and existing tests still apply to the work.
 - On 2026-12-26 they chose **Narova** ("a new you") as the app's working name,
   because "GymBro AI" sounds a little funny for an overall health app. They
   wanted a name about health that is easy to say. The code used it from D-082.
-  D-087 replaced it with Sorma on 2027-01-01.
+  D-087 replaced it with Sorma on 2026-12-31.
 - The app is free for everyone to use, with no paid features (2026-12-26).
 - Avoid spreading too thin (2026-12-25): no food tracker and no copy of Strava.
   Food, cardio and workouts from other apps come through Apple Health. A direct
@@ -1419,7 +1419,7 @@ rules, the on-device video rule and existing tests still apply to the work.
 
 ### D-087 The app is named Sorma
 
-- On 2027-01-01 the user chose **Sorma** as the app's name, in place of Narova.
+- On 2026-12-31 the user chose **Sorma** as the app's name, in place of Narova.
   They had asked to compare it with Surova and said "sorma is good".
 - Also considered that day and not chosen: Surova and Surma, and a set of
   Sanskrit and strength-themed names.
