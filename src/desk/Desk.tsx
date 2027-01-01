@@ -105,7 +105,7 @@ function Muscle({ group, year, week, now, lastAt, heading, onWeek, onGroup }: {
       <div className="desk-head"><p>{lift.name}, {current ? 'this week' : `week of ${longDate(year.weeks[week].start)}`}</p><Figure value={lift.values[week]} lift={lift} /> <span>{changeText(lift, week, year)}</span></div>
       <WeekChart lift={lift} year={year} week={week} onWeek={onWeek} />
     </> : <p className="desk-empty">{lastAt === undefined ? `Log a ${group === 'legs' ? 'leg' : group} exercise and its progress shows up here.` : 'A line shows up here for exercises you log by weight, or by reps without added weight.'}</p>}
-    {lifts.length > 1 && <ul className="desk-lifts" aria-label="Exercises">{lifts.slice(0, 6).map((item, i) => <li key={`${item.name}-${item.measure}`}>
+    {lifts.length > 1 && <ul role="list" className="desk-lifts" aria-label="Exercises">{lifts.slice(0, 6).map((item, i) => <li key={`${item.name}-${item.measure}`}>
       <button type="button" aria-pressed={item === lift} onClick={() => setName(i)}><span>{item.name}</span> <b>{item.values[week] === undefined ? 'Not yet' : measured(item.values[week], item.measure)}</b></button></li>)}</ul>}
     <dl className="desk-facts"><div><dt>Sets {current ? 'this week' : 'that week'}</dt><dd>{year.weeks[week].sets[group]}</dd></div>{current && <div><dt>Last trained</dt><dd>{sinceText(lastAt, now)}</dd></div>}</dl>
   </>;

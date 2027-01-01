@@ -10,6 +10,18 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-01 - The laptop Home
+
+Claude Code (Opus 5.6). In a wide window, Home shows the body beside each muscle's
+main lift, and a slider through up to a year of weeks moves both.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`
+  3836 passed, 2 skipped; lint; build; 113 browser tests. Self-reviewed.
+- Looked at in Chromium with a software renderer and made-up workouts, on the man and
+  the woman, at 1440 x 900, 1280 x 720, 1024 x 768 and 1920 x 1000.
+- Limits: not run in Safari or Firefox or on a real laptop, and never with a real
+  account's synced workouts. History, Progress and Analyze keep the phone's layout.
+
 ### 2026-12-31 - Apple Health on the phone (D-092)
 
 Claude Code (Opus 5.6). A small native reader brings sleep, heart, movement, food
