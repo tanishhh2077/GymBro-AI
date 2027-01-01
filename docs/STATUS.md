@@ -10,6 +10,16 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-01 - Corrected mistakes stay corrected (D-091)
+
+Claude Code (Opus 5.6). `AGENTS.md` now opens with a list of what the user has
+already corrected, and tests catch the parts they can. No app code changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3783 passed, 2 skipped;
+  lint; build. Tried on the landing page branch while it had the older hands,
+  where the checks failed as intended. Self-reviewed.
+- Limits: how hair, metal, shadows and hands look still needs a person's eyes.
+
 ### 2026-12-31 - Exercises not to suggest (D-090)
 
 Claude Code (Opus 5.6). "Don't suggest this" on an exercise swaps it for another one
