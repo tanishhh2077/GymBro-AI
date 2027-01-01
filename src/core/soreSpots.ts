@@ -45,17 +45,16 @@ export function openSpots(marks: readonly SoreMark[] = []): readonly SoreSpot[] 
 }
 
 const DAYS_BEFORE = 3;
-/** The last workout in the three days before that loaded this area, and its lifts. A fact beside the mark, not a cause. */
-export function liftsBefore(history: readonly Workout[], area: CareArea, at: number): { readonly workout: Workout; readonly lifts: readonly string[] } | undefined {
+/** Every workout in the three days before that loaded this area, the latest first, and its lifts. A fact beside the mark, not a cause. */
+export function liftsBefore(history: readonly Workout[], area: CareArea, at: number): readonly { readonly workout: Workout; readonly lifts: readonly string[] }[] {
   const done = history.filter(workout => workout.finishedAt !== null && workout.finishedAt <= at && daysBetween(workout.finishedAt, at) <= DAYS_BEFORE).sort((a, b) => b.finishedAt! - a.finishedAt!);
-  for (const workout of done) {
+  return done.flatMap(workout => {
     const lifts = workout.exercises.filter(item => loadsArea(item.name, [area])).flatMap(item => {
       const sets = item.sets.filter(set => set.kind !== 'warmup'), top = Math.max(0, ...sets.map(set => set.weight));
       return sets.length ? [`${item.name}, ${sets.length} ${sets.length === 1 ? 'set' : 'sets'}${top ? ` up to ${plainNumber(top)} ${workout.unit}` : ''}`] : [];
     });
-    if (lifts.length) return { workout, lifts };
-  }
-  return undefined;
+    return lifts.length ? [{ workout, lifts }] : [];
+  });
 }
 
 export interface SoreEntry { readonly at: number; readonly level?: SoreLevel; readonly before?: ReturnType<typeof liftsBefore> }
@@ -65,8 +64,8 @@ export function soreRecords(marks: readonly SoreMark[] = [], history: readonly W
   const open = openSpots(marks);
   return [...ALL.values()].flatMap(spot => {
     const entries = marks.filter(mark => mark.spot === spot.id).sort((a, b) => b.at - a.at).map(({ at, level }) => {
-      const before = level === 0 ? undefined : liftsBefore(history, spot.area, at);
-      return { at, ...(level === undefined ? {} : { level }), ...(before ? { before } : {}) };
+      const before = level === 0 ? [] : liftsBefore(history, spot.area, at);
+      return { at, ...(level === undefined ? {} : { level }), ...(before.length ? { before } : {}) };
     });
     return entries.length ? [{ spot, open: open.includes(spot), entries }] : [];
   }).sort((a, b) => Number(b.open) - Number(a.open) || b.entries[0].at - a.entries[0].at);
@@ -75,13 +74,13 @@ export function soreRecords(marks: readonly SoreMark[] = [], history: readonly W
 export const levelText = ({ level }: Pick<SoreEntry, 'level'>) => level === undefined ? 'Hurts' : LEVEL_NAMES[level];
 const longDate = (at: number) => new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 /** "Before it: Leg Day on 3 January: Back squat, 4 sets up to 100 kg". */
-export const beforeText = ({ workout, lifts }: NonNullable<SoreEntry['before']>, at: number) => {
+export const beforeText = ({ workout, lifts }: NonNullable<SoreEntry['before']>[number], at: number) => {
   const days = daysBetween(workout.finishedAt!, at);
   return `${workout.name} ${days === 0 ? 'the same day' : days === 1 ? 'the day before' : `${days} days before`}: ${lifts.join('; ')}`;
 };
 /** The history as plain text, to hand to a physio. */
 export function physioText(records: readonly SoreRecord[], now: number, appName: string): string {
   return [`Sore spots, as noted in ${appName} up to ${longDate(now)}`, ...CARE_AREAS.flatMap(area => records.filter(record => record.spot.area === area)).map(({ spot, open, entries }) =>
-    [`${spot.name} (${open ? 'still sore' : 'better now'})`, ...[...entries].reverse().map(entry => `- ${longDate(entry.at)}: ${levelText(entry)}${entry.before ? `. ${beforeText(entry.before, entry.at)}` : ''}`)].join('\n')),
+    [`${spot.name} (${open ? 'still sore' : 'better now'})`, ...[...entries].reverse().map(entry => `- ${longDate(entry.at)}: ${levelText(entry)}${entry.before?.map(item => `. ${beforeText(item, entry.at)}`).join('') ?? ''}`)].join('\n')),
     'These are the person’s own notes and logged lifts. Nothing here was measured or diagnosed.'].join('\n\n');
 }

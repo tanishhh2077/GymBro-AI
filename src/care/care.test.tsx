@@ -64,3 +64,10 @@ it('runs four moves of 30 seconds, and only when started', async () => {
   await click('Carry on'); await wait(28_000); expect(text()).toContain('2 of 4');
   await wait(91_000); expect(text()).not.toContain('of 4');
 });
+it('keeps sore spots and the area to work around together', async () => {
+  const mark = async () => press(/Leg Day$/, 'Ask Mitra', 'Sore spot', 'Left knee', /^Mild/, 'Done');
+  await open(); await mark(); await press('Settings', 'You and your plan', /^What Mitra remembers/, /^Forget: Left knee/, 'Close');
+  expect(memory().sore).toEqual([]); expect(store.getState().data.about?.injuries ?? []).toEqual([]);
+  await press('Back to Home'); await mark(); await press('Settings', 'You and your plan', /^Work around/, 'Knees', 'Save');
+  expect(store.getState().data.about?.injuries ?? []).toEqual([]); expect(memory().sore!.at(-1)).toMatchObject({ spot: 'left-knee', level: 0 });
+});

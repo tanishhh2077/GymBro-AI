@@ -21,9 +21,9 @@ describe('sore spots', () => {
     expect(spotsFor(['Knees', 'Lower back']).map(spot => spot.id)).toEqual(['knee', 'lower-back']);
   });
   it('puts the lifts of the three days before beside a mark, without warm-ups or other areas', () => {
-    const history = [workout(1, 'Back squat', 90), workout(4, 'Back squat', 100), workout(5, 'Barbell curl', 30), workout(8, 'Back squat', 110)];
+    const history = [workout(1, 'Back squat', 90), workout(3, 'Leg press', 120), workout(4, 'Back squat', 100), workout(5, 'Barbell curl', 30), workout(8, 'Back squat', 110)];
     const [record] = soreRecords([mark('left-knee', 6, 2), mark('left-knee', 20, 1)], history);
-    expect(record.entries.map(entry => entry.before?.lifts)).toEqual([undefined, ['Back squat, 2 sets up to 100 kg']]);
+    expect(record.entries.map(entry => entry.before?.map(item => item.lifts))).toEqual([undefined, [['Back squat, 2 sets up to 100 kg'], ['Leg press, 2 sets up to 120 kg']]]);
   });
   it('writes a history a physio can read, oldest first, and claims nothing', () => {
     const text = physioText(soreRecords([mark('left-knee', 6, 2), mark('left-knee', 9, 0)], [workout(5, 'Back squat', 100)]), at(10), 'Sorma');

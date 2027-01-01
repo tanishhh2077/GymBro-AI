@@ -31,14 +31,14 @@ export function PastSelf({ scope, trace, filmedAt, load, figure = 'male' }: {
   const [mine, setMine] = useState<{ trace?: SquatTrace; on?: string; kept?: string }>({});
   const own = mine.trace === trace ? mine : {}, kept = squats.find(squat => squat.id === own.kept);
   const on = own.on ?? filmed, fresh = found && !kept ? { ...found, on, id: '', ...(load ? { load } : {}) } : null;
-  const all = byDay([...(fresh ? [fresh] : []), ...squats]), newest = all[0];
+  const all = byDay([...squats, ...(fresh ? [fresh] : [])]), newest = all[0];
   const [picked, setPicked] = useState<string>();
   const others = all.slice(1), then = others.find(squat => squat.id === picked) ?? (newest && pastOf(newest, others));
   if (!fresh && !squats.length && !problem) return null;
 
   function keepIt() {
     if (!fresh) return;
-    const id = crypto.randomUUID();
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, '0')).join('');
     if (keep({ ...fresh, id })) setMine({ trace, on, kept: id });
   }
   const label = (squat: KeptSquat) => [filmedText(squat.on, now), loadText(squat)].filter(Boolean).join(', ');

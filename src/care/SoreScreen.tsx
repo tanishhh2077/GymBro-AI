@@ -75,7 +75,7 @@ function SoreHistory({ records, now, onClose }: { records: ReturnType<typeof sor
   return <LiftSheet title="Sore spots" note="What you marked, with the lifts you logged in the three days before. They aren’t necessarily the reason." tall className="care-history" onClose={onClose}>
     <div className="care-records">{records.map(({ spot, open, entries }) => <section key={spot.id} aria-label={spot.name}>
       <h3>{spot.name}<span>{open ? 'Still sore' : 'Better'}</span></h3>
-      <ol role="list">{entries.map(entry => <li key={entry.at}><time dateTime={new Date(entry.at).toISOString()}>{shortDate(entry.at, now)}</time><div><b>{levelText(entry)}</b>{entry.before && <p className="lift-dim">{beforeText(entry.before, entry.at)}</p>}</div></li>)}</ol>
+      <ol role="list">{entries.map(entry => <li key={entry.at}><time dateTime={new Date(entry.at).toISOString()}>{shortDate(entry.at, now)}</time><div><b>{levelText(entry)}</b>{entry.before?.map(item => <p key={item.workout.id} className="lift-dim">{beforeText(item, entry.at)}</p>)}</div></li>)}</ol>
     </section>)}</div>
     <button type="button" className="lift-go" onClick={() => void share()}>Share with a physio<ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>
     <p role="status" className="lift-dim care-shared">{said}</p>

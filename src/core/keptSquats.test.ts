@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { SquatTrace } from './formCheck';
-import { deepestSquat, depthAt, differenceText, MOST_SQUATS, parseSquats, pastOf, squatNumbers, writeSquats, type KeptSquat } from './keptSquats';
+import { byDay, deepestSquat, depthAt, differenceText, MOST_SQUATS, parseSquats, pastOf, squatNumbers, writeSquats, type KeptSquat } from './keptSquats';
 
 const today = new Date(2027, 0, 6, 12).getTime();
 /** Standing, down, up and standing again, ten pictures a second. */
@@ -27,6 +27,10 @@ it('starts with the squat closest to three months before', () => {
   const ones = ['2026-12-30', '2026-10-09', '2026-08-01', '2025-01-01'].map(on => squat(on, on, .8, 1, 1));
   expect(pastOf({ on: '2027-01-06' }, ones)?.id).toBe('2026-10-09');
   expect(pastOf({ on: '2027-01-06' }, [])).toBeUndefined();
+});
+it('puts the one added last first within a day', () => {
+  const ones = [squat('a', '2027-01-06', .8, 1, 1), squat('b', '2027-01-06', .9, 1, 1), squat('old', '2026-01-06', .9, 1, 1)];
+  expect(byDay(ones).map(item => item.id)).toEqual(['b', 'a', 'old']);
 });
 it('says what differs and passes over what a camera could cause', () => {
   const then = squat('a', '2026-10-03', .6, 1, 1, 80);

@@ -106,5 +106,5 @@ export function parseSquats(raw: string): readonly KeptSquat[] {
   return squats;
 }
 export const writeSquats = (squats: readonly KeptSquat[]) => JSON.stringify({ version: 1, squats });
-/** Newest first, whatever order they were added in. */
-export const byDay = (squats: readonly KeptSquat[]) => [...squats].sort((a, b) => b.on.localeCompare(a.on));
+/** Newest first; of two from one day, the one added last comes first. */
+export const byDay = (squats: readonly KeptSquat[]) => [...squats].reverse().sort((a, b) => b.on.localeCompare(a.on));

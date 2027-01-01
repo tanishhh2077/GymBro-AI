@@ -153,6 +153,27 @@ it.each([
   ['I have finals this week and can’t train', { kind: 'exams', from: dateKey(now), until: dayAhead(now, 4), train: 'rest' }],
   ['exams start tomorrow for two weeks', { kind: 'exams', from: dayAhead(now, 1), until: dayAhead(now, 14), train: 'shorter' }],
 ])('plans around life: %s', (text, life) => { expect(reply(text)!.change!.memory!.life).toEqual(life); });
+it.each(['I finished my exams', 'I just finished finals', 'I’m done with exams', 'my exams are over'])('ends it: %s', text => {
+  const life = { kind: 'exams', from: dateKey(now), until: friday, train: 'shorter' } as const;
+  expect(reply(text)?.change?.memory?.life).toBeUndefined();
+  const over = reply(text, { memory: { ...NO_MEMORY, life } })!; expect(over.change!.memory).toBeDefined(); expect(over.change!.memory!.life).toBeUndefined();
+});
+it.each([['Travelling to Texas until Friday', dateKey(now), friday], ['exams until January 20', dateKey(now), '2027-01-20'], ['exams from January 20 to January 30', '2027-01-20', '2027-01-30'],
+  ['on vacation to see family until the 10th of January', dateKey(now), '2027-01-10'], ['I’m travelling, back on Monday', dateKey(now), dayAhead(now, 4)], ['I have exams until Feb 31', dateKey(now), dayAhead(now, 13)]])('reads the dates in: %s', (text, from, until) => {
+  expect(reply(text)!.change!.memory!.life).toMatchObject({ from, until });
+});
+it('tells apart what is better and what hurts in one message', () => {
+  const sore = [{ spot: 'left-knee', at: now - DAY }], more = { memory: { ...NO_MEMORY, sore }, data: data({ about: { injuries: ['Knees'] } }) };
+  const knees = reply('My left knee is better but my right knee still hurts', more)!;
+  expect(knees.change).toMatchObject({ injuries: ['Knees'], memory: { sore: [...sore, { spot: 'left-knee', level: 0 }, { spot: 'right-knee', at: now }] } });
+  const both = reply('My knee is better but my shoulder hurts', more)!;
+  expect(both.change!.injuries).toEqual(['Shoulders']); expect(both.change!.memory!.sore!.at(-1)).toEqual({ spot: 'shoulder', at: now });
+  expect(both.text).toContain('stop working around your knees'); expect(both.text).toContain('go easy on your shoulders');
+  const worse = reply('My left knee is not better', more)!; expect(worse.change!.injuries).toEqual(['Knees']); expect(worse.change!.memory!.sore!.at(-1)).toEqual({ spot: 'left-knee', at: now });
+  expect(reply('My knees and my hips hurt')!.change!.injuries).toEqual(['Knees', 'Hips']);
+  expect(reply('My knee hurts, what should I do?')!.change!.injuries).toEqual(['Knees']);
+});
+it.each(['Is squatting bad for my knees?', 'How can I avoid wrist pain?', 'I have no pain in my knee', 'My knee doesn’t hurt'])('marks nothing sore: %s', text => { expect(reply(text)?.change).toBeUndefined(); });
 it.each(['my exams are over', 'Can I train while fasting?', 'I don’t have exams', 'I want to lift for a longer period', 'Travel is fun'])('leaves the plan alone: %s', text => { expect(reply(text)?.change?.memory?.life).toBeUndefined(); });
 
 it('bends the plan while life happens, and gives it back after', () => {

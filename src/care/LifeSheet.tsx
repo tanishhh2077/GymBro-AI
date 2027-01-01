@@ -20,13 +20,15 @@ export function LifeSheet({ data, memory, now, disabled, newId, onReply, onClose
   const going = memory.life && memory.life.until >= dateKey(now) ? memory.life : undefined;
   const [kind, setKind] = useState<LifeKind | undefined>(going?.kind), [train, setTrain] = useState<LifeTraining>(going?.train ?? 'shorter');
   const [days, setDays] = useState(() => going ? daysBetween(now, dateOf(going.until)) + 1 : 7);
+  // Something that hasn't begun can't end before it does.
+  const starts = going?.kind === kind && going && going.from > dateKey(now) ? going.from : dateKey(now), first = daysBetween(now, dateOf(starts)) + 1;
   const until = dayAhead(now, days - 1), ask = { text: '', data, memory, now, newId };
   const choose = (next: LifeKind) => { setKind(next); setTrain(LIFE_USUAL[next].train); setDays(LIFE_USUAL[next].days); };
   const save = () => { if (kind) onReply(LIFE_NAMES[kind], planLife(ask, { kind, from: going?.kind === kind ? going.from : dateKey(now), until, train })); };
   return <LiftSheet title="Life happens" note={going ? lifeText(going, now) : 'What’s going on? The plan bends, and nothing counts as missed.'} className="home-sheet care-life" clear onClose={onClose} onClosed={onClosed}>
     <div className="lift-chips" role="group" aria-label="What is going on">{LIFE_KINDS.map(item => <button key={item} type="button" aria-pressed={kind === item} onClick={() => choose(item)}>{item === 'other' ? 'Busy' : LIFE_NAMES[item]}</button>)}</div>
     {kind && <>
-      <Stepper label="Until" what="time" text={until === dateKey(now) ? 'Today' : whenText(until, now).replace(/^on /, '').replace(/^t/, 'T')} atLeast={days <= 1} atMost={days >= LONGEST} onStep={by => setDays(days + by)} />
+      <Stepper label="Until" what="time" text={until === dateKey(now) ? 'Today' : whenText(until, now).replace(/^on /, '').replace(/^t/, 'T')} atLeast={days <= first} atMost={days >= LONGEST} onStep={by => setDays(days + by)} />
       <div className="lift-chips care-four" role="group" aria-label="How to train">{LIFE_TRAINING.map(item => <button key={item} type="button" aria-pressed={train === item} onClick={() => setTrain(item)}>{TRAINING[item][0]}</button>)}</div>
       <p className="lift-dim care-train" aria-live="polite">{TRAINING[train][1]}</p>
     </>}

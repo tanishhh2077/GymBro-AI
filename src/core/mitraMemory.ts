@@ -94,3 +94,11 @@ export function withToday(memory: MitraMemory, now: number, change: 'easier' | '
   const on = dateKey(now), before = memory.today?.on === on ? memory.today : undefined;
   return { ...memory, today: { ...before, on, [change]: true, why: before && !before[change] && before.why !== why ? `${before.why} and ${why}` : why } };
 }
+/** Two memories of one person, when an account takes over what was told before it. Its own word wins where both have one. */
+export function joinMemories(old: MitraMemory, own: MitraMemory): MitraMemory {
+  const life = own.life ?? old.life, sore = [...old.sore ?? [], ...own.sore ?? []].sort((a, b) => a.at - b.at).slice(-MOST_MARKS);
+  return { ...own, notes: [...old.notes.filter(note => !own.notes.some(other => other.id === note.id)), ...own.notes].slice(-MOST_NOTES),
+    daysOff: [...new Set([...own.daysOff, ...old.daysOff])].sort(), datesOff: [...new Set([...old.datesOff, ...own.datesOff])].sort().slice(-60),
+    moves: [...old.moves.filter(move => !own.moves.some(other => other.day === move.day)), ...own.moves].slice(-20),
+    ...(life ? { life } : {}), ...(sore.length ? { sore } : {}) };
+}
