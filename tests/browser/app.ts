@@ -84,23 +84,19 @@ export async function openFullForm(page: Page) {
 export async function goTo(page: Page, screen: 'Home' | 'History' | 'Progress' | 'Analyze' | 'Routines') {
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
   const tabs = page.getByRole('navigation', { name: 'Main navigation' }), home = page.locator('.home-screen');
+  // Starting the pose model holds the page for seconds, so one press gets time to land. Short presses that are tried
+  // again can land after their time is up, and then look for a button that has gone.
+  const press = (target: ReturnType<typeof button>) => target.click({ timeout: 70_000 });
   await page.bringToFront();
-  await expect(async () => {
-    if (await tabs.isVisible()) {
-      if (screen !== 'Routines') return tabs.getByRole('button', { name: screen, exact: true }).click({ timeout: 1_000 });
-    } else if (!await home.isVisible()) {
-      const back = button('Back to all exercises');
-      await (await back.isVisible() ? back : button('Back to Home')).click({ timeout: 1_000 });
-      throw new Error('Not there yet');
-    } else if (screen === 'Home') return;
-    else if (screen === 'Analyze') return button('Check form').click({ timeout: 1_000 });
-    else if (screen !== 'Routines') {
-      await button(/Trained this week$/).click({ timeout: 1_000 });
-      if (screen === 'Progress') await tabs.getByRole('button', { name: 'Progress', exact: true }).click({ timeout: 1_000 });
-      return;
-    }
-    await (await openSettings(page)).getByRole('button', { name: 'Routines', exact: true }).click();
-  }).toPass({ timeout: 20_000 });
+  await expect(tabs.or(home).or(page.locator('[data-app-back]')).filter({ visible: true }).first()).toBeVisible({ timeout: 70_000 });
+  // The lifting screens have neither: step back to Home.
+  for (let step = 0; step < 4 && !await tabs.isVisible() && !await home.isVisible(); step++) await press(page.locator('[data-app-back]'));
+  if (screen === 'Routines') return press((await openSettings(page)).getByRole('button', { name: 'Routines', exact: true }));
+  if (await tabs.isVisible()) return press(tabs.getByRole('button', { name: screen, exact: true }));
+  if (screen === 'Home') return;
+  if (screen === 'Analyze') return press(button('Check form'));
+  await press(button(/Trained this week$/));
+  if (screen === 'Progress') await press(tabs.getByRole('button', { name: 'Progress', exact: true }));
 }
 
 /** Opens Settings and waits until its sheet has finished sliding in. */
