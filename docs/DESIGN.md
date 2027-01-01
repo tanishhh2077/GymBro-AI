@@ -1,7 +1,7 @@
 # Narova visual design
 
 > **To be replaced.** On 2026-12-26 the user chose black with ivory light and a
-> metallic body. The lifting screens have it (`src/lift/lift.css`: near-black, ivory,
+> metallic body. The opening, Home and the lifting screens have it (`src/lift/lift.css`: near-black, ivory,
 > red muscles, Inter with thin numerals); every other screen still uses the look below. See
 > D-078 in [DECISIONS.md](DECISIONS.md#d-078-black-with-ivory-light-and-a-landing-page).
 
@@ -60,8 +60,8 @@ primary action.
 
 ## Layout and shape
 
-- One loud element per screen. On Home it is the full-width Start or Resume
-  workout slab; on the workout screen it is the set ledger's numbers.
+- One loud element per screen. On Home it is the body, with Lift as the
+  one filled button; on the workout screen it is the set ledger's numbers.
 - Sections are separated by hairlines and headings, not wrapped in cards.
   Rows inside a section are separated by hairlines. A box is used only when
   something is a distinct object (a dialog, sheet, timer or form field).
