@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useSessionStore, type SessionStore } from "@/store/useSessionStore";
 import { resolveLinkedSet, matchingAnalysisExercise, type ResolvedSet } from "@/core/setLinks";
@@ -6,6 +6,7 @@ import { emptyWorkoutData } from "@/core/workouts";
 import type { Clip, SetLink, SetAnalysisRequest } from "@/types";
 import type { WorkoutData } from "@/types/workout";
 import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExercise } from "@/core/analysisExercises";
+import { recognizeExercise } from "@/core/formCheck";
 import { ClipDropzone } from "@/components/ClipDropzone";
 import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
@@ -83,7 +84,10 @@ export function AnalysisWorkspace({
 
   // A pending request never relabels a clip already open for another set.
   const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
-  const selected = selectedId ? analysisExercise(selectedId) : null;
+  // Named from the video only while nobody has chosen; a choice always wins.
+  const recognizedId = useMemo(() => clips[0]?.pose ? recognizeExercise(clips[0].pose) : null, [clips]);
+  const recognized = !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
+  const selected = selectedId ? analysisExercise(selectedId) : recognized;
   const exerciseName = selected?.name ?? 'Choose an exercise';
   const accent = '#f1ece2';
   const linked = clips.some(c => c.link);
@@ -91,7 +95,7 @@ export function AnalysisWorkspace({
   const terms = search.toLowerCase().trim().split(/[\s_-]+/).filter(Boolean);
   const matches = ANALYSIS_EXERCISES.filter(e => terms.every(term => `${e.name} ${e.id} ${e.group}`.toLowerCase().includes(term)));
   // Filtering must never silently clear a chosen exercise or a pending mapping.
-  const choices = ANALYSIS_EXERCISES.filter(e => matches.includes(e) || e.id === selectedId);
+  const choices = ANALYSIS_EXERCISES.filter(e => matches.includes(e) || e.id === selected?.id);
   const selectionOutsideSearch = selected !== null && !matches.includes(selected);
   const admissionBlocked = clips.length > 0 || processingState !== "idle" || (!!pendingAnalysis && (!pendingChoice || !available));
   const releasing = clips.length === 0 && processingState === "cancelling";
@@ -119,7 +123,7 @@ export function AnalysisWorkspace({
 
         <Section
           title="Add your exercise video"
-          subtitle="Choose an exercise for filming advice and its main joint angle, then add one video."
+          subtitle="Add one video of a set. A squat, deadlift or bench press is named for you; choose any other exercise below."
           headingRef={addHeadingRef}
         >
           {selected && <p className="mb-3 text-sm text-slate-300">{exerciseName} &middot; Unvalidated</p>}
@@ -148,6 +152,7 @@ export function AnalysisWorkspace({
               </optgroup>)}
             </select>
           </label>
+          <LiveStatus className="mb-3 text-sm text-slate-300" message={recognized ? `This looks like a ${recognized.id === 'back-squat' ? 'squat' : recognized.name.toLowerCase()}. Choose another exercise if that\u2019s wrong.` : ''} />
           {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
           {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
           {pendingAnalysis && (pending ? (
@@ -224,6 +229,7 @@ export function AnalysisWorkspace({
                       <VideoStage
                         clip={clip}
                         exercise={selected}
+                        figure={data.about?.figure === "woman" ? "female" : "male"}
                         accent={accent}
                         retainMedia={retainClipMedia}
                       />
@@ -288,15 +294,12 @@ function Hero() {
     // No entrance of its own: the shared screen fade already answers opening Analyze (DESIGN.md).
     <div className="mb-8 mt-2">
       <h1 className="text-3xl text-white">
-        See your exercise pose,
-        <br />
-        sample by sample.
+        Check your form
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
-        Choose a video of one exercise set.{" "}
-        {APP_NAME} estimates body landmarks in sampled frames and draws them over playback.
-        It does not count reps, track the bar, or judge your technique. The video
-        is processed on this device and is not uploaded.
+        Film one set and add the video. {APP_NAME} follows your joints over it, and
+        replays a squat on the 3D body. It does not track the bar or judge your
+        technique. The video stays on this device.
       </p>
     </div>
   );
