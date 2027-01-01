@@ -9,6 +9,9 @@ Inherit [root guidance](../AGENTS.md); scope is D-022 and the mobile design/plan
 - Use `npm run mobile:sync` from the root after shared changes. `App/App/public`
   and generated Capacitor config are ignored copies: do not edit or put guidance,
   footage or personal information inside them.
+- `App/App/HealthPlugin.swift` only reads Apple Health and hands the records to the
+  web code; what they mean is worked out in `src/core/health.ts`. Asking for another
+  kind of record needs the purpose text in `Info.plist` to stay true.
 - Capacitor manages `App/CapApp-SPM/Package.swift`; change plugin dependencies
   through the root package manifest and sync, not by hand-editing that package.
 - This top-level guidance covers generated native subdirectories. Do not add

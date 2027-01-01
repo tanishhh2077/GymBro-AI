@@ -1,7 +1,7 @@
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
-import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup } from './stage';
+import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
@@ -17,7 +17,7 @@ export interface Place { left: number; top: number; width: number; height: numbe
 /** The front of the thighs and the glutes, which do most of a squat's work. */
 const SQUAT_MUSCLES: readonly number[] = [1, 2];
 const REP = { down: 1.3, hold: .15, up: 1.15, rest: .3 }, REP_LENGTH = REP.down + REP.hold + REP.up + REP.rest;
-const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9, NO_MARKS: readonly BodyMark[] = [];
+const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9, NO_MARKS: readonly BodyMark[] = [], NO_ORGANS: readonly Organ[] = [];
 
 /** How deep the squat is at a moment: down, a short hold, up, and a breath at the top. */
 export function squatDepth(time: number): number {
@@ -51,6 +51,7 @@ const pulse = (t: number) => [0, .28].reduce((sum, b, i) => sum + (i ? .6 : 1) *
 export class BodyView {
   private stage: BodyStage;
   private lights = new Float32Array(10);
+  private organs: Record<Organ, number> = { heart: 0, brain: 0 };
   private request = 0;
   private last = 0;
   private wake: number;
@@ -64,7 +65,7 @@ export class BodyView {
   private mode: BodyMode = 'standing';
   private muscle: MuscleGroup | null = null;
   /** Set by `stand`, for a figure that shares its canvas with a screen's text. */
-  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[] } | null = null;
+  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[]; organs: readonly Organ[] } | null = null;
   private resized: ResizeObserver;
   /** Called after each picture; `front` is true once the figure has settled facing the viewer. */
   onDrawn?: (front: boolean) => void;
@@ -118,16 +119,16 @@ export class BodyView {
     this.refresh();
   }
 
-  /** Stands the figure in one part of the canvas with these muscle numbers lit and these joints ringed. */
-  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS) {
+  /** Stands the figure in one part of the canvas with these muscle numbers lit, these joints ringed and these organs showing. */
+  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS, organs: readonly Organ[] = NO_ORGANS) {
     const old = this.standing;
-    if (old && old.frame === frame && String(old.lights) === String(lights) && JSON.stringify(old.marks) === JSON.stringify(marks) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    if (old && old.frame === frame && String(old.lights) === String(lights) && String(old.organs) === String(organs) && JSON.stringify(old.marks) === JSON.stringify(marks) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
     // A new view glides there; a resize during a glide keeps gliding.
     if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
     else if (old && !this.still && this.camera && this.moved >= 1 && Math.abs(old.place.height - place.height) + Math.abs(old.place.top - place.top) > 2) {
       this.from = { ...this.camera, angle: this.camera.angle - this.turn }; this.moved = 0;
     }
-    this.standing = { frame, lights, place, marks };
+    this.standing = { frame, lights, place, marks, organs };
     this.refresh();
   }
 
@@ -143,7 +144,10 @@ export class BodyView {
 
   muscleAt(x: number, y: number) { return this.mode === 'standing' ? this.stage.muscleAt(x, y) : null; }
 
-  spot(muscle: 'chest' | 'legs') { return this.stage.spot(muscle); }
+  /** The organ under a finger, among those showing. */
+  organAt(x: number, y: number): Organ | null { const organ = this.stage.organAt(x, y); return organ && this.standing?.organs.includes(organ) ? organ : null; }
+
+  spot(part: Spot) { return this.stage.spot(part); }
 
   /** The ringed joint under a finger. */
   markAt(x: number, y: number) { return this.stage.markAt(this.standing?.marks ?? NO_MARKS, x, y); }
@@ -163,6 +167,11 @@ export class BodyView {
       const goal = lit.includes(g) ? 1 : 0, left = goal - this.lights[g];
       if (this.still || Math.abs(left) < .004) this.lights[g] = goal;
       else { this.lights[g] += left * Math.min(1, dt * 9); busy = true; }
+    }
+    for (const organ of ['heart', 'brain'] as const) {
+      const goal = this.standing?.organs.includes(organ) ? 1 : 0, left = goal - this.organs[organ];
+      if (this.still || Math.abs(left) < .004) this.organs[organ] = goal;
+      else { this.organs[organ] += left * Math.min(1, dt * 6); busy = true; }
     }
     if (!this.held && this.spin) {
       this.turn += this.spin * dt; this.spin *= Math.exp(-dt * 3.2);
@@ -184,7 +193,7 @@ export class BodyView {
       camera.angle += this.turn; this.camera = camera;
       if (this.wake < WAKE_LENGTH) { this.wake = Math.min(WAKE_LENGTH, this.wake + dt); busy = true; }
       const waking = this.wake < WAKE_LENGTH, glow = this.muscle || this.standing ? 0 : easeOut(span(this.wake, [1.35, 1.9]));
-      this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, glow, dt, this.still);
+      this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, { heart: Math.max(glow, this.organs.heart), brain: Math.max(glow, this.organs.brain) }, dt, this.still);
       if (this.standing?.marks.length && !waking) this.stage.drawMarks(this.standing.marks);
       this.onDrawn?.(!waking && this.moved >= 1 && Math.cos(camera.angle) > .45);
     }

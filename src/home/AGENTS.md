@@ -9,5 +9,6 @@ the body, one line about what is next, Lift and a small Check form.
   figure is hidden from screen readers and may not be drawn at all.
 - The line and its reasons are plain rules in `core/nextUp.ts` and
   `core/muscleProgress.ts`. Do not sign them as Mitra's.
-- Nothing shows for the heart or the brain until there is real data for them.
+- Nothing shows for the heart or the brain until there is real data for them. Their
+  sheets are in [health](../health/AGENTS.md).
 - `HomeStat` sits in the app's top bar, beside Settings.
