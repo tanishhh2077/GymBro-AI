@@ -1,6 +1,9 @@
 /* Two squats side by side, in the lifting screens' black and ivory (lift/lift.css) in both appearances. */
 /* The app's tokens turn black and ivory here, as they do on the lifting screens. */
 .past { --foreground-rgb: 241 236 226; --accent-rgb: 241 236 226; --ink-600-rgb: 66 62 56; --ink-700-rgb: 48 45 41; --field-border-rgb: 111 106 97; margin-block: 1.5rem; padding: 1.5rem 1.25rem 1.25rem; border-radius: 1.5rem; background: var(--lift-bg); }
+/* Inside the player it is one of its parts, edge to edge. */
+[role="region"] > .past { margin-block: 0; padding-inline: 1rem; border-block: 1px solid var(--lift-rule); border-radius: 0; }
+[role="region"] > .past .past-pair { margin-inline: -1rem; }
 .past > h2 { font-size: 1.875rem; }
 .past-said { margin: .5rem 0 1rem; font-size: 1.125rem; line-height: 1.4; text-wrap: pretty; }
 .past-pair { margin-inline: -1.25rem; }

@@ -6,7 +6,9 @@ import { emptyWorkoutData } from "@/core/workouts";
 import type { Clip, SetLink, SetAnalysisRequest } from "@/types";
 import type { WorkoutData } from "@/types/workout";
 import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExercise } from "@/core/analysisExercises";
-import { recognizeExercise } from "@/core/formCheck";
+import { recognizeExercise, squatTrace } from "@/core/formCheck";
+import { findSquatReps, supportsRepFindings } from "@/core/repFindings";
+import { PastSelf } from "@/past/PastSelf";
 import { ClipDropzone } from "@/components/ClipDropzone";
 import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
@@ -35,6 +37,8 @@ interface AnalysisWorkspaceProps {
   pendingAnalysis?: SetAnalysisRequest;
   onClearPending?: () => void;
   onBackToSet?: (link: SetLink) => void;
+  /** The account whose kept squats are shown. */
+  scope?: string;
 }
 
 export function AnalysisWorkspace({
@@ -44,6 +48,7 @@ export function AnalysisWorkspace({
   pendingAnalysis,
   onClearPending,
   onBackToSet,
+  scope = "guest",
 }: AnalysisWorkspaceProps = {}) {
   const exerciseId = session((s) => s.analysisExerciseId);
   const setExercise = session((s) => s.setAnalysisExercise);
@@ -88,6 +93,13 @@ export function AnalysisWorkspace({
   const recognizedId = useMemo(() => clips[0]?.pose ? recognizeExercise(clips[0].pose) : null, [clips]);
   const recognized = !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
   const selected = selectedId ? analysisExercise(selectedId) : recognized;
+  const open = clips[0], squatPose = selected && supportsRepFindings(selected) ? open?.pose : undefined;
+  const trace = useMemo(() => {
+    const found = squatPose && findSquatReps(squatPose);
+    return found?.status === "counted" ? squatTrace(squatPose!, found.reps) ?? undefined : undefined;
+  }, [squatPose]);
+  const openSet = open?.link && available ? resolveLinkedSet(data, open.link, open.linkedExerciseName) : null;
+  const figure = data.about?.figure === "woman" ? "female" as const : "male" as const;
   const exerciseName = selected?.name ?? 'Choose an exercise';
   const accent = '#f1ece2';
   const linked = clips.some(c => c.link);
@@ -181,6 +193,7 @@ export function AnalysisWorkspace({
           />
         </Section>
 
+        {clips.length === 0 && <PastSelf scope={scope} figure={figure} />}
         <AnimatePresence>
           {clips.length > 0 && (
             <motion.div
@@ -229,7 +242,10 @@ export function AnalysisWorkspace({
                       <VideoStage
                         clip={clip}
                         exercise={selected}
-                        figure={data.about?.figure === "woman" ? "female" : "male"}
+                        figure={figure}
+                        after={squatPose && <PastSelf scope={scope} trace={trace} figure={figure}
+                          filmedAt={clip.file instanceof File ? clip.file.lastModified : undefined}
+                          load={openSet && openSet.set.weight > 0 ? { weight: openSet.set.weight, unit: openSet.workout.unit } : undefined} />}
                         accent={accent}
                         retainMedia={retainClipMedia}
                       />

@@ -349,7 +349,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'summary' && <WorkoutSummary data={state.data} id={selected} available={available}
         onHome={() => navigate('home')} onHistory={openHistory} />}
       {view === 'analysis' && <AnalysisBoundary><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening video analysis…</p>}>
-        <AnalysisWorkspace session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
+        <AnalysisWorkspace scope={restScope} session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
           onClearPending={() => setPendingAnalysis(undefined)} onBackToSet={backToSet} />
         <ScreenReady onReady={() => screenAppeared('analysis')} />
       </Suspense></AnalysisBoundary>}

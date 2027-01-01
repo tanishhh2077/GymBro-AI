@@ -174,6 +174,8 @@ it('needs no gym when travelling, leaves out what hurts, and keeps the usual day
   const away = mitraNext(data({ about: { injuries: ['Knees'] } }), memory, now), { name, exercises } = away.draft('kg', () => 'x');
   expect(name).toBe('Anywhere workout'); expect(exercises.every(item => item.bodyweight)).toBe(true);
   expect(exercises.map(item => item.name)).toEqual(['Push-up', 'Glute bridge', 'Plank', 'Leg raise', 'Side plank']);
+  // Also for someone who repeats one workout, or has done none yet.
+  for (const history of [[], [done('Leg Day', 1, [['Back squat', 100]])]]) expect(mitraNext(data({ training: undefined, history }), memory, now)).toMatchObject({ why: 'turn', name: 'Anywhere workout' });
   // Without a plan, the one done on the road is never what comes round next.
   const free = { ...data({ training: undefined }), history: [...data().history, done(name, 1, [['Push-up', 0]])] };
   expect(mitraNext(free, NO_MEMORY, now).name).toBe('Leg Day');

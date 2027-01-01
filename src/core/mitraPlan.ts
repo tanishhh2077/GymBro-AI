@@ -55,7 +55,7 @@ export function mitraNext(data: WorkoutData, saved: MitraMemory, now: number): M
     reasons.push(`${other ? `${base.name} is` : 'You moved it to'} ${other ? whenText(later.on, now) : whenText(later.on, now).replace(/^on /, '')}`);
   }
   const done = trainedToday(data.history, now), change = done ? undefined : memory.today, life = memory.life && memory.life.from <= today ? memory.life : undefined, train = done ? undefined : life?.train;
-  if (train === 'anywhere') { next = { ...next, ...anywhere(data), last: undefined }; reasons.length = 0; }
+  if (train === 'anywhere') { next = { why: 'turn', ...anywhere(data) }; reasons.length = 0; }
   if (life && train && train !== 'rest') reasons.push(`${lifeText(life, now)}, so ${train === 'shorter' ? 'it’s shorter' : train === 'lighter' ? 'it’s lighter' : 'nothing here needs a gym'}`);
   if (change) reasons.push(`${change.easier && change.shorter ? 'Lighter and shorter' : change.easier ? 'Lighter' : 'Shorter'} today, because ${change.why}`);
   const weekday = new Date(now).getDay() as Weekday;

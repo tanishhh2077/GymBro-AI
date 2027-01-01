@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { deepestSquat, depthAt, differenceText, MOST_SQUATS, parseSquats, pastOf, squatNumbers, writeSquats, type KeptSquat, type SquatTrace } from './keptSquats';
+import type { SquatTrace } from './formCheck';
+import { deepestSquat, depthAt, differenceText, MOST_SQUATS, parseSquats, pastOf, squatNumbers, writeSquats, type KeptSquat } from './keptSquats';
 
 const today = new Date(2027, 0, 6, 12).getTime();
 /** Standing, down, up and standing again, ten pictures a second. */
@@ -30,6 +31,7 @@ it('starts with the squat closest to three months before', () => {
 it('says what differs and passes over what a camera could cause', () => {
   const then = squat('a', '2026-10-03', .6, 1, 1, 80);
   expect(differenceText(then, squat('b', '2027-01-06', .9, 2, 1, 100), today)).toBe('20 kg heavier, deeper and slower on the way down than on Oct 3.');
+  expect(differenceText(then, squat('b', '2027-01-06', .6, 2, 2, 80), today)).toBe('Slower both ways than on Oct 3.');
   expect(differenceText(then, squat('b', '2027-01-06', .62, 1.1, 1), today)).toBe('About the same as on Oct 3.');
   expect(differenceText(then, squat('b', '2026-10-03', .3, 1, 1, 80), today)).toBe('Shallower than the other one.');
 });

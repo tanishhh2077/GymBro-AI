@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Figure } from '@/body3d/figureFile';
-import { byDay, deepestSquat, differenceText, filmedText, loadText, MOST_SQUATS, pastOf, squatNumbers, type KeptSquat, type SquatTrace } from '@/core/keptSquats';
+import type { SquatTrace } from '@/core/formCheck';
+import { byDay, deepestSquat, differenceText, filmedText, loadText, MOST_SQUATS, pastOf, squatNumbers, type KeptSquat } from '@/core/keptSquats';
 import { dateKey } from '@/core/mitraMemory';
 import { useNow } from '@/home/useNow';
 import { createSquatStore, type SquatProblem } from '@/store/squatStore';
@@ -53,7 +54,9 @@ export function PastSelf({ scope, trace, filmedAt, load, figure = 'male' }: {
           .map(([name, before, after]) => <tr key={name}><th scope="row">{name}</th><td>{before}</td><td>{after}</td></tr>)}</tbody></table>
       {others.length > 1 && <label className="past-pick"><span>Compare with</span>
         <select value={then.id} onChange={event => setPicked(event.target.value)}>{others.map(squat => <option key={squat.id} value={squat.id}>{label(squat)}{squat.id ? '' : ' (this video)'}</option>)}</select></label>}
-      <p className="lift-dim">Estimated from the videos: how deep your hips went, where 100% is a full deep squat, and when. The figures’ back, arms and feet are not copied from you. Film from the same spot each time for a fair comparison.</p>
+      <p className="lift-dim">Estimated from the videos. Film from the same spot each time for a fair comparison.</p>
+      <details><summary>How this works</summary>
+        <p className="lift-dim">The figures copy how deep your hips went, and when. Their back, arms and feet are not copied from you. 100% is a full deep squat. A difference in depth is only named when it is large, very roughly 9 cm, and deeper or slower is not a verdict on your form.</p></details>
     </> : newest && <p className="past-said">{fresh ? 'Keep this squat, and the next one you film plays beside it. An old video works too: open it and set the day it was filmed.' : `You kept one from ${filmedText(newest.on, now).replace('Today', 'today')}. Film a back squat, or open an old video of one, to see the two together.`}</p>}
 
     {fresh && problem !== 'unreadable' && <div className="past-keep">

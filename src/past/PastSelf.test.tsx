@@ -1,7 +1,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { parseSquats, writeSquats, type KeptSquat, type SquatTrace } from '@/core/keptSquats';
+import type { SquatTrace } from '@/core/formCheck';
+import { parseSquats, writeSquats, type KeptSquat } from '@/core/keptSquats';
 import { dateKey } from '@/core/mitraMemory';
 import { squatKey } from '@/store/squatStore';
 import { PastSelf } from './PastSelf';

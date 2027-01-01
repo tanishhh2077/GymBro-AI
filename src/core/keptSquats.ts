@@ -1,13 +1,7 @@
 import type { WeightUnit } from '@/types/workout';
+import type { SquatTrace } from './formCheck';
 import { formatWeight } from './weightDisplay';
 
-/** How deep a filmed back squat was at each moment, as the form check reads it. */
-export interface SquatTrace {
-  readonly version: 1;
-  readonly seconds: readonly number[];
-  /** 0 standing to 1 in a full deep squat, on the same scale for every video. */ readonly depth: readonly number[];
-  readonly reps: readonly { readonly start: number; readonly bottom: number; readonly end: number }[];
-}
 /** One squat out of a video: the day and the movement, never the picture. */
 export interface KeptSquat {
   readonly id: string;
@@ -77,8 +71,9 @@ export function differenceText(then: KeptSquat, now: Omit<KeptSquat, 'id'>, toda
   if (then.load && now.load && then.load.unit === now.load.unit && then.load.weight !== now.load.weight)
     said.push(`${formatWeight(Math.round(Math.abs(now.load.weight - then.load.weight) * 100) / 100, now.load.unit)} ${now.load.weight > then.load.weight ? 'heavier' : 'lighter'}`);
   if (Math.abs(b.depth - a.depth) >= SAME_DEPTH) said.push(b.depth > a.depth ? 'deeper' : 'shallower');
-  if (Math.abs(b.down - a.down) >= SAME_SECONDS) said.push(`${b.down > a.down ? 'slower' : 'faster'} on the way down`);
-  if (Math.abs(b.up - a.up) >= SAME_SECONDS) said.push(`${b.up > a.up ? 'slower' : 'faster'} on the way up`);
+  const pace = (change: number) => Math.abs(change) < SAME_SECONDS ? '' : change > 0 ? 'slower' : 'faster', down = pace(b.down - a.down), up = pace(b.up - a.up);
+  if (down && down === up) said.push(`${down} both ways`);
+  else { if (down) said.push(`${down} on the way down`); if (up) said.push(`${up} on the way up`); }
   const same = then.on === now.on, since = same ? 'the other one' : filmedText(then.on, today);
   if (!said.length) return `About the same as ${same ? since : `on ${since}`}.`;
   const list = said.length === 1 ? said[0] : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`;
