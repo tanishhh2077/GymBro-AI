@@ -49,7 +49,7 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
     <p className="mt-2 text-xs text-slate-400">{sample ? `Observation ${sample.frameIndex}, sample ${sample.time.toFixed(3)} s` : 'No nearby observation.'}</p>
     <dl className="mt-3">
       <dt className="text-xs text-slate-400">{side} {joint}</dt>
-      <dd aria-label={`${side} ${joint} angle`} className="mt-1 text-lg tabular-nums text-white">{measurement?.degrees != null ? `${Math.round(measurement.degrees)}\u00b0` : 'Unavailable'}</dd>
+      <dd aria-label={`${side} ${joint} angle`} className="page-figure">{measurement?.degrees != null ? `${Math.round(measurement.degrees)}\u00b0` : 'Unavailable'}</dd>
       {measurement?.reason && <dd className="mt-1 text-xs text-slate-400">{REASONS[measurement.reason]}</dd>}
     </dl>
     <div aria-hidden="true" className="mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-1 gap-y-2 text-[0.6875rem] text-slate-400">
@@ -67,7 +67,7 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
         {[0, 52, 104].map(y => <line key={y} x1="0" x2="580" y1={y} y2={y} stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-white/10" />)}
         {plot.traces.map((t, i) => t.singleton
           ? <line key={i} data-lone-sample x1={t.x} x2={t.x} y1={t.y} y2={t.y} stroke="rgb(var(--accent-rgb))" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          : <polyline key={i} points={t.points} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+          : <polyline key={i} points={t.points} fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
         {cursor !== null && <line x1={cursor} x2={cursor} y1="0" y2="104" stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-slate-200" />}
       </svg>
       <div /><div className="flex justify-between"><span>0 s</span><span>{series.duration.toFixed(2)} s</span></div>
@@ -102,8 +102,8 @@ export function JointTimeline({ pose, joint, time, onSeek }: JointTimelineProps)
       </div>
       <p className="mt-3 text-xs text-slate-400">Missing samples are excluded. Extremes may reflect tracking errors; these are observed 2D values, not per-repetition range of motion or validated technique.</p>
     </section>
-    <details className="mt-4 text-xs leading-relaxed text-slate-400">
-      <summary className={`cursor-pointer text-slate-300 ${FOCUS}`}>How these angles are estimated</summary>
+    <details className="page-more mt-4">
+      <summary className={FOCUS}>How these angles are estimated</summary>
       <p className="mt-2">Interior joint angles use source image pixels. Model depth and world coordinates are not used. Visibility below {series.minVisibility} or unavailable joints leave gaps. Lines connect raw measured samples only; missing observations and long gaps stay open. There is no interpolation or smoothing of measurements.</p>
       <p className="mt-2">These measurements are not validated on real exercise footage. Hidden joints or another visible person can produce missing or wrong estimates. They do not measure 3D anatomy, count reps, track the bar or judge technique.</p>
     </details>

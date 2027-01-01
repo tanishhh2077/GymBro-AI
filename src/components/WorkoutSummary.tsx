@@ -19,13 +19,12 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
     ...(summary.timedSets ? [['Timed sets', summary.timedSets]] : []),
   ];
   return <div className="max-w-2xl space-y-6">
-    <div><p className="mb-2 text-sm font-medium text-accent">Saved workout</p>
-      <h1 className="text-3xl font-bold text-white">Workout complete</h1>
+    <div><h1 className="text-3xl font-bold text-white">Workout complete</h1>
       <h2 className="mt-3 break-words text-xl font-semibold text-slate-300">{workout.name}</h2>
       <p className="mt-1 text-sm text-slate-400">{new Date(workout.finishedAt!).toLocaleString()}</p></div>
-    {workout.note && <section aria-labelledby="summary-workout-note">
-      <h2 id="summary-workout-note" className="text-sm font-semibold text-slate-300">Workout note</h2>
-      <p className="mt-1 whitespace-pre-wrap break-words text-slate-200">{workout.note}</p>
+    {workout.note && <section aria-labelledby="summary-workout-note" className="page-note">
+      <h2 id="summary-workout-note">Workout note</h2>
+      <p className="whitespace-pre-wrap break-words">{workout.note}</p>
     </section>}
     {/* A wrapping row rather than a grid: a stat whose whole value is wider than half the row moves to a row of its own.
       Without min-w-0 a stat cannot shrink below its value; max-w-full caps that at the row, so a value longer than the
@@ -43,8 +42,8 @@ export function WorkoutSummary({ data, id, available, onHome, onHistory }:
     <section aria-labelledby="summary-sets" className="space-y-3">
       <h2 id="summary-sets" className="text-lg font-semibold text-white">Logged sets</h2>
       <p className="text-xs text-slate-500">Converted weights (≈) are rounded to the nearest 0.5 for reading only; saved values stay in {workout.unit}.</p>
-      {workout.exercises.map(exercise => <div key={exercise.id} className="rounded-lg bg-white/5 p-3">
-        <h3 className="break-words font-semibold text-slate-200">{exercise.name}</h3>
+      {workout.exercises.map(exercise => <div key={exercise.id} className="page-record">
+        <h3 className="break-words">{exercise.name}</h3>
         {(exercise.superset !== undefined || exercise.bodyweight) && <p className="text-xs text-accent">
           {[exercise.superset !== undefined ? groups.get(exercise.superset) : '', exercise.bodyweight ? 'Bodyweight exercise' : ''].filter(Boolean).join(' · ')}</p>}
         <ol role="list" className="mt-2 space-y-1 text-sm text-slate-300">{exercise.sets.map((set, index) => {

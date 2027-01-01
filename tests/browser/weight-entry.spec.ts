@@ -5,7 +5,7 @@ import { test, expect, openFullForm } from './app';
 // Synthetic records only. A number field drops a comma it cannot read, so "22,5" becomes 225 in a point locale;
 // the Workout screen flags that. Retyping over the whole value must clear the flag without losing a keystroke.
 function data(): WorkoutData {
-  return { version: 7, revision: 0, history: [],
+  return { version: 8, revision: 0, history: [],
     active: { id: 'a', name: 'Synthetic', unit: 'kg', startedAt: 86_400_000, finishedAt: null,
       exercises: [{ id: 'ae', name: 'Bench press', sets: [] }] } };
 }

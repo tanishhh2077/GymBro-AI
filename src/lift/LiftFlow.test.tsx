@@ -121,6 +121,40 @@ it('builds a workout from muscles, changes it, and moves an exercise with the ke
   await press('Start workout'); expect(active().exercises.map(item => item.name)).toEqual([first, ...rest]); expect(active().unit).toBe('kg');
 });
 
+it('stops suggesting an exercise, swaps it at once, and takes that back', async () => {
+  await open(); await press('Lift', /^Start new/, 'Arms', 'Build workout');
+  const rows = () => [...host.querySelectorAll('.lift-exercise-name')].map(item => item.textContent), before = rows();
+  expect(before).toContain('Overhead triceps extension');
+  await press(/^Overhead triceps extension/, 'Don’t suggest this');
+  expect(rows()).toEqual(before.map(name => name === 'Overhead triceps extension' ? 'Skull crusher' : name));
+  expect(store.getState().data.training).toEqual({ avoid: ['Overhead triceps extension'] });
+  expect(host.textContent).toContain('Lift won’t suggest overhead triceps extension again.');
+  await press('Undo'); expect(rows()).toEqual(before); expect(store.getState().data.training).toBeUndefined(); expect(find('Undo')).toBeUndefined();
+  await press(/^Overhead triceps extension/, 'Don’t suggest this', 'Back', 'Build workout');
+  expect(rows()).not.toContain('Overhead triceps extension');
+  // Chosen on purpose it still comes in, and can be suggested again from there.
+  await press('Add exercise'); await type('Search or type a new exercise', 'overhead tri');
+  expect(find(/^Overhead triceps extension/)!.textContent).toContain('Not suggested');
+  await press(/^Overhead triceps extension/); expect(rows()).toContain('Overhead triceps extension');
+  await press(/^Overhead triceps extension/, 'Suggest this again'); expect(store.getState().data.training).toBeUndefined();
+});
+
+it('keeps the list and says why when the choice cannot be saved', async () => {
+  await open(); await press('Lift', /^Start new/, 'Arms', 'Build workout');
+  vi.spyOn(repository, 'save').mockRejectedValueOnce(new Error('full'));
+  await press(/^Overhead triceps extension/, 'Don’t suggest this');
+  expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toBeTruthy();
+  expect(host.textContent).not.toContain('Lift won’t suggest');
+});
+
+it('marks an exercise during a workout without changing that workout', async () => {
+  await open([past('Leg Day', 5, 'Squat', 100)]); await press('Lift', /^Leg Day/, 'Start workout', /^More$/);
+  const toggle = [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(item => item.textContent === 'Don’t suggest this')!;
+  await act(async () => toggle.click()); await idle();
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  expect(store.getState().data.training).toEqual({ avoid: ['Squat'] }); expect(active().exercises[0].name).toBe('Squat');
+});
+
 it('discards only after a yes, and keeps the full form one tap away', async () => {
   await open([past('Leg Day', 5, 'Squat', 100)]); await press('Lift', /^Leg Day/, 'Start workout', 'Done', 'Back to all exercises');
   vi.mocked(window.confirm).mockReturnValueOnce(false); await press('Discard workout'); expect(store.getState().data.active).not.toBeNull();

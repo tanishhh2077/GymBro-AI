@@ -1,6 +1,7 @@
 import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import App from './App';
 import { accountConfiguration, forgetStoredSignIn, openAccountService, type Account, type AccountService } from '@/core/accountService';
+import { EntryScreen, EntryWait } from '@/components/EntryScreen';
 import { KeepWorkouts, type KeepOutcome } from '@/components/KeepWorkouts';
 import { SafetyCopyOffer } from '@/components/SafetyCopyOffer';
 import { SignUp } from '@/components/SignUp';
@@ -107,16 +108,15 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
   if (account) return <SignedIn key={identity} account={account} service={opening.state === 'ready' ? opening.service : null}
     signIns={signIns} arrived={arrived} factory={factory} store={store} remember={remember} onSignedOut={() => { setNotice('You are signed out.'); remember(null); }} />;
   if (opening.state === 'ready') return opening.service ? <SignUp service={opening.service} notice={notice} /> : <DeviceOnly factory={factory} />;
-  return opening.state === 'opening' ? <main className="entry" aria-busy="true"><p role="status" className="sr-only">Opening…</p></main>
-    : <Stopped message="Sign-in could not be opened. Check your connection, then try again." action="Try again"
+  return opening.state === 'opening' ? <EntryWait>Opening…</EntryWait>
+    : <Stopped title="Can’t sign in yet" message="Sign-in could not be opened. Check your connection, then try again." action="Try again"
         onAction={() => { setOpening({ state: 'opening' }); setAttempt(count => count + 1); }} />;
 }
 
-function Stopped({ message, action, onAction }: { message: string; action: string; onAction: () => void }) {
-  return <main className="entry"><div className="entry-panel">
-    <p role="alert" className="entry-note">{message}</p>
-    <button type="button" className="entry-go" onClick={onAction}>{action}</button>
-  </div></main>;
+function Stopped({ title, message, action, onAction }: { title: string; message: string; action: string; onAction: () => void }) {
+  return <EntryScreen title={title} note={<span role="alert">{message}</span>}>
+    <button type="button" className="lift-go" onClick={onAction}>{action}</button>
+  </EntryScreen>;
 }
 
 /** A build without an account service, such as a developer's: the library kept on this device. */
@@ -135,9 +135,9 @@ function Erasing({ account, factory, onDone }: { account: RememberedAccount; fac
     eraseAccountLibrary(factory, account).then(() => { if (live) done.current(); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [account, factory, attempt]);
-  return failed ? <Stopped message="Your account is deleted, but its workouts are still on this device." action="Remove them"
+  return failed ? <Stopped title="One step left" message="Your account is deleted, but its workouts are still on this device." action="Remove them"
       onAction={() => { setFailed(false); setAttempt(count => count + 1); }} />
-    : <main className="entry" aria-busy="true"><p role="status" className="sr-only">Removing your workouts from this device…</p></main>;
+    : <EntryWait>Removing your workouts from this device…</EntryWait>;
 }
 
 function SignedIn({ account, service, signIns, arrived, factory, store, remember, onSignedOut }: {
@@ -168,7 +168,7 @@ function SignedIn({ account, service, signIns, arrived, factory, store, remember
   return <App workouts={workouts} restScope={accountScope(account)} arrival={arrival} message={message} unsavedChanges={unsaved} sync={sync}
     accountLabel={<SyncLine email={email} sync={sync} />}
     safetyCopy={<SafetyCopyOffer store={workouts} libraryName={libraryName} />}
-    accountPanel={<AccountPanel service={service} account={account} sync={sync}
+    accountPanel={onHome => <AccountPanel onHome={onHome} service={service} account={account} sync={sync}
       onAddLeft={account.left.length ? () => { setArrival(undefined); remember({ ...account, ask: account.left, left: [] }); } : undefined}
       keepsLeft={account.left.includes(GUEST_LIBRARY)}
       onSignOut={async () => {
@@ -186,5 +186,5 @@ function SignedIn({ account, service, signIns, arrived, factory, store, remember
       }} />} />;
 }
 function SyncLine({ email, sync }: { email: string; sync: SyncView }) {
-  return <>{email} · {syncHeadline(useSyncStatus(sync))}</>;
+  return <>{email}<br />{syncHeadline(useSyncStatus(sync))}</>;
 }

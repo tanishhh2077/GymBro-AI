@@ -119,7 +119,7 @@ describe('WorkoutProgress empty and loading states', () => {
     });
     expect(onStartWorkout).toHaveBeenCalledTimes(1);
 
-    const backBtn = container.querySelector<HTMLButtonElement>('button.underline');
+    const backBtn = container.querySelector<HTMLButtonElement>('button.page-back');
     await act(async () => {
       backBtn?.click();
     });

@@ -1,7 +1,7 @@
-import type { MuscleGroup, PlanDay, TrainingGoal, TrainingPlan } from '@/types/training';
-import type { WeightUnit, Workout } from '@/types/workout';
+import type { MuscleGroup, PlanDay, TrainingGoal, TrainingPlan, TrainingSetup } from '@/types/training';
+import type { WeightUnit, Workout, WorkoutData } from '@/types/workout';
 import { BUILT_IN_EXERCISES } from './exerciseCatalog';
-import { dayName, draftFromMuscles, draftFromWorkout, groupFor, GROUPS, lightsFor, plannedExercise, withoutExercise, type DraftExercise, type WorkoutDraft } from './liftPlan';
+import { dayName, draftFromMuscles, draftFromWorkout, groupFor, GROUPS, lightsFor, plannedExercise, sameLift, withoutExercise, type DraftExercise, type WorkoutDraft } from './liftPlan';
 
 const PUSH: PlanDay = { muscles: ['chest', 'shoulders', 'arms'] }, PULL: PlanDay = { muscles: ['back', 'arms'] }, LEGS: PlanDay = { muscles: ['legs'] };
 const UPPER: PlanDay = { muscles: ['chest', 'back', 'shoulders', 'arms'] }, LOWER: PlanDay = { muscles: ['legs', 'core'] }, FULL: PlanDay = { muscles: GROUPS };
@@ -44,18 +44,18 @@ export function areaWords(areas: readonly string[]): string {
 
 /** Swaps a trainer would reach for first, where the list below would offer something harder or less alike. */
 const FIRST_SWAP: Readonly<Record<string, string>> = { 'Bent-over row': 'Chest-supported row', 'Overhead press': 'Dumbbell shoulder press' };
-/** A curl does not replace a triceps lift, though both train the arms. */
+/** A curl does not replace a triceps lift, though both train the arms. Typed names count by their words. */
 const TRICEPS = ['Triceps pushdown', 'Overhead triceps extension', 'Skull crusher', 'Dip'];
-/** Swaps each lift that loads one of the areas for another that trains the same muscles, or leaves it out when there is none. */
-function workAround(exercises: readonly DraftExercise[], areas: readonly CareArea[], history: readonly Workout[]): { exercises: readonly DraftExercise[]; changed: boolean } {
-  if (!exercises.some(item => loadsArea(item.name, areas))) return { exercises, changed: false };
+const trainsTriceps = (name: string) => TRICEPS.includes(name) || /tricep|skull|push ?down|\bdips?\b/i.test(name);
+/** Swaps the named exercises for others that train the same muscles and suit the person, or leaves out any with no match. */
+function workAround(exercises: readonly DraftExercise[], history: readonly Workout[], { areas = [], avoid }: Wishes, unwanted: (item: DraftExercise) => boolean): readonly DraftExercise[] {
   const used = new Set(exercises.map(item => item.name));
   let out = exercises;
   for (const item of exercises) {
-    if (!loadsArea(item.name, areas)) continue;
+    if (!unwanted(item)) continue;
     const lights = lightsFor(item.name), shared = (name: string) => lightsFor(name).filter(light => lights.includes(light)).length;
     const fits = BUILT_IN_EXERCISES.filter(other => groupFor(other.name) === groupFor(item.name) && !used.has(other.name) && !loadsArea(other.name, areas)
-      && TRICEPS.includes(other.name) === TRICEPS.includes(item.name))
+      && !isAvoided(other.name, avoid) && trainsTriceps(other.name) === trainsTriceps(item.name))
       // Then the closest match by muscles; an equal one keeps the catalog's order.
       .sort((a, b) => Number(b.name === FIRST_SWAP[item.name]) - Number(a.name === FIRST_SWAP[item.name]) || shared(b.name) - shared(a.name))[0];
     if (!fits) { out = withoutExercise(out, item.id); continue; }
@@ -63,23 +63,43 @@ function workAround(exercises: readonly DraftExercise[], areas: readonly CareAre
     const swap = { ...plannedExercise(fits.name, history, item.targetSets, item.targetReps === undefined ? undefined : Math.max(8, item.targetReps)), id: item.id, ...(item.superset === undefined ? {} : { superset: item.superset }) };
     out = out.map(other => other.id === item.id ? swap : other);
   }
-  return { exercises: out, changed: true };
+  return out;
 }
 
-/** What a person asked for in setup, which shapes the workouts the app builds for them. */
-export interface Wishes { readonly goal?: TrainingGoal; readonly areas?: readonly CareArea[] }
+/** Whether the person asked not to be offered this exercise, however the name is written. */
+export function isAvoided(name: string, avoid: readonly string[] = []): boolean { return avoid.some(other => sameLift(other, name)); }
+/** The training answers with one exercise marked "Don't suggest this", or that mark taken off. */
+export function withAvoided(training: TrainingSetup | undefined, name: string, on: boolean): TrainingSetup {
+  const others = (training?.avoid ?? []).filter(other => !sameLift(other, name)), avoid = on ? [...others, name] : others;
+  return { ...training, avoid: avoid.length ? avoid : undefined };
+}
+/** Puts another exercise in the place of one the person just asked not to be offered. */
+export function swapOut(draft: WorkoutDraft, id: string, history: readonly Workout[], wishes: Wishes): WorkoutDraft {
+  return { ...draft, exercises: workAround(draft.exercises, history, wishes, item => item.id === id) };
+}
+/** An earlier workout offered again, without the exercises the person has since asked not to be offered. */
+export function skipAvoided(draft: WorkoutDraft, history: readonly Workout[], wishes: Wishes): WorkoutDraft {
+  return { ...draft, exercises: workAround(draft.exercises, history, wishes, item => isAvoided(item.name, wishes.avoid)) };
+}
+
+/** What a person asked for, which shapes the workouts the app builds for them. */
+export interface Wishes { readonly goal?: TrainingGoal; readonly areas?: readonly CareArea[]; readonly avoid?: readonly string[] }
+export function wishesOf({ training, about }: WorkoutData): Wishes { return { goal: training?.goal, areas: careAreas(about?.injuries), avoid: training?.avoid }; }
 /** Strength keeps the heavy sets of few reps. The other goals do better with more reps. */
 const FEWEST: Partial<Record<TrainingGoal, number>> = { muscle: 8, fitness: 10, event: 8 };
 
 /** A workout for these muscles that follows the goal and goes easy on sore areas. */
-export function draftForMuscles(muscles: readonly MuscleGroup[], unit: WeightUnit, history: readonly Workout[], newId: () => string, { goal, areas = [] }: Wishes = {}): WorkoutDraft {
+export function draftForMuscles(muscles: readonly MuscleGroup[], unit: WeightUnit, history: readonly Workout[], newId: () => string, wishes: Wishes = {}): WorkoutDraft {
+  const { goal } = wishes;
   const draft = draftFromMuscles(muscles, unit, history, newId), fewest = goal ? FEWEST[goal] ?? 0 : 0;
   const aimed = draft.exercises.map(item => item.targetReps !== undefined && item.targetReps < fewest ? { ...item, targetReps: fewest } : item);
-  return goEasy({ ...draft, exercises: aimed }, areas, history);
+  return goEasy({ ...draft, exercises: aimed }, history, wishes);
 }
-function goEasy(draft: WorkoutDraft, areas: readonly CareArea[], history: readonly Workout[]): WorkoutDraft {
-  const { exercises, changed } = workAround(draft.exercises, areas, history);
-  return changed ? { ...draft, exercises, note: `Goes easy on your ${areaWords(areas)}` } : draft;
+function goEasy(draft: WorkoutDraft, history: readonly Workout[], wishes: Wishes): WorkoutDraft {
+  const { areas = [], avoid } = wishes, loads = (name: string) => loadsArea(name, areas);
+  const exercises = workAround(draft.exercises, history, wishes, item => loads(item.name) || isAvoided(item.name, avoid));
+  // Only an area is worth explaining each time; someone who marked an exercise knows why it is gone.
+  return { ...draft, exercises, ...(draft.exercises.some(item => loads(item.name)) ? { note: `Goes easy on your ${areaWords(areas)}` } : {}) };
 }
 
 export interface NamedDay extends PlanDay { readonly name: string }
@@ -106,20 +126,20 @@ function lastNamed(name: string, history: readonly Workout[]): Workout | undefin
 }
 /**
  * One day of the plan as a workout: as it was last done, else the exercises the person chose, else the usual ones for
- * its muscles. Exercises they chose by name stay, whatever they load.
+ * its muscles. Exercises they chose by name stay, whatever they load, until they ask not to be offered one.
  */
 export function draftFromPlanDay(day: NamedDay, unit: WeightUnit, history: readonly Workout[], newId: () => string, wishes: Wishes = {}): WorkoutDraft {
   const last = lastNamed(day.name, history);
-  if (last) { const again = draftFromWorkout(last, newId); return day.exercises ? again : goEasy(again, wishes.areas ?? [], history); }
-  if (day.exercises) return { name: day.name, unit, exercises: day.exercises.map(name => ({ ...plannedExercise(name, history), id: newId() })) };
+  if (last) { const again = draftFromWorkout(last, newId); return day.exercises ? skipAvoided(again, history, wishes) : goEasy(again, history, wishes); }
+  if (day.exercises) return skipAvoided({ name: day.name, unit, exercises: day.exercises.map(name => ({ ...plannedExercise(name, history), id: newId() })) }, history, wishes);
   return { ...draftForMuscles(day.muscles, unit, history, newId, wishes), name: day.name };
 }
 /** A day someone built: whole muscles, exercises by name, or both. Exact names are kept only when some were chosen. */
-export function dayFromChoices(whole: readonly MuscleGroup[], named: ReadonlyArray<{ readonly name: string; readonly muscle: MuscleGroup }>): PlanDay {
+export function dayFromChoices(whole: readonly MuscleGroup[], named: ReadonlyArray<{ readonly name: string; readonly muscle: MuscleGroup }>, avoid?: readonly string[]): PlanDay {
   const muscles = GROUPS.filter(group => whole.includes(group) || named.some(item => item.muscle === group));
   if (!named.length) return { muscles };
   let next = 0;
-  const usual = whole.length ? draftFromMuscles(whole, 'kg', [], () => String(next++)).exercises.map(item => item.name) : [];
+  const usual = whole.length ? draftForMuscles(whole, 'kg', [], () => String(next++), { avoid }).exercises.map(item => item.name) : [];
   return { muscles, exercises: [...new Set([...named.map(item => item.name), ...usual])] };
 }
 

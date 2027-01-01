@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { WorkoutData } from '@/types/workout';
 import { summarizeTrainingWeek } from '@/core/weeklyTrainingSummary';
 import { workoutDuration } from '@/core/workoutSummary';
+import { ReadMore } from './ReadMore';
 import { localDateTime, unbroken } from './trainingDetailText';
 
 export function WeeklyTrainingSummary({ data }: { data: WorkoutData }) {
@@ -21,6 +22,6 @@ export function WeeklyTrainingSummary({ data }: { data: WorkoutData }) {
     <dl className="weekly-metrics">{stats.map(([label, value]) => <div key={label}>
       <dt className="text-sm text-slate-400">{label}</dt><dd className="break-words">{value}</dd>
     </div>)}</dl>
-    <p className="text-xs leading-relaxed text-slate-500">Includes Regular and Warm-up sets. Volume sums reps × entered load separately by unit; bodyweight exercises are left out because their sets record only added or assisted load. Zero means no entered-load volume. Elapsed time includes rests and time away. This window is captured when you open Progress.</p>
+    <ReadMore title="What these totals include"><p>Includes Regular and Warm-up sets. Volume sums reps × entered load separately by unit; bodyweight exercises are left out because their sets record only added or assisted load. Zero means no entered-load volume. Elapsed time includes rests and time away. This window is captured when you open Progress.</p></ReadMore>
   </section>;
 }

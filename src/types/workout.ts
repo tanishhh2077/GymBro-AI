@@ -54,7 +54,7 @@ export interface WorkoutGoal extends Omit<WorkoutGoalInput, 'bodyweight'> {
   readonly createdAt: number;
 }
 export interface WorkoutData {
-  readonly version: 2 | 3 | 4 | 5 | 6 | 7;
+  readonly version: 2 | 3 | 4 | 5 | 6 | 7 | 8;
   readonly revision: number;
   readonly active: Workout | null;
   readonly history: readonly Workout[];
