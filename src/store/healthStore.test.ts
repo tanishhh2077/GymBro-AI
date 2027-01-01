@@ -36,7 +36,7 @@ it('remembers the choice and never the records', async () => {
 });
 
 it('drops a reading that arrives after Health was turned off', async () => {
-  let give = (_: unknown) => {};
+  let give: (value: unknown) => void = () => {};
   const store = createHealthStore(source({ read: () => new Promise(resolve => { give = resolve; }) }), 'me');
   const reading = store.getState().connect(); await vi.waitFor(() => expect(store.getState().on).toBe(true));
   store.getState().disconnect(); give(answer()); await reading;

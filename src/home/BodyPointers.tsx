@@ -7,6 +7,8 @@ import { ORGAN_NAMES, type Organ, type Part } from './parts';
 /** One organ and its latest number, such as "7 h 12" beside the head. */
 export interface OrganPointer { readonly organ: Organ; readonly value?: string }
 const POINTED = ['chest', 'legs'] as const;
+/** What a name with its number needs to itself, in rem. */
+const ROOM = 3.25;
 
 /**
  * Quiet names tied to the body, which show that its parts can be tapped: muscles on the right, the heart and sleep on
@@ -21,10 +23,13 @@ export function BodyPointers({ hidden, organs, onOpen, onOrgan }: { hidden: bool
     if (!box) return;
     box.toggleAttribute('data-shown', !!spots);
     if (!spots) return;
+    // On a small screen the head and the chest are too close for two numbers, so only the names stay, a finger apart.
+    const gap = spots.heart[1] - spots.brain[1], tight = gap < ROOM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    box.toggleAttribute('data-tight', tight);
     for (const name of names.split(',') as (typeof POINTED[number] | Organ)[]) {
       const [x, y] = spots[name], button = box.querySelector<HTMLElement>(`[data-part="${name}"]`), line = box.querySelector<HTMLElement>(`[data-line="${name}"]`);
       if (!button || !line) continue;
-      button.style.top = line.style.top = `${y}px`;
+      line.style.top = `${y}px`; button.style.top = `${name === 'heart' && tight && names.includes('brain') ? Math.max(y, spots.brain[1] + 44) : y}px`;
       const left = button.hasAttribute('data-left'), edge = left ? button.offsetLeft + button.offsetWidth + 8 : button.offsetLeft;
       line.style.left = `${left ? edge : x}px`; line.style.width = `${Math.max(0, left ? x - edge : edge - x)}px`;
     }

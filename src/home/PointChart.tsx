@@ -27,7 +27,10 @@ export function PointChart({ name, points, text, columns }: {
     event.preventDefault();
     setPicked(Math.max(0, Math.min(end, (picked ?? end) + by)));
   }
+  // The label sits above whatever the line does beneath it, so a jagged line never runs through the words.
+  const right = Math.min(WIDTH - RIGHT + 5, Math.max(LEFT + 48, sx + (picked === null ? 5 : 40)));
   const label = `${text(shown.value)}${picked === null ? '' : `, ${shortDate(shown.at)}`}`;
+  const over = Math.min(sy, ...points.filter(point => x(point.at) <= right && x(point.at) >= right - label.length * 8.5 - 14).map(point => y(point.value)));
   return <div className="home-chart">
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" tabIndex={0} aria-label={`${name}, from ${text(points[0].value)} to ${text(points[end].value)}`}
       onPointerDown={read} onPointerMove={read} onPointerLeave={() => setPicked(null)} onKeyDown={step} onBlur={() => setPicked(null)}>
@@ -38,7 +41,7 @@ export function PointChart({ name, points, text, columns }: {
       <path className="home-chart-line" d={`M${line}`} />
       {picked !== null && <line className="home-chart-cross" x1={sx} x2={sx} y1={TOP} y2={HEIGHT - BOTTOM} />}
       <circle cx={sx} cy={sy} r="5" />
-      <text className="home-chart-value" x={Math.min(WIDTH - RIGHT + 5, Math.max(LEFT + 48, sx + (picked === null ? 5 : 40)))} y={Math.max(14, sy - 12)} textAnchor="end">{label}</text>
+      <text className="home-chart-value" x={right} y={Math.max(14, over - 12)} textAnchor="end">{label}</text>
     </svg>
     <table className="sr-only"><caption>{name}</caption><thead><tr><th scope="col">{columns[0]}</th><th scope="col">{columns[1]}</th></tr></thead>
       <tbody>{points.map(point => <tr key={point.at}><td>{shortDate(point.at)}</td><td>{text(point.value)}</td></tr>)}</tbody></table>

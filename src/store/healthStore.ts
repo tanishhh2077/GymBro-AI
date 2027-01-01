@@ -77,7 +77,7 @@ export function createHealthStore(source: HealthSource | null, scope: string, no
       }),
       refresh: async () => {
         const { on, reading, problem } = get();
-        if (!on || (reading && !problem && now() - reading.readAt < FRESH && new Date(reading.readAt).toDateString() === new Date(now()).toDateString())) return;
+        if (!on || (reading && !problem && !reading.failed.length && now() - reading.readAt < FRESH && new Date(reading.readAt).toDateString() === new Date(now()).toDateString())) return;
         await run(read);
       },
       disconnect: () => { turn++; remember(scope, false); set({ on: false, busy: false, reading: null, problem: null }); },

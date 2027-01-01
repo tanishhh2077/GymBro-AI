@@ -64,9 +64,9 @@ export function HealthPage({ store, unit, onClose }: { store: HealthStore; unit:
           <ul role="list">{READS.map(([name, what]) => <li key={name}><b>{name}</b>{what}</li>)}</ul></details>
         <p className="lift-dim">Your records stay on this iPhone. {APP_NAME} reads them while it is open, and never saves, uploads or changes them.</p>
       </>}
-      <LiveStatus message={problem ? PROBLEMS[problem] : busy && on ? 'Reading Apple Health…' : empty ? `Nothing to show yet. ${WHERE}` : ''} className={problem ? 'lift-problem' : 'lift-dim'} />
+      <LiveStatus message={problem ? PROBLEMS[problem] : busy && on ? 'Reading Apple Health…' : reading?.failed.length ? 'Some records could not be read just now. Try again in a moment.' : empty ? `Nothing to show yet. ${WHERE}` : ''} className={problem ? 'lift-problem' : 'lift-dim'} />
       {!on && <button type="button" className="lift-go" disabled={busy} onClick={() => void connect()}>{busy ? 'Connecting…' : 'Connect Apple Health'}</button>}
-      {on && problem && <button type="button" className="lift-go" disabled={busy} onClick={() => void refresh()}>Try again</button>}
+      {on && (problem || !!reading?.failed.length) && <button type="button" className="lift-go" disabled={busy} onClick={() => void refresh()}>Try again</button>}
       {on && groups.map(({ name, rows }) => <section key={name} aria-label={name}><h2>{name}</h2>
         <dl className="health-list">{rows.map(({ label, value, when }) => <div key={label}><dt>{label}<small>{when}</small></dt><dd>{value}</dd></div>)}</dl></section>)}
       {on && <>

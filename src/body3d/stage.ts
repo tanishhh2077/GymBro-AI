@@ -323,7 +323,7 @@ export class BodyStage {
   /** Where a pointer to this part ends, in CSS pixels on the canvas. */
   spot(muscle: Spot): [number, number] {
     if (muscle === 'heart' || muscle === 'brain') { const [x, y] = this.toScreen(this.organPlace(muscle)); return [x, y]; }
-    const p = muscle === 'legs' ? between(this.joint('Thigh_L'), this.joint('Shin_L'), .55) : between(this.joint('Neck'), this.joint('UpperArm_L'), .6);
+    const p = muscle === 'legs' ? between(this.joint('Thigh_L'), this.joint('Shin_L'), .55) : between(this.joint('Neck'), this.joint('UpperArm_L'), .74);
     const [x, y] = this.toScreen(muscle === 'legs' ? [p[0] + .03, p[1], .07] : [p[0], p[1] - .1, p[2] + .11]);
     return [x, y];
   }
