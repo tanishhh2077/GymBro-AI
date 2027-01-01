@@ -1544,8 +1544,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Goals start with this week's training days and end at the top of the range.
 - Both bodies have the same shape. The brighter muscles mark the larger gain. A
   changed shape waits for an honest way to estimate it.
-- Body weight goes twelve weeks ahead at most, and is not shown to anyone 18 or
-  younger or where the trend leads to underweight.
+- Body weight goes twelve weeks ahead at most. It needs a birth year and a height,
+  and is not shown to anyone 18 or younger or where those weeks reach underweight.
 - Not included: sleep in the numbers, the single change that matters most
   tomorrow, Mitra speaking as future you, and goals by sport.
 - Not chosen: one exact number, because it would look surer than it is; and

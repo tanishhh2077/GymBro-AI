@@ -26,7 +26,7 @@ async function seed(page: Page) {
 }
 
 for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger'], [844, 390, 'default']] as const) {
-  test(`the future you fits ${width} by ${height} with ${size} text`, async ({ page, context }, info) => {
+  test(`the future you fits ${width} by ${height} with ${size} text`, async ({ page, context }) => {
     await context.addInitScript(text => window.localStorage.setItem('gymbro-ai:text-size-v1', text), size);
     await page.setViewportSize({ width, height });
     await seed(page);
@@ -34,7 +34,6 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     await button(page, 'Meet the future you').click();
     await expect(page.getByRole('heading', { name: 'Meet the future you', exact: true })).toBeFocused();
     await expect(page.getByRole('heading', { name: 'If you follow your plan', exact: true })).toBeVisible();
-    if (process.env.SHOTS) { for (const ms of [500, 700, 2500]) { await page.waitForTimeout(ms); await page.screenshot({ path: `${process.env.SHOTS}/${width}-${ms}.png` }); } }
     // The fade behind the text is meant to reach past the sides; nothing a person reads may.
     expect(await page.locator('.future-screen').evaluate(screen => [...screen.querySelectorAll('h1, h2, p, button, li, svg')]
       .filter(item => !item.classList.contains('sr-only') && (item.getBoundingClientRect().right > innerWidth || item.scrollWidth > item.clientWidth + 1)).map(item => item.outerHTML.slice(0, 80)))).toEqual([]);
@@ -42,13 +41,10 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     await expect(page.getByRole('heading', { name: 'After three weeks off', exact: true })).toBeVisible();
     await expect(page.getByText(/behind by then/)).toBeVisible();
     await expect(page.getByText(/of your last 6 results landed inside the range\.$/)).toBeVisible();
-    if (process.env.SHOTS) { await page.locator('.future-screen').evaluate(e => { e.scrollTop = 560; }); await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/${width}-s1.png` }); await page.locator('.future-screen').evaluate(e => { e.scrollTop = 1250; }); await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/${width}-s2.png` }); }
     await button(page, 'Back squat, 5 reps').click();
     await page.getByRole('dialog').getByRole('button', { name: /^Bench press/ }).click();
-    await expect(button(page, 'Bench press, 5 reps')).toBeVisible();
+    await expect(button(page, 'Bench press, 5 reps')).toBeFocused();
     await button(page, 'Back to Home').click();
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeFocused();
-    if (process.env.SHOTS) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.SHOTS}/${width}-home.png` }); }
-    void info;
   });
 }

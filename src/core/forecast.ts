@@ -28,6 +28,7 @@ export interface ForecastLift {
   readonly key: string; readonly name: string; readonly unit: WeightUnit;
   /** The reps every weight here is for: the middle of the person's recent best sets. */ readonly reps: number;
   /** Oldest first. */ readonly sessions: readonly LiftSession[];
+  /** Training days a week, of any kind, while the trend was made. */ readonly trendDays: number;
 }
 /** `days` is training days a week. A break comes first and the days after it. */
 export interface Habit { readonly days: number; readonly breakWeeks?: number }
@@ -37,11 +38,26 @@ export interface Range { readonly low: number; readonly middle: number; readonly
 const perRep = (reps: number) => reps === 1 ? 1 : 1 + reps / 30;
 export const weightFor = (strength: number, reps: number) => Math.exp(strength) / perRep(reps);
 
+const inWindow = (sessions: readonly LiftSession[]) => { const last = sessions.at(-1)!.at; return sessions.filter(session => last - session.at <= FORECAST.window * WEEK); };
+/** What one lift's log says, or nothing when that is too little. Both lists are oldest first. */
+function readLift(key: string, name: string, unit: WeightUnit, sessions: readonly LiftSession[], times: readonly number[], now: number): ForecastLift | undefined {
+  if (sessions.length < FORECAST.fewestWorkouts) return undefined;
+  const last = sessions.at(-1)!.at, used = inWindow(sessions), from = used[0].at;
+  if (used.length < FORECAST.fewestWorkouts || last - from < FORECAST.fewestDays * DAY || now - last > FORECAST.staleDays * DAY) return undefined;
+  const reps = used.slice(-6).map(session => session.reps).sort((a, b) => a - b);
+  // Both ends are training days, so the gaps between days are one fewer than the days.
+  const trendDays = (daysAmong(times.filter(at => at >= from && at <= last)) - 1) / ((last - from) / WEEK);
+  return { key, name, unit, sessions, reps: reps[Math.floor((reps.length - 1) / 2)], trendDays };
+}
+const daysAmong = (times: readonly number[]) => new Set(times.map(at => new Date(at).toDateString())).size;
+/** When workouts were finished, oldest first. A clock set wrong can date one in the future, where it says nothing yet. */
+const finishTimes = (history: readonly Workout[], now: number) => history.flatMap(({ finishedAt: at }) => at === null || at > now + DAY ? [] : [at]).sort((a, b) => a - b);
+
 /** Loaded lifts with enough recent workouts to say something, the most trained first. */
 export function forecastLifts(history: readonly Workout[], now: number): readonly ForecastLift[] {
   const found = new Map<string, { name: string; unit: WeightUnit; sessions: LiftSession[] }>();
   for (const { finishedAt: at, unit, exercises } of history) {
-    if (at === null) continue;
+    if (at === null || at > now + DAY) continue;
     for (const { name, sets, bodyweight } of exercises) {
       // Added and assisted loads leave out the body's own weight, so they do not say how strong a lift is.
       if (bodyweight) continue;
@@ -52,29 +68,24 @@ export function forecastLifts(history: readonly Workout[], now: number): readonl
         if (!best || strength > best.strength) best = { at, weight, reps, strength };
       }
       if (!best) continue;
-      const key = JSON.stringify([name, unit]), lift = found.get(key) ?? { name, unit, sessions: [] };
+      const key = `${unit} ${name}`, lift = found.get(key) ?? { name, unit, sessions: [] };
       // The same exercise twice in one workout is still one workout.
       const same = lift.sessions.findIndex(session => session.at === at);
       if (same < 0) lift.sessions.push(best); else if (lift.sessions[same].strength < best.strength) lift.sessions[same] = best;
       found.set(key, lift);
     }
   }
-  const recent = (lift: ForecastLift) => lift.sessions.filter(session => now - session.at <= FORECAST.window * WEEK).length;
-  return [...found].flatMap(([key, { name, unit, sessions }]): ForecastLift[] => {
-    sessions.sort((a, b) => a.at - b.at);
-    const last = sessions.at(-1)!, used = sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
-    if (used.length < FORECAST.fewestWorkouts || last.at - used[0].at < FORECAST.fewestDays * DAY || now - last.at > FORECAST.staleDays * DAY) return [];
-    const reps = used.slice(-6).map(session => session.reps).sort((a, b) => a - b);
-    return [{ key, name, unit, sessions, reps: reps[Math.floor((reps.length - 1) / 2)] }];
-  }).sort((a, b) => recent(b) - recent(a) || b.sessions.at(-1)!.at - a.sessions.at(-1)!.at || (a.key < b.key ? -1 : 1));
+  const times = finishTimes(history, now), recent = (lift: ForecastLift) => lift.sessions.filter(session => now - session.at <= FORECAST.window * WEEK).length;
+  return [...found].flatMap(([key, { name, unit, sessions }]) => readLift(key, name, unit, sessions.sort((a, b) => a.at - b.at), times, now) ?? []
+  ).sort((a, b) => recent(b) - recent(a) || b.sessions.at(-1)!.at - a.sessions.at(-1)!.at || (a.key < b.key ? -1 : 1));
 }
 
 /** Training days a week over the last six weeks, or since the first workout when that is more recent. */
-export function recentDays(history: readonly Workout[], now: number): number {
-  const done = history.flatMap(workout => workout.finishedAt === null ? [] : [workout.finishedAt]);
+export function recentDays(history: readonly Workout[], now: number): number { return daysLately(finishTimes(history, now), now); }
+function daysLately(done: readonly number[], now: number): number {
   if (!done.length) return 0;
-  const weeks = Math.min(6, Math.max(2, (now - Math.min(...done)) / WEEK));
-  return new Set(done.filter(at => now - at <= weeks * WEEK).map(at => new Date(at).toDateString())).size / weeks;
+  const weeks = Math.min(6, Math.max(2, (now - done[0]) / WEEK));
+  return daysAmong(done.filter(at => now - at <= weeks * WEEK)) / weeks;
 }
 /** The days a week the person said they want, or has in their plan. */
 export const plannedDays = ({ training }: WorkoutData): number | undefined => training?.daysPerWeek ?? training?.plan?.days.length;
@@ -99,16 +110,17 @@ function trendOf(points: readonly (readonly [weeks: number, value: number])[], b
 const gainAt = (days: number) => FORECAST.usualGain * Math.sqrt(Math.max(0, days) / FORECAST.usualDays);
 const lost = (weeks: number) => Math.min(FORECAST.floor, FORECAST.loss * Math.max(0, weeks - FORECAST.holds));
 
-/** The lift on a date if the person trains like `habit` from `now`, having trained `daysNow` a week until now. */
-export function forecastLift({ sessions, reps }: Pick<ForecastLift, 'sessions' | 'reps'>, habit: Habit, daysNow: number, now: number, date: number): Range {
-  const last = sessions.at(-1)!, used = sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
+/** The lift on a date if the person trains like `habit` from `now`, whatever they did until now. */
+export function forecastLift({ sessions, reps, trendDays }: Pick<ForecastLift, 'sessions' | 'reps' | 'trendDays'>, habit: Habit, now: number, date: number): Range {
+  const last = sessions.at(-1)!, used = inWindow(sessions);
   const trend = trendOf(used.map(({ at, strength }) => [(at - last.at) / WEEK, strength] as const),
     { slope: FORECAST.usualGain, spread: FORECAST.usualSpread, noise: FORECAST.dayToDay, weight: FORECAST.dayToDayWeight });
   const ahead = Math.max(0, date - now) / WEEK, idle = Math.max(0, now - last.at) / WEEK, rest = habit.days > 0 ? Math.min(ahead, habit.breakWeeks ?? 0) : ahead;
   const trained = Math.min(FORECAST.mostTrained, Math.max(FORECAST.leastTrained, (last.at - sessions[0].at) / WEEK));
   // Weeks of today's pace that the time ahead is worth, since gains slow down.
   const worth = trained * Math.log(1 + (ahead - rest) / trained);
-  const change = gainAt(habit.days) - gainAt(daysNow), pace = daysNow > 0 ? trend.slope + change : gainAt(habit.days);
+  // The trend was earned at the days trained back then, not at those of the last few weeks.
+  const change = gainAt(habit.days) - gainAt(trendDays), pace = trend.slope + change;
   const middle = trend.level + worth * pace - lost(idle + rest);
   const spread = Math.sqrt(trend.vLevel + 2 * worth * trend.vBoth + worth ** 2 * (trend.vSlope + (change / 2) ** 2) + trend.noise + FORECAST.drift ** 2 * (ahead + idle));
   const at = (z: number) => weightFor(middle + z * spread, reps);
@@ -135,13 +147,15 @@ export function roundRange({ low, middle, high }: Range, unit: WeightUnit): Rang
 }
 
 export interface GoalStep { readonly date: number; readonly weight: number; readonly kind: 'likely' | 'stretch' }
-/** Weights that step up over the dates: what is likely first, the top of the range at the end. Steps that add nothing are left out. */
-export function goalSteps(lift: ForecastLift, habit: Habit, daysNow: number, now: number): readonly GoalStep[] {
-  const dates = futureDates(now), steps: GoalStep[] = [];
+/** Weights that step up over the dates: what is likely first, the top of the range at the end. Each is more than the person has lifted lately. */
+export function goalSteps(lift: ForecastLift, habit: Habit, now: number): readonly GoalStep[] {
+  const dates = futureDates(now), steps: GoalStep[] = [], last = lift.sessions.at(-1)!.at;
+  let best = Math.max(...lift.sessions.filter(session => last - session.at <= 6 * WEEK).map(session => weightFor(session.strength, lift.reps)));
   dates.forEach((date, i) => {
-    const range = forecastLift(lift, habit, daysNow, now, date), stretch = i === dates.length - 1, step = plateStep(range.middle, lift.unit);
-    const weight = Math.floor((stretch ? range.high : range.middle) / step + 1e-9) * step;
-    if (weight > (steps.at(-1)?.weight ?? 0)) steps.push({ date, weight, kind: stretch ? 'stretch' : 'likely' });
+    const range = forecastLift(lift, habit, now, date), stretch = i === dates.length - 1, step = plateStep(range.middle, lift.unit);
+    const weight = Math.max(Math.floor((stretch ? range.high : range.middle) / step + 1e-9), Math.floor(best / step + 1e-9) + 1) * step;
+    if (weight > range.high) return;
+    steps.push({ date, weight, kind: stretch ? 'stretch' : 'likely' }); best = weight;
   });
   return steps;
 }
@@ -153,14 +167,16 @@ const CHECK_WEEKS = 4, CHECKS = 6;
  * is stored: a correction to an old workout corrects its check too. Newest first, at most one a week.
  */
 export function pastForecasts(history: readonly Workout[], lift: ForecastLift): readonly PastForecast[] {
-  const checks: PastForecast[] = [];
-  for (const session of [...lift.sessions].reverse()) {
-    if (checks.length === CHECKS) break;
-    if (checks.length && checks.at(-1)!.session.at - session.at < 6.5 * DAY) continue;
-    const madeAt = session.at - CHECK_WEEKS * WEEK, known = history.filter(workout => workout.finishedAt !== null && workout.finishedAt <= madeAt);
-    const then = forecastLifts(known, madeAt).find(other => other.key === lift.key);
+  const checks: PastForecast[] = [], times = finishTimes(history, lift.sessions.at(-1)!.at);
+  let tried = Infinity;
+  for (let i = lift.sessions.length - 1; i >= 0 && checks.length < CHECKS; i--) {
+    const session = lift.sessions[i];
+    if (tried - session.at < 6.5 * DAY) continue;
+    tried = session.at;
+    const madeAt = session.at - CHECK_WEEKS * WEEK, known = times.filter(at => at <= madeAt);
+    const then = readLift(lift.key, lift.name, lift.unit, lift.sessions.filter(other => other.at <= madeAt), known, madeAt);
     if (!then) continue;
-    const days = recentDays(known, madeAt), range = forecastLift({ sessions: then.sessions, reps: lift.reps }, { days }, days, madeAt, session.at), shown = roundRange(range, lift.unit);
+    const range = forecastLift({ ...then, reps: lift.reps }, { days: daysLately(known, madeAt) }, madeAt, session.at), shown = roundRange(range, lift.unit);
     const value = weightFor(session.strength, lift.reps);
     // Judged by the range as it is shown, so the words and the numbers never disagree.
     checks.push({ madeAt, range: shown, session, value, within: value >= shown.low - 1e-9 && value <= shown.high + 1e-9 });
@@ -171,21 +187,24 @@ export function pastForecasts(history: readonly Workout[], lift: ForecastLift): 
 const WEIGHT_WEEKS = 12;
 export interface WeightForecast { readonly date: number; readonly range: Range; readonly unit: WeightUnit }
 /**
- * Body weight if the recent trend goes on, at most twelve weeks ahead. Nothing is said to anyone under 18, or when it
- * would show someone becoming underweight, because a number to aim for there can do harm.
+ * Body weight if the recent trend goes on, at most twelve weeks ahead. Nothing is said to anyone 18 or younger,
+ * or when those twelve weeks reach underweight, because a number to aim for there can do harm; nor without the birth
+ * year and height that tell.
  */
 export function forecastWeight(entries: readonly BodyEntry[] | undefined, about: PersonalDetails | undefined, now: number, wanted: number): WeightForecast | null {
-  if (about?.birthYear !== undefined && new Date(now).getFullYear() - about.birthYear <= 18) return null;
+  if (about?.birthYear === undefined || about.height === undefined || new Date(now).getFullYear() - about.birthYear <= 18) return null;
   const { points, unit } = bodyTrend(entries ?? [], 'weight', { start: now - WEIGHT_WEEKS * WEEK, end: now });
   const first = points[0], last = points.at(-1);
   if (points.length < 3 || !first || !last || last.date - first.date < 14 * DAY || now - last.date > 21 * DAY || (unit !== 'kg' && unit !== 'lb')) return null;
   const trend = trendOf(points.map(({ date, value }) => [(date - last.date) / WEEK, Math.log(value)] as const), { slope: 0, spread: .003, noise: .01, weight: 6 });
-  const date = Math.min(wanted, now + WEIGHT_WEEKS * WEEK), weeks = Math.max(0, date - last.date) / WEEK, middle = trend.level + trend.slope * weeks;
-  const spread = FORECAST.z * Math.sqrt(trend.vLevel + 2 * weeks * trend.vBoth + weeks ** 2 * trend.vSlope + trend.noise + .003 ** 2 * weeks);
-  const range = { low: Math.exp(middle - spread), middle: Math.exp(middle), high: Math.exp(middle + spread) };
-  if (about?.height !== undefined && trend.slope < 0) {
-    const metres = about.height * (about.lengthUnit === 'in' ? .0254 : .01), kilos = range.low * (unit === 'lb' ? .45359237 : 1);
-    if (kilos / metres ** 2 < 18.5) return null;
-  }
+  const at = (date: number): Range => {
+    const weeks = Math.max(0, date - last.date) / WEEK, middle = trend.level + trend.slope * weeks;
+    const spread = FORECAST.z * Math.sqrt(trend.vLevel + 2 * weeks * trend.vBoth + weeks ** 2 * trend.vSlope + trend.noise + .003 ** 2 * weeks);
+    return { low: Math.exp(middle - spread), middle: Math.exp(middle), high: Math.exp(middle + spread) };
+  };
+  // Judged at the far end whichever date is being looked at, so a nearer one is not a way around it.
+  const end = now + WEIGHT_WEEKS * WEEK, metres = about.height * (about.lengthUnit === 'in' ? .0254 : .01);
+  if (at(end).low * (unit === 'lb' ? .45359237 : 1) / metres ** 2 < 18.5) return null;
+  const date = Math.min(wanted, end), range = at(date);
   return { date, range: { low: Math.floor(range.low), middle: Math.round(range.middle), high: Math.ceil(range.high) }, unit };
 }

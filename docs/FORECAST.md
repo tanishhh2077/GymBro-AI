@@ -21,7 +21,9 @@ Rules:
   done with body weight, with or without added load, are left out.
 - "How close it gets" reruns the same arithmetic with only what was logged four
   weeks before a workout. It is worked out afterwards, and the screen says so.
-- Body weight goes twelve weeks ahead at most. It is not shown to anyone 18 or
-  younger by birth year, or where the trend leads to underweight.
+- The trend belongs to the days a week trained while it was made, so a lapse never
+  makes the plan look better.
+- Body weight goes twelve weeks ahead at most. It needs a birth year and a height,
+  and is not shown to anyone 18 or younger, or where those weeks reach underweight.
 - Sleep, food and heart data do not change the numbers. Adding one needs evidence
   for its size, not only its direction.

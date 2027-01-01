@@ -34,7 +34,7 @@ export function FutureYou({ data, available, onClose }: { data: WorkoutData; ava
   return <div className="lift-screen future-screen" data-screen="future">
     <div className="lift-bar"><button type="button" data-app-back className="lift-icon lift-back" aria-label="Back to Home" onClick={onClose}><ChevronLeftIcon aria-hidden="true" width="26" height="26" /></button></div>
     <h1 tabIndex={-1}>Meet the future you</h1>
-    {lift ? <Futures key={lift.key} data={data} lifts={lifts} lift={lift} now={now} onLift={setKey} /> : <>
+    {lift ? <Futures data={data} lifts={lifts} lift={lift} now={now} onLift={setKey} /> : <>
       <BodySlot scene={WHOLE_BODY} />
       <p className="lift-foot future-empty">{available ? 'Log the same lift in three workouts over two weeks or more. Then you can see where it is likely to be by the end of the year. Exercises without weight can’t be estimated yet.' : 'Your workouts could not be opened just now.'}</p>
     </>}
@@ -45,7 +45,7 @@ function Futures({ data, lifts, lift, now, onLift }: { data: WorkoutData; lifts:
   const drawn = useBodyDrawn(), [choosing, setChoosing] = useState(false), [picked, setPicked] = useState(2), [tried, setTried] = useState<Choice['id'] | null>(null);
   const daysNow = useMemo(() => recentDays(data.history, now), [data.history, now]), planned = plannedDays(data), choices = choicesFor(daysNow, planned);
   const choice = choices.find(item => item.id === tried) ?? choices[0], dates = futureDates(now), date = dates[picked], { unit, reps, name } = lift;
-  const at = (habit: Habit, when: number) => forecastLift(lift, habit, daysNow, now, when), asNow: Habit = { days: daysNow };
+  const at = (habit: Habit, when: number) => forecastLift(lift, habit, now, when), asNow: Habit = { days: daysNow };
   const today = at(asNow, now), left = at(asNow, date), right = at(choice.habit, date), leftShown = roundRange(left, unit), rightShown = roundRange(right, unit);
   // Each body's muscles light by its share of the larger gain, so the brighter one is the one that grows more.
   const gains = [left, right].map(range => Math.max(0, range.middle - today.middle)), most = Math.max(...gains), share = (gain: number) => most > 0 ? Math.round(gain / most * 20) / 20 : 0;
@@ -53,7 +53,7 @@ function Futures({ data, lifts, lift, now, onLift }: { data: WorkoutData; lifts:
   const scene: BodyScene = { frame: 'all', lights, pair: [share(gains[0]), share(gains[1])] };
   const ahead = Array.from({ length: SAMPLES + 1 }, (_, i): Ahead => { const when = now + (dates[2] - now) * i / SAMPLES; return { at: when, left: at(asNow, when), right: at(choice.habit, when) }; });
   const last = lift.sessions.at(-1)!, shown = lift.sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
-  const plan = choices.find(item => item.id === 'plan'), goals = goalSteps(lift, plan?.habit ?? asNow, daysNow, now);
+  const plan = choices.find(item => item.id === 'plan'), goals = goalSteps(lift, plan?.habit ?? asNow, now);
   const checks = useMemo(() => pastForecasts(data.history, lift), [data.history, lift]), weight = forecastWeight(data.bodyLog, data.about, now, date);
   const first = Math.max(1, Math.min(planned ?? 7, Math.ceil(daysNow)));
   const doneDays = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained;

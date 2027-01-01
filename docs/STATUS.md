@@ -10,6 +10,17 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-01 - Meet the future you (D-next, future-you)
+
+Claude Code (Opus 5.6). Home opens two likely versions of the person side by side,
+with a range for a lift under each, choices to try, goals and a look back at what
+earlier estimates would have said. Rules in [FORECAST.md](FORECAST.md).
+
+- Checks in a cloud session on Node 22.24.0: see the pull request. Looked at in
+  Chromium at 390 x 844, 320 x 568 with larger text, and landscape. One fresh
+  review by a separate Claude session; its findings are fixed.
+- Limits: tried on made-up logs only, never on a real person's or on a phone.
+
 ### 2026-12-31 - Apple Health on the phone (D-092)
 
 Claude Code (Opus 5.6). A small native reader brings sleep, heart, movement, food
