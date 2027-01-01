@@ -1,4 +1,4 @@
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 test('uses body log from Home and saves exercise notes through the workout editor', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -21,7 +21,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Body log', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Body log entry for 2026-11-07' })).toContainText('80 kg');
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic notes');
   await page.getByRole('button', { name: 'Start workout', exact: true }).click();
@@ -37,14 +37,14 @@ test('uses body log from Home and saves exercise notes through the workout edito
   await bench.getByLabel('Weight (lb)', { exact: true }).fill('100');
   await bench.getByRole('button', { name: 'Log set', exact: true }).click();
   page.once('dialog', dialog => dialog.dismiss());
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await expect(note.getByLabel('Exercise note', { exact: true })).toHaveValue('Synthetic seat setting 3');
   await note.getByRole('button', { name: 'Save note', exact: true }).click();
   await expect(note.getByRole('status')).toHaveText('Note saved.');
   const exerciseName = page.getByLabel('Exercise name', { exact: true });
   await exerciseName.fill('Unadded synthetic exercise');
   page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await expect(exerciseName).toHaveValue('Unadded synthetic exercise');
   expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?']);
   await exerciseName.fill('');
@@ -56,11 +56,11 @@ test('uses body log from Home and saves exercise notes through the workout edito
   const setType = page.getByLabel('Set type', { exact: true });
   await setType.selectOption('warmup');
   page.once('dialog', dialog => { discardPrompts.push(dialog.message()); void dialog.dismiss(); });
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   expect(discardPrompts).toEqual(['Discard unsaved changes?', 'Discard unsaved changes?', 'Discard unsaved changes?']);
   await expect(setType).toHaveValue('warmup');
   await setType.selectOption('regular');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Body log', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -68,8 +68,7 @@ test('uses body log from Home and saves exercise notes through the workout edito
 
 test('imports, exports and reimports one routine through the normal Routines screen', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'Import routine file', exact: true }).click();
   const routine = { format: 'gymbro-ai-routine', version: 1, routine: { name: 'Synthetic shared pair', unit: 'kg', exercises: [
     { name: 'Row', targetSets: 3, superset: true }, { name: 'Press', targetReps: 8, superset: true },

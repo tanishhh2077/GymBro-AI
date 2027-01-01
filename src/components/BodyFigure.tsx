@@ -101,7 +101,7 @@ export function BodyFigure({ onHome }: { onHome: () => void }) {
   return <section aria-label="3D body" className="mx-auto w-full max-w-xl space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-white outline-none">3D body</h1>
-      <button type="button" className="btn-ghost" onClick={onHome}>Back to Workout</button>
+      <button type="button" className="btn-ghost" onClick={onHome}>Back to Home</button>
     </div>
     {status !== 'unsupported' && <div className="body-stage" role="group" aria-label={`${picture}. Arrow keys turn the figure.`} tabIndex={0} aria-busy={status === 'loading'}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={event => up(event, true)} onKeyDown={key}>

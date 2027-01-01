@@ -1,4 +1,4 @@
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 import type { Page } from '@playwright/test';
 
 async function workoutWithEmptyExercise(page: Page) {
@@ -34,7 +34,7 @@ test('an old finish warning never deletes a newly saved set', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Workout complete' })).toBeVisible();
   await expect(page.locator('dl > div').filter({ has: page.locator('dt', { hasText: 'Logged sets' }) }).locator('dd')).toHaveText('2');
   await page.reload();
-  await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await goTo(page, 'History');
   await page.getByRole('button', { name: /Synthetic finish safety/ }).click();
   await expect(page.getByRole('table', { name: 'Saved sets for Curl' })).toContainText('20 lb');
 });

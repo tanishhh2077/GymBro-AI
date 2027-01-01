@@ -303,7 +303,7 @@ for (const [refusal, { message, cause }] of Object.entries(refusals)) {
 }
 
 /** Controls that only move between screens, filter what is shown or keep device-only settings; none of them saves. */
-const NOT_SAVING = /^(Back to (Workout|history)|Cancel (workout|routine) edit|View summary|Manage routines|View workout history|Resume workout|Clear (routine )?filters|(Show|Hide) calendar|Open details for .*|View workout.*|View record .*|Save unreadable data as a file|Reload saved workouts|Upper.*|Remind me to back up weekly)$/;
+const NOT_SAVING = /^(Back to (Home|Workout|history)|Cancel (workout|routine) edit|View summary|Check form|Lift|(Legs|Chest|Back|Shoulders|Arms|Core)|.* is next|View workout history|Resume workout|Clear (routine )?filters|(Show|Hide) calendar|Open details for .*|View workout.*|View record .*|Save unreadable data as a file|Reload saved workouts|Upper.*|Remind me to back up weekly)$/;
 /** Every enabled, shown control on the screen that could start a save. */
 function savingControls() {
   const screen = container.querySelector('main > .screen-fade')!;

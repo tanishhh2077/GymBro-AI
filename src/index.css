@@ -399,39 +399,9 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .weekly-metrics > div:nth-child(n+4) { order: 2; flex-basis: calc((100% - 1rem) / 2); }
 .weekly-metrics > div:nth-child(n+4) dd { font-size: 1.625rem; }
 
-/* Home: the start action is the one loud element on the screen. */
-.workout-landing { max-width: 42rem; margin: auto; }
-.page-heading { margin: .25rem 0 1.5rem; }
-.page-heading p { margin-top: .5rem; font-size: .875rem; color: rgb(var(--muted-rgb)); }
-.quick-start { padding-bottom: 2rem; }
-.training-start {
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
-  width: 100%; min-height: 8.5rem; padding: 1.25rem 1.25rem 1.25rem 1.375rem;
-  border-radius: .5rem; text-align: left;
-  color: rgb(var(--on-action-rgb)); background: rgb(var(--action-rgb));
-  transition: filter 150ms;
-}
-.training-start:active { filter: brightness(.94); }
-.training-start:disabled { opacity: .5; }
-.training-start__content { min-width: 0; }
-.training-start__title { display: block; font-family: "Barlow Condensed", sans-serif; font-size: 2.375rem; font-weight: 600; line-height: 1; }
-.training-start__detail { display: block; margin-top: .5rem; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; opacity: .78; }
-.training-start__icon { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 50%; color: rgb(var(--action-rgb)); background: rgb(var(--on-action-rgb)); }
-.training-start__icon svg { width: 1.5rem; height: 1.5rem; }
-
-.routine-section, .last-session { padding-block: 1.25rem; border-top: 1px solid rgb(var(--foreground-rgb) / .1); }
-.routine-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding-block: 1rem; border-bottom: 1px solid rgb(var(--foreground-rgb) / .08); }
-.routine-list > li:last-child { border-bottom: 0; }
-.routine-list__body { flex: 1 1 12rem; min-width: 0; }
-.routine-list h3 { font-size: 1.0625rem; font-weight: 650; line-height: 1.3; color: rgb(var(--foreground-rgb)); overflow-wrap: anywhere; }
-.routine-list p { font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); margin-top: .25rem; overflow-wrap: anywhere; }
-/* Empty states sit in the page like Home's routine prompt: a heading, one line of what will appear, one action; no box. */
-.routine-empty, .empty-state { padding-block: .5rem; }
-.routine-empty h3 { font-size: 1rem; font-weight: 600; color: rgb(var(--foreground-rgb)); }
-.routine-empty p, .empty-state p { max-width: 22rem; margin-block: .375rem 1rem; font-size: .875rem; line-height: 1.6; color: rgb(var(--muted-rgb)); }
-.last-session__row { display: flex; width: 100%; min-width: 0; text-align: left; justify-content: space-between; align-items: center; gap: 1rem; padding-block: .5rem 1rem; }
-.last-session__row strong { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 650; color: rgb(var(--foreground-rgb)); }
-.last-session__row span span { display: block; margin-top: .25rem; color: rgb(var(--muted-rgb)); font-size: .8125rem; }
+/* Empty states sit in the page: a heading, one line of what will appear, one action; no box. */
+.empty-state { padding-block: .5rem; }
+.empty-state p { max-width: 22rem; margin-block: .375rem 1rem; font-size: .875rem; line-height: 1.6; color: rgb(var(--muted-rgb)); }
 
 /* Workout: each exercise is a ledger section under a heavy rule. */
 .workout-session { max-width: 44rem; margin-inline: auto; }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 // Phones are also driven with Bluetooth keyboards and switch control, which move focus with Tab. A focused control
 // must not end up under the docked tab bar or rest timer (WCAG 2.4.11).
@@ -52,7 +52,7 @@ test('Tab keeps every focused control clear of the tab bar and docked rest timer
   test.skip(browserName === 'webkit', "Windows WebKit does not scroll Tab focus into view");
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page);
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'History', exact: true }).click();
+  await goTo(page, 'History');
   await page.getByRole('button', { name: /^Synthetic keyboard/ }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic keyboard', exact: true })).toBeFocused();
   expect(await coveredWhileTabbing(page), 'History detail').toEqual([]);

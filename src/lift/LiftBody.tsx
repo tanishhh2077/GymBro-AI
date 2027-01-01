@@ -1,27 +1,40 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import type { BodyView, FrameName, Place } from '@/body3d/bodyView';
+import type { BodyView, Place } from '@/body3d/bodyView';
 import type { Figure } from '@/body3d/figureFile';
-import type { BodyMark } from '@/body3d/stage';
 import type { MuscleGroup } from '@/types/training';
+import { WHOLE_BODY, type BodyScene } from './bodyScene';
 
-/** What the figure shows on the current screen. */
-export interface BodyScene { readonly frame: FrameName; readonly lights: readonly number[]; /** Joints to ring. */ readonly marks?: readonly BodyMark[] }
 const TAP = 8;
+
+type Spots = Readonly<Record<'chest' | 'legs', readonly [x: number, y: number]>>;
 
 /** Keeps the figure standing in whichever slot is on screen, whatever changes first: the screen, the layout or the scene. */
 class Room {
   private view: BodyView | null = null;
   private canvas: HTMLCanvasElement | null = null;
-  private slot: HTMLElement | null = null;
-  private scene: BodyScene = { frame: 'all', lights: [] };
+  /** The last one in is where the figure stands; when a sheet's slot goes, the figure returns to the one under it. */
+  private slots: HTMLElement[] = [];
+  private scene = WHOLE_BODY;
+  /** Told after each picture where the pointers end, or null while the figure moves or faces away. */
+  private onSpots: ((spots: Spots | null) => void) | null = null;
+  private spots: Spots | null = null;
+  /** A figure at rest draws no new picture, so a screen that arrives late is told where things stand. */
+  follow(told: ((spots: Spots | null) => void) | null) { this.onSpots = told; told?.(this.spots); }
+  private tell(spots: Spots | null) { this.spots = spots; this.onSpots?.(spots); }
 
-  hold(view: BodyView | null, canvas: HTMLCanvasElement | null) { this.view = view; this.canvas = canvas; this.place(); }
+  hold(view: BodyView | null, canvas: HTMLCanvasElement | null) {
+    this.view = view; this.canvas = canvas;
+    if (view) view.onDrawn = front => this.tell(front ? { chest: view.spot('chest'), legs: view.spot('legs') } : null);
+    else this.tell(null);
+    this.place();
+  }
   show(scene: BodyScene) { this.scene = scene; this.place(); }
-  enter(slot: HTMLElement) { this.slot = slot; this.place(); }
-  leave(slot: HTMLElement) { if (this.slot === slot) this.slot = null; }
+  enter(slot: HTMLElement) { this.slots.push(slot); this.place(); }
+  leave(slot: HTMLElement) { this.slots = this.slots.filter(other => other !== slot); }
   place() {
-    if (!this.view || !this.slot || !this.canvas) return;
-    const whole = this.canvas.getBoundingClientRect(), box = this.slot.getBoundingClientRect();
+    const slot = this.slots.at(-1);
+    if (!this.view || !slot || !this.canvas) return;
+    const whole = this.canvas.getBoundingClientRect(), box = slot.getBoundingClientRect();
     const tight = box.width < 40 || box.height < 40;
     this.canvas.parentElement?.toggleAttribute('data-empty', tight);
     if (tight) return;
@@ -42,25 +55,27 @@ class Room {
   }
 }
 const RoomContext = createContext<Room | null>(null);
+const DrawnContext = createContext<boolean | null>(false);
 
 function canDraw() {
   try { return typeof WebGL2RenderingContext === 'function'; } catch { return false; }
 }
 
 /**
- * One figure behind every screen of the flow, so it glides from view to view instead of loading again. Screens leave
- * room for it with BodySlot. Nothing here is needed to log a workout, so a figure that cannot be drawn is left out.
+ * One figure behind the opening, Home and the lifting screens, so it glides from view to view instead of loading again.
+ * Screens leave room for it with BodySlot. Nothing here is needed to use the app, so a figure that cannot be drawn is
+ * left out. While `on` is false only the children are shown and the figure's memory is given back.
  */
-export function BodyRoom({ figure, scene, wake = false, onShown, children }: {
-  figure: Figure; /** For the whole screen; without it each slot brings its own. */ scene?: BodyScene; /** Start asleep and wake up; the first figure only. */ wake?: boolean;
-  /** Called once: true when the figure is on screen, false when it cannot be. */ onShown?: (drawn: boolean) => void; children: ReactNode;
+export function BodyRoom({ on, figure, wake = false, children }: {
+  on: boolean; figure: Figure; /** Start asleep and wake up; the first figure only. */ wake?: boolean; children: ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null), bones = useRef<HTMLCanvasElement>(null);
   const [room] = useState(() => new Room());
-  const shown = useRef(onShown), wakes = useRef(wake);
+  const [drawn, setDrawn] = useState<boolean | null>(() => canDraw() ? null : false);
+  const wakes = useRef(wake);
+  useEffect(() => { if (!wake) wakes.current = false; }, [wake]);
   useEffect(() => {
-    const tell = (drawn: boolean) => { shown.current?.(drawn); shown.current = undefined; };
-    if (!canDraw()) { tell(false); return; }
+    if (!on || !canDraw()) return;
     const stop = new AbortController(), still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let opened: BodyView | null = null;
     void (async () => {
@@ -68,21 +83,40 @@ export function BodyRoom({ figure, scene, wake = false, onShown, children }: {
         const { BodyView } = await import('@/body3d/bodyView');
         if (stop.signal.aborted || !canvas.current || !bones.current) return;
         const view = await BodyView.open(canvas.current, bones.current, figure, { still, wake: wakes.current, signal: stop.signal,
-          onLost: () => { canvas.current?.removeAttribute('data-ready'); } });
+          onLost: () => { canvas.current?.removeAttribute('data-ready'); setDrawn(false); } });
         if (stop.signal.aborted) { view.dispose(); return; }
         opened = view; wakes.current = false;
         room.hold(view, canvas.current);
         canvas.current.dataset.ready = 'true';
-        tell(true);
-      } catch (error) { if (!stop.signal.aborted) { console.warn('3D body', error); tell(false); } }
+        setDrawn(true);
+      } catch (error) { if (!stop.signal.aborted) { console.warn('3D body', error); setDrawn(false); } }
     })();
     return () => { stop.abort(); opened?.dispose(); room.hold(null, null); };
-  }, [figure, room]);
-  useLayoutEffect(() => { if (scene) room.show(scene); });
-  return <RoomContext.Provider value={room}>
-    <div className="lift-room" aria-hidden="true"><canvas key={figure} ref={canvas} /><canvas key={`${figure}-bones`} ref={bones} /></div>
+  }, [on, figure, room]);
+  return <RoomContext.Provider value={room}><DrawnContext.Provider value={drawn}>
+    {on && <div className="lift-room" aria-hidden="true"><canvas key={figure} ref={canvas} /><canvas key={`${figure}-bones`} ref={bones} /></div>}
     {children}
-  </RoomContext.Provider>;
+  </DrawnContext.Provider></RoomContext.Provider>;
+}
+
+/** Whether the figure is on screen: null while it loads, false when it cannot be drawn. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useBodyDrawn() { return useContext(DrawnContext); }
+/** Sets the scene for a whole screen whose slots bring none of their own. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useBodyScene(scene: BodyScene) {
+  const room = useContext(RoomContext);
+  useLayoutEffect(() => room?.show(scene));
+}
+/** Follows where the pointers to the figure end. The callback must stay the same between renders. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useBodySpots(follow: (spots: Spots | null) => void) {
+  const room = useContext(RoomContext);
+  useLayoutEffect(() => {
+    if (!room) return;
+    room.follow(follow);
+    return () => room.follow(null);
+  }, [room, follow]);
 }
 
 /** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, and with `onMark` the ringed joint. */
@@ -100,9 +134,10 @@ export function BodySlot({ className = '', scene, onTap, onMark }: { className?:
     // The slot also moves when text above it wraps or the screen scrolls.
     const scroller = element.closest('.lift-screen');
     scroller?.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('scroll', place, { passive: true });
     window.addEventListener('resize', place);
     return () => {
-      watch?.disconnect(); scroller?.removeEventListener('scroll', place); window.removeEventListener('resize', place);
+      watch?.disconnect(); scroller?.removeEventListener('scroll', place); window.removeEventListener('scroll', place); window.removeEventListener('resize', place);
       room.leave(element);
     };
   }, [room]);

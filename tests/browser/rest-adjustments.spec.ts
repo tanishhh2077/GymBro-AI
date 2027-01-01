@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('custom rest and running adjustments survive navigation at 390px and reset on reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -29,7 +29,7 @@ test('custom rest and running adjustments survive navigation at 390px and reset 
   await page.clock.fastForward(60_000);
   await expect(remaining).toHaveText('0:30');
   await timer.getByRole('button', { name: 'Resume timer', exact: true }).click();
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await openFullForm(page);
   await timer.getByRole('button', { name: '-15 seconds', exact: true }).click();
   await expect(remaining).toHaveText('0:15');

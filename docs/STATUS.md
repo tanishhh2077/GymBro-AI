@@ -15,7 +15,23 @@ usage, and these documents are the only handoff; see D-016 in
 Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and
 exported files start with `sorma-`. Identifiers for saved data did not change.
 
-CHECKS
+- Checks in a cloud session on Node 22.24.0, after merging the new Home: `npm test`
+  3742 passed, 2 skipped; lint; build; 103 browser tests. Self-reviewed.
+- Limits: native apps not built here and nothing run on a phone.
+
+### 2026-12-31 - The phone Home (D-086)
+
+Claude Code (Opus 5.6). Home is now the 3D body with one line about what is next,
+Lift and Check form. A tap on a muscle shows how its main lift is going. One figure
+is shared by the opening, Home and Lift. No saved format changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3742 passed; lint;
+  build; 103 browser tests. The screens were looked at in Chromium at 390 x 844 in
+  Dark and Light, 320 x 568, landscape and 1280 x 800, and without the figure.
+  Self-reviewed.
+- Limits: not run on a phone, in WebKit or in the native apps, so how smoothly the
+  figure moves between Home and Lift on an iPhone is unknown. The Android smoke
+  script was updated for the new Home but not run.
 
 ### 2026-12-31 - The app opening and first-time setup (D-085)
 

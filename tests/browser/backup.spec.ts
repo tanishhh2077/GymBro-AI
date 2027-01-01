@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect } from './app';
+import { test, expect, goTo } from './app';
 
 function data(): WorkoutData {
   return { version: 2, revision: 0, active: null,
@@ -62,10 +62,9 @@ test('downloads saved records and restores the actual file into an empty library
   await page.getByRole('button', { name: 'Restore additions', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Progress');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('22.125 kg × 5 reps');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
 });
 
@@ -78,8 +77,8 @@ test('malformed and conflicting backups preserve the existing library', async ({
   await choose(page, backup({ ...changed, history: [{ ...changed.history[0], name: 'Conflicting version' }] }));
   await expect(page.getByRole('alert')).toContainText('conflict');
   await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await goTo(page, 'History');
   await expect(page.getByRole('button', { name: /Synthetic upper/ })).toBeVisible();
 });
 
@@ -134,9 +133,9 @@ test('a competing tab save blocks a stale restore and recovery preserves both ad
     await page.reload();
     // The app reopens on the workout in progress; Home is one step back.
     await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toContainText('Synthetic other-tab workout');
+    await expect(page.locator('.home-line')).toContainText('Synthetic other-tab workout');
     await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+    await goTo(page, 'History');
     await expect(page.getByRole('button', { name: /Synthetic upper/ })).toBeVisible();
   } finally { await other.close(); }
 });

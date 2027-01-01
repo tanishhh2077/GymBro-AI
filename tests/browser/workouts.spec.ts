@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('manual rest timer survives navigation, catches up and resets on reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -16,8 +16,8 @@ test('manual rest timer survives navigation, catches up and resets on reload', a
   await page.getByRole('button', { name: 'Start rest timer', exact: true }).click();
   await page.clock.fastForward(5_000);
   await expect(time).toHaveText('0:25');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await goTo(page, 'Home');
+  await goTo(page, 'Analyze');
   await expect(time).toHaveText('0:25');
   await page.getByRole('button', { name: 'Pause timer', exact: true }).click();
   await page.clock.fastForward(60_000); await expect(time).toHaveText('0:25');
@@ -37,7 +37,7 @@ test('manual rest timer survives navigation, catches up and resets on reload', a
 test('saves, edits, resumes and reopens a local workout with its original units', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Analyze', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Check form', exact: true })).toBeEnabled();
   await openFullForm(page);
   await page.getByLabel('Workout name', { exact: true }).fill('Synthetic upper day');
   await page.getByLabel('Weight unit', { exact: true }).selectOption('kg');
@@ -61,7 +61,7 @@ test('saves, edits, resumes and reopens a local workout with its original units'
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+  await goTo(page, 'History');
   await page.getByRole('button', { name: /Synthetic upper day/ }).click();
   await expect(page.getByRole('cell', { name: /^62\.5 kg/ })).toBeVisible();
   page.once('dialog', dialog => dialog.dismiss());
@@ -102,7 +102,7 @@ test('long manual names fit the narrow Home and workout views', async ({ page })
   await expect(page.getByRole('heading', { name: 'E'.repeat(80), exact: true })).toBeVisible();
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   expect(await fits()).toBe(true);
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await expect(page.getByRole('button', { name: 'Resume workout', exact: true })).toBeVisible();
   expect(await fits()).toBe(true);
 });

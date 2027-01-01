@@ -78,6 +78,9 @@ it('defaults to the device appearance and applies it to the root and browser chr
 it('keeps native status and navigation content in contrast with resolved app appearance', async () => {
   vi.mocked(Capacitor.isNativePlatform).mockReturnValue(true);
   await render();
+  // Home is black in both appearances, so the phone's own text over it stays light.
+  expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });
+  await act(async () => [...container.querySelectorAll<HTMLButtonElement>('nav button')].find(el => el.textContent === 'History')!.click());
   expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'LIGHT' });
   await system(true);
   expect(SystemBars.setStyle).toHaveBeenLastCalledWith({ style: 'DARK' });

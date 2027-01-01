@@ -153,6 +153,8 @@ async function collectNetwork() {
     else report.resources.push(entry);
   }
 }
+/** Home, or the lifting screens the app reopens on during a workout. Neither shows the tab bar. */
+const started = () => page.locator('.home-screen').or(page.locator('[data-app-back]')).first();
 async function launch() {
   await device.shell(`am start -W -n ${pkg}/.MainActivity`);
   await attachPage();
@@ -162,7 +164,7 @@ async function launch() {
     if (await forward.first().isVisible()) await forward.first().click({ timeout: 1000 });
     await expect(page.locator('.app-lifting [data-screen="wake"], .app-lifting [data-screen="hello"], .welcome-screen')).toHaveCount(0, { timeout: 500 });
   }).toPass({ timeout: 60000 });
-  await expect(page.getByRole('button', { name: 'Workout', exact: true })).toBeVisible();
+  await expect(started()).toBeVisible();
   await recoverSystemUi();
 }
 async function recoverSystemUi() {
@@ -203,7 +205,15 @@ async function fullForm() {
 async function home() {
   await leaveLifting();
   if (await page.getByRole('dialog', { name: 'Settings', exact: true }).count()) await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  const tab = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Home', exact: true });
+  if (await tab.isVisible()) await tab.click();
+  await expect(page.locator('.home-screen')).toBeVisible();
+}
+/** Home and the lifting screens are black in both appearances, so the chosen one shows on History. */
+async function history() {
+  await home();
+  await page.getByRole('button', { name: /Trained this week$/ }).click();
+  await expect(page.getByRole('heading', { name: 'Workout history', exact: true })).toBeVisible();
 }
 async function settings() {
   if (!await page.getByRole('dialog', { name: 'Settings', exact: true }).count()) await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -246,7 +256,7 @@ async function assertNativeBackdrop(theme) {
     return rgb;
   } finally {
     await page.goto(url);
-    await expect(page.getByRole('button', { name: 'Workout', exact: true })).toBeVisible();
+    await expect(started()).toBeVisible();
   }
 }
 async function assertNativeBarContrast(theme) {
@@ -394,7 +404,7 @@ try {
   let analyzed = false;
   await scenario(2, 'local pose model and WASM initialize', async () => {
     await home();
-    await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+    await page.getByRole('button', { name: 'Check form', exact: true }).click();
     await page.getByRole('combobox', { name: 'Exercise for this analysis' }).selectOption('back-squat');
     await page.locator('input[type=file]').evaluate(input => {
       // React clears input.files in its handler. Observe the actual native File
@@ -500,13 +510,14 @@ try {
     return { backup };
   });
   await scenario(6, 'native bars follow appearance and Dark survives relaunch', async () => {
-    await home();
+    await history();
     await (await appearanceControl()).selectOption('light');
     await expect((await appearanceControl())).toHaveValue('light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     report.nativeBarContrast = { light: await assertNativeBarContrast('light') };
     await device.screenshot({ path: path.join(output, '6-light.png') });
     report.nativeBackdrop = { light: await assertNativeBackdrop('light') };
+    await history();
     await (await appearanceControl()).selectOption('system');
     await expect((await appearanceControl())).toHaveValue('system');
     const systemTheme = await page.locator('html').getAttribute('data-theme');

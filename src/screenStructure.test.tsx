@@ -142,7 +142,7 @@ const spoken = (heard: Announcement[]) => heard.filter(entry => !entry.inserted)
 it('says nothing while the library loads, before the person has done anything', async () => {
   const heard = await render(library());
   expect(spoken(heard)).toEqual([]);
-  check('Home', 'Workout');
+  check('Home', 'Home');
   // A save the person asked for is still reported.
   await press('Settings');
   await press('Body log');
@@ -160,7 +160,7 @@ it('keeps one h1 on Home and a dialog title in the first-run intro', async () =>
   await press('Next');
   check('Intro step 2', null);
   await press('Skip intro');
-  check('Home after the intro', 'Workout');
+  check('Home after the intro', 'Home');
 });
 
 it('names and describes the Settings sheet', async () => {
@@ -377,8 +377,8 @@ it('keeps the active workout and its timer in order with every panel open', asyn
   check('Set edit', 'Synthetic push');
   await act(async () => { for (const details of container.querySelectorAll('details')) details.open = true; }); await tick();
   check('Active workout with every panel open', 'Synthetic push');
-  await act(async () => button('Workout').click()); await tick();
-  check('Home with an active workout', 'Workout');
+  await act(async () => button('Home').click()); await tick();
+  check('Home with an active workout', 'Home');
   await act(async () => root.unmount());
   container.replaceChildren(); root = createRoot(container);
   store = createWorkoutStore(repository = createWorkoutRepository(new IDBFactory()));

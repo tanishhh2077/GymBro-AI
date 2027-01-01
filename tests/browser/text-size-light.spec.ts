@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, openSettings, openFullForm } from './app';
+import { test, expect, openSettings, openFullForm, goTo } from './app';
 
 // Synthetic records only: two finished workouts give Progress a table and a chart.
 function data(): WorkoutData {
@@ -20,7 +20,7 @@ async function seed(page: Page) {
     await repository.save(current.revision, { ...incoming, revision: current.revision });
   }, data());
   await page.reload();
-  await expect(page.getByText('Logged sets are saved on this device')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
 }
 
 /**
@@ -83,21 +83,20 @@ for (const theme of ['light', 'dark'] as const) {
       await seed(page);
       await expect(page.locator('html')).toHaveAttribute('data-text-size', 'larger');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      const nav = (name: string) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name, exact: true }).click();
       const found: Record<string, string[]> = {};
       found.Home = await problems(page);
       const settings = await openSettings(page);
       found.Settings = await problems(page);
       await page.keyboard.press('Escape');
       await expect(settings).toHaveCount(0);
-      await page.getByRole('button', { name: 'Progress', exact: true }).click();
+      await goTo(page, 'Progress');
       await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
       found.Progress = await problems(page);
-      await nav('Workout');
-      await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+      await goTo(page, 'Home');
+      await goTo(page, 'Routines');
       await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
       found.Routines = await problems(page);
-      await nav('Workout');
+      await goTo(page, 'Home');
       await openFullForm(page);
       await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
       await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');

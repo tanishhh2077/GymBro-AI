@@ -115,9 +115,9 @@ async function chooseHeld(contents: string, name: string, during: () => void) {
 }
 it('leaves focus where the person moved it while the file was read', async () => {
   container.querySelector<HTMLInputElement>('#workout-backup-file')!.focus();
-  await chooseHeld(backup('restored'), 'synthetic-backup.json', () => button('Back to Workout').focus());
+  await chooseHeld(backup('restored'), 'synthetic-backup.json', () => button('Back to Home').focus());
   expect(container.textContent).toContain('Restore preview');
-  expect(focused()).toBe('BUTTON Back to Workout');
+  expect(focused()).toBe('BUTTON Back to Home');
   await openImporter();
   await field('select[aria-label="Strong file weight unit"]', 'kg');
   await field('input[aria-label="Source UTC offset in minutes"]', '0');

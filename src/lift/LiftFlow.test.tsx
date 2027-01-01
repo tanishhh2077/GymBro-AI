@@ -66,7 +66,7 @@ it('goes from Lift to a finished workout, one set at a time', async () => {
   expect(host.textContent).toContain('Try 102.5 kg on Squat'); expect(store.getState().data.active).not.toBeNull();
   await press('Finish');
   expect(store.getState().data.active).toBeNull(); expect(store.getState().data.history).toHaveLength(3);
-  expect(title()).toBe('Workout'); expect(host.textContent).toContain('Workout saved.');
+  expect(title()).toBe('Home'); expect(host.textContent).toContain('Workout saved.');
 });
 
 it('keeps the numbers on screen when a save fails, and saves the set once', async () => {
@@ -103,7 +103,7 @@ it('reopens in the middle of a workout on the set that is next, and steps back t
   await act(async () => root.render(<App workouts={store} />)); await idle();
   expect(title()).toBe('Squat'); expect(host.textContent).toContain('Set 2 of 2');
   await press('Back to all exercises'); expect(title()).toBe('Leg Day');
-  await press('Back to Home'); expect(title()).toBe('Workout');
+  await press('Back to Home'); expect(title()).toBe('Home');
   await press('Resume workout'); expect(title()).toBe('Leg Day');
 });
 
@@ -125,6 +125,6 @@ it('discards only after a yes, and keeps the full form one tap away', async () =
   await open([past('Leg Day', 5, 'Squat', 100)]); await press('Lift', /^Leg Day/, 'Start workout', 'Done', 'Back to all exercises');
   vi.mocked(window.confirm).mockReturnValueOnce(false); await press('Discard workout'); expect(store.getState().data.active).not.toBeNull();
   await press('Full form'); expect(host.textContent).toContain('Log set');
-  await press('Workout', 'Resume workout', 'Discard workout'); expect(store.getState().data.active).toBeNull();
+  await press('Home', 'Resume workout', 'Discard workout'); expect(store.getState().data.active).toBeNull();
   expect(find(/^Start new/)).toBeDefined();
 });

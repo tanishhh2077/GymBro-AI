@@ -100,7 +100,7 @@ export function WorkoutProgress({
   // or the exercise detail view it was typed in, is still there after Reload.
   return <div ref={screenRoot} className={showDetail && available ? undefined : 'space-y-6'}>
     {!(showDetail && available) && <>
-      <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Workout</button>
+      <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={handleHome}>Back to Home</button>
       <div>
         <h1 ref={screenHeading} tabIndex={-1} className="text-3xl font-bold text-white">Progress</h1>
         <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>

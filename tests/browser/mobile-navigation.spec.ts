@@ -1,14 +1,13 @@
 import { test, expect, openFullForm } from './app';
 
-test('workout landing separates training from preferences and keeps destinations reachable', async ({ page }) => {
+test('Home keeps preferences out of the way and every destination reachable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Workout', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await expect(page.getByText('Your second set of eyes.', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Appearance', { exact: true })).toHaveCount(0);
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(navigation.getByRole('button', { name: 'History', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(navigation.getByRole('button', { name: 'Progress', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(navigation).toBeHidden();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(settings.getByRole('combobox', { name: 'Appearance', exact: true })).toBeVisible();
@@ -16,7 +15,8 @@ test('workout landing separates training from preferences and keeps destinations
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
-  await navigation.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('button', { name: /Trained this week$/ }).click();
+  for (const name of ['Home', 'History', 'Progress', 'Analyze']) await expect(navigation.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('heading', { name: 'Workout history', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Help', exact: true }).click();

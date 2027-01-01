@@ -1,4 +1,4 @@
-import { test, expect } from './app';
+import { test, expect, goTo } from './app';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -30,7 +30,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
     if (!result.ok) throw new Error(result.message);
     return JSON.stringify(workoutStore.getState().data);
   }, { now, week });
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Progress');
   const summary = page.getByRole('region', { name: 'Last seven days', exact: true });
   await expect(summary.getByText('Completed workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
   await expect(summary.getByText('Actual sets', { exact: true }).locator('..').locator('dd')).toHaveText('3');
@@ -68,7 +68,7 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
     return JSON.stringify(workoutStore.getState().data);
   })).toBe(source);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  await goTo(page, 'Progress');
   await expect(summary).toContainText('No completed workouts in this seven-day window.');
 });

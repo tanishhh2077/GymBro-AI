@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, expectNoPose, openSettings, needsH264, openFullForm } from './app';
+import { test, expect, expectNoPose, openSettings, needsH264, openFullForm, goTo } from './app';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
 const MIN = 44;
@@ -23,7 +23,7 @@ async function seed(page: Page) {
     await repository.save(current.revision, { ...incoming, revision: current.revision });
   }, data());
   await page.reload();
-  await expect(page.getByText('Logged sets are saved on this device')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
 }
 
 /** Visible controls whose tappable box is under 44x44 CSS px. Links inside running text are exempt (WCAG 2.5.8 inline). */
@@ -59,14 +59,14 @@ test.describe('touch targets on the narrowest common phone screen', () => {
     found.Settings = await undersized(page);
     await page.keyboard.press('Escape');
     await expect(settings).toHaveCount(0);
-    await page.getByRole('button', { name: 'Progress', exact: true }).click();
+    await goTo(page, 'Progress');
     await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
     found.Progress = await undersized(page);
-    await nav('Workout');
-    await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+    await goTo(page, 'Home');
+    await goTo(page, 'Routines');
     await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
     found.Routines = await undersized(page);
-    await nav('Workout');
+    await goTo(page, 'Home');
     await openFullForm(page);
     await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
     await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');

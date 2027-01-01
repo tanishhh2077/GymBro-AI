@@ -3,13 +3,15 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Cross2Icon } from '@radix-ui/react-icons';
 
 /** Details one tap away, over the lower part of the screen. */
-export function LiftSheet({ title, note, tall = false, onClose, children }: {
-  title: string; note?: string; tall?: boolean; onClose: () => void; children: ReactNode;
+export function LiftSheet({ title, note, tall = false, clear = false, className = '', onClose, onClosed, children }: {
+  title: string; note?: string; tall?: boolean; /** Leaves the screen behind it as bright as it was. */ clear?: boolean; className?: string; onClose: () => void;
+  /** Places the focus, where the button that opened the sheet is not back on screen yet. */ onClosed?: () => void; children: ReactNode;
 }) {
   return <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="lift-shade" />
-      <Dialog.Content className={`lift-theme lift-sheet${tall ? ' lift-sheet--tall' : ''}`} aria-describedby={undefined}
+      <Dialog.Overlay className={`lift-shade${clear ? ' lift-shade--clear' : ''}`} />
+      <Dialog.Content className={`lift-theme lift-sheet${tall ? ' lift-sheet--tall' : ''} ${className}`.trim()} aria-describedby={undefined}
+        onCloseAutoFocus={onClosed && (event => { event.preventDefault(); onClosed(); })}
         // The heading, not the first field: focusing a field would raise the keyboard over the list.
         onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement).querySelector<HTMLElement>('h2')?.focus(); }}>
         <div className="lift-sheet-head">
