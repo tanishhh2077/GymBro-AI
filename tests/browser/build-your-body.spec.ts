@@ -16,6 +16,8 @@ async function fits(page: Page, where: string) {
 async function measure(page: Page, field: string, value: string) {
   await page.locator(`[data-field="${field}"]`).click();
   await page.getByRole('textbox').fill(value);
+  const cut = await page.getByRole('textbox').evaluate(input => input.scrollWidth - input.clientWidth);
+  expect(cut, `${field} is cut off`).toBeLessThanOrEqual(1);
   await fits(page, field); await press(page, 'Done');
 }
 
