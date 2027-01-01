@@ -44,6 +44,9 @@
 .home-pointers i { position: absolute; height: 1px; background: rgb(241 236 226 / .5); }
 .home-pointers i::before { content: ""; position: absolute; left: -.1875rem; top: -.15625rem; width: .375rem; height: .375rem; border-radius: 50%; background: var(--lift-ink); }
 .home-pointers button { position: absolute; right: var(--home-side); min-width: 3.25rem; min-height: 2.75rem; padding-left: .5rem; transform: translateY(-50%); font-size: .9375rem; text-align: left; pointer-events: auto; }
+.home-pointers button[data-left] { right: auto; left: var(--home-side); padding-inline: 0; }
+.home-pointers b { display: block; font-size: 1.0625rem; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.home-pointers [data-left] > i::before { left: auto; right: -.1875rem; }
 .home-pointers[hidden] { display: none; }
 .home-muscles { position: absolute; inset: auto 0; top: 30%; }
 

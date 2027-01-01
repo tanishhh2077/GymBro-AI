@@ -30,6 +30,9 @@ import { AppSettings } from '@/components/AppSettings';
 import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
 import { useIntro } from '@/components/useIntro';
+import { HealthPage } from '@/health/HealthPage';
+import { useHealth, useHealthReading } from '@/health/useHealth';
+import { unitFor } from '@/core/nextUp';
 import { Details } from '@/welcome/Details';
 import { Welcome } from '@/welcome/Welcome';
 import { hasOpened, rememberOpened, rememberSetup, setupDone } from '@/welcome/welcomeMemory';
@@ -81,7 +84,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
+type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'health' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges, sync }:
   { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -94,6 +97,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const keyboardVisible = useNativeKeyboard();
   const restSettings = useExerciseRest(restScope);
   const intro = useIntro();
+  const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available);
   useEffect(() => connectNativeLifecycle({
     isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
@@ -117,7 +121,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // Reloading the page is not opening the app again.
   useEffect(rememberOpened, []);
   // These screens are black in both appearances (D-078), so the system bars follow them. They share one 3D figure.
-  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details';
+  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'health';
   // The man or woman being looked at in setup, before it is saved.
   const [tryFigure, setTryFigure] = useState<'man' | 'woman' | null>(null);
   useNativeAppearance(black ? 'dark' : appearance.resolved);
@@ -271,7 +275,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       : <span>{view === 'home' ? '' : view === 'workout' ? 'Training' : view === 'analysis' ? 'Video analysis' : view === 'help' ? 'Support' : 'Library'}</span>}
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
-        accountLabel={accountLabel} hasAccount={!!accountPanel} introOpen={intro.open}
+        accountLabel={accountLabel} hasAccount={!!accountPanel} hasHealth={hasHealth} introOpen={intro.open}
         onNavigate={target => {
           if (!navigate(target)) return false;
           setSettingsOpen(false);
@@ -305,7 +309,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       <div key={view} className="screen-fade">
       {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onFigure={setTryFigure} onDone={() => { rememberSetup(restScope); navigate('home', true); }} />}
       {view === 'details' && <Details store={workouts} onFigure={setTryFigure} onClose={() => navigate('home')} />}
-      {view === 'home' && <Home data={state.data} available={available} busy={state.busy} newId={state.newId}
+      {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
+      {view === 'home' && <Home data={state.data} health={reading} available={available} busy={state.busy} newId={state.newId}
         onLift={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
         onOpenDraft={draft => { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} />}

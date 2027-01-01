@@ -14,6 +14,9 @@ export type MuscleLight = Float32Array<ArrayBuffer>;
 /** The muscle numbers stored in the figure files. */
 export const MUSCLE_GROUPS = { legs: [1, 2, 3, 4], chest: [5], back: [6], shoulders: [7], arms: [8], core: [9] } as const;
 export type MuscleGroup = keyof typeof MUSCLE_GROUPS;
+export type Organ = 'heart' | 'brain';
+/** What a pointer can end on. */
+export type Spot = 'chest' | 'legs' | Organ;
 
 type Uniforms = Record<string, number | readonly number[] | Float32Array>;
 interface Program { program: WebGLProgram; uniforms: Array<{ name: string; at: WebGLUniformLocation; type: number; size: number }> }
@@ -202,8 +205,8 @@ export class BodyStage {
     this.use(this.programs.back, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
   }
 
-  /** The figure standing, or waking up while time runs from 0 to WAKE_LENGTH. beat is the heart's pulse, 0 to 1. */
-  drawStanding(time: number, camera: Camera, on: MuscleLight, beat: number, organs: number, dt: number, still: boolean) {
+  /** The figure standing, or waking up while time runs from 0 to WAKE_LENGTH. beat is the heart's pulse and organs how strongly each shows, 0 to 1. */
+  drawStanding(time: number, camera: Camera, on: MuscleLight, beat: number, organs: Readonly<Record<Organ, number>>, dt: number, still: boolean) {
     const size = this.fit();
     if (!size) return;
     const gl = this.gl, b = this.head, { w, h } = size, aspect = w / h, tall = this.tall, pose = span(time, WAKE.pose), br = span(time, WAKE.breath);
@@ -231,14 +234,19 @@ export class BodyStage {
     gl.depthMask(true); gl.disable(gl.BLEND);
     this.use(this.programs.body, values); gl.bindVertexArray(this.standing.array); this.triangles(this.listFor(camera));
     // The heart shows through the chest from the front only; the brain fills the head, so it shows from every side.
-    const scale = tall / 1.75, facing = clamp(Math.cos(camera.angle) * 2.2 - .1), skull = b.j1[head];
-    this.organ('heart', values, [.016 * scale, neck[1] - .165 * scale, neck[2] + .045 * scale], tall / 1.72 * (1 + .09 * beat), organs * facing * (.62 + .3 * beat), HEART);
-    this.organ('brain', values, [0, skull[1] + .093 * scale, skull[2] - .006 * scale], tall / 1.93, organs * .6, BRAIN);
+    const facing = clamp(Math.cos(camera.angle) * 2.2 - .1);
+    this.organ('heart', values, this.organPlace('heart'), tall / 1.72 * (1 + .09 * beat), organs.heart * facing * (.62 + .3 * beat), HEART);
+    this.organ('brain', values, this.organPlace('brain'), tall / 1.93, organs.brain * .6, BRAIN);
     this.view = multiply(VP, M);
     this.drawJoints(time, w, h, pose);
   }
 
-  private organ(name: 'heart' | 'brain', shared: Uniforms, place: Vec3, size: number, strength: number, colours: typeof HEART) {
+  private organPlace(name: Organ): Vec3 {
+    const scale = this.tall / 1.75, neck = this.joint('Neck'), skull = this.joint('Head');
+    return name === 'heart' ? [.016 * scale, neck[1] - .165 * scale, neck[2] + .045 * scale] : [0, skull[1] + .093 * scale, skull[2] - .006 * scale];
+  }
+
+  private organ(name: Organ, shared: Uniforms, place: Vec3, size: number, strength: number, colours: typeof HEART) {
     if (strength < .01) return;
     const gl = this.gl, mesh = this.organs[name], values = { ...shared, hc: place, hs: mesh.scale * size, ha: strength, ...colours };
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
@@ -306,8 +314,15 @@ export class BodyStage {
     return (Object.keys(MUSCLE_GROUPS) as MuscleGroup[]).find(name => (MUSCLE_GROUPS[name] as readonly number[]).includes(hit.muscle)) ?? null;
   }
 
-  /** Where a pointer to this muscle ends, in CSS pixels on the canvas. */
-  spot(muscle: 'chest' | 'legs'): [number, number] {
+  /** The organ under a finger: the head is the brain's, and a small place on the chest the heart's. */
+  organAt(x: number, y: number): Organ | null {
+    const tall = Math.abs(this.toScreen([0, this.tall, 0])[1] - this.toScreen([0, 0, 0])[1]);
+    return (['heart', 'brain'] as const).find(name => { const [sx, sy] = this.spot(name); return Math.hypot(x - sx, y - sy) < Math.max(name === 'heart' ? 12 : 22, tall * (name === 'heart' ? .03 : .06)); }) ?? null;
+  }
+
+  /** Where a pointer to this part ends, in CSS pixels on the canvas. */
+  spot(muscle: Spot): [number, number] {
+    if (muscle === 'heart' || muscle === 'brain') { const [x, y] = this.toScreen(this.organPlace(muscle)); return [x, y]; }
     const p = muscle === 'legs' ? between(this.joint('Thigh_L'), this.joint('Shin_L'), .55) : between(this.joint('Neck'), this.joint('UpperArm_L'), .6);
     const [x, y] = this.toScreen(muscle === 'legs' ? [p[0] + .03, p[1], .07] : [p[0], p[1] - .1, p[2] + .11]);
     return [x, y];

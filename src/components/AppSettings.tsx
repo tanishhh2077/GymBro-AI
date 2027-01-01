@@ -3,9 +3,9 @@ import { GearIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { Button } from './ui-button';
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui-sheet';
 
-type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'help';
+type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'health' | 'help';
 
-export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, introOpen }: {
+export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, hasHealth = false, introOpen }: {
   open: boolean; onOpenChange: (open: boolean) => void;
   /** The Settings button, which takes focus back when an intro reopened from this sheet closes. */
   triggerRef?: Ref<HTMLButtonElement>; appearance: ReactNode;
@@ -16,7 +16,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
    * focus inside itself, so a destination that focused itself earlier has lost it.
    */
   onNavigated?: () => void;
-  accountLabel?: ReactNode; hasAccount: boolean; introOpen: boolean;
+  accountLabel?: ReactNode; hasAccount: boolean; /** Only an iPhone has Apple Health. */ hasHealth?: boolean; introOpen: boolean;
 }) {
   const navigating = useRef(false);
   // Radix asks where focus goes only when the sheet's close animation ends. An intro opened from the sheet may
@@ -37,7 +37,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
     }}>
       <SheetHeader><SheetTitle>Settings</SheetTitle><SheetDescription>Preferences and your workouts.</SheetDescription></SheetHeader>
       <div className="settings-group space-y-4">{appearance}</div>
-      <div className="settings-group">{([['details', 'You and your plan'], ['routines', 'Routines'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
+      <div className="settings-group">{([['details', 'You and your plan'], ['routines', 'Routines'], ...(hasHealth ? [['health', 'Apple Health']] : []), ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ...(hasAccount ? [['account', 'Account']] : []), ['help', 'Help']] as Array<[Destination, string]>).map(([target, label]) =>
         <Button key={target} variant="ghost" className="settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" /></Button>)}
         {hasAccount && <p className="mt-2 break-words text-xs text-slate-400">{accountLabel}</p>}
       </div>

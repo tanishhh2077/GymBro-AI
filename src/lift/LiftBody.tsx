@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { BodyView, Place } from '@/body3d/bodyView';
+import type { Organ, Spot } from '@/body3d/stage';
 import type { Figure } from '@/body3d/figureFile';
 import type { MuscleGroup } from '@/types/training';
 import { WHOLE_BODY, type BodyScene } from './bodyScene';
 
 const TAP = 8;
 
-type Spots = Readonly<Record<'chest' | 'legs', readonly [x: number, y: number]>>;
+type Spots = Readonly<Record<Spot, readonly [x: number, y: number]>>;
 
 /** Keeps the figure standing in whichever slot is on screen, whatever changes first: the screen, the layout or the scene. */
 class Room {
@@ -24,7 +25,7 @@ class Room {
 
   hold(view: BodyView | null, canvas: HTMLCanvasElement | null) {
     this.view = view; this.canvas = canvas;
-    if (view) view.onDrawn = front => this.tell(front ? { chest: view.spot('chest'), legs: view.spot('legs') } : null);
+    if (view) view.onDrawn = front => this.tell(front ? { chest: view.spot('chest'), legs: view.spot('legs'), heart: view.spot('heart'), brain: view.spot('brain') } : null);
     else this.tell(null);
     this.place();
   }
@@ -39,7 +40,7 @@ class Room {
     this.canvas.parentElement?.toggleAttribute('data-empty', tight);
     if (tight) return;
     const place: Place = { left: box.left - whole.left, top: box.top - whole.top, width: box.width, height: box.height };
-    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks);
+    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks, this.scene.organs);
   }
   drag(dx: number, seconds: number) { this.view?.drag(dx, seconds); }
   release(spin: boolean) { this.view?.release(spin); }
@@ -47,6 +48,11 @@ class Room {
     if (!this.view || !this.canvas) return null;
     const whole = this.canvas.getBoundingClientRect();
     return this.view.muscleAt(x - whole.left, y - whole.top) ?? null;
+  }
+  organAt(x: number, y: number): Organ | null {
+    if (!this.view || !this.canvas) return null;
+    const whole = this.canvas.getBoundingClientRect();
+    return this.view.organAt(x - whole.left, y - whole.top);
   }
   markAt(x: number, y: number): string | null {
     if (!this.view || !this.canvas) return null;
@@ -119,8 +125,8 @@ export function useBodySpots(follow: (spots: Spots | null) => void) {
   }, [room, follow]);
 }
 
-/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, and with `onMark` the ringed joint. */
-export function BodySlot({ className = '', scene, onTap, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onMark?: (key: string) => void }) {
+/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, with `onOrgan` the showing heart or brain, and with `onMark` the ringed joint. */
+export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onOrgan?: (organ: Organ) => void; onMark?: (key: string) => void }) {
   const room = useContext(RoomContext), slot = useRef<HTMLDivElement>(null);
   const finger = useRef<{ id: number; x: number; from: [number, number]; at: number; dragging: boolean } | null>(null);
   useLayoutEffect(() => { if (scene) room?.show(scene); });
@@ -160,8 +166,10 @@ export function BodySlot({ className = '', scene, onTap, onMark }: { className?:
     // Holding still before letting go means stop here, not spin.
     if (f.dragging) { room?.release(!cancelled && event.timeStamp - f.at < 80); return; }
     if (cancelled || Math.hypot(event.clientX - f.from[0], event.clientY - f.from[1]) >= TAP) return;
-    const mark = onMark && room?.markAt(event.clientX, event.clientY), group = onTap && room?.muscleAt(event.clientX, event.clientY);
+    const mark = onMark && room?.markAt(event.clientX, event.clientY), organ = onOrgan && room?.organAt(event.clientX, event.clientY);
+    const group = onTap && !organ && room?.muscleAt(event.clientX, event.clientY);
     if (mark) onMark(mark);
+    if (organ) onOrgan(organ);
     if (group) onTap(group);
   }
   // It only turns a decoration, and every muscle has a button too, so it stays out of the tab order and screen readers.
