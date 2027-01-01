@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-092. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-092 and the sleep energy entry. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086) and Apple Health (D-092), the
@@ -1525,3 +1525,42 @@ rules, the on-device video rule and existing tests still apply to the work.
   makes two iPhone packages: a plain one, and one that carries the permission.
 - Not chosen: saving a copy for quicker starts or longer history, because of the
   iCloud rule; and a daily readiness score, because nothing supports one.
+
+### D-next (sleep energy) Sleep debt and the day's energy
+
+- On 2027-01-01 the user asked for what the Rise sleep app does inside Sorma:
+  "basically kind of like that rise app right? lets make that app inside as well".
+  The future body of "What if I slept 8 hours for a month?" is a separate idea and
+  is not built.
+- The points below are Claude's choices. The user has not been asked about them
+  one by one.
+- **Sleep opens on Today:** the sleep debt, a line of the day's energy with its two
+  peaks and the dip between them, the best time to lift and when to be asleep. The
+  nights are one tap away. The light on the body follows the line, also while a
+  finger moves along it.
+- **Sleep debt** adds each night's shortfall against the sleep the person needs over
+  14 nights, keeps 87% of it from day to day, and takes off what longer nights and
+  naps pay back. So one short night never counts as more than was missed. The need
+  starts at 8 hours, or 9 under 18, and the person can change it. A night without a
+  record changes nothing, and neither does one under 3 hours, which is more often a
+  watch taken off; the screen says when last night was left out. Fewer than seven
+  nights show nothing.
+- **Energy** uses the SAFTE fatigue model (Hursh and others, 2004) with its published
+  constants, its clock set by the middle of the person's own sleep. It describes an
+  average person, so it is called an estimate and has no number. With very mixed
+  bedtimes it is left out. The three-process model was tried first and gives a flat
+  midday, not the dip that studies find in some people.
+- **Training:** the second peak is suggested, or the first after a short night,
+  because a 2022 review (Craven and others) found that strength falls about 3% after
+  six hours of sleep or less, mostly later in the day. After such a night, or with a
+  whole night owed, a version with one set fewer of each exercise is offered beside
+  the planned one. Nothing changes until the person picks it, and the weights stay.
+  The next workout is copied from the last, so the usual number of sets is remembered
+  on the device and comes back the time after. Another device, or Repeat in History,
+  still copies the lighter one.
+- This adds an estimate next to D-092's rule that nothing is judged. There is still
+  no readiness score and no health advice. Nothing read from Health is saved; only
+  the sleep need the person set and those set counts are remembered, on the device.
+- Not chosen: working out the need from past nights, because how long someone sleeps
+  is not how long they need; and changing the workout without asking.
+- Not included: reminders at bedtime, the lighter offer under Lift, a word from Mitra.
