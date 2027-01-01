@@ -1,4 +1,4 @@
-import { draftFromMuscles, GROUP_LIGHTS, GROUP_NAMES, lightsFor } from '../../src/core/liftPlan';
+import { draftFromMuscles, GROUP_LIGHTS, GROUP_NAMES, lightsFor, nameInSentence } from '../../src/core/liftPlan';
 import { planDays, SPLITS, usualUnit } from '../../src/core/trainingPlan';
 import type { MuscleGroup } from '../../src/types/training';
 import { calm, choices, find, findAll, press } from './dom';
@@ -92,7 +92,7 @@ export class Phone {
     }));
     let id = 0;
     const names = draftFromMuscles(day.muscles, unit, [], () => String(id++)).exercises.map(item => item.name);
-    find('#exercises').textContent = names.length ? names.map((name, i) => i ? name.toLowerCase() : name).join(', ') : day.muscles.map(group => GROUP_NAMES[group]).join(', ');
+    find('#exercises').textContent = names.length ? names.map((name, i) => i ? nameInSentence(name) : name).join(', ') : day.muscles.map(group => GROUP_NAMES[group]).join(', ');
     if (this.tab === 1) this.show(forGroups(day.muscles));
   }
 

@@ -27,6 +27,14 @@ shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 not contain that material. The credits are visible in the app under Help, and
 must stay there while the files ship.
 
+## The landing page's copies
+
+`site/public/figures/` holds the same man and woman for the landing page, packed
+differently: one file for each body, one for how its skin follows the joints, and
+one for each of the squat, bench press and deadlift. The joint weights come from
+MakeHuman (CC0). They contain the muscle map too, so they are also shared under
+CC BY-SA 4.0, and the page's footer carries the credits. They are not in the app.
+
 ## File format
 
 A 4-byte length, a JSON description, then deflated numbers.

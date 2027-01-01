@@ -202,6 +202,10 @@ dd { margin-top: 4px; color: var(--dim); font-size: 17px; }
 }
 @media (max-width: 800px) and (max-height: 720px) {
   #form .lead { font-size: 15px; }
+  #say { min-height: 3em; }
+  .days { margin-top: 8px; }
+  #week-days button { min-height: 34px; }
+  .view #exercises { min-height: 0; line-height: 1.35; }
   #gym .words .dim { display: none; }
   .phone { margin-top: 14px; padding-top: 18px; }
   .view #answer { min-height: 6.6em; font-size: 17px; }
