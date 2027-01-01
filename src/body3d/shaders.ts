@@ -31,6 +31,12 @@ layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in v
 out vec3 P,N,O;out vec3 A;out vec4 L;
 void main(){vec3 n=mix(n0,n1,kpose(at.y));vec3 p=place(a0,a1,n,at.y);O=lo+size*a1;int gi=int(mu.y*255.+.5);float hw=gi==11||gi==13?1.:neck(p);vec3 pv=nk+vec3(0.,turn.z*.5,.02);p=pv+swing(p-pv,hw);n=swing(n,hw);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=at;L=LVP*vec4(w.xyz+N*.004,1.);B=fib/4096.;gl_Position=VP*w;}`;
 
+// someone's own shape: the body it was, the body it is becoming and how far along. O is the sculpted figure, which the hair is drawn on
+export const VS_SHAPE = HEAD + `uniform vec3 lo,size;uniform mat4 M,VP,LVP;uniform float pose;` + HANG + `
+layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=5)in vec3 rest;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;layout(location=9)in float s0;layout(location=10)in float s1;uniform float on[10];out float U;out vec4 B;out vec3 H;
+out vec3 P,N,O;out vec3 A;out vec4 L;
+void main(){vec3 n=mix(n0,n1,pose);vec3 p=mix(a0,a1,pose);O=lo+size*rest;int gi=int(mu.y*255.+.5);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=vec3(mix(s0,s1,pose),at.yz);L=LVP*vec4(w.xyz+N*.004,1.);B=fib/4096.;gl_Position=VP*w;}`;
+
 export const FS_DEPTH = HEAD + `out vec4 c;void main(){c=vec4(0.,0.,0.,1.);}`;
 
 const COMMON = `

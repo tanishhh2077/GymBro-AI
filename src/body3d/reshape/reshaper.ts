@@ -30,6 +30,8 @@ interface Ring extends Points { slope: readonly [number, number] }
 /** A figure in someone's shape, ready for `BodyStage.reshape`. Lengths are in metres. */
 export interface BodyShape {
   places: Float32Array; facing: Int8Array; shade: Uint8Array; joints: Vec3[];
+  /** Height in metres. */
+  tall: number;
   /** Every tape in centimetres, the missing ones estimated. */
   tapes: TapeValues;
   /** An estimate in percent, off by about 4 points either way. Ask before showing it. */
@@ -312,7 +314,7 @@ export class Reshaper {
     const { settings, want } = found;
     settings.turn = this.clearTurn(settings);
     const places = this.move(all, settings, new Float32Array(n * 3)), P = this.move(this.bones, settings);
-    return { places, ...this.surface(places, settings), held, tapes: want, fat: bodyFat(figure, height, want, figure === 'male' ? want.waist : this.read('narrow', settings)),
+    return { places, ...this.surface(places, settings), held, tall: (this.neckY + .15 * crown) * scale, tapes: want, fat: bodyFat(figure, height, want, figure === 'male' ? want.waist : this.read('narrow', settings)),
       joints: Array.from({ length: this.bones.n }, (_, i): Vec3 => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]) };
   }
 
@@ -339,7 +341,7 @@ export class Reshaper {
 }
 
 /** A reshaper for an opened figure and its arm and head shares (`loadPacked('male-shares')`). */
-export const reshaperFor = (figure: Figure, body: Opened<FigureHead>, shares: Opened<{ layout: FigureHead['layout']; bytes: number }>) => {
+export const reshaperFor = (figure: Figure, body: Opened<FigureHead>, shares: Pick<Opened<unknown>, 'arrays'>) => {
   const { p1, n1, skin, index } = body.arrays;
   return new Reshaper(figure, body.head, { p1, n1, skin, index }, shares.arrays.shares);
 };
