@@ -7,10 +7,10 @@
  * and file formats. Those identify data already saved on people's devices, so
  * renaming them would strand it.
  */
-export const APP_NAME = 'Narova';
+export const APP_NAME = 'Sorma';
 
 /** The built-in coach. */
 export const COACH_NAME = 'Mitra';
 
 /** Starts the name of every file a person exports. */
-export const EXPORT_FILE_PREFIX = 'narova';
+export const EXPORT_FILE_PREFIX = 'sorma';

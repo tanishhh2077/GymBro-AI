@@ -48,7 +48,7 @@ describe('prepareWorkoutEvidence', () => {
     ]);
     expect(byId(records, 'gymbro-set:w-legs:1:2')).toEqual({
       id: 'gymbro-set:w-legs:1:2', domain: 'exercise', label: 'Back Squat set 2, regular', status: 'recorded',
-      source: { origin: 'Narova', relay: null, sourceRecordId: null },
+      source: { origin: 'Sorma', relay: null, sourceRecordId: null },
       time: { precision: 'interval', start: legDay.startedAt, end: legDay.finishedAt, timeZone: null },
       measurements: [
         { name: 'reps', value: 5, unit: 'reps' }, { name: 'weight', value: 225, unit: 'lb' }, { name: 'RPE', value: 8, unit: 'of 10' },
@@ -163,7 +163,7 @@ describe('prepareWorkoutEvidence', () => {
     const squat = input.evidence.find(item => item.recordId === 'gymbro-set:w-legs:1:2');
     expect(squat).toMatchObject({
       domain: 'exercise', status: 'recorded', label: 'Back Squat set 2, regular', partlyOutsideRange: false,
-      source: { origin: 'Narova', relay: null, sourceRecordId: null },
+      source: { origin: 'Sorma', relay: null, sourceRecordId: null },
       time: { precision: 'interval', start: new Date(legDay.startedAt).toISOString(), timeZone: null },
     });
     expect(squat?.measurements).toContainEqual({ name: 'weight', value: 225, unit: 'lb' });
@@ -224,7 +224,7 @@ describe('prepareWorkoutEvidence', () => {
       .toEqual(['Pull\tUp set 1, regular', 'Face\nPull set 1, regular', 'Curl 💪 set 1, regular']);
     expect(byId(records, 'gymbro-set:w-legs:1:2')).toStrictEqual({
       id: 'gymbro-set:w-legs:1:2', domain: 'exercise', label: 'Back Squat set 2, regular', status: 'recorded',
-      source: { origin: 'Narova', relay: null, sourceRecordId: null },
+      source: { origin: 'Sorma', relay: null, sourceRecordId: null },
       time: { precision: 'interval', start: legDay.startedAt, end: legDay.finishedAt, timeZone: null },
       measurements: [
         { name: 'reps', value: 5, unit: 'reps' }, { name: 'weight', value: 225, unit: 'lb' }, { name: 'RPE', value: 8, unit: 'of 10' },

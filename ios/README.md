@@ -1,6 +1,6 @@
 # iOS prototype
 
-`App/App.xcodeproj` hosts Narova (`com.gymbroai.app`) through Capacitor 8.6.0.
+`App/App.xcodeproj` hosts Sorma (`com.gymbroai.app`) through Capacitor 8.6.0.
 The React interface, local video handling and pose engine remain in `src/`.
 Swift Package Manager references the exact Capacitor release and the root's
 installed App, Filesystem and Share plugins. Install root dependencies before

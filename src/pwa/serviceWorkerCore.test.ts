@@ -583,7 +583,7 @@ describe("handleFetch", () => {
   // networkFirst in serviceWorkerCore.ts only falls back to the cached shell on fetch promise
   // rejection (e.g. TypeError when totally offline) or after a 4-second timeout. It does not
   // check response.ok or response.status >= 500. Consequently, the user sees a raw 5xx error
-  // or login portal rather than the offline Narova shell.
+  // or login portal rather than the offline Sorma shell.
   it.skip("falls back to the installed shell when navigation returns a 5xx server error (real bug: networkFirst only catches fetch rejections, not 5xx HTTP errors)", async () => {
     const { caches, value } = runtime({
       fetch: async () => new Response("502 Bad Gateway", { status: 502 }),

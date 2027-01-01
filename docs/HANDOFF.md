@@ -1,4 +1,4 @@
-# Narova current handoff
+# Sorma current handoff
 
 Updated 2026-12-31, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
@@ -12,7 +12,7 @@ update docs once per task (D-036).
 
 ## What the product is
 
-Narova ("Your second set of eyes", called GymBro AI until 2026-12-27) ships only as iOS and Android apps
+Sorma ("Your second set of eyes", called Narova until 2027-01-01 and GymBro AI before that) ships only as iOS and Android apps
 (D-065); PC and browser runs are developer checks. It is a manual workout log
 (workouts, routines, progress, body log, backup/restore, sign-up and automatic
 workout sync through Supabase) plus on-device video analysis: the user picks one exercise from

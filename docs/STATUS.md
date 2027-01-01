@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-28 (America/Chicago).
+Updated: 2026-12-31 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,13 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2027-01-01 - The app is named Sorma (D-087)
+
+Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and
+exported files start with `sorma-`. Identifiers for saved data did not change.
+
+CHECKS
 
 ### 2026-12-31 - The app opening and first-time setup (D-085)
 

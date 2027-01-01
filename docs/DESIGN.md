@@ -1,4 +1,4 @@
-# Narova visual design
+# Sorma visual design
 
 > **To be replaced.** On 2026-12-26 the user chose black with ivory light and a
 > metallic body. The lifting screens have it (`src/lift/lift.css`: near-black, ivory,
@@ -13,7 +13,7 @@ identity itself changes, not for ordinary screen work.
 
 ## Who it is for and what the screens must do
 
-A person in a gym opens Narova between sets, often with chalk or sweat on
+A person in a gym opens Sorma between sets, often with chalk or sweat on
 their hands and a few seconds to spare. The screens exist to log a set, check
 the last one and get back to lifting. The numbers (weight, reps, rest time,
 totals) are the content; everything else supports finding and changing them.

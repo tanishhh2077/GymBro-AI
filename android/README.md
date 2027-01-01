@@ -18,7 +18,7 @@ cache files are not deleted or migrated, and the app does not persist those URIs
 Source-policy tests and packaging checks do not prove native URI permissions or
 recipient access; these still require Android compilation and a physical phone.
 
-The Capacitor 8.6.0 wrapper embeds Narova (`com.gymbroai.app`). Shared React
+The Capacitor 8.6.0 wrapper embeds Sorma (`com.gymbroai.app`). Shared React
 code and local pose processing stay in `src/`; `MainActivity` hosts the WebView.
 The generated project targets SDK 36, with minimum SDK 24, Gradle 8.14.3 and
 Android Gradle plugin 8.13.0. Use Java 21 and an installed Android SDK to compile.
@@ -49,5 +49,5 @@ inference, background cleanup or performance on an actual phone.
 Run `npm run mobile:assets` at the root after editing `resources/logo.svg`.
 Do not commit SDK locations, signing material, copied web assets or builds.
 Generated template arithmetic/package-name example tests were removed because
-they do not verify Narova. Real device acceptance remains separate.
+they do not verify Sorma. Real device acceptance remains separate.
 See [shared rules](AGENTS.md) and the [current handoff](../docs/HANDOFF.md).

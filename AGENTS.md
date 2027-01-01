@@ -1,4 +1,4 @@
-# Narova: project instructions
+# Sorma: project instructions
 
 ## Read the latest decisions first
 
@@ -100,7 +100,7 @@ task. They must not interfere with one another:
 
 ## Product boundaries
 
-- Product and brand: **Narova**; its coach: **Mitra**. Both names live in `src/core/names.ts`. Tagline: **Your second set of eyes.** The package `gym-bro-ai`, app id, database names, storage keys and file formats keep the earlier name because they identify saved data ([D-082](docs/DECISIONS.md#d-082-build-order-first-clean-up-and-the-names-in-code)); never rename them without a migration.
+- Product and brand: **Sorma**; its coach: **Mitra**. Both names live in `src/core/names.ts`. Tagline: **Your second set of eyes.** The package `gym-bro-ai`, app id, database names, storage keys and file formats keep the earlier name because they identify saved data ([D-082](docs/DECISIONS.md#d-082-build-order-first-clean-up-and-the-names-in-code)); never rename them without a migration.
 - Current analysis scope (D-065): one locally selected video and the fixed 31-entry catalog mirrored from `ml/gymbro_ml/exercises.py`. Each exercise has unvalidated filming advice and a main projected 2D joint-angle chart; the picker starts without an exercise assumption. D-065 supersedes D-014 and D-061.
 - The first milestone is real video -> timestamped estimated landmarks -> synchronized playback/overlay, with bounded input handling, failures, and practical verification. It does not include repetition analysis or saved workouts.
 - Keep raw observations, derived measurements, and interpretations distinct. A finding must carry its supporting measurements, timestamps, uncertainty, and unavailable/abstention reason where applicable.

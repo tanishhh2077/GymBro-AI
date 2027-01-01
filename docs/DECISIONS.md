@@ -15,7 +15,7 @@ the app opening and setup (D-085), the code still has the earlier screens and be
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
-- The app is named **Narova** and the coach **Mitra** (D-082). The app id, stored
+- The app is named **Sorma** (D-087) and the coach **Mitra** (D-082). The app id, stored
   data and file formats keep the earlier name; `vega/` keeps its own until Mitra
   replaces it.
 - Form check will give takeaways, but only once they are shown to be accurate.
@@ -23,7 +23,7 @@ the app opening and setup (D-085), the code still has the earlier screens and be
 
 | Older decision | Replaced by |
 | --- | --- |
-| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it is Narova |
+| D-010 (2026-11-02): the name is GymBro AI | D-072 (2026-12-26): it is Narova; D-087 (2027-01-01): it is Sorma |
 | D-065 (2026-11-16): ships only as phone apps | D-072 (2026-12-23): phone and website |
 | D-065: the user picks the exercise; no rep counts or technique tips | D-077 (2026-12-25): the app names it, counts and gives a takeaway, once accurate |
 | D-031 and Q8 (2026-11-04), D-044 (2026-11-06): guest use, optional account | D-074 (2026-12-25) and D-083: sign-up first, automatic sync |
@@ -106,7 +106,7 @@ the app opening and setup (D-085), the code still has the earlier screens and be
 
 ### D-010: Current product identity
 
-> **Replaced** (2026-12-26): the app is named Narova. See D-072 and D-082.
+> **Replaced** (2026-12-26): the app is named Sorma. See D-072, D-082 and D-087.
 
 - On 2026-11-02 the user changed the app name to **Gym Bro AI** and confirmed applying the rename to app branding, package metadata, and current project instructions.
 - The user subsequently corrected the display spacing to **GymBro AI**. Current display name and brand: **GymBro AI**. Technical package name remains `gym-bro-ai`.
@@ -1151,7 +1151,8 @@ rules, the on-device video rule and existing tests still apply to the work.
   screen. This replaces D-065's phone-only product.
 - On 2026-12-26 they chose **Narova** ("a new you") as the app's working name,
   because "GymBro AI" sounds a little funny for an overall health app. They
-  wanted a name about health that is easy to say. The code uses it since D-082.
+  wanted a name about health that is easy to say. The code used it from D-082.
+  D-087 replaced it with Sorma on 2027-01-01.
 - The app is free for everyone to use, with no paid features (2026-12-26).
 - Avoid spreading too thin (2026-12-25): no food tracker and no copy of Strava.
   Food, cardio and workouts from other apps come through Apple Health. A direct
@@ -1385,3 +1386,15 @@ rules, the on-device video rule and existing tests still apply to the work.
   filling in from Apple Health; the new Home.
 - Not chosen: waiting longer than five seconds for the body, because a slow phone
   would hold people up; and asking everything again on each device.
+
+### D-087 The app is named Sorma
+
+- On 2027-01-01 the user chose **Sorma** as the app's name, in place of Narova.
+  They had asked to compare it with Surova and said "sorma is good".
+- Also considered that day and not chosen: Surova and Surma, and a set of
+  Sanskrit and strength-themed names.
+- The coach stays **Mitra** and the tagline stays "Your second set of eyes."
+- The app and current documents show Sorma, and exported file names start with
+  `sorma-`. The app id, stored data and file formats keep the earlier name, as in
+  D-082, so earlier backups and routine files still open. Earlier dated entries
+  keep the name in use when they were written.
