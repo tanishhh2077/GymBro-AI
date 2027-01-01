@@ -16,8 +16,9 @@ export function sinceText(then: number | undefined, now: number): string {
 }
 
 /** The one line above Lift: what comes next, and the fact behind it. */
-export function nextLine(next: NextUp, latest: Workout | undefined, now: number): { title: string; note: string } {
+export function nextLine(next: NextUp, latest: Workout | undefined, now: number, /** Said instead after short sleep. */ shortSleep = ''): { title: string; note: string } {
   const doneToday = !!latest && daysBetween(latest.finishedAt!, now) === 0;
+  if (shortSleep) return { title: `${next.name} is next`, note: shortSleep };
   if (next.why === 'first') return { title: `Start with ${next.name}`, note: 'A good first workout' };
   if (next.why === 'again') return doneToday ? { title: 'Done for today', note: next.name } : { title: `Repeat ${next.name}`, note: `Done ${agoText(next.last!.finishedAt!, now)}` };
   return { title: `${next.name} is next`, note: doneToday ? `${latest.name} done today` : next.last ? `Last done ${agoText(next.last.finishedAt!, now)}` : 'In your plan, not done yet' };
@@ -31,7 +32,7 @@ export const whyText = (next: NextUp) => next.why === 'plan' && !next.last ? 'A 
 /** The muscles the reasons name. With nothing logged, every line would only say so again. */
 export const sheetGroups = (data: WorkoutData, next: NextUp) => data.history.length ? next.groups.slice(0, 3) : [];
 /** The class that fits the reasons sheet, and the figure above it, to its number of lines. */
-export const nextSheetSize = (data: WorkoutData, next: NextUp) => `home-next-${sheetGroups(data, next).length + 1}`;
+export const nextSheetSize = (data: WorkoutData, next: NextUp, /** One line more for the time of day. */ timed = false) => `home-next-${sheetGroups(data, next).length + (timed ? 2 : 1)}`;
 
 /** How a lift moved over the points shown: "Back squat, up 17.5 kg since 1 Nov". */
 export function trendText({ name, measure, points }: MainLift): string {

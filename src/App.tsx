@@ -1,4 +1,4 @@
-import { Component, createRef, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, createRef, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
@@ -33,6 +33,7 @@ import { useIntro } from '@/components/useIntro';
 import { HealthPage } from '@/health/HealthPage';
 import { useHealth, useHealthReading } from '@/health/useHealth';
 import { unitFor } from '@/core/nextUp';
+import { withUsualSets } from '@/store/usualSets';
 import { Details } from '@/welcome/Details';
 import { Welcome } from '@/welcome/Welcome';
 import { hasOpened, rememberOpened, rememberSetup, setupDone } from '@/welcome/welcomeMemory';
@@ -101,13 +102,15 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const keyboardVisible = useNativeKeyboard();
   const restSettings = useExerciseRest(restScope);
   const intro = useIntro();
-  const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available);
+  const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available), sleepNeed = useStore(health, state => state.sleepNeed);
   useEffect(() => connectNativeLifecycle({
     isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
   useEffect(() => { void ensureSharedFolderNote({ isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), fs: Filesystem }); }, []);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
+  // A lighter day counts at its usual sets for what Home plans next.
+  const planned = useMemo(() => withUsualSets(state.data, restScope), [state.data, restScope]);
   const main = useRef<HTMLElement>(null);
   const reloadButton = useRef<HTMLButtonElement>(null);
   useKeepFocusThroughSave(state.busy, { reload: reloadButton, screen: main });
@@ -316,11 +319,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onFigure={setTryFigure} onDone={() => { rememberSetup(restScope); navigate('home', true); }} />}
       {view === 'details' && <Details store={workouts} onFigure={setTryFigure} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
-      {view === 'home' && <Home data={state.data} health={reading} available={available} busy={state.busy} newId={state.newId}
+      {view === 'home' && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId}
         onLift={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
         onOpenDraft={draft => { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} />}
-      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings}
+      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings} scope={restScope}
         onHome={() => navigate('home')} onRoutines={() => navigate('routines')}
         onFullForm={() => navigate('workout')} onCheckForm={link => (analysis.openLink && sameSetLink(analysis.openLink, link) ? analysis.onView() : analysis.onAnalyze(link))}
         onFinished={() => { setLiftPlace(LIFT_START); setView('home'); setNotice({ text: 'Workout saved.' }); }} />}
