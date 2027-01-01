@@ -358,8 +358,8 @@ it('gives the CSV import screen its own h1, and keeps Backup and its previews in
 });
 
 it('keeps Account in order', async () => {
-  await render(library(), { accountPanel: <AccountPanel service={null} sync={createSyncSlot()}
-    account={{ id: 'synthetic', email: 'synthetic@example.invalid' }} onAddLeft={() => {}} onSignOut={async () => {}} onDelete={async () => {}} />,
+  await render(library(), { accountPanel: onHome => <AccountPanel service={null} sync={createSyncSlot()}
+    account={{ id: 'synthetic', email: 'synthetic@example.invalid' }} onAddLeft={() => {}} onSignOut={async () => {}} onHome={onHome} onDelete={async () => {}} />,
     accountLabel: 'synthetic@example.invalid' });
   await press('Account');
   check('Account', 'Account');
