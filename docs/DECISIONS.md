@@ -1483,3 +1483,16 @@ rules, the on-device video rule and existing tests still apply to the work.
   needs its Supabase migration before a schema 8 app can sync.
 - Not chosen: working out what someone avoids from what they have not logged,
   because that cannot tell "I avoid this" from "I have not tried it yet".
+
+### D-091 Corrected mistakes must not come back
+
+- On 2026-12-31 the landing page showed the 3D man's fingers as they were before
+  their approved repair. The user asked that corrected mistakes never return,
+  anywhere in the codebase.
+- The cause was a second copy of the body, made before the repair.
+- The list is in [AGENTS.md](../AGENTS.md#mistakes-that-must-not-come-back), because
+  Claude Code and Codex both read that file first. Each new correction adds a line,
+  and a test where one can catch it.
+- A body file cannot ship until it is checked and listed in
+  [BODY_FIGURE.md](BODY_FIGURE.md#changing-or-copying-a-figure).
+- Not chosen: a separate page for the list, because a tool has to remember to open it.
