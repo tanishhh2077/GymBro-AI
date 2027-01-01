@@ -1,6 +1,6 @@
 import type { TrainingSetup } from '@/types/training';
 import type { Workout, WorkoutData, WorkoutExercise, WorkoutGoal, WorkoutRoutine, WorkoutSet } from '@/types/workout';
-import { emptyWorkoutData, requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
+import { emptyWorkoutData, MAX_AVOIDED_EXERCISES, requireMergeLimits, validateMergedLibrary, validateWorkoutData, WorkoutError } from './workouts';
 
 export interface SharedWorkoutSnapshot { readonly revision: number; readonly data: WorkoutData }
 /**
@@ -199,7 +199,11 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
   // fromEntries keeps exercise names such as "__proto__" as own keys.
   const notes = (data: WorkoutData) => new Map(Object.entries(data.exerciseNotes ?? {}));
   const exerciseNotes = Object.fromEntries(mergeMaps(notes(base), notes(device), notes(cloud), (_before, note) => note));
-  const training = mergeFields<TrainingSetup>(base.training, device.training ?? {}, cloud.training ?? {});
+  const answers = mergeFields<TrainingSetup>(base.training, device.training ?? {}, cloud.training ?? {});
+  // Marked and unmarked one exercise at a time, so each device's changes count.
+  const marks = (data: WorkoutData) => new Map((data.training?.avoid ?? []).map(name => [name, true]));
+  const avoid = [...mergeMaps(marks(base), marks(device), marks(cloud), () => true).keys()].slice(0, MAX_AVOIDED_EXERCISES);
+  const training = Object.fromEntries(Object.entries({ ...answers, avoid }).filter(([key]) => key !== 'avoid' || avoid.length)) as TrainingSetup;
   requireMergeLimits(0, Object.keys(exerciseNotes).length);
   const data = validateMergedLibrary({ version: mine.version, revision: mine.revision, active: open[0] ?? null, history,
     ...(routines.length || device.routines || cloud.routines ? { routines } : {}),

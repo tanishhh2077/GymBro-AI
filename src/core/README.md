@@ -1,6 +1,6 @@
 # Media and pose processing
 
-Current manual records use schema7, with strict version-specific reads of v1–v7.
+Current manual records use schema8, with strict version-specific reads of v1–v8.
 Goals, body entries and exact-name notes join the workout/routine library; video,
 landmarks and analysis results remain session-only. The schema2/schema3 references
 below identify when features were introduced, not the current write format.

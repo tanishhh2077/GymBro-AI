@@ -91,6 +91,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   behind "Full form"; tests of it go through `openFullForm` (browser) or
   `testNavigation.ts` (jsdom). History and the other screens still have
   the old look.
+- **Exercises not to suggest (D-088):** "Don't suggest this" on an exercise swaps it
+  for another of the same muscle and keeps it out of what Lift builds or offers
+  next; Settings, You and your plan lists them. Saved as `training.avoid`; rules in
+  `src/core/trainingPlan.ts`.
 - **Workout app:** feature-complete for the approved slices (D-030 to D-060,
   D-069, D-070); recent work was data-loss safeguards, the library size
   limit, faster saves, the rescue file and the native safety copy. See the
@@ -105,8 +109,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   a frame of the old screen.
 - **Accounts and sync (D-083):** with a configured service the app opens on
   sign-up by emailed code, syncs workouts by itself and can delete the account.
-  Body data and videos stay on the device. Records use schema 7. The user's
-  Supabase project has the final database structure, but sign-up cannot work
+  Body data and videos stay on the device. Records use schema 8. The user's
+  Supabase project still needs the schema 8 migration
+  (`202701010001_exercises_not_suggested.sql`), and sign-up cannot work
   there until it has its own email sender and code templates
   ([guide](../supabase/README.md)). No build is connected to it yet.
   Records on a device are out of reach until the first sign-in, which needs

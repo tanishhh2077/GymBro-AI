@@ -13,7 +13,7 @@ async function seed(page: Page) {
     const state = workoutStore.getState();
     const sets = (prefix: string) => [1, 2, 3].map(n => ({ id: `${prefix}${n}`, reps: 5, weight: 60 + n }));
     const result = await state.restoreBackup({ format: 'gymbro-ai-workout-backup', version: 1, exportedAt: Date.now(), data: {
-      version: 7, revision: 0, active: null, history: [{ id: 'synthetic-keyboard', name: 'Synthetic keyboard', unit: 'kg', startedAt: 1000,
+      version: 8, revision: 0, active: null, history: [{ id: 'synthetic-keyboard', name: 'Synthetic keyboard', unit: 'kg', startedAt: 1000,
         finishedAt: 2000, exercises: ['Bench press', 'Back squat', 'Row'].map((name, index) => ({ id: `e${index}`, name, sets: sets(`s${index}-`) })) }],
     } }, state.data.revision);
     if (!result.ok) throw new Error(result.message);

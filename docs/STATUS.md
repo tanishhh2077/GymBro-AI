@@ -10,6 +10,23 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-31 - Exercises not to suggest (D-088)
+
+Claude Code (Opus 5.6). "Don't suggest this" on an exercise swaps it for another one
+for the same muscle and keeps it out of the workouts Lift builds or offers next.
+Settings, You and your plan lists the marked exercises. Saved data is now schema 8,
+which needs a new Supabase migration.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3772 passed, 2 skipped;
+  lint; build; 105 browser tests. The migrations and `supabase/tests/sync.sql` passed
+  on a local PostgreSQL 16; `npm run test:sync-db` itself needs Docker and was not run.
+  The screens were looked at in Chromium at 390 x 844 and 320 x 568 with 125% text.
+- A fresh independent review found no data loss or sync defect. Fixed from it:
+  other spellings of a marked exercise, marks in a plan day, an edit made while a
+  mark is saving, and a browser test's schema number.
+- Limits: not run on a phone or in the native apps. The user's Supabase project
+  does not have the migration yet.
+
 ### 2026-12-31 - The app is named Sorma (D-087)
 
 Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and

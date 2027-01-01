@@ -16,10 +16,11 @@ Local development needs Node 22.23.2.
    [schema4 notes and target weights](migrations/202611070001_notes_target_weight.sql),
    then [schema5 training detail](migrations/202611070002_training_detail.sql),
    then [schema6 body log and exercise notes](migrations/202611080001_body_log_exercise_notes.sql),
-   then [schema7 timed sets, private body data and account deletion](migrations/202612270001_timed_sets_and_private_body_data.sql).
+   then [schema7 timed sets, private body data and account deletion](migrations/202612270001_timed_sets_and_private_body_data.sql),
+   then [schema8 exercises not to suggest](migrations/202701010001_exercises_not_suggested.sql).
    For an existing project, apply only the migrations it does not have yet, in
-   that order. Current clients write schema7, so sync fails with an
-   invalid-library error until the sixth migration is applied. That migration
+   that order. Current clients write schema8, so sync fails with an
+   invalid-library error until the seventh migration is applied. The sixth
    also deletes body entries synced by earlier versions from the server.
 3. Set up your own SMTP sender under Authentication. The built-in email service
    reaches only the project's team and sends 2 messages an hour. On the Free plan,

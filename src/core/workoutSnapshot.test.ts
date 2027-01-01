@@ -90,7 +90,7 @@ describe('validated workout snapshots', () => {
   });
   it('rechecks validated parts against an older schema version', () => {
     const base = library();
-    const first = workoutSnapshot({ version: 7, revision: 0, active: null, history: [{ ...base.history[0], note: 'Felt strong' }],
+    const first = workoutSnapshot({ version: 8, revision: 0, active: null, history: [{ ...base.history[0], note: 'Felt strong' }],
       routines: [{ id: 'r1', name: 'Plan', unit: 'kg', exercises: [{ id: 'x1', name: 'Bench', targetWeight: 100 }] }] });
     // Schema3 has no workout notes or target weights, so reused version-6 parts must not pass there.
     expect(() => validateWorkoutData({ ...first, version: 3, routines: [] })).toThrow(WorkoutError);
@@ -210,7 +210,7 @@ describe('validated workout snapshots', () => {
   it('keeps legacy records readable and normalizes their version', () => {
     const legacy = { version: 1, revision: 3, active: null, history: [workout()] };
     const snapshot = workoutSnapshot(legacy);
-    expect(snapshot).toEqual({ ...legacy, version: 7 });
+    expect(snapshot).toEqual({ ...legacy, version: 8 });
     expect(deeplyFrozen(snapshot)).toBe(true);
   });
 });

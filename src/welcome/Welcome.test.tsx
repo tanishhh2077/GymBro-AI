@@ -8,6 +8,7 @@ import { emptyWorkoutData } from '@/core/workouts';
 import type { SyncStatus, SyncView } from '@/store/autoSync';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
+import { saveAnswers } from './setupAnswers';
 import type { WorkoutData } from '@/types/workout';
 
 vi.unmock('@/welcome/welcomeMemory');
@@ -23,7 +24,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 const title = () => host.querySelector('h1')?.textContent;
-const find = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find(item => (item.getAttribute('aria-label') ?? item.querySelector('b')?.textContent ?? item.textContent) === name);
+const find = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(item => (item.getAttribute('aria-label') ?? item.querySelector('b')?.textContent ?? item.textContent) === name);
 async function until(check: () => unknown, what: string) {
   for (let i = 0; i < 300 && !check(); i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   expect(check(), what).toBeTruthy();
@@ -124,4 +125,23 @@ it('changes one answer later from Settings and keeps the rest', async () => {
   await shows('You and your plan');
   expect(store.getState().data).toMatchObject({ training: { goal: 'strength', daysPerWeek: 3 }, about: { name: 'Asha', injuries: ['Left ankle'] } });
   await press('Back to Home'); await shows('Home');
+});
+
+it('takes the mark off an exercise chosen by name for a new plan', async () => {
+  await seed({ training: { avoid: ['Skull crusher', 'Dip'] } }); await store.getState().load();
+  const plan = { name: 'My own', days: [{ muscles: ['arms' as const], exercises: ['Skull crusher'] }] };
+  expect(await saveAnswers(store, { training: { plan }, about: {} })).toBe(true);
+  expect(store.getState().data.training).toEqual({ plan, avoid: ['Dip'] });
+});
+
+it('lists the exercises not to suggest in Settings and allows one again', async () => {
+  localStorage.setItem('gymbro-setup-v1:guest', 'done'); sessionStorage.setItem('gymbro-opened', 'yes');
+  await seed({ training: { goal: 'muscle', avoid: ['Skull crusher', 'Dip'] } });
+  await open(); await shows('Home');
+  await press('Settings'); await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.settings-row')].find(row => row.textContent === 'You and your plan')!.click());
+  await shows('You and your plan'); await press('Not suggested'); await press('Suggest Dip again');
+  await until(() => store.getState().data.training?.avoid?.length === 1, 'the saved list');
+  expect(store.getState().data.training).toEqual({ goal: 'muscle', avoid: ['Skull crusher'] });
+  await press('Suggest Skull crusher again'); await until(() => !store.getState().data.training?.avoid, 'the empty list');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('choose “Don’t suggest this”');
 });

@@ -13,6 +13,8 @@ export interface TrainingSetup {
   readonly daysPerWeek?: number;
   readonly plan?: TrainingPlan;
   readonly coachVoice?: CoachVoice;
+  /** Schema8: exercises the person asked not to be offered, as named when they said so. Omitted when there are none. */
+  readonly avoid?: readonly string[];
 }
 /**
  * `unit` is present exactly when `weight` is, and `lengthUnit` exactly when `height` is. A birth year is stored
