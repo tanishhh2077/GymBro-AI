@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-31 (America/Chicago).
+Updated: 2027-01-01 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,20 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2027-01-01 - Mitra, the first version (D-093)
+
+Claude Code (Opus 5.6). Ask Mitra answers from plain rules, moves and eases
+workouts, works around sore areas and remembers, with an undo. The iPhone's AI or a
+pasted OpenAI or Anthropic key covers the rest. Setup asks how Mitra should talk.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3861 passed, 2 skipped;
+  lint; build; 108 browser tests. After that browser run, the safety wording and
+  key removal changed; the Mitra browser test was run again at 320 x 568 with
+  larger text. Self-reviewed.
+- The screens were looked at in Chromium in Dark and Light at 390 x 844.
+- Limits: no real AI has answered yet. The cloud blocks OpenAI and Anthropic, and
+  Apple's AI needs an iPhone 15 Pro or newer. Nothing was run on a phone.
 
 ### 2026-12-31 - Apple Health on the phone (D-092)
 

@@ -61,6 +61,14 @@ function exactLift(name: string): string {
 }
 export const sameLift = (a: string, b: string) => exactLift(a) === exactLift(b);
 
+/** The exercise a sentence names, as the person's own log writes it; the longest name wins, so a front squat is not a squat. */
+export function liftIn(sentence: string, logged: readonly string[] = []): string | undefined {
+  const text = ` ${plain(sentence.replace(/[^\p{L}\p{N}\s-]/gu, ' '))} `;
+  const names = [...logged.map(name => [plain(name), name] as const), ...PLAIN_NAMES, ...ALIASES, ['bench', 'Bench press'] as const, ['rdl', 'Romanian deadlift'] as const];
+  const [found] = names.filter(([name]) => name.length > 2 && [name, `${name}s`, `${name}es`].some(word => text.includes(` ${word} `))).sort((a, b) => b[0].length - a[0].length);
+  return found && (logged.find(name => sameLift(name, found[1])) ?? found[1]);
+}
+
 /** The muscles to light for an exercise; none for a name that says nothing about them. */
 export function lightsFor(name: string): readonly number[] {
   const known = knownAs(name);
@@ -177,15 +185,20 @@ export function daysBetween(then: number, now: number): number {
 }
 
 const RECENT_DAYS = 42;
+/** The latest workout of each name done lately, newest first. */
+export function recentWorkouts(history: readonly Workout[], now: number): readonly Workout[] {
+  const newest = new Map<string, Workout>();
+  const done = history.filter(workout => workout.finishedAt !== null).sort((a, b) => b.finishedAt! - a.finishedAt!);
+  for (const workout of done) if (!newest.has(workout.name) && daysBetween(workout.finishedAt!, now) <= RECENT_DAYS) newest.set(workout.name, workout);
+  return [...newest.values()];
+}
 /**
  * What to offer on Lift. `last` is the latest workout. `next` is the one they did longest ago among those they have
  * been doing lately, which in any repeating split is the one that comes round next.
  */
 export function workoutOffers(history: readonly Workout[], now: number): { last?: Workout; next?: Workout } {
-  const newest = new Map<string, Workout>();
   const done = history.filter(workout => workout.finishedAt !== null).sort((a, b) => b.finishedAt! - a.finishedAt!);
-  for (const workout of done) if (!newest.has(workout.name) && daysBetween(workout.finishedAt!, now) <= RECENT_DAYS) newest.set(workout.name, workout);
-  const last = done[0], next = [...newest.values()].filter(workout => workout.name !== last?.name).at(-1);
+  const last = done[0], next = recentWorkouts(history, now).filter(workout => workout.name !== last?.name).at(-1);
   return { ...(last ? { last } : {}), ...(next ? { next } : {}) };
 }
 

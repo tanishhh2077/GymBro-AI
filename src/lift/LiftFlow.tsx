@@ -12,7 +12,9 @@ import { countOf } from '@/components/trainingDetailText';
 import { plainNumber } from '@/core/weightDisplay';
 import * as plan from '@/core/liftPlan';
 import type { WorkoutDraft } from '@/core/liftPlan';
-import { nextUp, unitFor } from '@/core/nextUp';
+import { NO_MEMORY, type MitraMemory } from '@/core/mitraMemory';
+import { mitraNext } from '@/core/mitraPlan';
+import { unitFor } from '@/core/nextUp';
 import { draftForMuscles, draftFromPlanDay, isAvoided, planDays, swapOut, wishesOf, withAvoided, type NamedDay } from '@/core/trainingPlan';
 import { BodySlot, useBodyScene } from './LiftBody';
 import { sceneFor, WHOLE_BODY, type BodyScene } from './bodyScene';
@@ -36,9 +38,9 @@ function useSecondsLeft(endsAt: number | null): number {
   return useSyncExternalStore(follow, () => endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
 }
 
-export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restSettings, onHome, onRoutines, onFullForm, onCheckForm, onFinished }: {
+export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restSettings, memory = NO_MEMORY, onHome, onRoutines, onFullForm, onCheckForm, onFinished }: {
   store: WorkoutStore; place: LiftPlace; onPlace: (place: LiftPlace) => void;
-  rest: { current: WorkoutRestTimerHandle | null }; restEndsAt: number | null; restSettings: ExerciseRestSettings;
+  rest: { current: WorkoutRestTimerHandle | null }; restEndsAt: number | null; restSettings: ExerciseRestSettings; /** What Mitra was told, which can change what is next. */ memory?: MitraMemory;
   onHome: () => void; onRoutines: () => void; onFullForm: () => void; onCheckForm: (link: SetLink) => void; onFinished: () => void;
 }) {
   const state = useStore(store), { data } = state, active = data.active;
@@ -71,7 +73,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
   const pending = useRef<string | null>(null);
 
   const unit = unitChoice ?? unitFor(data);
-  const suggested = useMemo(() => nextUp(data, today), [data, today]);
+  const suggested = useMemo(() => mitraNext(data, memory, today), [data, memory, today]);
   const wishes = wishesOf(data);
   const planOf = (day: NamedDay) => draftFromPlanDay(day, unit, data.history, newId, wishes);
   const exercise = screen === 'log' ? active?.exercises.find(item => item.id === place.exerciseId) : undefined;
@@ -225,7 +227,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
   function choose(): ReactNode {
     const { why, last: before } = suggested, { last } = plan.workoutOffers(data.history, today);
     const ago = before && agoText(before.finishedAt!, today);
-    const note = why === 'plan' ? ago ? `Next in your plan, last done ${ago}` : 'Next in your plan' : why === 'turn' ? `Up next, last done ${ago}` : why === 'again' ? `Repeat it, done ${ago}` : 'A good first workout';
+    const note = suggested.dayOff ?? suggested.reasons[0] ?? (why === 'plan' ? ago ? `Next in your plan, last done ${ago}` : 'Next in your plan' : why === 'turn' ? `Up next, last done ${ago}` : why === 'again' ? `Repeat it, done ${ago}` : 'A good first workout');
     const option = (key: string, title: string, note: string, act: () => void) => <button key={key} type="button" className="lift-option" onClick={act}>
       <span><b>{title}</b><small>{note}</small></span><ChevronRightIcon aria-hidden="true" width="24" height="24" /></button>;
     return <>

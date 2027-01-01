@@ -121,7 +121,8 @@ export function nextPlanDay(plan: TrainingPlan | undefined, history: readonly Wo
   return planDays(plan).map(day => ({ day, last: lastNamed(day.name, history) }))
     .reduce<{ day: NamedDay; last?: Workout } | undefined>((best, item) => !best || (item.last?.finishedAt ?? -Infinity) < (best.last?.finishedAt ?? -Infinity) ? item : best, undefined);
 }
-function lastNamed(name: string, history: readonly Workout[]): Workout | undefined {
+/** The latest finished workout with this name. */
+export function lastNamed(name: string, history: readonly Workout[]): Workout | undefined {
   return history.filter(workout => workout.finishedAt !== null && workout.name === name).sort((a, b) => b.finishedAt! - a.finishedAt!)[0];
 }
 /**
