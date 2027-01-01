@@ -10,6 +10,18 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-31 - History, Progress and Analyze in the new look (D-next)
+
+Claude Code (Opus 5.6). These screens, the workout summary and the correction form
+now share Home's black and ivory. No saved format, count or analysis changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`, lint, build and the
+  browser suite. Screens were looked at in Chromium with synthetic workouts and a
+  synthetic pose at 390 x 844 in Dark and Light, 320 x 568 with Larger text, and
+  1280 x 800. Self-reviewed.
+- Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
+  or over a real lifting video.
+
 ### 2026-12-31 - The app is named Sorma (D-087)
 
 Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and

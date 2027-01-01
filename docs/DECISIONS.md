@@ -1428,3 +1428,17 @@ rules, the on-device video rule and existing tests still apply to the work.
   `sorma-`. The app id, stored data and file formats keep the earlier name, as in
   D-082, so earlier backups and routine files still open. Earlier dated entries
   keep the name in use when they were written.
+
+### D-next (history-progress-analyze) History, Progress and Analyze in the new look
+
+- On 2026-12-31 the user said yes to giving History, Progress and Analyze the
+  black and ivory look, as the last main screens still in the old blue.
+- They use the colors of `src/lift/lift.css` in both appearances, as Home does,
+  and keep the tab bar. What they record and count did not change.
+- The workout summary and the correction form are included, because they open
+  from a saved workout and would otherwise turn blue halfway.
+- Longer notes on how Progress counts moved behind a tap, following the user's
+  2026-12-25 wish for reading "on a click of a button". Filming advice and the
+  limits of the video estimates stay in view, because people need them first.
+- On a saved workout, Repeat workout comes first and is the one filled button.
+- The pose lines are ivory with a dark edge, so they show on pale clothes too.

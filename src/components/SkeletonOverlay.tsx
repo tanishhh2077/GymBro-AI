@@ -129,9 +129,9 @@ function drawSkeleton(
     const bx = content.x + landmarks[b].x * content.width;
     const by = content.y + landmarks[b].y * content.height;
 
-    // Soft outer glow for that athletic-tech look.
-    ctx.strokeStyle = hexWithAlpha(color, 0.18);
-    ctx.lineWidth = 8;
+    // A dark edge keeps the light line readable over pale clothes and walls.
+    ctx.strokeStyle = hexWithAlpha("#0a0a0a", 0.5);
+    ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.lineTo(bx, by);
@@ -151,12 +151,12 @@ function drawSkeleton(
     const x = content.x + landmarks[i].x * content.width;
     const y = content.y + landmarks[i].y * content.height;
 
-    ctx.fillStyle = hexWithAlpha("#ffffff", 0.9);
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x, y, 4.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = color;
+    ctx.fillStyle = "#0a0a0a";
     ctx.beginPath();
     ctx.arc(x, y, 2.5, 0, Math.PI * 2);
     ctx.fill();

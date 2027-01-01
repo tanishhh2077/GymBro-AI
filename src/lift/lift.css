@@ -7,19 +7,19 @@
 }
 
 /* The lifting screens: black with ivory light in both appearances (D-078). Colors are fixed here, not app tokens. */
-.lift-theme, .app-lifting {
+.lift-theme, .app-lifting, .app-page {
   --lift-bg: #0a0a0a; --lift-ink: #f1ece2; --lift-dim: #a39e95; --lift-raised: #161513; --lift-rule: rgb(241 236 226 / .13); --lift-line: rgb(241 236 226 / .24);
   color: var(--lift-ink); color-scheme: dark; font-family: "Inter", system-ui, sans-serif; font-size: 1rem; line-height: 1.45;
 }
 /* App messages and notes shown on these screens keep their classes, so the app's tokens turn black and ivory here too. */
-.app-lifting {
+.app-lifting, .app-page {
   --ink-950-rgb: 10 10 10; --ink-900-rgb: 22 21 19; --ink-850-rgb: 28 27 24; --ink-800-rgb: 36 34 31; --ink-700-rgb: 48 45 41; --ink-600-rgb: 66 62 56;
   --foreground-rgb: 241 236 226; --body-rgb: 241 236 226; --secondary-rgb: 208 202 191; --muted-rgb: 163 158 149; --subtle-rgb: 163 158 149;
   --accent-rgb: 241 236 226; --accent-hover-rgb: 255 255 255; --accent-soft-rgb: 241 236 226; --on-accent-rgb: 10 10 10;
   --action-rgb: 241 236 226; --on-action-rgb: 10 10 10; --marker-rgb: 241 236 226; --warn-rgb: 255 157 122; --danger-rgb: 255 157 122; --field-border-rgb: 111 106 97;
 }
-html:has(.app-lifting) { background: #0a0a0a; }
-.app-lifting { background: var(--lift-bg); }
+html:has(.app-lifting, .app-page) { background: #0a0a0a; }
+.app-lifting, .app-page { background: var(--lift-bg); }
 .app-lifting > .app-header, .app-lifting > .bottom-navigation, .app-lifting .storage-status, .app-lifting .lift-hides { display: none; }
 .app-lifting main { max-width: none; padding: 0; }
 .app-lifting [data-store-error] { position: fixed; z-index: 45; inset: calc(var(--app-safe-top) + .5rem) .75rem auto; margin: 0 auto; max-width: 28rem; background: #2a1d12; border-color: #ff9d7a; color: #ffc4ab; }

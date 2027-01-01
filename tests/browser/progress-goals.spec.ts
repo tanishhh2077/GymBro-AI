@@ -114,6 +114,7 @@ test('adds, edits and deletes a goal derived from a logged regular set', async (
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await goTo(page, 'Progress');
 
+  await page.getByText('How goals count', { exact: true }).click();
   await expect(page.getByText('Goal progress comes only from regular sets you logged in completed workouts.')).toBeVisible();
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   const form = page.getByRole('form', { name: 'Save goal' });

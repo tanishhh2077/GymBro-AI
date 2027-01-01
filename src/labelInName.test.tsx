@@ -24,7 +24,7 @@ const EXEMPT: readonly NameExemption[] = [
   // The big Lift or Resume button shows a second line (the workout name or a hint) that is its description.
   { visible: /^(Lift|Resume workout) /, name: /^(Lift|Resume workout)$/, reason: 'second line is the description' },
   // A Progress row shows its exercise, then the workout count, which is the row's description.
-  { visible: / \d+ workouts? ›$/, name: /^Open details for /, reason: 'count is the description' },
+  { visible: / \d+ workouts?$/, name: /^Open details for /, reason: 'count is the description' },
   // An exercise library entry shows its exercise name above a muscle and equipment line; its name is "Use" and the
   // exercise name, as in the active workout's library.
   { visible: /./, name: /^Use /, reason: 'detail line under the exercise name',
