@@ -13,6 +13,8 @@ Mitra sheet on Home and its settings behind You and your plan.
   workouts, sync and backups. Everything in it is listed and can be taken out.
 - The key stays in the store's closure and the keychain. Never put it in state, an
   error, a log or the workout records.
+- Anything that makes one day smaller goes through `core/lighterDay.ts`, and
+  `store/usualSets.ts` puts it back for the next one. Never a second rule.
 - Every change can be undone in the sheet. Say what changed and why in one or two
   sentences; safety words are the same in every voice.
 - Development builds take a made-up iPhone AI and keychain from `window.sormaTestMitra`.

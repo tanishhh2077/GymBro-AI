@@ -1,5 +1,6 @@
 import type { Workout, WorkoutData } from '@/types/workout';
-import { daysBetween, withoutExercise, type WorkoutDraft } from './liftPlan';
+import { lighter, shorter } from './lighterDay';
+import { daysBetween } from './liftPlan';
 import { current, dateKey, dateOf, weekdayName, whenText, type MitraMemory, type Weekday } from './mitraMemory';
 import { nextUp, rotation, type NextUp } from './nextUp';
 
@@ -8,18 +9,7 @@ export interface MitraNext extends NextUp {
   /** Why it differs from the plain order, each a short sentence without its full stop. */ readonly reasons: readonly string[];
   /** Set when the person keeps today free. They can still train. */ readonly dayOff?: string;
 }
-const KEPT_WHEN_SHORT = 3;
-
-/** One set fewer of each exercise, never below one set. The weights stay the person's own choice. */
-function easier(draft: WorkoutDraft): WorkoutDraft {
-  return { ...draft, exercises: draft.exercises.map(item => item.targetSets === undefined || item.targetSets < 2 ? item : { ...item, targetSets: item.targetSets - 1 }),
-    note: [draft.note, 'Lighter today: one set fewer of each'].filter(Boolean).join('. ') };
-}
-/** The first exercises are the big ones, so those stay. */
-function shorter(draft: WorkoutDraft): WorkoutDraft {
-  const exercises = draft.exercises.slice(KEPT_WHEN_SHORT).reduce((kept, item) => withoutExercise(kept, item.id), draft.exercises);
-  return { ...draft, exercises, note: [draft.note, `Shorter today: ${exercises.length === 1 ? 'the main exercise' : `the first ${exercises.length} exercises`}`].filter(Boolean).join('. ') };
-}
+const LIGHTER_NOTE = 'Lighter today: one set fewer of each';
 
 export const trainedToday = (history: readonly Workout[], now: number) => history.some(workout => workout.finishedAt !== null && daysBetween(workout.finishedAt, now) === 0);
 
@@ -42,5 +32,5 @@ export function mitraNext(data: WorkoutData, saved: MitraMemory, now: number): M
   const weekday = new Date(now).getDay() as Weekday;
   const dayOff = done || due ? undefined : memory.datesOff.includes(today) ? 'You said you can’t train today' : memory.daysOff.includes(weekday) ? `You keep ${weekdayName(weekday)}s free` : undefined;
   return { ...next, reasons, ...(dayOff ? { dayOff } : {}),
-    draft: (unit, newId) => { let draft = next.draft(unit, newId); if (change?.shorter) draft = shorter(draft); return change?.easier ? easier(draft) : draft; } };
+    draft: (unit, newId) => { let draft = next.draft(unit, newId); if (change?.shorter) draft = shorter(draft); return change?.easier ? lighter(draft, LIGHTER_NOTE) : draft; } };
 }

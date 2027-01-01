@@ -16,7 +16,7 @@ Claude Code (Opus 5.6). Ask Mitra answers from plain rules, moves and eases
 workouts, works around sore areas and remembers, with an undo. The iPhone's AI or a
 pasted OpenAI or Anthropic key covers the rest. Setup asks how Mitra should talk.
 
-- Checks in a cloud session on Node 22.24.0: `npm test` 3861 passed, 2 skipped;
+- Checks in a cloud session on Node 22.24.0: `npm test` 3866 passed, 2 skipped;
   lint; build; 108 browser tests. After that browser run, the safety wording and
   key removal changed; the Mitra browser test was run again at 320 x 568 with
   larger text. Self-reviewed.

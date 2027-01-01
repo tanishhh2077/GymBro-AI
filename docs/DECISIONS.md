@@ -1551,6 +1551,9 @@ rules, the on-device video rule and existing tests still apply to the work.
 - **Memory stays on the device**, outside the account, sync and backups, with each
   item listed and removable. The catch: it does not move to a new phone. Sore areas
   and exercises to avoid go in the records that already hold them.
+- **A lighter or shorter day never becomes the plan.** The next workout is copied from
+  the last one, so the usual sets and the exercises left out are kept on the device
+  (`store/usualSets.ts`) and counted when the next one is planned.
 - **A pasted key** lives in the iPhone's keychain for that device only, is never in
   the workout records, and is deleted with the account. Capacitor's debug log is off,
   because it would print the key and Health records.
