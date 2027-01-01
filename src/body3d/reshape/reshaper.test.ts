@@ -8,11 +8,20 @@ import { expectTapes, TAPES, type Measures } from './tapes';
 
 const open = <Head extends Opened<FigureHead>['head']>(name: string) => openFigure<Head>(new Uint8Array(readFileSync(`public/models/body/${name}.body`)).buffer);
 
+/** The points of the left hand: the connected piece below the wrist that stays well above the floor. */
+function handPoints({ head, arrays: { index } }: Opened<FigureHead>, rest: Float64Array, wrist: number): number[] {
+  const up = Int32Array.from({ length: head.points }, (_, i) => i), root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, low = (i: number) => rest[i * 3 + 1] < wrist;
+  for (let i = 0; i < index.length; i += 3) for (let e = 0; e < 3; e++) { const a = index[i + e], b = index[i + (e + 1) % 3]; if (low(a) && low(b)) up[root(a)] = root(b); }
+  const pieces = new Map<number, number[]>();
+  for (let i = 0; i < head.points; i++) if (low(i) && rest[i * 3] > 0) { const piece = pieces.get(root(i)); if (piece) piece.push(i); else pieces.set(root(i), [i]); }
+  return [...pieces.values()].filter(piece => Math.min(...piece.map(i => rest[i * 3 + 1])) > .4).sort((a, b) => b.length - a.length)[0];
+}
+
 describe.each(['male', 'female'] as Figure[])('reshaping the %s figure', figure => {
-  let body: Opened<FigureHead>, reshaper: Reshaper, rest: Float64Array, shares: ArrayLike<number>;
+  let body: Opened<FigureHead>, reshaper: Reshaper, rest: Float64Array;
   beforeAll(async () => {
     body = await open(figure); const packed = await open(`${figure}-shares`);
-    shares = packed.arrays.shares; reshaper = reshaperFor(figure, body, packed); rest = inMetres(body.arrays.p1, body.head.lo, body.head.hi);
+    reshaper = reshaperFor(figure, body, packed); rest = inMetres(body.arrays.p1, body.head.lo, body.head.hi);
   });
   const bodies: Array<[string, Measures]> = [['slim', { height: 180, weight: 58 }], ['average', { height: 170, weight: 72 }], ['heavy', { height: 170, weight: 125 }], ['tall and lean', { height: 198, weight: 90 }]];
 
@@ -23,13 +32,13 @@ describe.each(['male', 'female'] as Figure[])('reshaping the %s figure', figure 
     for (let i = 1; i < places.length; i += 3) head = Math.max(head, places[i]);
     expect(head * 100).toBeGreaterThan(measures.height - 1); expect(head * 100).toBeLessThan(measures.height + 4);
     expect(top[1]).toBeGreaterThan(1);
-    // Every pair of points past the wrist keeps its distance, apart from one shared size.
-    const [hx, hy] = body.head.j1[hand], wrist = hy - .06, inHand: number[] = [];
-    for (let i = 0; i < body.head.points; i++) if (shares[i * 2] > 250 && rest[i * 3] > hx - .1 && rest[i * 3 + 1] < wrist) inHand.push(i);
-    expect(inHand.length).toBeGreaterThan(500);
+    // Every two points of a hand keep their distance, apart from one shared size. The hand is found from the mesh, not from
+    // the shares: fingertips wrongly counted as thigh once stretched across the gap.
+    const wrist = body.head.j1[hand][1] - .03, inHand = handPoints(body, rest, wrist);
+    expect(inHand.length).toBeGreaterThan(1000);
     const apart = (list: ArrayLike<number>, a: number, b: number) => Math.hypot(list[a * 3] - list[b * 3], list[a * 3 + 1] - list[b * 3 + 1], list[a * 3 + 2] - list[b * 3 + 2]);
     const sizes: number[] = [];
-    for (let i = 0; i + 40 < inHand.length; i += 7) { const a = inHand[i], b = inHand[i + 40], was = apart(rest, a, b); if (was > .01) sizes.push(apart(places, a, b) / was); }
+    for (let i = 0; i + 40 < inHand.length; i++) { const a = inHand[i], b = inHand[i + 40], was = apart(rest, a, b); if (was > .01) sizes.push(apart(places, a, b) / was); }
     expect(Math.max(...sizes) / Math.min(...sizes)).toBeLessThan(1.01);
   });
   it('reads the tapes it was given', () => {

@@ -10,8 +10,8 @@ another site.
 | `male.body` | the man, his waking pose and six squat poses | `e54eb14ffbfa9dbda9c5533494c97d0c52968b1f9dc3ddc3c0d7c449e4acb885` |
 | `female.body` | the same for the woman | `74a8ed0bfca07767a06d58fd37d6cc125b4701fa69339bdb3aaff8fa3581b892` |
 | `organs.body` | the heart and the brain | `8c1a3f9ac5471431eecc7774d0f8cfc1aff3ed50331155ebc362f9f6604084b6` |
-| `male-shares.body` | how much each point of the man belongs to an arm and to the head, for reshaping | `15c7add6fbb8a4c4b896a6a0d91b41147a6657930d7f57d4a190545a9cd80774` |
-| `female-shares.body` | the same for the woman | `0c413239c628d2483a09603ab3b4614c2f51bb3db2b8ffca9c85c945f71a621d` |
+| `male-shares.body` | how much each point of the man belongs to an arm and to the head, for reshaping | `b1dcdf2972299b1d3497843269b3381697a07480d085ad89277576b91089afef` |
+| `female-shares.body` | the same for the woman | `f99f70c9f081f7f4998f7edd682f468a7a0bc9196cd29bad0b4b927c4266f4c9` |
 
 ## Sources and licences
 
@@ -20,7 +20,8 @@ another site.
 - **Muscle map:** adapted from Z-Anatomy and BodyParts3D, CC BY-SA 4.0. Which
   point of the skin belongs to which muscle comes from there.
 - **Arm and head shares:** joint weights from MakeHuman, CC0, via ecorche-body,
-  copied to each point from the nearest point of the same sculpture.
+  copied to each point from the nearest point of the same sculpture. Below the wrist
+  a whole hand counts as arm, because its repaired fingers lie nearest to the thigh.
 - **Heart and brain:** BodyParts3D, © The Database Center for Life Science, via
   open-anatomy-3d. CC BY 4.0. Simplified.
 
