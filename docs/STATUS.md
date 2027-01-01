@@ -10,6 +10,18 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-31 - Sign-up, Settings and account in the new look (D-088)
+
+Claude Code (Opus 5.6). These screens now share the black and ivory look and the
+3D figure of setup and Home. No saved format or account behavior changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3743 passed, 2 skipped;
+  lint; build; 103 browser tests. The screens were looked at in Chromium against
+  a stand-in account service at 390 x 844 in Dark and Light, 320 x 568 with 125%
+  text and landscape. Self-reviewed.
+- Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
+  or with the real account service.
+
 ### 2026-12-31 - The app is named Sorma (D-087)
 
 Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and
