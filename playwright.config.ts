@@ -20,7 +20,8 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   timeout: 360_000,
-  globalTimeout: 900_000,
+  // The whole suite takes 9 to over 15 minutes on GitHub, depending on the machine it gets.
+  globalTimeout: 1_500_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
   // Keep browser cleanup from deleting sibling Android reports.

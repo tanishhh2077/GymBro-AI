@@ -45,6 +45,22 @@ function knownAs(name: string): string {
   return PLAIN_NAMES.get(typed) ?? PLAIN_NAMES.get(typed.replace(/s$/, '')) ?? TYPED.find(([word]) => word.test(typed))?.[1] ?? name;
 }
 
+/** Other names the catalog lists for one exercise only, without words that name a muscle. */
+const ALIASES = new Map(BUILT_IN_EXERCISES.flatMap(exercise => (exercise.aliases ?? []).map(alias => [plain(alias), exercise.name] as const))
+  .filter(([alias], _i, all) => all.filter(([other]) => other === alias).length === 1 && !/^(triceps|traps|obliques)$/.test(alias)).concat([['squat', 'Back squat']]));
+/**
+ * The one exercise a name stands for: "Pull ups" and "pull-up", or an imported "Bench Press (Barbell)" and "Bench press".
+ * Unlike knownAs it never settles for a similar exercise; a name it does not know stands for itself.
+ */
+function exactLift(name: string): string {
+  const typed = plain(name), known = (text: string) => [text, text.replace(/s$/, '')].map(word => PLAIN_NAMES.get(word) ?? ALIASES.get(word)).find(Boolean);
+  const [, lift, equipment] = /^(.+?) \((.+)\)$/.exec(typed) ?? [];
+  if (!lift) return known(typed) ?? typed;
+  const bare = known(lift);
+  return known(`${equipment} ${lift}`) ?? (bare && plain(CATALOG.get(bare)!.equipment) === equipment ? bare : typed);
+}
+export const sameLift = (a: string, b: string) => exactLift(a) === exactLift(b);
+
 /** The muscles to light for an exercise; none for a name that says nothing about them. */
 export function lightsFor(name: string): readonly number[] {
   const known = knownAs(name);

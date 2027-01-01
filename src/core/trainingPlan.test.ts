@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { Workout } from '@/types/workout';
-import { GROUPS } from './liftPlan';
-import { CARE_AREAS, dayFromChoices, draftForMuscles, draftFromPlanDay, loadsArea, nextPlanDay, planDays, SPLITS, usualUnit } from './trainingPlan';
+import { BUILT_IN_EXERCISES } from './exerciseCatalog';
+import { groupFor, GROUPS } from './liftPlan';
+import { CARE_AREAS, dayFromChoices, draftForMuscles, draftFromPlanDay, loadsArea, isAvoided, nextPlanDay, planDays, SPLITS, swapOut, usualUnit, withAvoided } from './trainingPlan';
 import { greeting } from './greeting';
 
 let ids = 0;
@@ -43,6 +44,60 @@ it('swaps like for like', () => {
   const push = names(draftForMuscles(['chest', 'shoulders', 'arms'], 'kg', [], newId, { areas: ['Elbows'] }));
   expect(push.filter(name => /curl/i.test(name)), 'no curls in place of triceps').toEqual([]);
   expect(names(draftForMuscles(['back'], 'kg', [], newId, { areas: ['Lower back'] }))[0]).toBe('Chest-supported row');
+});
+
+it('never builds a workout with an exercise not to be suggested, and keeps to the same muscle', () => {
+  for (const { name } of BUILT_IN_EXERCISES) for (const group of GROUPS) {
+    const usual = draftForMuscles([group], 'kg', [], newId), draft = draftForMuscles([group], 'kg', [], newId, { avoid: [name] });
+    expect(names(draft)).not.toContain(name);
+    expect(draft.exercises, `${group} without ${name}`).toHaveLength(usual.exercises.length);
+    expect(names(draft).map(groupFor)).toEqual(names(usual).map(groupFor));
+    expect(draft.note).toBeUndefined();
+  }
+});
+
+it('replaces triceps lifts with other triceps lifts, until none is left', () => {
+  const triceps = ['Skull crusher', 'Overhead triceps extension'];
+  const push = names(draftForMuscles(['chest', 'shoulders', 'arms'], 'kg', [], newId, { avoid: triceps }));
+  expect(push).toContain('Triceps pushdown'); expect(push.filter(name => triceps.includes(name) || /curl/i.test(name))).toEqual([]);
+  const list = { name: 'Arms', unit: 'kg' as const, exercises: [{ id: 'a', name: 'Skullcrushers', targetSets: 4, targetReps: 10 }, { id: 'b', name: 'Barbell curl' }] };
+  expect(swapOut(list, 'a', [], { avoid: ['Skullcrushers'] }).exercises).toMatchObject([{ id: 'a', name: 'Triceps pushdown', targetSets: 4, targetReps: 10 }, { id: 'b' }]);
+  expect(names(swapOut(list, 'a', [], { avoid: ['Skullcrushers', ...triceps, 'Triceps pushdown', 'Dip'] }))).toEqual(['Barbell curl']);
+});
+
+it('does not swap one sore area for another exercise that loads it', () => {
+  const list = { name: 'Legs', unit: 'kg' as const, exercises: [{ id: 'a', name: 'Romanian deadlift' }] };
+  const [swap] = swapOut(list, 'a', [], { avoid: ['Romanian deadlift'], areas: ['Knees'] }).exercises;
+  expect(loadsArea(swap.name, ['Knees'])).toBe(false);
+});
+
+it('leaves marked exercises out of whole muscles in a plan, and out of a plan made before the mark', () => {
+  const avoid = ['Skull crusher', 'Triceps pushdown'];
+  const built = dayFromChoices(['arms'], [{ name: 'Skull crusher', muscle: 'arms' }], avoid);
+  expect(built.exercises).toContain('Skull crusher'); expect(built.exercises).not.toContain('Triceps pushdown');
+  const day = planDays({ name: 'x', days: [built] })[0];
+  expect(names(draftFromPlanDay(day, 'kg', [], newId))).toContain('Skull crusher');
+  expect(names(draftFromPlanDay(day, 'kg', [], newId, { avoid }))).not.toContain('Skull crusher');
+  const last = done(day.name, 5, [{ id: 'a', name: 'Skull crusher', sets: [{ id: 's', reps: 8, weight: 30 }] }]);
+  expect(names(draftFromPlanDay(day, 'kg', [last], newId, { avoid }))).toEqual(['Overhead triceps extension']);
+});
+
+it.each([['Pull ups', 'Pull-up'], ['Bench Press (Barbell)', 'Bench press'], ['Triceps Pushdown (Cable)', 'Triceps pushdown'], ['Squat', 'Back squat'],
+  ['Squat (Barbell)', 'Back squat'], ['Bench Press (Dumbbell)', 'Dumbbell bench press'], ['Overhead Triceps Extension (Dumbbell)', 'Overhead triceps extension'], ['RDL', 'Romanian deadlift']])('knows that %s is %s', (typed, name) => {
+  expect(isAvoided(name, [typed])).toBe(true); expect(isAvoided(typed, [name])).toBe(true);
+  expect(names(swapOut({ name: 'x', unit: 'kg', exercises: [{ id: 'a', name: typed }] }, 'a', [], { avoid: [typed] }))).not.toContain(name);
+});
+
+it('does not take a similar exercise for the marked one', () => {
+  for (const [marked, other] of [['Bench Press (Dumbbell)', 'Bench press'], ['Triceps Pushdown (Band)', 'Triceps pushdown'], ['Nordic curl', 'Lying leg curl'], ['Triceps', 'Dip'], ['Front squat', 'Back squat'], ['Sled push', 'Push-up']]) expect(isAvoided(other, [marked]), `${marked}, ${other}`).toBe(false);
+  for (const a of BUILT_IN_EXERCISES) for (const b of BUILT_IN_EXERCISES) expect(isAvoided(a.name, [b.name])).toBe(a === b);
+});
+
+it('marks an exercise once, whatever its case, and takes the mark off', () => {
+  const one = withAvoided({ goal: 'muscle' }, 'Skull crusher', true);
+  expect(withAvoided(one, 'skull crusher', true).avoid).toEqual(['skull crusher']);
+  expect(isAvoided('SKULL CRUSHER', one.avoid)).toBe(true); expect(isAvoided('Skull', one.avoid)).toBe(false);
+  expect(withAvoided(one, 'skull Crusher', false)).toEqual({ goal: 'muscle', avoid: undefined });
 });
 
 it('says so only when something was swapped', () => {

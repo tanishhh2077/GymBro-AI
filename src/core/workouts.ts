@@ -4,9 +4,10 @@ import type { SetKind, WorkoutData } from '@/types/workout';
 import { fitsLibrary, fitWithAddedDigits, measureLibraryFit, MAX_COMPLETED_WORKOUTS, type LibraryFit } from './librarySize';
 import { APP_NAME } from './names';
 
-export const WORKOUT_SCHEMA_VERSION = 7;
+export const WORKOUT_SCHEMA_VERSION = 8;
 export const MAX_BODY_ENTRIES = 1000;
 export const MAX_EXERCISE_NOTES = 200;
+export const MAX_AVOIDED_EXERCISES = 200;
 /** The tape measurements, in display order. */
 export const BODY_MEASUREMENT_NAMES: readonly BodyMeasurementName[] =
   ['neck', 'shoulders', 'chest', 'waist', 'hips', 'leftArm', 'rightArm', 'leftThigh', 'rightThigh', 'leftCalf', 'rightCalf'];
@@ -23,7 +24,7 @@ export class WorkoutError extends Error {
     super(message); this.name = 'WorkoutError';
   }
 }
-export function emptyWorkoutData(): WorkoutData { return { version: 7, revision: 0, active: null, history: [] }; }
+export function emptyWorkoutData(): WorkoutData { return { version: 8, revision: 0, active: null, history: [] }; }
 export const WORKOUT_LIMIT_MESSAGE = `Your workout log is full: it holds ${MAX_COMPLETED_WORKOUTS} finished workouts. ` +
   'This change was not saved and nothing was deleted. Export a backup, then delete old workouts to make room.';
 export const STORAGE_LIMIT_MESSAGE = 'Your workout log is full: it has reached its storage limit. ' +
@@ -194,10 +195,16 @@ function exerciseNotes(value: unknown) {
 function choice(item: Record<string, unknown>, key: string, allowed: readonly unknown[]) {
   if (own(item, key)) requireValue(allowed.includes(item[key]));
 }
-function training(value: unknown) {
-  const item = record(value, [], ['goal', 'daysPerWeek', 'plan', 'coachVoice']);
+function training(value: unknown, version: number) {
+  const item = record(value, [], ['goal', 'daysPerWeek', 'plan', 'coachVoice', ...(version >= 8 ? ['avoid'] : [])]);
   choice(item, 'goal', trainingGoals); choice(item, 'coachVoice', coachVoices);
   choice(item, 'daysPerWeek', [1, 2, 3, 4, 5, 6, 7]);
+  if (own(item, 'avoid')) {
+    const { avoid } = item;
+    requireValue(Array.isArray(avoid) && avoid.length >= 1 && avoid.length <= MAX_AVOIDED_EXERCISES && new Set(avoid).size === avoid.length,
+      `Up to ${MAX_AVOIDED_EXERCISES} exercises can be left out of suggestions.`);
+    avoid.forEach(name);
+  }
   if (!own(item, 'plan')) return;
   const plan = record(item.plan, ['name', 'days']);
   name(plan.name);
@@ -301,9 +308,9 @@ function workout(value: unknown, complete: boolean, ids: Set<string>, version: n
 export function validateWorkoutData(value: unknown): WorkoutData {
   if (value !== null && typeof value === 'object' && checkedDocuments.has(value)) return value as WorkoutData;
   const version = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).version : undefined;
-  const known = version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6 || version === 7;
+  const known = version === 1 || version === 2 || version === 3 || version === 4 || version === 5 || version === 6 || version === 7 || version === 8;
   const item = record(value, ['version', 'revision', 'active', 'history'],
-    version === 7 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes', 'training', 'about']
+    version === 7 || version === 8 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes', 'training', 'about']
       : version === 6 ? ['routines', 'goals', 'bodyLog', 'exerciseNotes'] : version === 5 ? ['routines', 'goals']
       : known && version !== 1 ? ['routines'] : []);
   requireValue(known && typeof item.revision === 'number' && Number.isSafeInteger(item.revision) && item.revision >= 0);
@@ -332,7 +339,7 @@ export function validateWorkoutData(value: unknown): WorkoutData {
   if (Object.prototype.hasOwnProperty.call(item, 'goals')) once(item.goals, 'goals', () => goals(item.goals));
   if (own(item, 'bodyLog')) once(item.bodyLog, `bodyLog:${version}`, () => bodyLog(item.bodyLog, version));
   if (own(item, 'exerciseNotes')) once(item.exerciseNotes, 'exerciseNotes', () => exerciseNotes(item.exerciseNotes));
-  if (own(item, 'training')) once(item.training, 'training', () => training(item.training));
+  if (own(item, 'training')) once(item.training, `training:${version}`, () => training(item.training, version as number));
   if (own(item, 'about')) once(item.about, 'about', () => about(item.about));
   // Measured against the backup file and cloud limits; every record within the old cap stays valid.
   const fit = measureLibraryFit(JSON.stringify(value));

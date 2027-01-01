@@ -10,6 +10,23 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-31 - Exercises not to suggest (D-090)
+
+Claude Code (Opus 5.6). "Don't suggest this" on an exercise swaps it for another one
+for the same muscle and keeps it out of the workouts Lift builds or offers next.
+Settings, You and your plan lists the marked exercises. Saved data is now schema 8,
+which needs a new Supabase migration.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3772 passed, 2 skipped;
+  lint; build; 105 browser tests. The migrations and `supabase/tests/sync.sql` passed
+  on a local PostgreSQL 16; `npm run test:sync-db` itself needs Docker and was not run.
+  The screens were looked at in Chromium at 390 x 844 and 320 x 568 with 125% text.
+- A fresh independent review found no data loss or sync defect. Fixed from it:
+  other spellings of a marked exercise, marks in a plan day, an edit made while a
+  mark is saving, and a browser test's schema number.
+- Limits: not run on a phone or in the native apps. Account sync needs the new
+  migration in the user's Supabase project.
+
 ### 2026-12-31 - History, Progress and Analyze in the new look (D-089)
 
 Claude Code (Opus 5.6). These screens, the workout summary and the correction form

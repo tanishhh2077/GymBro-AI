@@ -36,6 +36,8 @@ html:has(.app-lifting, .app-page) { background: #0a0a0a; }
 .lift-screen > *, .lift-screen > .lift-split > * { flex-shrink: 0; }
 .lift-theme h2, .app-lifting main .lift-screen h1 { margin: 0; color: var(--lift-ink); font-family: inherit; font-size: 2.1875rem; font-weight: 300; line-height: 1.1; letter-spacing: -.032em; outline: none; overflow-wrap: anywhere; text-wrap: balance; }
 .lift-dim { color: var(--lift-dim); font-size: .9375rem; }
+.lift-marked { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--lift-dim); font-size: .9375rem; }
+.lift-marked button { flex-shrink: 0; min-width: 3rem; min-height: 2.75rem; color: var(--lift-ink); font-weight: 500; text-align: right; }
 .lift-screen button, .lift-theme button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .lift-screen button:active:not(:disabled), .lift-theme button:active:not(:disabled) { opacity: .72; }
 .lift-screen button:focus-visible, .lift-theme button:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
@@ -181,6 +183,7 @@ html:has(.app-lifting, .app-page) { background: #0a0a0a; }
 .lift-sheet > .lift-field { margin-bottom: .5rem; background: #0f0e0d; }
 .lift-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.625rem; text-align: left; font-weight: 500; }
 .lift-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.lift-allow { flex-shrink: 0; min-height: 2.75rem; color: var(--lift-ink); font-size: .9375rem; font-weight: 500; }
 .lift-row b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .lift-row .lift-dim { flex-shrink: 0; font-weight: 400; }
 .lift-rows > *, .lift-options > li { border-top: 1px solid var(--lift-rule); }

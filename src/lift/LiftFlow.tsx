@@ -13,7 +13,7 @@ import { plainNumber } from '@/core/weightDisplay';
 import * as plan from '@/core/liftPlan';
 import type { WorkoutDraft } from '@/core/liftPlan';
 import { nextUp, unitFor } from '@/core/nextUp';
-import { careAreas, draftForMuscles, draftFromPlanDay, planDays, type NamedDay } from '@/core/trainingPlan';
+import { draftForMuscles, draftFromPlanDay, isAvoided, planDays, swapOut, wishesOf, withAvoided, type NamedDay } from '@/core/trainingPlan';
 import { BodySlot, useBodyScene } from './LiftBody';
 import { sceneFor, WHOLE_BODY, type BodyScene } from './bodyScene';
 import { ExerciseChooser } from './ExerciseChooser';
@@ -51,12 +51,17 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
     return asked;
   }, [active, asked]);
   const { screen, draft } = place;
+  /** What is shown now, for work that waited for a save. */
+  const latest = useRef(place);
+  useLayoutEffect(() => { latest.current = place; }, [place]);
   const seconds = useSecondsLeft(active ? restEndsAt : null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [groups, setGroups] = useState<readonly MuscleGroup[]>([]);
   const [turned, setTurned] = useState(false);
   const [unitChoice, setUnit] = useState<WeightUnit | null>(null);
   const [sheet, setSheet] = useState<{ kind: 'add' } | { kind: 'plan' | 'swap'; id: string } | null>(null);
+  /** The exercise just marked "Don't suggest this" and the list before and after, so one tap takes it back. */
+  const [marked, setMarked] = useState<{ readonly name: string; readonly before: WorkoutDraft['exercises']; readonly after: WorkoutDraft['exercises'] } | null>(null);
   const [said, setSaid] = useState({ text: '' });
   const [entries, setEntries] = useState<Readonly<Record<string, Entry | undefined>>>({});
   const keep = (key: string, entry: Entry | undefined) => setEntries(now => ({ ...now, [key]: entry }));
@@ -67,7 +72,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
 
   const unit = unitChoice ?? unitFor(data);
   const suggested = useMemo(() => nextUp(data, today), [data, today]);
-  const wishes = { goal: data.training?.goal, areas: careAreas(data.about?.injuries) };
+  const wishes = wishesOf(data);
   const planOf = (day: NamedDay) => draftFromPlanDay(day, unit, data.history, newId, wishes);
   const exercise = screen === 'log' ? active?.exercises.find(item => item.id === place.exerciseId) : undefined;
   const editing = exercise?.sets.find(set => set.id === place.setId);
@@ -97,6 +102,24 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
   const newId = state.newId;
   const toggle = (group: MuscleGroup) => setGroups(now => now.includes(group) ? now.filter(item => item !== group) : [...now, group]);
 
+  async function suggestLess(item: plan.DraftExercise) {
+    const { name } = item;
+    if (!(await store.getState().saveTraining(withAvoided(store.getState().data.training, name, true))).ok) return;
+    const now = latest.current;
+    if (!now.draft) return;
+    const { exercises: after } = swapOut(now.draft, item.id, data.history, wishesOf(store.getState().data)), swap = after.find(other => other.id === item.id);
+    onPlace({ ...now, draft: { ...now.draft, exercises: after } }); setMarked({ name, before: now.draft.exercises, after }); setSheet(null);
+    setSaid({ text: `Lift won’t suggest ${plan.nameInSentence(name)} again. ${swap ? `${swap.name} takes its place.` : 'It is off this list.'}` });
+  }
+  async function suggestAgain(name: string) {
+    return (await store.getState().saveTraining(withAvoided(store.getState().data.training, name, false))).ok;
+  }
+  async function undoMark({ name, before, after }: NonNullable<typeof marked>) {
+    if (!(await suggestAgain(name))) return;
+    const now = latest.current;
+    if (now.draft?.exercises !== after) return;
+    onPlace({ ...now, draft: { ...now.draft, exercises: before } }); heading.current?.focus({ preventScroll: true });
+  }
   async function start() {
     if (!draft?.exercises.length) return;
     const result = await store.getState().startPlanned({ name: draft.name, unit: draft.unit, exercises: draft.exercises.map(item => { const copy: Omit<plan.DraftExercise, 'id'> & { id?: string } = { ...item }; delete copy.id; return copy; }) });
@@ -236,6 +259,8 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
       {bar(active ? { label: 'Back to Home', to: onHome } : { label: 'Back', to: () => go(place.from && place.from !== 'list' ? { screen: place.from } : LIFT_START) })}
       <h1 ref={heading} tabIndex={-1}>{name}</h1>
       {draft?.note && <p className="lift-dim">{draft.note}</p>}
+      {marked && draft?.exercises === marked.after && <p className="lift-marked"><span>Lift won’t suggest {plan.nameInSentence(marked.name)} again.</span>
+        <button type="button" disabled={disabled} onClick={() => { void undoMark(marked); }}>Undo</button></p>}
       <div className="lift-split"><BodySlot />
         {(days !== undefined || best !== undefined) && <dl className="lift-stats">
           {days !== undefined && <div><dd>{days === 0 ? 'Today' : <>{days} <small>{days === 1 ? 'day' : 'days'}</small></>}</dd><dt>{days === 0 ? 'Last done' : 'Since last time'}</dt></div>}
@@ -285,11 +310,13 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
     if (!item) return null;
     const change = (next: Partial<plan.DraftExercise>) => changeDraft(draft!.exercises.map(other => other === item ? { ...other, ...next } : other));
     const sets = item.targetSets ?? 3, size = item.timed ? 5 : 1, amount = (item.timed ? item.targetSeconds : item.targetReps) ?? (item.timed ? 45 : 10);
-    return <LiftSheet title={item.name} onClose={() => setSheet(null)}><div className="lift-rows">
+    return <LiftSheet title={item.name} onClose={() => setSheet(null)}>{state.error && <p role="alert" className="lift-problem">{state.error}</p>}<div className="lift-rows">
       <Stepper label="Sets" what="sets" text={String(sets)} atLeast={sets <= 1} atMost={sets >= 20} onStep={by => change({ targetSets: sets + by })} />
       <Stepper label={item.timed ? 'Seconds' : 'Reps'} what={item.timed ? 'time' : 'reps'} text={String(amount)} atLeast={amount <= size} atMost={amount >= 600}
         onStep={by => change(item.timed ? { targetSeconds: amount + by * size } : { targetReps: amount + by })} />
       <button type="button" className="lift-row" onClick={() => setSheet({ kind: 'swap', id })}><span>Swap exercise</span><ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>
+      {isAvoided(item.name, data.training?.avoid) ? <button type="button" className="lift-row" disabled={disabled} onClick={() => { void suggestAgain(item.name); }}><span>Suggest this again</span></button>
+        : <button type="button" className="lift-row" disabled={disabled} onClick={() => { void suggestLess(item); }}><span>Don’t suggest this</span></button>}
       <button type="button" className="lift-row is-danger" onClick={() => { changeDraft(plan.withoutExercise(draft!.exercises, id)); setSheet(null); }}>Remove exercise</button>
     </div></LiftSheet>;
   }

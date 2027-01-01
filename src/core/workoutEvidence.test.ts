@@ -31,7 +31,7 @@ const legDay: Workout = {
 function history(...workouts: Workout[]): readonly Workout[] {
   const finished = workouts.filter(workout => workout.finishedAt !== null);
   const active = workouts.find(workout => workout.finishedAt === null) ?? null;
-  const data: WorkoutData = { version: 7, revision: 1, active, history: finished };
+  const data: WorkoutData = { version: 8, revision: 1, active, history: finished };
   validateWorkoutData(data); // The adapter reads validated history, so the fixtures must be valid.
   return workouts;
 }

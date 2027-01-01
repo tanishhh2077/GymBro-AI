@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-089. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-090. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085) and the phone Home (D-086), the code still has the
@@ -1459,3 +1459,27 @@ rules, the on-device video rule and existing tests still apply to the work.
   limits of the video estimates stay in view, because people need them first.
 - On a saved workout, Repeat workout comes first and is the one filled button.
 - The pose lines are ivory with a dark edge, so they show on pale clothes too.
+
+### D-090 Exercises not to suggest
+
+- On 2026-12-31 the user asked for a way to keep exercises they never do out of
+  the suggestions, such as overhead triceps work with dumbbells or skull
+  crushers. They said yes to a "Don't suggest this" option on any exercise, with
+  a swap for the same muscle, adding it by hand still allowed, and undo in
+  Settings.
+- The points below are Claude's choices within that answer. The user was told
+  the main ones before they were built.
+- It applies to workouts the app builds, days of the plan and the workout offered
+  as next. "Repeat" and saved routines stay as they are, because the person picked
+  those. A plan day follows a later mark even where they chose the exercise by
+  name; choosing a marked exercise for a new plan takes its mark off.
+- Different spellings count as one exercise only when they clearly are, such as
+  "Pull ups" and "Pull-up". "Bench Press (Dumbbell)" is not "Bench press".
+- A triceps lift is replaced only by another triceps lift. When nothing is left
+  for the muscle, the exercise is left out. During a workout the option changes
+  later suggestions only, not the workout in progress.
+- The names sync with the training answers as `training.avoid`, so phone and
+  laptop agree. Two devices' marks merge one name at a time. This is schema 8 and
+  needs its Supabase migration before a schema 8 app can sync.
+- Not chosen: working out what someone avoids from what they have not logged,
+  because that cannot tell "I avoid this" from "I have not tried it yet".

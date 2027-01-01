@@ -78,7 +78,7 @@ export function DayBuilder({ data, day, days, start, way, onWay, heading, onDone
             {typed.length > 1 && !known && !named.some(item => item.name.toLowerCase() === said) && <Row name={`Add “${typed}”`} on={false} what="Your own" onPick={() => pick(() => toggleExercise(typed))} />}
           </ul></>}
       {(way === 'list' || named.length > 0) && <p className="welcome-chosen">{chosen && chosen[0].toUpperCase() + chosen.slice(1)}</p>}
-      <button type="button" className="lift-go" disabled={!lit.length} onClick={() => onDone(dayFromChoices(whole, named), { whole, named })}>{day < days ? 'Next day' : 'Save my plan'}</button>
+      <button type="button" className="lift-go" disabled={!lit.length} onClick={() => onDone(dayFromChoices(whole, named, data.training?.avoid), { whole, named })}>{day < days ? 'Next day' : 'Save my plan'}</button>
     </div>
   </>;
 }

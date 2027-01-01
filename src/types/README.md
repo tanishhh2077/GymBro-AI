@@ -1,6 +1,6 @@
 # Shared contracts
 
-Current workout writes use schema7. Strict legacy v1–v6 reads normalize in memory
+Current workout writes use schema8. Strict legacy v1–v7 reads normalize in memory
 without writing or adding optional fields. `workout.ts` includes goals, notes,
 set effort, supersets/bodyweight semantics, body entries and exact-name exercise
 notes; these remain separate from media and AI observations. The schema2

@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { useStore } from 'zustand';
-import { areaWords, GOAL_NAMES } from '@/core/trainingPlan';
+import { areaWords, GOAL_NAMES, withAvoided } from '@/core/trainingPlan';
 import { plainNumber } from '@/core/weightDisplay';
 import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { LiftSheet } from '@/lift/LiftSheet';
 import { BodySlot } from '@/lift/LiftBody';
 import { Setup } from './Setup';
 import { saveAnswers, type Topic } from './setupAnswers';
@@ -26,6 +27,7 @@ export function Details({ store, onFigure, onClose }: { store: WorkoutStore; /**
   const { data, loaded, busy, needsReload } = useStore(store), training = data.training ?? {}, about = data.about ?? {};
   const [open, setOpen] = useState<readonly [Topic, ...Topic[]] | null>(null);
   const [chosen, setChosen] = useState<'man' | 'woman' | null>(null);
+  const [unsuggested, setUnsuggested] = useState(false), avoid = training.avoid ?? [], error = useStore(store, state => state.error);
   const heading = useRef<HTMLHeadingElement>(null), from = useRef<Topic | null>(null);
   const figure = chosen ?? about.figure ?? 'man';
   useLayoutEffect(() => {
@@ -49,8 +51,20 @@ export function Details({ store, onFigure, onClose }: { store: WorkoutStore; /**
           {row(['goal'], 'Goal', training.goal ? GOAL_NAMES[training.goal] : 'Not set')}
           {row(['days', 'split'], 'Plan', planText(training))}
           {row(['care'], 'Work around', sentence(areaWords(about.injuries ?? [])) || 'Nothing')}
+          <li><button type="button" className="lift-option" disabled={!loaded || busy || needsReload} onClick={() => setUnsuggested(true)}>
+            <span><b>Not suggested</b><small>{avoid.join(', ') || 'Nothing'}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>
           {row(['about'], 'About you', aboutText(about))}
         </ul>
       </div>
+      {unsuggested && <LiftSheet title="Not suggested" onClose={() => setUnsuggested(false)}
+        note={avoid.length ? 'Lift leaves these out of the workouts it builds. You can still add them yourself.' : 'To leave an exercise out, tap it in a workout you’re about to start and choose “Don’t suggest this”.'}>
+        {error && <p role="alert" className="lift-problem">{error}</p>}
+        <ul role="list" className="lift-options">{avoid.map(name => <li key={name} className="lift-row"><span>{name}</span>
+          <button type="button" className="lift-allow" aria-label={`Suggest ${name} again`} disabled={!loaded || busy || needsReload} onClick={event => {
+            // The row goes away with its button, so focus moves to the sheet's heading first.
+            event.currentTarget.closest('.lift-sheet')?.querySelector<HTMLElement>('h2')?.focus();
+            void store.getState().saveTraining(withAvoided(store.getState().data.training, name, false));
+          }}>Suggest again</button></li>)}</ul>
+      </LiftSheet>}
     </div>;
 }

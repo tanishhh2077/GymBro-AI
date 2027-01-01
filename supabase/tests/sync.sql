@@ -64,7 +64,7 @@ select public.test_denied($q$select public.sync_workout_library(4, '{"version":4
 select public.test_denied($q$select public.sync_workout_library(4, '{"version":3,"revision":0,"active":{"id":"w","name":"W","unit":"kg","startedAt":1,"finishedAt":null,"exercises":[{"id":"e","name":"Bench","sets":[]}],"note":"n"},"history":[]}')$q$, 'note rejected in schema3');
 select public.test_denied($q$select public.sync_workout_library(4, '{"version":3,"revision":0,"active":{"id":"w","name":"W","unit":"kg","startedAt":1,"finishedAt":null,"exercises":[{"id":"e","name":"Bench","sets":[],"targetWeight":5}]},"history":[]}')$q$, 'target weight rejected in schema3');
 select public.test_denied($q$select public.sync_workout_library(4, '{"version":2,"revision":0,"active":{"id":"w","name":"W","unit":"kg","startedAt":1,"finishedAt":null,"exercises":[{"id":"e","name":"Bench","sets":[],"targetWeight":5}]},"history":[]}')$q$, 'target weight rejected in schema2');
-select public.test_denied($q$select public.sync_workout_library(4, '{"version":8,"revision":0,"active":null,"history":[]}')$q$, 'future schema8');
+select public.test_denied($q$select public.sync_workout_library(4, '{"version":9,"revision":0,"active":null,"history":[]}')$q$, 'future schema9');
 select public.test_assert((public.sync_workout_library(4, replace('{"version":4,"revision":0,"active":{"id":"w","name":"W","unit":"kg","startedAt":1,"finishedAt":null,"exercises":[{"id":"e","name":"Bench","sets":[{"id":"s","reps":5,"weight":20,"kind":"warmup"}],"targetWeight":10000}],"note":"LONG"},"history":[]}', 'LONG', repeat('x', 1000))::jsonb)->>'revision')::int=5, 'schema4 set kinds, 1000-character note and maximum target weight');
 select public.test_assert((select revision=5 from public.workout_libraries where user_id='11111111-1111-4111-8111-111111111111'), 'invalid schema4 writes preserve latest revision');
 select public.test_assert((public.sync_workout_library(5, '{"version":3,"revision":0,"active":null,"history":[]}'::jsonb)->>'revision')::int=6, 'schema3 writes still accepted');
@@ -175,6 +175,19 @@ select public.test_denied($q$select public.sync_workout_library(14, '{"version":
 select public.test_denied($q$select public.sync_workout_library(14, '{"version":7,"revision":0,"active":null,"history":[],"training":[]}')$q$, 'training array');
 select public.test_denied($q$select public.save_workout_library(13, '{"version":7,"revision":0,"active":null,"history":[]}')$q$, 'stale save');
 select public.test_assert((select revision=14 from public.workout_libraries), 'invalid schema7 writes preserve latest revision');
+-- Schema8: exercises not to suggest.
+select public.test_assert(public.save_workout_library(14, '{"version":8,"revision":0,"active":null,"history":[{"id":"w","name":"Core","unit":"kg","startedAt":1,"finishedAt":2,"exercises":[{"id":"e","name":"Plank","timed":true,"sets":[{"id":"s","seconds":60,"weight":0,"rpe":8}]}]}],"exerciseNotes":{"Row":"n"},"training":{"goal":"strength","avoid":["Skull crusher","Overhead triceps extension"]}}'::jsonb)=15, 'schema8 write');
+select public.test_assert((select data->'training'->'avoid'->>0='Skull crusher' from public.workout_libraries where user_id='11111111-1111-4111-8111-111111111111'), 'schema8 list stored');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":7,"revision":0,"active":null,"history":[],"training":{"avoid":["Dip"]}}')$q$, 'list rejected in schema7');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"training":{"avoid":[]}}')$q$, 'empty list');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"training":{"avoid":"Dip"}}')$q$, 'list as text');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"training":{"avoid":null}}')$q$, 'null list');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"training":{"avoid":["Dip","Dip"]}}')$q$, 'repeated name');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"training":{"avoid":[" Dip"]}}')$q$, 'untrimmed name');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"training":{"avoid":[5]}}')$q$, 'number as a name');
+select public.test_denied($q$select public.sync_workout_library(15, (select jsonb_build_object('version',8,'revision',0,'active',null,'history','[]'::jsonb,'training',jsonb_build_object('avoid',jsonb_agg('Exercise '||i))) from generate_series(1,201) as i))$q$, '201 names');
+select public.test_denied($q$select public.sync_workout_library(15, '{"version":8,"revision":0,"active":null,"history":[],"about":{"height":180,"lengthUnit":"cm"}}')$q$, 'personal details kept off the server in schema8');
+select public.test_assert((select revision=15 from public.workout_libraries), 'invalid schema8 writes preserve latest revision');
 reset role;
 set role anon;
 select public.test_denied('select public.delete_account()', 'anonymous delete');
