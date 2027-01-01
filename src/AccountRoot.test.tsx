@@ -111,7 +111,7 @@ it('leaves declined workouts out of the account and offers them again on the acc
   await signUp(); await says('Keep these workouts?'); await click('Not now'); await homeIsOpen();
   await settle(() => !fake.cloud().data.routines);
   expect((await saved('gymbro-workouts')).routines).toHaveLength(1);
-  await click('Account'); await click('Add them'); await says('Keep these workouts?');
+  await click('Account'); await click('Add earlier workoutsSaved here before you signed in'); await says('Keep these workouts?');
   await click('Add to my account'); await homeIsOpen(); await says('Your workouts are in your account.');
   expect((await saved(libraryOf(user.id))).routines).toHaveLength(1);
 });

@@ -65,10 +65,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   health data each need a decision. The
   [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs) still
   needs a signed device.
-- **Look and navigation:** the opening, Home and Lift are black with ivory
-  light and show no tab bar. The other screens keep the four-tab bar (Home,
-  History, Progress, Analyze), the settings sheet and the chalk-and-iron
-  identity in [DESIGN.md](DESIGN.md). UI work follows AGENTS "Visual design"
+- **Look and navigation:** the app is black with ivory light. The opening, Home
+  and Lift show no tab bar; History, Progress and Analyze (D-089) keep the
+  four-tab bar. Screens not listed in [DESIGN.md](DESIGN.md) keep the
+  chalk-and-iron identity described there. UI work follows AGENTS "Visual design"
   and is checked as rendered screenshots in Dark and Light.
 - **3D body:** Settings, 3D body shows the sculpted man or woman (turn, light a
   muscle group, watch a squat). `src/body3d/` draws it with WebGL 2 from packed
@@ -105,6 +105,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   a frame of the old screen.
 - **Accounts and sync (D-083):** with a configured service the app opens on
   sign-up by emailed code, syncs workouts by itself and can delete the account.
+  These screens and Settings have the black and ivory look (D-088).
   Body data and videos stay on the device. Records use schema 7. The user's
   Supabase project has the final database structure, but sign-up cannot work
   there until it has its own email sender and code templates

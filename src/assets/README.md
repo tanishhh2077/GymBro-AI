@@ -29,9 +29,3 @@ All three fonts load locally without font-service requests.
 for the lifting screens. It is the file from the approved phone mockup. SHA-256:
 `bedb874fcb5b396707b953520f0fd4d99072469dd2d7344fea970bc143075ebe`.
 The SIL Open Font License 1.1 is in `inter-OFL.txt` and Help.
-
-`sign-in-figure.webp` is the head and shoulders on the sign-up screens: a still
-rendered on 2026-12-27 from the project's own 3D scene, whose male body is
-Blender Studio's Human Base Meshes 1.4.1 (CC0),
-https://download.blender.org/demo/asset-bundles/human-base-meshes/. It is not a
-real person. SHA-256: `a8708fff06ba9516dda3a08d6b0e31553c2747bb66f4bac9ab50d7c0dcec58be`.

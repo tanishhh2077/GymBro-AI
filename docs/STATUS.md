@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2026-12-31 - History, Progress and Analyze in the new look (D-next)
+### 2026-12-31 - History, Progress and Analyze in the new look (D-089)
 
 Claude Code (Opus 5.6). These screens, the workout summary and the correction form
 now share Home's black and ivory. No saved format, count or analysis changed.
@@ -21,6 +21,18 @@ now share Home's black and ivory. No saved format, count or analysis changed.
   1280 x 800. Self-reviewed.
 - Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
   or over a real lifting video.
+
+### 2026-12-31 - Sign-up, Settings and account in the new look (D-088)
+
+Claude Code (Opus 5.6). These screens now share the black and ivory look and the
+3D figure of setup and Home. No saved format or account behavior changed.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3743 passed, 2 skipped;
+  lint; build; 103 browser tests. The screens were looked at in Chromium against
+  a stand-in account service at 390 x 844 in Dark and Light, 320 x 568 with 125%
+  text and landscape. Self-reviewed.
+- Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
+  or with the real account service.
 
 ### 2026-12-31 - The app is named Sorma (D-087)
 

@@ -82,9 +82,12 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/** The account page belongs to AccountRoot; only the way back is this App's. */
+function AccountPage({ panel, onHome }: { panel: (onHome: () => void) => ReactNode; onHome: () => void }) { return <>{panel(onHome)}</>; }
+
 type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges, sync }:
-  { workouts?: WorkoutStore; session?: SessionStore; accountPanel?: ReactNode; accountLabel?: ReactNode; restScope?: string;
+  { workouts?: WorkoutStore; session?: SessionStore; /** The account page, given the way back Home. */ accountPanel?: (onHome: () => void) => ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
     /** Said once as this App opens a library after a sign-in or sign-out (AccountRoot), by whether it opened; absent for the first one. */
     arrival?: { opened: string; failed: string };
@@ -118,7 +121,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // Reloading the page is not opening the app again.
   useEffect(rememberOpened, []);
   // These screens are black in both appearances (D-078), so the system bars follow them. They share one 3D figure.
-  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details';
+  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account';
   // Scrolling pages in the same black and ivory (components/pages.css), with the tab bar and no figure.
   const page = view === 'history' || view === 'progress' || view === 'analysis' || view === 'summary';
   // The man or woman being looked at in setup, before it is saved.
@@ -361,7 +364,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       </Suspense></AnalysisBoundary>}
       {/* AccountRoot loads the panel and its sync code on demand. */}
       {view === 'account' && <AnalysisBoundary screen="Account"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening account…</p>}>
-        {accountPanel}
+        {accountPanel && <AccountPage panel={accountPanel} onHome={() => navigate('home')} />}
         <ScreenReady onReady={() => screenAppeared('account')} />
       </Suspense></AnalysisBoundary>}
       </div>
