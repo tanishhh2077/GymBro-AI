@@ -10,6 +10,20 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2026-12-31 - Apple Health on the phone (D-next, task-apple-health)
+
+Claude Code (Opus 5.6). A small native reader brings sleep, heart, movement, food
+and body records into memory. Home names sleep and the heart beside the figure and
+opens a sheet for each; Settings has a page with the latest of everything.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`
+  3784 passed, 2 skipped; lint; build; 108 browser tests. Self-reviewed.
+- The screens were looked at in Chromium with made-up records at 390 x 844,
+  320 x 568 with larger text, and landscape.
+- Limits: the Swift compiles on GitHub's Mac but has never read a real Health
+  library. Whether a free Apple ID and a sideloading tool give the app the Health
+  permission is unknown. Nothing was run on a phone.
+
 ### 2026-12-31 - The app is named Sorma (D-087)
 
 Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and

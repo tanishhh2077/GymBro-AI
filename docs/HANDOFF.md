@@ -80,6 +80,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
   the opening, Home and Lift share. Browser specs move around with `goTo` in
   `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
+- **Apple Health (D-next, task-apple-health):** on iPhone, Settings has an Apple Health page, and Home
+  shows sleep and the heart when there are records. Read only, in memory only. Code
+  and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
+  GitHub's Mac and has never run on an iPhone.
 - **Opening and setup (D-085):** the body wakes up, setup asks
   its questions once per library, and a greeting leads Home. Code and rules:
   [src/welcome/AGENTS.md](../src/welcome/AGENTS.md) and `src/core/trainingPlan.ts`.

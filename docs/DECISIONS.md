@@ -11,8 +11,8 @@ The new entries are at the end of this file, D-072 to D-079, with open questions
 in D-080 and the first code changes in D-081 to D-086. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
-app opening and setup (D-085) and the phone Home (D-086), the code still has the
-earlier screens and behavior.
+app opening and setup (D-085), the phone Home (D-086) and Apple Health (D-next,
+task-apple-health), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1428,3 +1428,32 @@ rules, the on-device video rule and existing tests still apply to the work.
   `sorma-`. The app id, stored data and file formats keep the earlier name, as in
   D-082, so earlier backups and routine files still open. Earlier dated entries
   keep the name in use when they were written.
+
+### D-next (task-apple-health) Apple Health, read on the phone
+
+- On 2026-12-25 the user said other apps' data should arrive through Apple Health,
+  on 2026-12-27 they approved it as the step after Home, and on 2026-12-31 they
+  asked that no other important Apple Health metric be missed.
+- The points below are Claude's choices. The user has not been asked about them
+  one by one.
+- Read: sleep and its stages, breathing rate, wrist temperature, mindful minutes,
+  daylight; resting, walking and workout heart rate, variability, recovery, cardio
+  fitness, blood oxygen; workouts, steps, distance, exercise minutes, active
+  energy; energy eaten, protein, carbs, fat, water; weight and body fat.
+- Left out: reproductive health, ECG, blood pressure, glucose, symptoms, medicines
+  and clinical records. They are medical or intimate and no screen needs them.
+- **Nothing read is ever saved, backed up, synced or sent.** The app reads again
+  each time it opens and remembers only that Health is on. Apple's review rule
+  5.1.3 bans Health data in iCloud, and files saved on an iPhone go into its
+  iCloud backup. Giving any of it to Mitra's online model needs a new decision.
+- Read only. Writing finished workouts to Health is a separate step.
+- Nothing is judged. A number stands beside the person's own usual, the middle of
+  their last 28 days, once there are seven. iOS never tells an app that reading
+  was refused, so the page says so without guessing.
+- One sleep source is used for each night, and a workout recorded by two apps
+  counts once. Daily totals come from Health itself, which already removes repeats.
+- Apple's list of capabilities gives HealthKit to free developer accounts. Whether
+  a sideloading tool passes the permission on is untested, so the Mac build now
+  makes two iPhone packages: a plain one, and one that carries the permission.
+- Not chosen: saving a copy for quicker starts or longer history, because of the
+  iCloud rule; and a daily readiness score, because nothing supports one.
