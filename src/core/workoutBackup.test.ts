@@ -243,13 +243,13 @@ it('names the version saved here and, when it was renamed or redated, the other 
     /^Backup conflict for routine "Upper"\. Choose another backup\. Saved records were kept\.$/);
 });
 it('says to discard an active workout, not delete it, when one of the two versions is still active', () => {
-  // The active workout is not in History; only Discard workout on the Workout tab removes it.
+  // The active workout is not in History; only Discard workout, behind Resume workout on Home, removes it.
   const startedAt = new Date(2025, 0, 2, 12).getTime();
   const open = { ...workout('w', null), name: 'Push', startedAt };
   const finished = { ...open, finishedAt: startedAt + 3_600_000 };
   expect(() => mergeWorkoutBackup(library({ active: open }), backup(library({ history: [finished] })), 'safety-copy')).toThrow(
     'The safety copy holds a different version of workout "Push" dated 2025-01-02 than the records open now, so it cannot be restored. ' +
-    'Nothing was changed. To restore the safety copy\'s version, first discard the active workout with Discard workout on the Workout tab.');
+    'Nothing was changed. To restore the safety copy\'s version, first discard the active workout: on Home, select Resume workout, then Discard workout.');
   // The open version is finished, so it is deleted in History as usual.
   expect(() => mergeWorkoutBackup(library({ history: [finished] }), backup(library({ active: open })), 'safety-copy')).toThrow(
     'first delete the version open now.');

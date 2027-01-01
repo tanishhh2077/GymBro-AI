@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { test, expect, sessionSnapshot, expectNoPose, openAnalysis, needsH264 } from './app';
+import { test, expect, sessionSnapshot, expectNoPose, openAnalysis, needsH264, goTo } from './app';
 import { expectReadable } from './readability';
 
 const noPerson = fileURLToPath(new URL('../fixtures/no-person.mp4', import.meta.url));
@@ -28,8 +28,8 @@ test('real no-person inference stays replayable, releases URLs, and permits a fr
   expect(assets.has('/models/pose_landmarker_full.task')).toBe(true);
   expect([...assets].some((asset) => asset.endsWith('.wasm'))).toBe(true);
   await expect(page.locator('canvas')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await goTo(page, 'Home');
+  await goTo(page, 'Analyze');
   await expectNoPose(page);
   expect((await sessionSnapshot(page)).clips[0].id).toBe(first.id);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -61,8 +61,8 @@ test('cancels a real processing job and admits another after cleanup', needsH264
   await expect(page.getByRole('button', { name: 'Cancel processing and remove clip' })).toBeVisible();
   const first = (await sessionSnapshot(page)).clips[0];
   expect(first.status).toBe('processing');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await goTo(page, 'Home');
+  await goTo(page, 'Analyze');
   expect((await sessionSnapshot(page)).clips[0].id).toBe(first.id);
   // Model start runs synchronously on the page's main thread (one 2.6-3.8 s task
   // on Windows Chromium), so this click took 4.8-7.0 s and exceeded the default

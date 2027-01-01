@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 import { expectReadable } from './readability';
 
 test('follows live system appearance and retains a manual override after reload', async ({ page }) => {
@@ -28,7 +28,7 @@ for (const mode of ['light', 'dark'] as const) {
     await expectReadable(page.locator('body'));
     await expectReadable(page.getByRole('combobox', { name: 'Appearance', exact: true }));
     await page.keyboard.press('Escape');
-    await expectReadable(page.getByRole('heading', { name: 'Workout', exact: true }));
+    await expectReadable(page.locator('.home-line b'));
     await openFullForm(page);
     await expectReadable(page.getByLabel('Workout name', { exact: true }));
     await expectReadable(page.getByRole('button', { name: 'Start workout', exact: true }));
@@ -44,11 +44,11 @@ for (const mode of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Log set', exact: true }).click();
     await expect(page.getByRole('row')).toHaveCount(2);
     await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
-    await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
-    await page.getByRole('button', { name: 'Progress', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+    await goTo(page, 'Progress');
     await expectReadable(page.getByRole('heading', { name: 'Progress', exact: true }));
     await expectReadable(page.locator('svg[role=img] path.text-accent'));
-    await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+    await goTo(page, 'Analyze');
     await expectReadable(page.getByRole('button', { name: 'Choose video', exact: true }));
     await page.locator('input[type=file]').setInputFiles({ name: 'empty.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(0) });
     const alert = page.getByRole('alert', { name: 'Video not accepted' });

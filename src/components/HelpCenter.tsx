@@ -11,7 +11,8 @@ const TOPICS = [
   {
     title: 'Logging workouts and sets',
     paragraphs: [
-      'On the Workout tab, select Lift. Pick a workout, repeat your last one, or select Start new and tap the muscles you want. Your goal, weekly plan and anything to work around are in Settings, under You and your plan. Check the exercise list, select Start workout, then adjust the weight and reps of each set and select Done. More holds warm-up sets, effort, rest and supersets.',
+      'On Home, tap a muscle on the body to see how its main lift is going. The line above Lift says what comes next and, when you select it, why. The days trained at the top open History, and Check form opens Analyze.',
+      'On Home, select Lift. Pick a workout, repeat your last one, or select Start new and tap the muscles you want. Your goal, weekly plan and anything to work around are in Settings, under You and your plan. Check the exercise list, select Start workout, then adjust the weight and reps of each set and select Done. More holds warm-up sets, effort, rest and supersets.',
       'Full form, at the top of the Lift screen, shows a whole workout on one page: choose lb or kg as the weight unit, select Start workout, then add exercises and log each set with its reps and weight. Use 0 for no added load. For a bodyweight exercise, open Exercise settings and tick Bodyweight exercise: the weight is then added load, with 0 for bodyweight only and a negative number for assistance. Regular and Warm-up labels describe your manual entries; they are not analysis results.',
       'Only a successful save adds a set. Select Finish workout to include it in History and Progress. To correct or remove a finished workout, open it in History and select Edit completed workout or Delete workout. Summary volume includes warm-up sets but leaves out bodyweight exercises; personal records use Regular sets from completed workouts. Exercise names and lb/kg groups remain separate.',
       'An unfinished workout can be resumed after reload when local storage is working. Check visible save errors before leaving.',
@@ -28,7 +29,7 @@ const TOPICS = [
   {
     title: 'Routines and exercise choices',
     paragraphs: [
-      'Routines are saved templates with ordered exercises and optional set, rep and weight targets. Starting a routine creates a fresh workout with no logged sets. Targets are plans, not completed work. Editing a routine does not rewrite workouts already started from it.',
+      'Routines, in Settings, are saved templates with ordered exercises and optional set, rep and weight targets. Starting a routine creates a fresh workout with no logged sets. Targets are plans, not completed work. Editing a routine does not rewrite workouts already started from it.',
       'Browse the exercise library or type your own name. Equipment filters apply to built-in catalog entries; custom names remain searchable because their equipment is unknown. Star an exercise to put it first among matching results. Favorites stay on this device and are not part of backup or account sync.',
       'Logging an exercise name does not mean video analysis supports that exercise. The Analyze tab offers 31 catalog exercises, all unvalidated. Choose an exercise for its main joint angle and recommended camera view.',
     ],
@@ -89,7 +90,7 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
   return <section aria-label="Help center" className="mx-auto w-full max-w-3xl space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-white outline-none">Help</h1>
-      <button type="button" className="btn-ghost" onClick={onClose}>Back to Workout</button>
+      <button type="button" className="btn-ghost" onClick={onClose}>Back to Home</button>
     </div>
     <p className="text-sm text-slate-400">Find guidance for logging, number entry, routines, backups, privacy and exercise video observations.</p>
     <div>

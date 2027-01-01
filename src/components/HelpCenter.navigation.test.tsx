@@ -41,10 +41,9 @@ async function select(name: string) {
   await act(async () => { named(name)!.click(); });
 }
 
-it('names no Home screen and no screen the app lacks', () => {
+it('names Home, not the tab it replaced, and no screen the app lacks', () => {
   const text = topicText();
-  // The tab bar replaced Home: Workout is the first tab and other screens open from Settings.
-  expect(text).not.toMatch(/\bHome\b/);
+  expect(text).toContain('On Home, tap a muscle on the body'); expect(text).not.toContain('Workout tab');
   // Endurance and the coach demo were removed; Mitra will bring coaching back.
   for (const removed of ['Endurance', 'Coach check-in', 'Vega']) expect(text).not.toContain(removed);
 });
@@ -52,7 +51,7 @@ it('names no Home screen and no screen the app lacks', () => {
 it('gives routes whose controls exist in the app with the same labels, in the same order', async () => {
   const text = topicText();
   for (const route of [
-    'On the Workout tab, select Lift. Pick a workout, repeat your last one, or select Start new and tap the muscles you want.',
+    'On Home, select Lift. Pick a workout, repeat your last one, or select Start new and tap the muscles you want.',
     'Full form, at the top of the Lift screen, shows a whole workout on one page: choose lb or kg as the weight unit, select Start workout, then add exercises and log each set',
     'Select Finish workout to include it in History and Progress.',
     'open Exercise settings and tick Bodyweight exercise',
@@ -67,10 +66,12 @@ it('gives routes whose controls exist in the app with the same labels, in the sa
 
   // The production root with no account service configured and an empty, synthetic library.
   await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
-  await until(() => named('Lift'), 'the Workout tab');
+  await until(() => named('Lift'), 'Home');
   expect([...document.querySelectorAll('nav[aria-label="Main navigation"] button')].map(tab => tab.textContent?.trim()))
-    .toEqual(['Workout', 'History', 'Progress', 'Analyze']);
+    .toEqual(['Home', 'History', 'Progress', 'Analyze']);
 
+  await until(() => named('Legs'), 'the muscles'); expect(named('Check form')).toBeTruthy();
+  expect(document.querySelector('.home-stat')?.textContent).toContain('Trained this week');
   await select('Lift');
   expect([...document.querySelectorAll('button')].some(item => item.textContent?.startsWith('Start new'))).toBe(true);
   await select('Full form');

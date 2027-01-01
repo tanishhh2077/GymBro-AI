@@ -66,6 +66,8 @@ export class BodyView {
   /** Set by `stand`, for a figure that shares its canvas with a screen's text. */
   private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[] } | null = null;
   private resized: ResizeObserver;
+  /** Called after each picture; `front` is true once the figure has settled facing the viewer. */
+  onDrawn?: (front: boolean) => void;
   private closed = new AbortController();
   private measuring = false;
 
@@ -141,6 +143,8 @@ export class BodyView {
 
   muscleAt(x: number, y: number) { return this.mode === 'standing' ? this.stage.muscleAt(x, y) : null; }
 
+  spot(muscle: 'chest' | 'legs') { return this.stage.spot(muscle); }
+
   /** The ringed joint under a finger. */
   markAt(x: number, y: number) { return this.stage.markAt(this.standing?.marks ?? NO_MARKS, x, y); }
 
@@ -182,6 +186,7 @@ export class BodyView {
       const waking = this.wake < WAKE_LENGTH, glow = this.muscle || this.standing ? 0 : easeOut(span(this.wake, [1.35, 1.9]));
       this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, glow, dt, this.still);
       if (this.standing?.marks.length && !waking) this.stage.drawMarks(this.standing.marks);
+      this.onDrawn?.(!waking && this.moved >= 1 && Math.cos(camera.angle) > .45);
     }
     if (busy || this.held || this.stage.hair.stirring) this.request = requestAnimationFrame(this.frame);
   };

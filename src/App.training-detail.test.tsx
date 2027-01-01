@@ -25,7 +25,7 @@ function idle() {
   return new Promise<void>(resolve => { const off = store.subscribe(s => { if (!s.busy) { off(); resolve(); } }); });
 }
 async function render() { await act(async () => root.render(<App workouts={store} />)); await act(idle); }
-function button(name: string, scope: ParentNode = container) {
+function button(name: string, scope: ParentNode = document) {
   const found = [...scope.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 }

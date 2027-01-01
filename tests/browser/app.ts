@@ -71,7 +71,35 @@ export async function openFullForm(page: Page) {
     for (const name of ['Resume workout', 'Lift', 'Back to all exercises']) {
       if (await button(name).isVisible()) await button(name).click({ timeout: 1_000 });
     }
+    // On a busy computer a press can land after its own time is up, so the next round may find the form already open.
+    if (await page.locator('.app-toolbar').getByText('Training', { exact: true }).isVisible()) return;
     await button('Full form').click({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * Goes to a screen the way a person does. Home and the lifting screens show no tab bar: from Home the days trained open
+ * History and Check form opens Analyze, and the other screens keep their tabs. Routines is a row in Settings.
+ */
+export async function goTo(page: Page, screen: 'Home' | 'History' | 'Progress' | 'Analyze' | 'Routines') {
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
+  const tabs = page.getByRole('navigation', { name: 'Main navigation' }), home = page.locator('.home-screen');
+  await page.bringToFront();
+  await expect(async () => {
+    if (await tabs.isVisible()) {
+      if (screen !== 'Routines') return tabs.getByRole('button', { name: screen, exact: true }).click({ timeout: 1_000 });
+    } else if (!await home.isVisible()) {
+      const back = button('Back to all exercises');
+      await (await back.isVisible() ? back : button('Back to Home')).click({ timeout: 1_000 });
+      throw new Error('Not there yet');
+    } else if (screen === 'Home') return;
+    else if (screen === 'Analyze') return button('Check form').click({ timeout: 1_000 });
+    else if (screen !== 'Routines') {
+      await button(/Trained this week$/).click({ timeout: 1_000 });
+      if (screen === 'Progress') await tabs.getByRole('button', { name: 'Progress', exact: true }).click({ timeout: 1_000 });
+      return;
+    }
+    await (await openSettings(page)).getByRole('button', { name: 'Routines', exact: true }).click();
   }).toPass({ timeout: 20_000 });
 }
 
@@ -87,7 +115,7 @@ export async function openSettings(page: Page) {
 
 export async function openAnalysis(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await goTo(page, 'Analyze');
 }
 
 export async function expectNoPose(page: Page) {

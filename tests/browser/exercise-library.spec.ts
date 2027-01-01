@@ -1,4 +1,4 @@
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 test('selects built-in and custom exercises in workouts and routines at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -41,8 +41,7 @@ test('selects built-in and custom exercises in workouts and routines at phone wi
     expect(dialog.message()).toBe('Discard unsaved changes?');
     void dialog.accept();
   });
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await page.getByRole('button', { name: 'New routine', exact: true }).click();
   await page.getByLabel('Routine name', { exact: true }).fill('Synthetic library routine');
   await page.getByLabel('Exercise 1 name', { exact: true }).fill('Unsubmitted row');

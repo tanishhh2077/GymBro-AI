@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WorkoutData } from '../../src/types/workout';
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 // Synthetic records only. Larger text on a 360 px phone is the tightest layout.
 function data(): WorkoutData {
@@ -18,7 +18,7 @@ async function seed(page: Page) {
     await repository.save(current.revision, { ...incoming, revision: current.revision });
   }, data());
   await page.reload();
-  await expect(page.getByText('Logged sets are saved on this device')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
 }
 
 test.use({ viewport: { width: 360, height: 740 } });
@@ -31,7 +31,7 @@ test.beforeEach(async ({ context }) => {
 
 test('progress tables fit a 360 px phone at Larger text without sideways scrolling', async ({ page }) => {
   await seed(page);
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Progress');
   const tables = page.locator('main table');
   await expect(tables.first()).toBeVisible();
   const overflow = await tables.evaluateAll(list => list.map(table => ({
@@ -42,7 +42,7 @@ test('progress tables fit a 360 px phone at Larger text without sideways scrolli
 
 test('the exercise name example fits its field at Larger text', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
+  await goTo(page, 'Home');
   await openFullForm(page);
   await page.getByRole('button', { name: 'Start workout' }).last().click();
   const field = page.getByPlaceholder(/^e\.g\./).first();

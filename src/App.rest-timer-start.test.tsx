@@ -34,7 +34,7 @@ afterEach(async () => {
   await act(async () => root.unmount()); document.body.replaceChildren(); localStorage.clear(); vi.restoreAllMocks();
 });
 const button = (name: string) => {
-  const found = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
+  const found = [...document.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
   if (!found) throw new Error(`Missing button: ${name}`); return found;
 };
 async function open(name: string) { await act(async () => button(name).click()); await settleLoadingScreen(); }
@@ -73,9 +73,7 @@ async function screenBeforeNextPaint(name: string) {
 }
 
 it.each([
-  ['Routines', 'Start routine Upper day', 'Upper day', async () => { await open('Manage routines'); }],
-  ['Home', 'Start routine Upper day', 'Upper day', async () => {}],
-  ['Home', 'Repeat last workout', 'Push day', async () => {}],
+  ['Routines', 'Start routine Upper day', 'Upper day', async () => { await open('Settings'); await open('Routines'); }],
   ['History', 'Repeat workout', 'Push day', async () => {
     await open('History');
     await act(async () => container.querySelector<HTMLButtonElement>('[data-workout-id="done"]')!.click());
@@ -89,7 +87,7 @@ it.each([
 });
 
 it('keeps the person on Routines with the error and no timer when starting fails', async () => {
-  await open('Manage routines');
+  await open('Settings'); await open('Routines');
   vi.spyOn(repository, 'save').mockImplementationOnce(async () => {
     throw new WorkoutError('validation', 'Synthetic start failure.');
   });

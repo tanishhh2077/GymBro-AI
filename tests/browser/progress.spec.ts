@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { WeightUnit, Workout, WorkoutData } from '../../src/types/workout';
-import { test, expect, openFullForm } from './app';
+import { test, expect, openFullForm, goTo } from './app';
 
 async function logWorkout(page: Page, name: string, unit: WeightUnit, reps: number, weight: number) {
   await openFullForm(page);
@@ -22,7 +22,7 @@ async function logWorkout(page: Page, name: string, unit: WeightUnit, reps: numb
   await expect(exercise.getByRole('cell', { name: new RegExp(`^${String(weight).replace(/\./g, '\\.')} ${unit}`) })).toBeVisible();
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Workout saved.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
 }
 
 function fixtureWorkout(id: string, exerciseName: string, weight: number, unit: WeightUnit, finishedAt: number): Workout {
@@ -39,11 +39,11 @@ test('completed workout records survive reload and follow their actual source th
   await logWorkout(page, 'Synthetic rep day', 'kg', 12, 30);
   await logWorkout(page, 'Synthetic heavy day', 'kg', 5, 50);
   await logWorkout(page, 'Synthetic pound day', 'lb', 8, 100);
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Progress');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('50 kg × 5 reps');
   await expect(page.getByRole('region', { name: 'Most reps in a set', exact: true })).toContainText('12 reps at 30 kg');
   await page.reload();
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Progress');
   await page.getByLabel('Exercise and unit', { exact: true }).selectOption({ label: 'Bench press (lb)' });
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('100 lb × 8 reps');
   await page.getByLabel('Exercise and unit', { exact: true }).selectOption({ label: 'Bench press (kg)' });
@@ -53,8 +53,8 @@ test('completed workout records survive reload and follow their actual source th
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Delete workout', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Workout history', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Workout', exact: true }).click();
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Home');
+  await goTo(page, 'Progress');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('30 kg × 12 reps');
   await page.getByRole('button', { name: 'View record at 30 kg', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic rep day', exact: true })).toBeVisible();
@@ -81,7 +81,7 @@ test('long names, full chart history, paging and a zero-load point work at phone
     await repository.save(current.revision, { ...value, revision: current.revision });
   }, data);
   await page.reload();
-  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await goTo(page, 'Progress');
   const historyRows = page.getByRole('table', { name: 'Workout progress history', exact: true }).locator('tbody tr');
   await expect(historyRows).toHaveCount(20);
   expect((await page.locator('polyline').getAttribute('points'))?.split(' ')).toHaveLength(25);

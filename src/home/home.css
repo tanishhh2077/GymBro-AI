@@ -1,0 +1,74 @@
+/* Home, in the lifting screens' black and ivory (lift/lift.css). */
+.app-home, .home-sheet { --home-side: max(1.25rem, var(--app-safe-left), var(--app-safe-right), calc(50vw - 13.75rem)); --home-sheet: min(28rem, 60dvh); }
+/* The reasons behind the next workout need less room than a chart, so the figure gets it. */
+.home-next-1 { --home-sheet: min(16.5rem, 60dvh); }
+.home-next-2 { --home-sheet: min(19.5rem, 60dvh); }
+.home-next-3 { --home-sheet: min(22.5rem, 60dvh); }
+.home-next-4 { --home-sheet: min(25.5rem, 60dvh); }
+/* The clip is for the fade behind the buttons, which reaches past both sides. */
+.app-home { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
+.app-home main { display: flex; flex: 1; flex-direction: column; width: 100%; padding: 0 var(--home-side) calc(var(--app-safe-bottom) + 1.25rem); }
+/* The figure's canvas fills the window behind everything; what App says above the screen stays in front of it. */
+.app-home > .app-header, .app-home main > :not(.lift-room, .screen-fade) { position: relative; z-index: 1; }
+.app-home .screen-fade { position: relative; display: flex; flex: 1; flex-direction: column; }
+.app-home [data-store-error] { position: relative; inset: auto; width: 100%; max-width: none; margin-block: .5rem; }
+
+.app-lifting.app-home > .app-header { display: block; border: 0; background: none; transition: opacity .2s; }
+.app-home .app-toolbar { max-width: none; align-items: flex-start; padding: .5rem var(--home-side) 0; color: var(--lift-ink); font-weight: 400; }
+.app-home .app-toolbar > :last-child { flex-shrink: 0; width: 3rem; height: 3rem; margin: -.25rem -.75rem 0 0; border-radius: 50%; color: var(--lift-ink); }
+.app-home .app-toolbar > :last-child svg { width: 1.5rem; height: 1.5rem; }
+.home-stat { min-height: 3rem; text-align: left; }
+.home-stat b { display: block; font-size: 2.125rem; font-weight: 200; line-height: 1.05; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.home-stat small { font-size: 1.375rem; font-weight: 400; letter-spacing: 0; }
+.home-stat span { display: block; margin-top: .3125rem; color: var(--lift-dim); font-size: .875rem; line-height: 1.25; }
+.home-stat:focus-visible, .home-screen button:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
+.home-stat:active, .home-screen button:active:not(:disabled) { opacity: .72; }
+
+.home-screen { display: flex; flex: 1; flex-direction: column; }
+.home-screen > * { flex-shrink: 0; }
+.home-screen > .lift-slot { flex: 1 1 0; min-height: 11rem; margin-block: 0 .75rem; }
+.home-notes { position: relative; z-index: 1; }
+.home-notes > * { margin-top: .75rem; }
+.home-foot { transition: opacity .2s; }
+.home-screen .home-line { min-height: 4rem; border-top: 1px solid var(--lift-rule); border-bottom: 0; padding-block: .75rem .875rem; }
+.home-line small { margin: 0; }
+.home-screen .home-line b { margin-top: .3125rem; font-size: 1.375rem; line-height: 1.15; }
+.home-actions { display: flex; align-items: flex-start; gap: 1.125rem; }
+.home-actions .lift-go { flex: 1; }
+.home-round { display: grid; flex-shrink: 0; justify-items: center; gap: .375rem; min-width: 3.75rem; font-size: .8125rem; line-height: 1.2; }
+.home-round i { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border: 1px solid var(--lift-line); border-radius: 50%; background: rgb(22 21 19 / .8); }
+
+/* A thin line from the muscle to its name. The positions come from the figure. */
+.home-pointers { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.home-pointers[data-shown] { opacity: 1; visibility: visible; transition: opacity .25s; }
+.home-pointers i { position: absolute; height: 1px; background: rgb(241 236 226 / .5); }
+.home-pointers i::before { content: ""; position: absolute; left: -.1875rem; top: -.15625rem; width: .375rem; height: .375rem; border-radius: 50%; background: var(--lift-ink); }
+.home-pointers button { position: absolute; right: var(--home-side); min-width: 3.25rem; min-height: 2.75rem; padding-left: .5rem; transform: translateY(-50%); font-size: .9375rem; text-align: left; pointer-events: auto; }
+.home-pointers[hidden] { display: none; }
+.home-muscles { position: absolute; inset: auto 0; top: 30%; }
+
+/* With a sheet open, only the figure stays, in the space above it. */
+.home-screen[data-open] .home-foot, .home-screen[data-open] .home-notes, .app-home:has(.home-screen[data-open]) > .app-header { opacity: 0; }
+.home-screen > .home-above { position: fixed; inset: calc(var(--app-safe-top) + .5rem) 0 calc(var(--home-sheet) + .25rem); min-height: 0; margin: 0; pointer-events: none; }
+.lift-shade--clear { background: none; }
+.home-sheet { height: var(--home-sheet); max-height: none; }
+.home-chart { padding-bottom: .75rem; }
+.home-chart svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; outline: none; border-radius: .5rem; }
+.home-chart svg:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 4px; }
+.home-chart text { fill: var(--lift-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.home-chart .home-chart-value { fill: var(--lift-ink); font-size: 17px; font-weight: 500; }
+.home-chart-grid { stroke: var(--lift-rule); }
+.home-chart-cross { stroke: var(--lift-dim); }
+.home-chart-line { fill: none; stroke: var(--lift-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.home-chart circle { fill: var(--lift-ink); stroke: var(--lift-raised); stroke-width: 2; }
+.home-single b { display: block; font-size: 2.75rem; font-weight: 200; line-height: 1.1; letter-spacing: -.045em; }
+.home-single, .home-empty { padding-block: .5rem 1rem; text-wrap: pretty; }
+.home-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; border-top: 1px solid var(--lift-rule); }
+.home-facts dt { min-width: 0; }
+.home-facts dd { flex-shrink: 0; font-size: 1.0625rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.home-switch { margin-block: .5rem .5rem; }
+.home-all { border-top: 1px solid var(--lift-rule); }
+.home-open { margin-top: .75rem; }
+
+@media (max-height: 700px) { .home-screen > .lift-slot { min-height: 9rem; } .home-stat b { font-size: 1.75rem; } }
+@media (prefers-reduced-motion: reduce) { .home-foot, .home-pointers, .home-pointers[data-shown], .app-lifting.app-home > .app-header { transition: none; } }

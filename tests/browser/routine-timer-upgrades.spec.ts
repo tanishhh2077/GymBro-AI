@@ -1,4 +1,4 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('routine search and sorting preserve saved order and timer alerts are session opt-ins at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -15,7 +15,7 @@ test('routine search and sorting preserve saved order and timer alerts are sessi
       if (!result.ok) throw new Error(result.message);
     }
   });
-  await page.getByRole('button', { name: 'Manage routines', exact: true }).click();
+  await goTo(page, 'Routines');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Synthetic upper', 'Alpha legs']);
   await page.getByLabel('Sort routines', { exact: true }).selectOption('name');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Alpha legs', 'Synthetic upper']);

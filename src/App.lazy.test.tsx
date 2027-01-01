@@ -35,7 +35,6 @@ async function renderApp() {
   await act(async () => root.render(<App workouts={workouts} />));
 }
 async function nav(name: string) {
-  if (name === 'Home') name = 'Workout';
   const target = [...container.querySelectorAll('nav button')].find(el => el.textContent?.trim() === name) as HTMLButtonElement;
   await act(async () => { target.click(); });
 }
@@ -52,7 +51,7 @@ async function until(check: () => boolean) {
 
 it('starts without the analysis screen, loads it when Analyze opens and focuses its heading', async () => {
   await renderApp();
-  expect(container.textContent).toContain('Choose a workout or build one.');
+  expect(container.textContent).toContain('Check form');
   expect(analysis.loads).toBe(0);
   await nav('Analyze');
   await until(() => container.textContent!.includes('Choose video'));
@@ -73,7 +72,7 @@ it('shows reload recovery when analysis cannot load and keeps other screens usab
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Video analysis could not be opened. Reload the app to try again.');
   expect(liveRegionContents(container)).toEqual([]);
   await nav('Home');
-  expect(container.textContent).toContain('Choose a workout or build one.');
+  expect(container.textContent).toContain('Check form');
 });
 
 it('keeps navigation usable while analysis loads and stays on Home after a late import', async () => {
@@ -90,7 +89,7 @@ it('keeps navigation usable while analysis loads and stays on Home after a late 
   await vi.waitFor(() => expect(requested).toBe(true));
   await nav('Home');
   await act(async () => { finishImport(); await import('@/components/AnalysisWorkspace'); });
-  expect(container.querySelector('h1')?.textContent).toBe('Workout');
+  expect(container.querySelector('h1')?.textContent).toBe('Home');
   expect(container.textContent).not.toContain('Opening video analysis');
 });
 
@@ -99,7 +98,7 @@ it('starts without the help screen and focuses its heading once Help loads', asy
   let helpLoads = 0;
   vi.doMock('@/components/HelpCenter', async importOriginal => { helpLoads++; return importOriginal(); });
   await renderApp();
-  expect(container.textContent).toContain('Choose a workout or build one.');
+  expect(container.textContent).toContain('Check form');
   expect(helpLoads).toBe(0);
   await openHelp();
   await until(() => container.querySelector('h1')?.textContent === 'Help');
@@ -116,7 +115,7 @@ it('shows reload recovery when help cannot load and keeps other screens usable',
   await openHelp();
   await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('Help could not be opened') ?? false);
   await nav('Home');
-  expect(container.textContent).toContain('Choose a workout or build one.');
+  expect(container.textContent).toContain('Check form');
 });
 
 /**
@@ -149,7 +148,7 @@ it.each([
   let loads = 0;
   vi.doMock(path, async importOriginal => { loads++; return importOriginal(); });
   await render();
-  expect(container.textContent).toContain('Choose a workout or build one.');
+  expect(container.textContent).toContain('Check form');
   expect(loads).toBe(0);
   await openScreen(screen);
   await until(() => container.querySelector('h1')?.textContent === heading);
@@ -188,7 +187,7 @@ it('shows reload recovery when history cannot load and keeps other screens usabl
   await nav('History');
   await until(() => container.querySelector('[role="alert"]')?.textContent?.includes('History could not be opened') ?? false);
   await nav('Home');
-  expect(container.textContent).toContain('Choose a workout or build one.');
+  expect(container.textContent).toContain('Check form');
 });
 
 async function renderAccountRoot() {
@@ -197,7 +196,7 @@ async function renderAccountRoot() {
   localStorage.setItem('gymbro-ai:account', JSON.stringify({ namespace: 'test', id: '11111111-1111-4111-8111-111111111111',
     email: 'synthetic@example.invalid', ask: [], left: [] }));
   await act(async () => root.render(<AccountRoot loadService={async () => null} factory={new IDBFactory()} />));
-  await until(() => container.textContent!.includes('Choose a workout or build one.'));
+  await until(() => container.textContent!.includes('Check form'));
 }
 
 // A screen that crashes takes the focused control with it; Reload app is the one control left that can help.

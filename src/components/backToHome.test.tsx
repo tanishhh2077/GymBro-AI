@@ -27,7 +27,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 const finished: Workout = { id: 'w', name: 'Upper', unit: 'kg', startedAt: 0, finishedAt: 60_000,
   exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 5, weight: 60 }] }] };
 
-// The bottom tab and the screen these buttons open are both called Workout; no screen is called Home.
+// The bottom tab and the screen these buttons open are both called Home.
 it.each<[string, (onHome: () => void) => ReactElement]>([
   ['Help', onHome => <HelpCenter onClose={onHome} />],
   ['Backup and restore', onHome => <WorkoutBackup store={store} onHome={onHome} />],
@@ -35,15 +35,14 @@ it.each<[string, (onHome: () => void) => ReactElement]>([
   ['Workout summary', onHome => <WorkoutSummary data={{ ...emptyWorkoutData(), history: [finished] }} id="w" available onHome={onHome} onHistory={() => {}} />],
   ['Missing workout summary', onHome => <WorkoutSummary data={emptyWorkoutData()} id="gone" available onHome={onHome} onHistory={() => {}} />],
   ['Body log', onHome => <BodyLog store={store} onHome={onHome} />],
-])('names the Workout tab on the %s back button', async (_screen, screen) => {
+])('names the Home tab on the %s back button', async (_screen, screen) => {
   const onHome = vi.fn();
   await act(async () => root.render(screen(onHome)));
   const buttons = [...container.querySelectorAll('button')];
-  expect(buttons.filter(button => /home/i.test(`${button.textContent} ${button.getAttribute('aria-label') ?? ''}`))).toEqual([]);
-  const back = buttons.filter(button => button.textContent === 'Back to Workout');
+  const back = buttons.filter(button => button.textContent === 'Back to Home');
   expect(back).toHaveLength(1);
   // An aria-label, if any, must say what the button shows.
-  expect(back[0].getAttribute('aria-label') ?? back[0].textContent).toBe('Back to Workout');
+  expect(back[0].getAttribute('aria-label') ?? back[0].textContent).toBe('Back to Home');
   await act(async () => back[0].click());
   expect(onHome).toHaveBeenCalledOnce();
 });

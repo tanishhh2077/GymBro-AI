@@ -118,6 +118,6 @@ it('explains a device without WebGL 2 and offers no dead controls', async () => 
   await render();
   expect(container.textContent).toContain('can’t draw the 3D body');
   expect(container.querySelector('canvas')).toBeNull();
-  expect([...container.querySelectorAll('button')].map(el => el.textContent)).toEqual(['Back to Workout']);
+  expect([...container.querySelectorAll('button')].map(el => el.textContent)).toEqual(['Back to Home']);
   expect(opened.calls).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { test, expect, sessionSnapshot, openFullForm } from './app';
+import { test, expect, sessionSnapshot, openFullForm, goTo } from './app';
 
 // Cold development-server transforms can exceed 30 s on a shared machine.
 // Keep normal assertion waits; this suite does not measure startup performance.
@@ -27,8 +27,8 @@ for (const scenario of [
 
   if (scenario.history) {
     await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
-    await page.getByRole('button', { name: 'Workout', exact: true }).click();
-    await page.getByRole('button', { name: 'View workout history', exact: true }).click();
+    await goTo(page, 'Home');
+    await goTo(page, 'History');
     await page.getByRole('button', { name: /Synthetic linked workout/ }).click();
   }
   await page.getByRole('button', { name: `Analyze video for set 1 of ${scenario.name}`, exact: true }).click();

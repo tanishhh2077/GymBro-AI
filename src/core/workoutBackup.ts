@@ -83,8 +83,8 @@ function localDay(date: number) {
 /** Where the incoming records came from, so a refusal names them and says what the person can do there. */
 export type MergeSource = Exclude<LibrarySource, 'device'>;
 // Only a backup can be swapped for another file; guest records and the safety copy are the only ones of their kind.
-// An active workout is not in History: only Discard workout on the Workout tab removes it, so the advice says so.
-const discard = 'discard the active workout with Discard workout on the Workout tab';
+// An active workout is not in History: only Discard workout, behind Resume workout on Home, removes it, so the advice says so.
+const discard = 'discard the active workout: on Home, select Resume workout, then Discard workout';
 /** The open version's name, the incoming version's name after a possessive, and what differs in the incoming one, if anything. */
 interface ConflictNames { open: string; incoming: string; differs?: string }
 const conflictMessages: Record<MergeSource, { record: (names: ConflictNames, active: { open: boolean; incoming: boolean }) => string;

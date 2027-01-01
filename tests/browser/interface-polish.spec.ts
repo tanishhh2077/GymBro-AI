@@ -1,9 +1,9 @@
-import { test, expect, setRestControlsOpen, openFullForm } from './app';
+import { test, expect, setRestControlsOpen, openFullForm, goTo } from './app';
 
 test('idle analysis respects reduced motion without continuously running decoration', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Analyze', exact: true }).click();
+  await goTo(page, 'Analyze');
   await expect(page.getByRole('button', { name: 'Choose video', exact: true })).toBeVisible();
   const continuous = await page.evaluate(() => document.getAnimations().filter(animation =>
     animation.effect?.getTiming().iterations === Infinity).length);
@@ -15,7 +15,7 @@ test('both primary tasks stay within reach on a compact phone', async ({ page })
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'Analyze', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Check form', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -27,10 +27,10 @@ test('opening Help from the bottom arrives at its heading and returns to Home cl
   const help = page.getByRole('heading', { name: 'Help', exact: true });
   await expect(help).toBeInViewport({ ratio: 1 });
   await expect(help).toBeFocused();
-  await page.getByRole('button', { name: 'Back to Workout', exact: true }).click();
-  const home = page.getByRole('heading', { name: 'Workout', exact: true });
-  await expect(home).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+  const home = page.getByRole('heading', { name: 'Home', exact: true });
   await expect(home).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Lift', exact: true })).toBeInViewport({ ratio: 1 });
 });
 
 test('logged measurements stay separated and their actions fit a phone row', async ({ page }) => {
