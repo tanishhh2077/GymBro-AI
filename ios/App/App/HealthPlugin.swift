@@ -116,11 +116,13 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
 
         // Health answers on its own queues; the results are gathered on one.
         let gather = DispatchQueue(label: "health.read"), group = DispatchGroup()
-        var daily: [String: [[String: Any]]] = [:], lists: [String: [[String: Any]]] = [:], failed: [String] = [], locked: Error?
+        var daily: [String: [[String: Any]]] = [:], lists: [String: [[String: Any]]] = [:], failed: [String] = [], asked = 0, last: Error?, locked: Error?
         func keep(_ name: String, _ error: Error?, _ work: @escaping () -> Void) {
             gather.async {
+                asked += 1
                 if let error = error, !Self.meansNothing(error) {
                     failed.append(name)
+                    last = error
                     if (error as? HKError)?.code == .errorDatabaseInaccessible { locked = error }
                 } else { work() }
                 group.leave()
@@ -172,6 +174,8 @@ public class HealthPlugin: CAPPlugin, CAPBridgedPlugin {
         group.notify(queue: gather) {
             // A locked iPhone keeps Health closed, so half an answer then would look like missing days.
             if let locked = locked { Self.refuse(call, locked); return }
+            // Nothing at all could be read, as in a copy signed without Health. That is a fault, not an empty library.
+            if let last = last, failed.count == asked { Self.refuse(call, last); return }
             call.resolve(["from": Self.milliseconds(from), "readAt": Self.milliseconds(now), "daily": daily,
                           "sleep": lists["sleep"] ?? [], "mindful": lists["mindful"] ?? [], "workouts": lists["workouts"] ?? [], "failed": failed])
         }
