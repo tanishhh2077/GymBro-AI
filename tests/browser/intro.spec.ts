@@ -3,7 +3,7 @@ import { expect, openSettings, test } from './app';
 test('Settings opens a skippable three-step intro', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-  const intro = page.getByRole('dialog', { name: 'Welcome to Narova' });
+  const intro = page.getByRole('dialog', { name: 'Welcome to Sorma' });
   await expect(intro).toBeHidden();
   await openSettings(page);
   await page.getByRole('button', { name: 'Show intro again', exact: true }).click();

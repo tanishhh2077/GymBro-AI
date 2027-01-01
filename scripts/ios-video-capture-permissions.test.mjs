@@ -22,7 +22,7 @@ it('declares camera and microphone purpose strings for the video picker', () => 
 
 // The user's only phone is an iPhone and the PC runs Windows, where AirDrop does
 // not reach. With both keys the app's Documents folder appears in Files ("On My
-// iPhone > Narova") and in Apple Devices for Windows, so pilot files move to
+// iPhone > Sorma") and in Apple Devices for Windows, so pilot files move to
 // the PC by cable (iCloud Backup still includes Documents when it is on).
 it('shares the app Documents folder with Files and Apple Devices', () => {
   const plist = read('ios/App/App/Info.plist');

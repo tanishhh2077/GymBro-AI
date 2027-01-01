@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2027-01-01 (America/Chicago).
+Updated: 2026-12-31 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-01 - Sign-up, Settings and account in the new look (D-087)
+### 2026-12-31 - Sign-up, Settings and account in the new look (D-088)
 
 Claude Code (Opus 5.6). These screens now share the black and ivory look and the
 3D figure of setup and Home. No saved format or account behavior changed.
@@ -21,6 +21,15 @@ Claude Code (Opus 5.6). These screens now share the black and ivory look and the
   text and landscape. Self-reviewed.
 - Limits: not run on a phone, in WebKit, in the native apps, with a screen reader
   or with the real account service.
+
+### 2026-12-31 - The app is named Sorma (D-087)
+
+Claude Code (Sonnet 5.6). Every place that showed Narova now shows Sorma, and
+exported files start with `sorma-`. Identifiers for saved data did not change.
+
+- Checks in a cloud session on Node 22.24.0, after merging the new Home: `npm test`
+  3742 passed, 2 skipped; lint; build; 103 browser tests. Self-reviewed.
+- Limits: native apps not built here and nothing run on a phone.
 
 ### 2026-12-31 - The phone Home (D-086)
 

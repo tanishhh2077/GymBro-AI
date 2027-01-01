@@ -98,7 +98,7 @@ it('waits for the account’s earlier answers instead of asking again', async ()
   const sync = { subscribe: (listener: () => void) => { listeners.add(listener); return () => listeners.delete(listener); }, getStatus: () => status } as unknown as SyncView;
   await open({ sync, restScope: 'someone' });
   await until(() => host.textContent!.includes('Looking for your workouts…'), 'the wait');
-  expect(title()).toBe('Narova');
+  expect(title()).toBe('Sorma');
   await act(async () => { await store.getState().saveTraining({ goal: 'strength' }); });
   await act(async () => { status = { phase: 'synced', message: '' } as unknown as SyncStatus; listeners.forEach(listener => listener()); });
   await shows('Anything we should work around?');

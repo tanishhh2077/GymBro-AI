@@ -103,7 +103,7 @@ describe('RoutineShare', () => {
 
     expect(onExport).toHaveBeenCalledTimes(1);
     const [exportedText, filename] = onExport.mock.calls[0];
-    expect(filename).toBe('narova-routine-push-hypertrophy.json');
+    expect(filename).toBe('sorma-routine-push-hypertrophy.json');
     const parsed = JSON.parse(exportedText);
     expect(parsed.format).toBe(ROUTINE_SHARE_FORMAT);
     expect(parsed.routine.name).toBe('Push Hypertrophy');
@@ -126,7 +126,7 @@ describe('RoutineShare', () => {
     });
 
     expect(createObjectURL).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('narova-routine-push-hypertrophy.json');
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('sorma-routine-push-hypertrophy.json');
   });
 
   it('rejects multiple file selection on import', async () => {

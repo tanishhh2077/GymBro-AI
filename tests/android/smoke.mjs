@@ -616,7 +616,7 @@ try {
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
     await settings();
     await page.getByRole('button', { name: 'Show intro again', exact: true }).click();
-    const intro = page.getByRole('dialog', { name: 'Welcome to Narova', exact: true });
+    const intro = page.getByRole('dialog', { name: 'Welcome to Sorma', exact: true });
     await expect(intro).toBeVisible();
     // Let the sheet finish closing, so the Settings focus below comes from the intro alone
     // (unit tests cover a back during the sheet's close animation).

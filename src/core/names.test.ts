@@ -12,7 +12,7 @@ function only(path: string, pattern: RegExp): string {
 }
 
 it('names the app and its coach', () => {
-  expect([APP_NAME, COACH_NAME]).toEqual(['Narova', 'Mitra']);
+  expect([APP_NAME, COACH_NAME]).toEqual(['Sorma', 'Mitra']);
   // Android's share path and the study-file check allow only these characters.
   expect(EXPORT_FILE_PREFIX).toMatch(/^[a-z0-9-]+$/);
 });

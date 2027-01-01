@@ -25,10 +25,10 @@ do {
     // scripts/simulator-screen-labels.test.mjs keeps these lists tied to the app.
     let screenLabels = ["whatsyourgoal", "buildmuscle"]
     guard screenLabels.allSatisfy({ normalized.contains($0) }) else {
-        fputs("Narova startup interface is not visible yet.\n", stderr)
+        fputs("Sorma startup interface is not visible yet.\n", stderr)
         exit(1)
     }
-    print("Narova startup interface is visible.")
+    print("Sorma startup interface is visible.")
 } catch {
     fputs("Could not inspect the empty-shell screenshot: \(error)\n", stderr)
     exit(2)
