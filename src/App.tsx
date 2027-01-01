@@ -326,7 +326,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'details' && <Details store={workouts} onFigure={setTryFigure} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
       {view === 'home' && wide && <AnalysisBoundary screen="Home"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening Home…</p>}>
-        <Desk data={state.data} available={available} busy={state.busy} newId={state.newId} onLift={openLift} onOpenDraft={openDraft} onBackup={() => navigate('backup')} />
+        <Desk data={state.data} available={available} busy={state.busy} synced={!!accountPanel} newId={state.newId} onLift={openLift} onOpenDraft={openDraft} onBackup={() => navigate('backup')} />
         <ScreenReady onReady={() => screenAppeared('home')} />
       </Suspense></AnalysisBoundary>}
       {view === 'home' && !wide && <Home data={state.data} health={reading} available={available} busy={state.busy} newId={state.newId}

@@ -62,7 +62,7 @@
 .desk-back { display: flex; align-items: center; align-self: flex-start; gap: .25rem; min-height: 2.75rem; margin-left: -.375rem; color: var(--lift-dim); font-size: .9375rem; }
 .app-desk .desk-back + h1 { margin-top: 0; }
 .desk-tabs { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .5rem; border-bottom: 1px solid var(--lift-rule); }
-.desk-tabs button { min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--lift-dim); font-size: .9375rem; }
+.desk-tabs button { min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--lift-dim); font-size: .9375rem; text-align: left; }
 .desk-tabs [aria-pressed="true"] { border-color: var(--lift-ink); color: var(--lift-ink); }
 .desk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin-top: clamp(.75rem, 2vh, 1.5rem); color: var(--lift-dim); }
 .desk-head p { flex-basis: 100%; font-size: .9375rem; }
@@ -81,7 +81,8 @@
 .desk-lifts button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 2.75rem; border-top: 1px solid var(--lift-rule); color: var(--lift-dim); font-size: .9375rem; text-align: left; transition: color .15s; }
 .desk-lifts button:hover, .desk-lifts [aria-pressed="true"] { color: var(--lift-ink); }
 .desk-lifts b { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
-.desk-lifts span { overflow-wrap: anywhere; }
+.desk-lifts span { flex: 1; overflow-wrap: anywhere; }
+.desk-lifts [aria-pressed="true"]::before { content: ""; flex: none; width: .4375rem; height: .4375rem; margin-right: -.375rem; border-radius: 50%; background: var(--lift-ink); }
 
 .desk-time { display: grid; grid-column: 1 / -1; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: center; gap: clamp(1.125rem, 2vw, 2rem); padding: .5rem var(--desk-side) clamp(.75rem, 2vh, 1.5rem); }
 .desk-play { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--lift-ink); color: var(--lift-bg); transition: transform .15s; }

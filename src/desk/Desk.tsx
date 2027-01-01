@@ -27,8 +27,8 @@ function sceneOf(open: MuscleGroup | null, lit: readonly MuscleGroup[], turned: 
 }
 
 /** Home on a laptop (D-075): the body on the left, progress on the right, and one slider through the weeks that moves both. */
-export function Desk({ data, available, busy, newId, onLift, onOpenDraft, onBackup }: {
-  data: WorkoutData; available: boolean; busy: boolean; newId: () => string; onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onBackup: () => void;
+export function Desk({ data, available, busy, synced, newId, onLift, onOpenDraft, onBackup }: {
+  data: WorkoutData; available: boolean; busy: boolean; /** Workouts come from an account, so the phone's show up here. */ synced: boolean; newId: () => string; onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onBackup: () => void;
 }) {
   const now = useNow(), { history } = data, year = useMemo(() => trainingYear(history, now), [history, now]), last = year.weeks.length - 1;
   // Kept as the distance from this week, so a new week or more weeks arriving from the phone do not move it.
@@ -50,7 +50,7 @@ export function Desk({ data, available, busy, newId, onLift, onOpenDraft, onBack
     <section className="desk-body" aria-label="Your body">
       <BodySlot scene={sceneOf(open, lit, turned)} onTap={group => { if (available) show(group); }} onHover={available ? setTag : undefined} className={tag ? 'is-over' : ''} />
       {tag && <p className="desk-tag" aria-hidden="true" style={{ left: tag.x, top: tag.y }}><b>{GROUP_NAMES[tag.group]}</b>{tagLift && tagValue !== undefined && <> {tagLift.name} {measured(tagValue, tagLift.measure)}</>}</p>}
-      <div className="desk-under"><p>{lit.length > 0 && <i aria-hidden="true" />}{open || pointed ? GROUP_NAMES[lit[0]] : most.length ? `Trained most in four weeks: ${listed(most)}` : 'No training in these four weeks'}</p>
+      <div className="desk-under"><p>{lit.length > 0 && <i aria-hidden="true" />}{open || pointed ? GROUP_NAMES[lit[0]] : most.length ? `Trained most in four weeks: ${listed(most)}` : history.length ? 'No training in these four weeks' : ''}</p>
         <button type="button" onClick={() => setTurned(!turned)}>{turned ? 'See the front' : 'See the back'}</button></div>
     </section>
     <section className="desk-panel" aria-label="Your progress">
@@ -59,25 +59,25 @@ export function Desk({ data, available, busy, newId, onLift, onOpenDraft, onBack
         {available && <LibraryCapacityNote data={data} />}
       </div>
       {open ? <Muscle key={open} group={open} year={year} week={week} now={now} lastAt={lastTrained(history)[open]} heading={heading} onWeek={setWeek} onGroup={show} />
-        : <Everything data={data} year={year} week={week} now={now} available={available} busy={busy} heading={heading} onNear={setNear} onGroup={show} onLift={onLift} onNext={draft => onOpenDraft(draft(unitFor(data), newId))} />}
+        : <Everything key={String(available)} data={data} year={year} week={week} now={now} available={available} busy={busy} synced={synced} heading={heading} onNear={setNear} onGroup={show} onLift={onLift} onNext={draft => onOpenDraft(draft(unitFor(data), newId))} />}
     </section>
     {available && history.length > 0 && <TimeSlider year={year} group={open} week={week} onWeek={setWeek} />}
   </div>;
 }
 
-function Everything({ data, year, week, now, available, busy, heading, onNear, onGroup, onLift, onNext }: {
-  data: WorkoutData; year: TrainingYear; week: number; now: number; available: boolean; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
+function Everything({ data, year, week, now, available, busy, synced, heading, onNear, onGroup, onLift, onNext }: {
+  data: WorkoutData; year: TrainingYear; week: number; now: number; available: boolean; busy: boolean; synced: boolean; heading: React.Ref<HTMLHeadingElement>;
   onNear: (group: MuscleGroup | null) => void; onGroup: (group: MuscleGroup) => void; onLift: () => void; onNext: (draft: ReturnType<typeof nextUp>['draft']) => void;
 }) {
   const { history, active } = data, next = useMemo(() => nextUp(data, now), [data, now]), latest = useMemo(() => workoutOffers(history, now).last, [history, now]);
   const [hello] = useState(() => greeting({ name: data.about?.name, now, lastFinishedAt: latest?.finishedAt ?? undefined })), line = nextLine(next, latest, now);
   const current = week === year.weeks.length - 1, rows = GROUPS.filter(group => year.lifts[group].length);
   return <>
-    <h1 ref={heading} tabIndex={-1}>{current ? hello : `Week of ${longDate(year.weeks[week].start)}`}</h1>
+    <h1 ref={heading} tabIndex={-1}>{!available ? 'Home' : current ? hello : `Week of ${longDate(year.weeks[week].start)}`}</h1>
     {!available ? null : !current ? <p className="desk-line">{weekStory(year, week)}</p>
       : <button type="button" className="desk-line" disabled={busy} onClick={() => active ? onLift() : onNext(next.draft)}>
         <small>{active ? active.name : line.note}</small><span>{active ? progressText(active) : line.title}<ChevronRightIcon aria-hidden="true" width="20" height="20" /></span></button>}
-    {available && !history.length && <p className="desk-empty">Your progress shows up here after your first workout. Workouts you log on your phone appear here too when you sign in with the same email.</p>}
+    {available && !history.length && <p className="desk-empty">Your progress shows up here after your first workout.{synced && ' Workouts you log on your phone appear here too when you sign in there with the same email.'}</p>}
     {available && history.length > 0 && !rows.length && <p className="desk-empty">A line shows up here for exercises you log by weight, or by reps without added weight.</p>}
     <div className="desk-rows">{rows.map(group => {
       const lift = year.lifts[group][0], value = lift.values[week];
@@ -105,8 +105,8 @@ function Muscle({ group, year, week, now, lastAt, heading, onWeek, onGroup }: {
       <div className="desk-head"><p>{lift.name}, {current ? 'this week' : `week of ${longDate(year.weeks[week].start)}`}</p><Figure value={lift.values[week]} lift={lift} /> <span>{changeText(lift, week, year)}</span></div>
       <WeekChart lift={lift} year={year} week={week} onWeek={onWeek} />
     </> : <p className="desk-empty">{lastAt === undefined ? `Log a ${group === 'legs' ? 'leg' : group} exercise and its progress shows up here.` : 'A line shows up here for exercises you log by weight, or by reps without added weight.'}</p>}
-    <dl className="desk-facts"><div><dt>Sets {current ? 'this week' : 'that week'}</dt><dd>{year.weeks[week].sets[group]}</dd></div><div><dt>Last trained</dt><dd>{sinceText(lastAt, now)}</dd></div></dl>
     {lifts.length > 1 && <ul className="desk-lifts" aria-label="Exercises">{lifts.slice(0, 6).map((item, i) => <li key={`${item.name}-${item.measure}`}>
       <button type="button" aria-pressed={item === lift} onClick={() => setName(i)}><span>{item.name}</span> <b>{item.values[week] === undefined ? 'Not yet' : measured(item.values[week], item.measure)}</b></button></li>)}</ul>}
+    <dl className="desk-facts"><div><dt>Sets {current ? 'this week' : 'that week'}</dt><dd>{year.weeks[week].sets[group]}</dd></div>{current && <div><dt>Last trained</dt><dd>{sinceText(lastAt, now)}</dd></div>}</dl>
   </>;
 }
