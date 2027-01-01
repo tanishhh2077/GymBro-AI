@@ -3,7 +3,7 @@ import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/
 import { RESCUE_FORMAT } from './libraryRescue';
 import { APP_NAME } from './names';
 import { ROUTINE_SHARE_FORMAT } from './routineShare';
-import { BODY_MEASUREMENT_NAMES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError,
+import { BODY_MEASUREMENT_NAMES, MAX_AVOIDED_EXERCISES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError,
   type LibrarySource } from './workouts';
 
 export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
@@ -180,7 +180,10 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   const addedBodyEntries = bodyLog.length - (destination.bodyLog?.length ?? 0);
   const addedExerciseNotes = newNotes.length;
   // Answers this library already has win; a restore only fills in the missing ones.
-  const training = fillDetails(destination.training, incoming.training, []);
+  const answers = fillDetails(destination.training, incoming.training, []);
+  const ownMarks = destination.training?.avoid ?? [];
+  const avoid = [...new Set([...ownMarks, ...(incoming.training?.avoid ?? [])])].slice(0, MAX_AVOIDED_EXERCISES);
+  const training = avoid.length > ownMarks.length ? { ...answers, avoid } : answers;
   const about = fillDetails(destination.about, incoming.about, [['height', 'lengthUnit'], ['weight', 'unit']]);
   const addedDetails = training !== destination.training || about !== destination.about;
   const active = workouts.find(item => item.finishedAt === null) ?? null;

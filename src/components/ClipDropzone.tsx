@@ -67,18 +67,18 @@ export function ClipDropzone({
           setDragging(false);
           handleFiles(e.dataTransfer.files);
         }}
-        className={`flex flex-col items-center justify-center gap-4 rounded-xl border px-6 py-8 text-center transition-colors ${
+        className={`flex flex-col items-center justify-center gap-4 rounded-xl border px-5 py-7 text-center transition-colors ${
           disabled
             ? "border-white/5 bg-ink-900/30"
             : dragging
               ? "border-accent/60 bg-accent/10"
-              : "border-white/10 bg-ink-900/50"
+              : "border-transparent bg-ink-900"
         }`}
       >
         {/* Only the icon and button fade while blocked; the message explains why and stays readable. */}
         <VideoFileIcon width={32} height={32} aria-hidden="true" className={`text-slate-400 ${disabled ? "opacity-40" : ""}`} />
         <div>
-          <div className="text-sm font-semibold text-white">
+          <div className="font-medium text-white">
             {disabled ? disabledMessage : "Open a video from your device"}
           </div>
           <div className="mt-1 text-xs text-slate-400">
@@ -91,7 +91,7 @@ export function ClipDropzone({
           disabled={disabled}
           onClick={openPicker}
           // The screen's one primary action, in the action colour (DESIGN.md).
-          className="btn-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-40"
+          className="btn-primary page-go focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-40"
         >
           Choose video
         </button>

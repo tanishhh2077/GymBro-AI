@@ -1,3 +1,4 @@
+import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -64,31 +65,33 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
   if (editing) return <div ref={view}><CompletedWorkoutEditor store={store} workout={editing.workout} expectedRevision={editing.revision}
     onClose={() => { focusNext.current = {}; setEditing(null); }} /></div>;
   if (selected) return <div ref={view} className="space-y-5">
-    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={() => {
+    <button type="button" className="page-back" onClick={() => {
       focusNext.current = { row: selected.id }; setSelectedId(undefined); setRepeatError('');
-    }}>Back to history</button>
+    }}><ChevronLeftIcon aria-hidden="true" />Back to history</button>
     <div><h1 tabIndex={-1} className="break-words text-3xl font-bold text-white outline-none">{selected.name}</h1><p className="mt-2 text-sm text-slate-400">{new Date(selected.finishedAt!).toLocaleString()} · weights in {selected.unit}</p></div>
-    {onSummary && <button type="button" className="btn-ghost" onClick={() => onSummary(selected.id)}>View summary</button>}
-    <button type="button" className="btn-ghost" disabled={state.busy || state.needsReload || !state.loaded}
-      onClick={() => { focusNext.current = {}; setEditing({ workout: selected, revision: state.data.revision }); }}>Edit completed workout</button>
-    {onWorkout && <button type="button" className="btn-ghost" disabled={state.busy || state.needsReload || !state.loaded} onClick={async () => {
-      setRepeatError('');
-      const result = await state.repeatWorkout(selected.id);
-      if (result.ok) onWorkout(); else setRepeatError(refused(result.message));
-    }}>Repeat workout</button>}
+    <div className="page-actions">
+      {onWorkout && <button type="button" className="btn-primary" disabled={state.busy || state.needsReload || !state.loaded} onClick={async () => {
+        setRepeatError('');
+        const result = await state.repeatWorkout(selected.id);
+        if (result.ok) onWorkout(); else setRepeatError(refused(result.message));
+      }}>Repeat workout</button>}
+      {onSummary && <button type="button" className="btn-ghost" onClick={() => onSummary(selected.id)}>View summary</button>}
+      <button type="button" className="btn-ghost" disabled={state.busy || state.needsReload || !state.loaded}
+        onClick={() => { focusNext.current = {}; setEditing({ workout: selected, revision: state.data.revision }); }}>Edit completed workout</button>
+    </div>
     {repeatError && <div className="rounded-xl border border-accent/20 bg-accent/5 p-4 text-sm text-slate-300">
       {repeatError !== state.error && <p role="alert">{repeatError}</p>}
       {state.data.active && <button type="button" className="mt-2 text-accent underline underline-offset-4" onClick={onWorkout}>Resume workout</button>}
     </div>}
-    {selected.note && <section aria-labelledby="saved-workout-note" className="rounded-lg bg-white/5 p-3">
-      <h2 id="saved-workout-note" className="text-sm font-semibold text-slate-300">Workout note</h2>
-      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-200">{selected.note}</p>
+    {selected.note && <section aria-labelledby="saved-workout-note" className="page-note">
+      <h2 id="saved-workout-note">Workout note</h2>
+      <p className="whitespace-pre-wrap break-words">{selected.note}</p>
     </section>}
     {selected.exercises.map(e => <section key={e.id} className="border-t border-white/10 pt-4">
       <h2 className="break-words text-xl font-semibold text-white">{e.name}</h2>
       {(e.superset !== undefined || e.bodyweight) && <p className="text-xs text-accent">
         {[e.superset !== undefined ? supersetNames(selected.exercises).get(e.superset) : '', e.bodyweight ? 'Bodyweight exercise' : ''].filter(Boolean).join(' · ')}</p>}
-      <table className="mt-3 w-full text-left text-sm"><caption className="sr-only">Saved sets for {e.name}</caption>
+      <table className="page-sets mt-3 w-full text-left text-sm"><caption className="sr-only">Saved sets for {e.name}</caption>
         <thead className="text-slate-400"><tr><th className="py-2 pr-2">Set</th><th className="pr-2">{e.timed ? 'Time' : 'Reps'}</th><th className="pr-2">{e.bodyweight ? 'Added weight' : 'Weight'}</th><th>RPE</th></tr></thead>
         {/* The analysis button sits under the set number: as a fifth column it pushed the table past a 320 px screen at Larger text.
           pr-2 keeps squeezed columns apart; it scales with text size, and pr-3 would not fit the widest values at 320 px. */}
@@ -128,7 +131,7 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
           }}>Clear search</button>}
         </div></div>
       <p id={`${filterId}-dates`} className="text-xs text-slate-400">Completion dates, inclusive, in your local time.</p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="page-dates">
         {(['from', 'to'] as const).map(field => <div key={field} className="min-w-0">
           <label htmlFor={`${filterId}-${field}`} className="mb-1 block text-sm text-slate-400">{field === 'from' ? 'From' : 'To'}</label>
           <input id={`${filterId}-${field}`} type="date" className={inputClass} value={filters[field]}
@@ -136,14 +139,14 @@ export function WorkoutHistory({ store, initialId, analysis, onSummary, onWorkou
             onChange={event => changeFilter(field, event.target.value)} />
         </div>)}
       </div>
-      <button type="button" className="btn-ghost" onClick={() => { setFilters({ query: '', from: '', to: '' }); setVisible(20); }}>Clear filters</button>
+      <button type="button" className="page-quiet" onClick={() => { setFilters({ query: '', from: '', to: '' }); setVisible(20); }}>Clear filters</button>
     </section>
     {/* Separate elements: sharing one would turn the count's status region into the alert and back, so the count
       said after the error clears would come from a region the screen reader had not met. */}
     {error && <p id={`${filterId}-error`} role="alert" className="text-sm text-warn">{error}</p>}
     <p role="status" className={error ? 'sr-only' : 'text-sm text-slate-400'}>{error ? '' : `${history.length} of ${total} workouts match`}</p>
     {!error && (!history.length ? <p className="text-slate-400">No workouts match these filters.</p> : <ul role="list" className="divide-y divide-white/10">{history.slice(0, visible).map(w => <li key={w.id}>
-      <button type="button" data-workout-id={w.id} className="w-full py-4 text-left" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><span className="block break-words font-semibold text-white">{w.name}</span><span className="mt-1 block text-sm text-slate-400">{finished(w.finishedAt!)} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
+      <button type="button" data-workout-id={w.id} className="page-row" onClick={() => { focusNext.current = {}; setSelectedId(w.id); }}><ChevronRightIcon aria-hidden="true" /><span>{w.name}</span><span>{finished(w.finishedAt!)} · {countOf(w.exercises.length, 'exercise')} · {w.unit}</span></button>
     </li>)}</ul>)}
     {history.length > visible && <button type="button" className="btn-ghost" onClick={() => {
       // The last page removes this button; move to the first row it revealed instead of the page.

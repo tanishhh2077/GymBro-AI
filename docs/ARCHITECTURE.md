@@ -272,7 +272,7 @@ Saving measurements and retaining/uploading raw videos remain separate decisions
 
 ## Saved routines and library schema2 (Task16)
 
-Historical Task16 introduction; current schema7 behavior is summarized above.
+Historical Task16 introduction; current schema8 behavior is summarized above.
 
 The same local IndexedDB document/revision now includes optional routines.
 Database version remains1; document schema is2. Strict v1 records normalize in
@@ -373,7 +373,7 @@ account deletion. `supabase/README.md` owns setup and verification boundaries.
 
 ## Workout summaries, set kinds and rest defaults (Task26)
 
-Task26 introduced schema3; current writes use schema7. At that stage, strict
+Task26 introduced schema3; current writes use schema8. At that stage, strict
 v1/v2 validation read only the original fields, then changed the version digit
 without writes or added defaults.
 An optional `kind` marks Regular/Warm-up sets, with missing kind interpreted as

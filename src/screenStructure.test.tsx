@@ -38,7 +38,7 @@ let watch: ReturnType<typeof watchAnnouncements>;
 
 const day = (n: number) => Date.UTC(2026, 11, n, 18);
 const library = (active = false): WorkoutData => ({
-  version: 7, revision: 0,
+  version: 8, revision: 0,
   active: active ? { id: 'w-active', name: 'Synthetic push', unit: 'kg', startedAt: day(20), finishedAt: null,
     exercises: [{ id: 'a1', name: 'Bench press', sets: [{ id: 'as1', reps: 5, weight: 60 }, { id: 'as2', reps: 5, weight: 62.5 }] },
       { id: 'a2', name: 'Pull-up', bodyweight: true, sets: [] }] } : null,
@@ -358,8 +358,8 @@ it('gives the CSV import screen its own h1, and keeps Backup and its previews in
 });
 
 it('keeps Account in order', async () => {
-  await render(library(), { accountPanel: <AccountPanel service={null} sync={createSyncSlot()}
-    account={{ id: 'synthetic', email: 'synthetic@example.invalid' }} onAddLeft={() => {}} onSignOut={async () => {}} onDelete={async () => {}} />,
+  await render(library(), { accountPanel: onHome => <AccountPanel service={null} sync={createSyncSlot()}
+    account={{ id: 'synthetic', email: 'synthetic@example.invalid' }} onAddLeft={() => {}} onSignOut={async () => {}} onHome={onHome} onDelete={async () => {}} />,
     accountLabel: 'synthetic@example.invalid' });
   await press('Account');
   check('Account', 'Account');

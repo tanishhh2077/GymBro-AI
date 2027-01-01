@@ -68,6 +68,18 @@ of the face alone; that needs about 105,000 and a repack.
 The programs that made the files need the original sculptures and are not in
 this repository.
 
+## Changing or copying a figure
+
+The hands were repaired and approved on 2026-12-27. An older copy later brought the
+earlier hands back, so a test refuses any `.body` or `.figure` file whose SHA-256 is
+not on this page. Before listing one:
+
+1. Prefer these files over a new copy.
+2. If a copy is needed, compare it standing, in metres, with `pointsMissingFrom` in
+   `src/body3d/testSameBody.ts`, in a test that stays beside the copy.
+3. Look at both hands up close, standing and in every lift, on the man and the woman.
+   The checksum only shows that a file changed, not that it looks right.
+
 ## What has and has not been shown
 
 On the user's iPhone in Safari, on 2026-12-27, the version before this one held

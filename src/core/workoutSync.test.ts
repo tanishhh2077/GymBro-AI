@@ -91,6 +91,17 @@ describe('three-way workout synchronization', () => {
     expect(mergeWorkoutSync(base, device, cloud).data.training).toEqual({ goal: 'strength', daysPerWeek: 4, coachVoice: 'calm' });
     expect(mergeWorkoutSync(base, library(), base).data).not.toHaveProperty('training');
   });
+  it('merges the exercises not to suggest one by one, and ends the same on both devices', () => {
+    const marked = (...avoid: string[]) => ({ ...library(), ...(avoid.length ? { training: { avoid } } : {}) });
+    const merge = (...sides: [WorkoutData, WorkoutData, WorkoutData]) => mergeWorkoutSync(...sides).data.training?.avoid;
+    // One side takes a mark off while the other adds one.
+    const first = mergeWorkoutSync(marked('Dip', 'Lunge'), marked('Dip', 'Skull crusher'), marked('Dip', 'Lunge', 'Plank')).data;
+    expect(first.training?.avoid).toEqual(['Dip', 'Plank', 'Skull crusher']);
+    expect(merge(marked('Dip', 'Lunge', 'Plank'), marked('Dip', 'Lunge', 'Plank'), first)).toEqual(first.training?.avoid);
+    expect(mergeWorkoutSync(marked('Dip'), marked(), marked('Dip')).data).not.toHaveProperty('training');
+    const many = (word: string) => Array.from({ length: 150 }, (_, i) => `${word} ${i}`);
+    expect(merge(marked(), marked(...many('A')), marked(...many('B')))).toHaveLength(200);
+  });
   it('keeps routine order and this device\'s version when both sides changed one routine', () => {
     const routine: WorkoutRoutine = { id: 'r', name: 'Upper', unit: 'kg', exercises: [{ id: 'a', name: 'Bench press' }, { id: 'b', name: 'Row' }] };
     const base = { ...library(), routines: [routine] };

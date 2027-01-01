@@ -1,4 +1,4 @@
-import { careAreas } from '@/core/trainingPlan';
+import { careAreas, withAvoided } from '@/core/trainingPlan';
 import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { WorkoutData } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
@@ -10,12 +10,19 @@ export interface Answers { readonly training: Partial<TrainingSetup>; readonly a
 const TRAINING: readonly Topic[] = ['goal', 'days', 'split'], PERSONAL: readonly Topic[] = ['care', 'about'];
 /** What to ask in this library. Training answers sync and personal ones do not, so a second phone asks only the second half. */
 export function topicsFor(data: WorkoutData): readonly Topic[] {
-  return [...(data.training ? [] : TRAINING), ...(data.about ? [] : PERSONAL)];
+  // Marking an exercise "Don't suggest this" answers none of these questions.
+  const answered = data.training && Object.keys(data.training).join() !== 'avoid';
+  return [...(answered ? [] : TRAINING), ...(data.about ? [] : PERSONAL)];
 }
 
 /** Adds the answers to what is saved now, which sync may have changed since the first question. */
 export async function saveAnswers(store: WorkoutStore, { training, about }: Answers): Promise<boolean> {
-  if (Object.keys(training).length && !(await store.getState().saveTraining({ ...store.getState().data.training, ...training })).ok) return false;
+  if (Object.keys(training).length) {
+    // The day builder never adds a marked exercise by itself, so one in a new plan was chosen by name, which lifts the mark.
+    const chosen = training.plan?.days.flatMap(day => day.exercises ?? []) ?? [];
+    const next = chosen.reduce((all, name) => withAvoided(all, name, false), { ...store.getState().data.training, ...training });
+    if (!(await store.getState().saveTraining(next)).ok) return false;
+  }
   return !Object.keys(about).length || (await store.getState().savePersonalDetails({ ...store.getState().data.about, ...about })).ok;
 }
 

@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-086. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-090. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085) and the phone Home (D-086), the code still has the
@@ -1428,3 +1428,71 @@ rules, the on-device video rule and existing tests still apply to the work.
   `sorma-`. The app id, stored data and file formats keep the earlier name, as in
   D-082, so earlier backups and routine files still open. Earlier dated entries
   keep the name in use when they were written.
+
+### D-088 Sign-up, Settings and the account page in the new look
+
+- On 2026-12-31 the user asked to "clean the ui ux so that it matches wiht our
+  app" about sign-up. The points below are Claude's reading of that.
+- Sign-up, the question about earlier workouts, the account page, the Settings
+  sheet and the sign-out and delete questions use the black and ivory pieces in
+  `src/lift/lift.css`, in both appearances.
+- Sign-up shows the same 3D figure as setup, so it leads into it. The still
+  picture it used is gone. Without a figure the page still works.
+- Settings is opened from the black Home, so leaving it blue would have kept the
+  break on the way to Account. Its places come first and its two preferences
+  last. Their explanations are now read only by screen readers.
+- In the delete question, Keep it is the button that stands out. A filled Delete
+  was turned down because it draws the thumb to the one step with no way back.
+- History, Progress, Analyze and the other pages kept the earlier look at this
+  step; D-089 changed the first three.
+
+### D-089 History, Progress and Analyze in the new look
+
+- On 2026-12-31 the user said yes to giving History, Progress and Analyze the
+  black and ivory look, as the last main screens still in the old blue.
+- They use the colors of `src/lift/lift.css` in both appearances, as Home does,
+  and keep the tab bar. What they record and count did not change.
+- The workout summary and the correction form are included, because they open
+  from a saved workout and would otherwise turn blue halfway.
+- Longer notes on how Progress counts moved behind a tap, following the user's
+  2026-12-25 wish for reading "on a click of a button". Filming advice and the
+  limits of the video estimates stay in view, because people need them first.
+- On a saved workout, Repeat workout comes first and is the one filled button.
+- The pose lines are ivory with a dark edge, so they show on pale clothes too.
+
+### D-090 Exercises not to suggest
+
+- On 2026-12-31 the user asked for a way to keep exercises they never do out of
+  the suggestions, such as overhead triceps work with dumbbells or skull
+  crushers. They said yes to a "Don't suggest this" option on any exercise, with
+  a swap for the same muscle, adding it by hand still allowed, and undo in
+  Settings.
+- The points below are Claude's choices within that answer. The user was told
+  the main ones before they were built.
+- It applies to workouts the app builds, days of the plan and the workout offered
+  as next. "Repeat" and saved routines stay as they are, because the person picked
+  those. A plan day follows a later mark even where they chose the exercise by
+  name; choosing a marked exercise for a new plan takes its mark off.
+- Different spellings count as one exercise only when they clearly are, such as
+  "Pull ups" and "Pull-up". "Bench Press (Dumbbell)" is not "Bench press".
+- A triceps lift is replaced only by another triceps lift. When nothing is left
+  for the muscle, the exercise is left out. During a workout the option changes
+  later suggestions only, not the workout in progress.
+- The names sync with the training answers as `training.avoid`, so phone and
+  laptop agree. Two devices' marks merge one name at a time. This is schema 8 and
+  needs its Supabase migration before a schema 8 app can sync.
+- Not chosen: working out what someone avoids from what they have not logged,
+  because that cannot tell "I avoid this" from "I have not tried it yet".
+
+### D-091 Corrected mistakes must not come back
+
+- On 2026-12-31 the landing page showed the 3D man's fingers as they were before
+  their approved repair. The user asked that corrected mistakes never return,
+  anywhere in the codebase.
+- The cause was a second copy of the body, made before the repair.
+- The list is in [AGENTS.md](../AGENTS.md#mistakes-that-must-not-come-back), because
+  Claude Code and Codex both read that file first. Each new correction adds a line,
+  and a test where one can catch it.
+- A body file cannot ship until it is checked and listed in
+  [BODY_FIGURE.md](BODY_FIGURE.md#changing-or-copying-a-figure).
+- Not chosen: a separate page for the list, because a tool has to remember to open it.
