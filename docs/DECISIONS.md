@@ -1561,3 +1561,62 @@ rules, the on-device video rule and existing tests still apply to the work.
   screen quiet and saves nothing private; Vega's code, because its team has not
   agreed to reuse; and the mockup's "What should I know about you?" step in setup,
   because Ask Mitra does that job and setup stays short.
+
+### D-next (check your form): A squat replayed on the 3D body
+
+- The first version of D-077's form check and the last step of D-082's build
+  order. The user chose a replay with a takeaway such as "Rep 6 was higher" over
+  a replay alone, and expects the app to know the exercise (2026-12-25).
+- The points below are Claude's choices.
+- **Naming the lift.** When nobody has chosen an exercise, the app names a squat,
+  a deadlift or a bench press from where the torso, hips and hands go, and stays
+  silent otherwise. These are families: a front squat reads as a squat. A choice
+  by the person always wins, and a video linked to a logged set is never renamed.
+- **The replay.** A counted squat set plays on the 3D figure in step with the
+  video. The figure copies only hip depth and timing, on a fixed scale (the hips'
+  drop as a share of their own standing height), and the screen says so.
+  Deadlifts and bench presses have no replay yet, because the app does not hold
+  those figure files.
+- **The takeaway.** A rep is named only when its depth clearly differs, by the
+  limits tested on 2026-12-27: 12 of 12 takeaways were right, and 8 of 20 uneven
+  reps were missed. A set that could not be compared is never called even.
+- The count and takeaway stay in development builds, as in D-081. Turning them on
+  in the phone app is the user's choice. Released builds show the replay alone.
+- Nothing is saved. `squatTrace` holds only times and depths, so that a later
+  feature can keep a squat without keeping a video or body positions.
+- Not chosen: copying the whole body onto the figure. One camera does not
+  measure depth toward it, so the back and knees would be invented.
+
+### D-next (basic body ideas): Sore spots, life, two minutes after sitting, and your past squat
+
+- On 2027-01-01 the user picked four ideas and asked for a basic version of each.
+  They want value that other apps don't have. The points below are Claude's choices.
+- **Sore spots.** People tap a joint on the body, or tell Mitra, and say how bad it
+  is. It sets the same sore areas as D-093, so workouts go around it, and the spot
+  glows red on Home until it is better. Each mark keeps its day, and the history
+  lists the lifts logged in the three days before it, saying they aren't
+  necessarily the reason. It can be shared as plain text, with a tap. It names no
+  injury and always points to a doctor or physio for pain that is sharp, new or
+  getting worse.
+- **Life happens.** Exams, travel, fasting, a period or a busy time make workouts
+  shorter, lighter, free of equipment, or rest, until a chosen day. The weekly
+  target is hidden until then and nothing counts as missed. The app suggests a
+  setting for each and the person can change it. It makes no claim about what a
+  period or fasting does to strength.
+- **Two minutes after sitting.** Four moves of 30 seconds for hips and neck, in
+  the order the body lights up. It starts from a tap or from telling Mitra,
+  because the phone's Health data has no measure of sitting.
+- **Beside your past self.** A filmed back squat can be kept, and plays on a second
+  3D figure beside a later one. They meet at the bottom, each at its own speed.
+  The app starts with the squat closest to three months before. An old video works
+  too, because its day can be set. Differences are facts, never "better", and a
+  difference in depth is named only from about 11% of a leg's length, the limit
+  found in the 2026-12-26 tests.
+- **What is stored.** Sore spots and life are in Mitra's memory on the device. A
+  kept squat is a day, times, hip depths and the logged weight, in local storage
+  for each account, at most 60. It is saved only on a tap. No video, file name or
+  body positions are stored, and none of this is synced, backed up or sent to an
+  online AI account. Deleting the account deletes it.
+- Not chosen: copying the whole body onto the past figure, because one camera
+  doesn't measure it; guessing at sitting from step counts; reminders to stretch;
+  and a cause or recovery time for a sore spot.

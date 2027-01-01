@@ -172,8 +172,10 @@ task. They must not interfere with one another:
   the local export path, and never persist, upload or score these files.
 
 - D-081 adds a back squat count to development builds only. It refuses when
-  tracking is unclear and notes movement it left out. Naming uneven reps, other
-  exercises and release need their own decision.
+  tracking is unclear and notes movement it left out. D-next (check your form)
+  adds clear depth differences to those builds, and to every build a squat replay
+  on the 3D body and the naming of a squat, deadlift or bench press. Other
+  findings, and release of the count, need their own decision.
 
 - D-082 removed the Endurance screen and the coach demo. `vega/` stays as a
   separate app until Mitra replaces it: do not connect to it, and never send it
