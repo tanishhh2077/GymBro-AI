@@ -123,7 +123,7 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
   </div>;
 
   const missing = FAT_NEEDS[figure].filter(field => numbers[field] === undefined).map(field => FIELD_TEXT[field].label.toLowerCase());
-  const line = drawn === false ? 'The 3D figure can’t be drawn on this device. Your numbers can still be saved.' : choices.hidden ? 'Your shape is hidden. This is the standard figure.'
+  const line = drawn === false ? 'The 3D figure can’t be drawn on this device. Your numbers can still be saved.' : choices.hidden ? 'This is the standard figure. Your numbers are kept.'
     : failed ? 'The figure could not take your shape just now.' : !measures ? 'Add your height and weight to start.' : 'An estimate. Gray numbers are our guess.';
   return <div className="lift-screen" data-screen="shape">
     {bar(onClose, 'Back to Home')}
@@ -141,8 +141,9 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
       {state.error && <p role="alert" className="lift-problem">{state.error}</p>}
       <button type="button" className="lift-go" disabled={!dirty || !writable} onClick={() => void save()}>Save this body</button>
       <div className="lift-links">
+        {Object.keys(changed).length > 0 && <button type="button" className="lift-quiet" onClick={() => { setChanged({}); setNotice({ text: '' }); }}>Undo changes</button>}
         {days.length > 1 && <button type="button" className="lift-quiet" onClick={() => { setPast(days.at(-1)!.measures); setOverTime(true); }}>Over time</button>}
-        <button type="button" className="lift-quiet" onClick={() => choose({ hidden: !choices.hidden })}>{choices.hidden ? 'Show my shape' : 'Hide my shape'}</button>
+        <button type="button" className="lift-quiet" onClick={() => choose({ hidden: !choices.hidden })}>{choices.hidden ? 'My shape' : 'Standard figure'}</button>
         <button type="button" className="lift-quiet" onClick={() => setAbout(true)}>How close is it?</button>
       </div>
     </div>
