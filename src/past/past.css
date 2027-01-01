@@ -1,0 +1,41 @@
+/* Two squats side by side, in the lifting screens' black and ivory (lift/lift.css) in both appearances. */
+/* The app's tokens turn black and ivory here, as they do on the lifting screens. */
+.past { --foreground-rgb: 241 236 226; --accent-rgb: 241 236 226; --ink-600-rgb: 66 62 56; --ink-700-rgb: 48 45 41; --field-border-rgb: 111 106 97; margin-block: 1.5rem; padding: 1.5rem 1.25rem 1.25rem; border-radius: 1.5rem; background: var(--lift-bg); }
+.past > h2 { font-size: 1.875rem; }
+.past-said { margin: .5rem 0 1rem; font-size: 1.125rem; line-height: 1.4; text-wrap: pretty; }
+.past-pair { margin-inline: -1.25rem; }
+.past-stage { position: relative; height: clamp(16rem, 62vw, 24rem); }
+.past-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s; }
+.past-pair[data-status="ready"] canvas { opacity: 1; }
+/* The room fades into the page above and below, so it never ends in an edge. */
+.past-stage::before { content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(var(--lift-bg), rgb(10 10 10 / 0) 22% 84%, var(--lift-bg)); }
+/* One hairline between then and now, fading out at both ends. */
+.past-stage::after { content: ""; position: absolute; inset: 8% auto 0 50%; width: 1px; background: linear-gradient(rgb(241 236 226 / 0), var(--lift-line) 30% 80%, rgb(241 236 226 / 0)); }
+.past-labels { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .625rem 1.25rem 0; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+.past-labels span:first-child { color: var(--lift-dim); }
+.past-controls { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.25rem 1rem; }
+.past-controls button { display: grid; flex-shrink: 0; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--lift-ink); color: var(--lift-bg); }
+.past-controls button:disabled { background: #24221f; color: var(--lift-dim); }
+.past-controls input { flex: 1; min-width: 0; }
+.past table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.past thead :is(th, td) { padding-bottom: .375rem; color: var(--lift-dim); font-size: .875rem; font-weight: 400; text-align: right; }
+.past tbody tr { border-top: 1px solid var(--lift-rule); }
+.past tbody th { padding-block: .75rem; font-weight: 400; text-align: left; }
+.past tbody td { text-align: right; }
+.past tbody td:last-child { font-weight: 500; }
+.past table + *, .past-pick + * { margin-top: .875rem; }
+.past-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.past :is(select, input[type="date"]) { min-height: 3rem; max-width: 100%; padding: .5rem .875rem; border: 1px solid var(--lift-line); border-radius: .875rem; background: var(--lift-raised); color: var(--lift-ink); font: inherit; }
+.past :is(select, input, summary):focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
+.past-keep { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--lift-rule); }
+.past-keep label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .875rem; }
+.past-keep p { margin-top: .625rem; text-align: center; text-wrap: pretty; }
+.past-status:not(:empty) { margin-top: 1rem; color: var(--lift-dim); }
+.past-problem { margin-block: 1rem .75rem; color: #ff9d7a; }
+.past details { margin-top: .75rem; border-top: 1px solid var(--lift-rule); }
+.past summary { display: flex; align-items: center; min-height: 3rem; color: var(--lift-dim); font-weight: 500; cursor: pointer; list-style: none; }
+.past summary::-webkit-details-marker { display: none; }
+.past summary::after { content: ""; width: .5rem; height: .5rem; margin: -.25rem .25rem 0 auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.past details[open] summary::after { margin-top: .25rem; transform: rotate(-135deg); }
+.past li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; border-top: 1px solid var(--lift-rule); }
+.past li button { min-width: 3rem; min-height: 2.75rem; color: var(--lift-dim); font-weight: 500; text-align: right; }

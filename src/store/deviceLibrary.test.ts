@@ -49,7 +49,9 @@ it('leaves the old library untouched when the account library cannot take the re
 it('erases one account\'s library and rest defaults only, and can be repeated', async () => {
   const { factory } = await setup({ history: [workout('guest', 2_000)] }, { history: [workout('mine', 2_000)] });
   localStorage.setItem(`gymbro-ai:exercise-rest:test:${account.id}`, '{}'); localStorage.setItem('gymbro-ai:exercise-rest:guest', '{}');
+  const care = ['mitra', 'squats'].map(name => `gymbro-ai:${name}:test:${account.id}`); for (const key of care) localStorage.setItem(key, '{}');
   await eraseAccountLibrary(factory, account); await eraseAccountLibrary(factory, account);
+  for (const key of care) expect(localStorage.getItem(key)).toBeNull();
   expect((await factory.databases()).map(item => item.name)).toEqual([GUEST_LIBRARY]);
   expect(localStorage.getItem(`gymbro-ai:exercise-rest:test:${account.id}`)).toBeNull();
   expect(localStorage.getItem('gymbro-ai:exercise-rest:guest')).toBe('{}');

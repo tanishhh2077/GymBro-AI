@@ -42,6 +42,8 @@ export class CannotDraw extends Error { override name = 'CannotDraw'; }
 export class BodyStage {
   onLost?: () => void;
   readonly hair = new HairSpring();
+  /** For the second figure when two are drawn. */
+  readonly otherHair = new HairSpring();
   readonly pace = new Pace();
   /** Drawn pixels for each CSS pixel. */
   sharp = Math.min(2.5, Math.max(window.devicePixelRatio || 1, 1.5));
@@ -199,9 +201,9 @@ export class BodyStage {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
   }
 
-  private backdrop(w: number, h: number, values: Uniforms) {
+  private backdrop(w: number, h: number, values: Uniforms, left = 0) {
     const gl = this.gl;
-    gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
+    gl.viewport(left, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
     this.use(this.programs.back, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
   }
 
@@ -256,18 +258,18 @@ export class BodyStage {
     gl.disable(gl.BLEND);
   }
 
-  /** A back squat; depth runs from 0, standing, to 1, the bottom. */
-  drawSquat(depth: number, camera: Camera, on: MuscleLight, dt: number, still: boolean) {
+  /** A back squat; depth runs from 0, standing, to 1, the bottom. `half` draws it on the left (0) or right (1) half, with hair of its own. */
+  drawSquat(depth: number, camera: Camera, on: MuscleLight, dt: number, still: boolean, half?: 0 | 1) {
     const size = this.fit();
     if (!size) return;
-    const gl = this.gl, b = this.head, lift = b.squat, { w, h } = size, aspect = w / h;
+    const gl = this.gl, b = this.head, lift = b.squat, { h } = size, w = half === undefined ? size.w : Math.floor(size.w / 2), left = half ? size.w - w : 0, aspect = w / h;
     const at = Math.min(.9999, Math.max(0, depth)) * (lift.poses - 1), i = Math.floor(at), pose = at - i, mesh = this.poses[i], up = camera.up ?? 0;
     const distance = camera.half / Math.tan(FIELD_OF_VIEW / 2), eye: Vec3 = [0, camera.cy + Math.sin(up) * distance, Math.cos(up) * distance];
     const lens = perspective(FIELD_OF_VIEW, aspect, .25, distance + 5);
     lens[8] = -camera.x; lens[9] = -camera.y;
     const VP = multiply(lens, lookAt(eye, [0, camera.cy, 0])), LVP = multiply(orthographic(1.25, 1.25, 2.8), lookAt([-.95, 1.75, .42], [0, .8, 0]));
     const skull = b.names.indexOf('Head'), head = between(lift.joints[i][skull], lift.joints[i + 1][skull], pose), rest = b.j1[skull];
-    const sway = this.hair.drift('squat', this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
+    const sway = (half ? this.otherHair : this.hair).drift('squat', this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
     if (this.figure === 'male') sway[1] *= 1.9;
     const values: Uniforms = {
       lo: lift.lo, size: minus(lift.hi, lift.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, glow: RED, nk: head, turn: [0, 0, 0], sway,
@@ -284,9 +286,11 @@ export class BodyStage {
       this.use(this.programs.liftShadow, lit); gl.bindVertexArray(mesh.array); this.triangles('shadow');
       part(this.programs.propShadow, lit, 'bar');
     });
-    this.backdrop(w, h, values);
+    if (half !== undefined) { gl.enable(gl.SCISSOR_TEST); gl.scissor(left, 0, w, h); }
+    this.backdrop(w, h, values, left);
     part(this.programs.prop, values, 'room'); part(this.programs.prop, values, 'bar');
     this.use(this.programs.lift, values); gl.bindVertexArray(mesh.array); this.triangles(this.listFor(camera));
+    gl.disable(gl.SCISSOR_TEST);
     this.bones.style.display = 'none';
   }
 

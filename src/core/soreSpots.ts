@@ -33,10 +33,10 @@ export function spotsFor(areas: readonly CareArea[], side?: Side): readonly Sore
 }
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
-/** Adds a mark for each spot. Another one on the same day replaces it, because the day's last word is the one that counts. */
+/** Adds a mark for each spot. It replaces how bad it was earlier that day, but "better" never hides that it hurt. */
 export function withSore(marks: readonly SoreMark[], spots: readonly string[], level: SoreLevel | undefined, at: number): readonly SoreMark[] {
   const added = spots.map(spot => ({ spot, at, ...(level === undefined ? {} : { level }) }));
-  return [...marks.filter(mark => !(spots.includes(mark.spot) && sameDay(mark.at, at))), ...added].slice(-MOST_MARKS);
+  return [...marks.filter(mark => !(spots.includes(mark.spot) && sameDay(mark.at, at) && (level !== 0 || mark.level === 0))), ...added].slice(-MOST_MARKS);
 }
 const latest = (marks: readonly SoreMark[], spot: string) => marks.filter(mark => mark.spot === spot).sort((a, b) => a.at - b.at).at(-1);
 /** The spots that still hurt, going by the last thing said about each. */
