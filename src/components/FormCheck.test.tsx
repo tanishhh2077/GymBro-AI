@@ -1,21 +1,17 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { PoseResult } from '@/types';
 import type { RepFindings } from '@/core/repFindings';
 import { labelInNameMismatches } from '@/testNames';
 import { FormCheck } from './FormCheck';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-// The rule has its own tests; here each of its answers is shown.
-const answer = vi.hoisted(() => ({ value: null as unknown }));
-vi.mock('@/core/repFindings', async original => ({ ...await original<object>(), findSquatReps: () => answer.value }));
 
 let root: Root; let container: HTMLDivElement;
 const seek = vi.fn();
 const reps = Array.from({ length: 8 }, (_, i) => ({ start: i * 2, bottom: i * 2 + 1, end: i * 2 + 2 }));
 const counted = (over: Partial<Extract<RepFindings, { status: 'counted' }>> = {}): RepFindings =>
   ({ status: 'counted', version: 'squat-rep-findings-v5', side: 'left', reps, movementLeftOut: false, standouts: [], ...over });
-function show(findings: RepFindings, over: { findingsOn?: boolean } = {}) { answer.value = findings; act(() => root.render(<FormCheck pose={{ frames: [] } as unknown as PoseResult} figure="male" playing={false} time={5} getTime={() => 5} onSeek={seek} {...over} />)); }
+function show(findings: RepFindings, over: { findingsOn?: boolean } = {}) { act(() => root.render(<FormCheck findings={findings} time={5} onSeek={seek} {...over} />)); }
 beforeEach(() => { seek.mockClear(); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
