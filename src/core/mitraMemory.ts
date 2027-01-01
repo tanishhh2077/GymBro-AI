@@ -1,4 +1,5 @@
 import { daysBetween } from './liftPlan';
+import { MOST_MARKS, spotOf, type SoreMark } from './soreSpots';
 import type { Workout } from '@/types/workout';
 
 /** 0 is Sunday, as in `Date.getDay`. */
@@ -7,6 +8,12 @@ export interface MitraNote { readonly id: string; readonly text: string; readonl
 /** One workout put on a date. It ends when the workout is done, or a week after the date. */
 export interface MitraMove { readonly day: string; /** A local date, "2027-01-08". */ readonly on: string; readonly at: number }
 export interface MitraToday { readonly on: string; readonly easier?: true; readonly shorter?: true; /** What the person said, as the end of "because …". */ readonly why: string }
+/** Something that gets in the way of training for a while, and how to train until it is over. */
+export const LIFE_KINDS = ['exams', 'travel', 'fasting', 'period', 'other'] as const;
+export const LIFE_TRAINING = ['shorter', 'lighter', 'anywhere', 'rest'] as const;
+export type LifeKind = typeof LIFE_KINDS[number];
+export type LifeTraining = typeof LIFE_TRAINING[number];
+export interface MitraLife { readonly kind: LifeKind; readonly from: string; /** The last day it counts. */ readonly until: string; readonly train: LifeTraining }
 /**
  * What Mitra was told. It stays on this device, out of backups and sync, because people tell a coach private things.
  * Sore areas, the goal and unwanted exercises are not here: they already have a place in the library.
@@ -17,6 +24,8 @@ export interface MitraMemory {
   readonly datesOff: readonly string[];
   readonly moves: readonly MitraMove[];
   readonly today?: MitraToday;
+  readonly life?: MitraLife;
+  /** Where it hurt, when and how badly (`soreSpots.ts`). */ readonly sore?: readonly SoreMark[];
 }
 export const NO_MEMORY: MitraMemory = { notes: [], daysOff: [], datesOff: [], moves: [] };
 export const LONGEST_NOTE = 300, MOST_NOTES = 50;
@@ -50,22 +59,25 @@ export function parseMitraMemory(raw: string): MitraMemory {
   };
   const { today } = value as { today?: MitraToday };
   if (today !== undefined && !(today && isDate(today.on) && isText(today.why, LONGEST_NOTE) && [undefined, true].includes(today.easier) && [undefined, true].includes(today.shorter))) throw fail();
+  const { life, sore } = value as { life?: MitraLife; sore?: unknown };
+  if (life !== undefined && !(life && LIFE_KINDS.includes(life.kind) && LIFE_TRAINING.includes(life.train) && isDate(life.from) && isDate(life.until))) throw fail();
   return {
     notes: list<MitraNote>(value.notes, MOST_NOTES, note => !!note && isText(note.id, 100) && isText(note.text, LONGEST_NOTE) && isTime(note.at)),
     daysOff: list<Weekday>(value.daysOff, 7, day => Number.isInteger(day) && day >= 0 && day <= 6),
     datesOff: list<string>(value.datesOff, 60, isDate),
     moves: list<MitraMove>(value.moves, 20, move => !!move && isText(move.day, 200) && isDate(move.on) && isTime(move.at)),
-    ...(today ? { today } : {}),
+    ...(today ? { today } : {}), ...(life ? { life } : {}),
+    ...(sore === undefined ? {} : { sore: list<SoreMark>(sore, MOST_MARKS, mark => !!mark && typeof mark.spot === 'string' && !!spotOf(mark.spot) && isTime(mark.at) && [undefined, 0, 1, 2, 3].includes(mark.level)) }),
   };
 }
 export const writeMitraMemory = (memory: MitraMemory) => JSON.stringify({ version: 1, ...memory });
 
 /** Takes out what time or a finished workout has settled. */
 export function current(memory: MitraMemory, history: readonly Workout[], now: number): MitraMemory {
-  const { today, ...rest } = memory, date = dateKey(now), oldest = dayAhead(now, -KEPT_AFTER);
+  const { today, life, ...rest } = memory, date = dateKey(now), oldest = dayAhead(now, -KEPT_AFTER);
   return { ...rest, datesOff: memory.datesOff.filter(off => off >= date),
     moves: memory.moves.filter(move => move.on >= oldest && !history.some(workout => workout.name === move.day && (workout.finishedAt ?? 0) > move.at)),
-    ...(today?.on === date ? { today } : {}) };
+    ...(today?.on === date ? { today } : {}), ...(life && life.until >= date ? { life } : {}) };
 }
 
 export function withNote(memory: MitraMemory, text: string, id: string, at: number): MitraMemory {

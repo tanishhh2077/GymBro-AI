@@ -9,8 +9,8 @@ import { measured, sinceText, trendText } from './homeText';
 import { LiftChart } from './LiftChart';
 
 /** How one muscle is coming along. The other muscles are a tap away, so the body is not the only way to reach them. */
-export function MuscleSheet({ group, history, now, parts, onAll, onClose, onClosed }: {
-  group: MuscleGroup; history: readonly Workout[]; now: number; /** The way to the other parts of the body. */ parts: ReactNode; onAll: () => void; onClose: () => void; onClosed: () => void;
+export function MuscleSheet({ group, history, now, parts, onAll, onSore, onClose, onClosed }: {
+  group: MuscleGroup; history: readonly Workout[]; now: number; /** The way to the other parts of the body. */ parts: ReactNode; onAll: () => void; onSore: () => void; onClose: () => void; onClosed: () => void;
 }) {
   const { lift, setsThisWeek, lastTrainedAt } = useMemo(() => muscleProgress(history, group, now), [history, group, now]);
   const single = lift?.points.length === 1 ? lift.points[0] : undefined;
@@ -24,5 +24,6 @@ export function MuscleSheet({ group, history, now, parts, onAll, onClose, onClos
     </dl>
     {parts}
     <button type="button" className="lift-row home-all" onClick={onAll}><span>All progress</span><ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>
+    <button type="button" className="lift-row home-all" onClick={onSore}><span>Something hurts</span><ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>
   </LiftSheet>;
 }

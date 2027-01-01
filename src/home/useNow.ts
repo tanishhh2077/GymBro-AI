@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 
+/** This very moment, for a record with a time on it; `now` itself stays still through the day. */
+export const moment = (now: number) => new Date(now).toDateString() === new Date().toDateString() ? Date.now() : now;
+
 /** The time Home counts days from. It moves on when the date changes, so a phone woken the next morning is right. */
 export function useNow(): number {
   const [now, setNow] = useState(Date.now);

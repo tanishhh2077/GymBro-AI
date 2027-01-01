@@ -11,7 +11,7 @@ import { nextSheetSize, sheetGroups, sinceText, whyText } from './homeText';
 export function NextSheet({ data, next, title, now, disabled, onOpen, onAsk, onClose }: {
   data: WorkoutData; next: MitraNext; title: string; now: number; disabled: boolean; onOpen: () => void; onAsk: () => void; onClose: () => void;
 }) {
-  const latest = lastTrained(data.history), days = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained, goal = data.training?.daysPerWeek;
+  const latest = lastTrained(data.history), days = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained, goal = next.life ? undefined : data.training?.daysPerWeek;
   return <LiftSheet title={title} note={whyText(next)} className={`home-sheet ${nextSheetSize(data, next)}`} clear onClose={onClose}>
     <dl className="home-facts">
       {sheetGroups(data, next).map(group => <div key={group}><dt>{GROUP_NAMES[group]} last trained</dt><dd>{sinceText(latest[group], now)}</dd></div>)}

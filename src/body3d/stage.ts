@@ -8,7 +8,7 @@ import * as shaders from './shaders';
 /** What the camera sees: half the height of the frame in metres, the height it looks at, where the middle sits, and the turn. */
 export interface Camera { half: number; cy: number; x: number; y: number; angle: number; up?: number }
 /** A part of the body to ring, by the joints it covers. */
-export interface BodyMark { readonly key: string; readonly joints: readonly string[]; readonly on: boolean }
+export interface BodyMark { readonly key: string; readonly joints: readonly string[]; readonly on: boolean; /** Glows red when on, for a place that hurts or is tight. */ readonly glow?: boolean }
 /** How strongly each of the ten muscle numbers is lit, 0 to 1. */
 export type MuscleLight = Float32Array<ArrayBuffer>;
 /** The muscle numbers stored in the figure files. */
@@ -345,6 +345,12 @@ export class BodyStage {
     this.bones.style.display = ''; c.clearRect(0, 0, w, h);
     const ratio = w / this.canvas.clientWidth, tall = Math.abs(this.toScreen([0, this.tall, 0])[1] - this.toScreen([0, 0, 0])[1]);
     for (const { mark, x, y } of this.markPlaces(marks)) {
+      if (mark.on && mark.glow) {
+        const reach = Math.max(20, Math.min(46, tall * .075)) * ratio, heat = c.createRadialGradient(x * ratio, y * ratio, 0, x * ratio, y * ratio, reach);
+        for (const [at, colour] of [[0, 'rgba(255,92,58,.95)'], [.16, 'rgba(226,48,26,.8)'], [.5, 'rgba(190,28,14,.34)'], [1, 'rgba(160,20,10,0)']] as const) heat.addColorStop(at, colour);
+        c.fillStyle = heat; c.beginPath(); c.arc(x * ratio, y * ratio, reach, 0, 7); c.fill();
+        continue;
+      }
       c.beginPath(); c.arc(x * ratio, y * ratio, (mark.on ? Math.min(13, tall * .036) : Math.min(5, tall * .016)) * ratio, 0, 7);
       if (mark.on) { c.lineWidth = 5 * ratio; c.strokeStyle = 'rgba(10,10,10,.55)'; c.stroke(); } else { c.fillStyle = 'rgba(10,10,10,.6)'; c.fill(); }
       c.lineWidth = (mark.on ? 2.6 : 1.5) * ratio; c.strokeStyle = mark.on ? '#f1ece2' : 'rgba(241,236,226,.85)'; c.stroke();

@@ -2,6 +2,8 @@ import { useState, type FormEvent, type MouseEvent } from 'react';
 import { ChevronDownIcon } from '@radix-ui/react-icons';
 import { useStore } from 'zustand';
 import { weekdayName, whenText, withDateOff, withDayOff, withoutMove, withoutNote, type MitraMemory } from '@/core/mitraMemory';
+import { lifeText } from '@/core/mitraPlan';
+import { soreRecords } from '@/core/soreSpots';
 import { COACH_NAME } from '@/core/names';
 import { useNow } from '@/home/useNow';
 import { LiftSheet } from '@/lift/LiftSheet';
@@ -11,6 +13,7 @@ import { thingsKept } from './mitraText';
 import { COMPANIES, PROVIDER_NAMES } from './onlineMind';
 import './mitra.css';
 
+const NO_WORKOUTS: readonly [] = [];
 /** Everything Mitra was told, each with a way to take it out. */
 export function MemorySheet({ store, onClose }: { store: MitraStore; onClose: () => void }) {
   const { memory, remember, kept } = useStore(store), now = useNow();
@@ -19,13 +22,15 @@ export function MemorySheet({ store, onClose }: { store: MitraStore; onClose: ()
       // The row goes away with its button, so focus moves to the sheet's heading first.
       event.currentTarget.closest('.lift-sheet')?.querySelector<HTMLElement>('h2')?.focus(); remember(next);
     }}>Forget</button></li>;
-  const { today, ...withoutToday } = memory;
+  const { today, ...withoutToday } = memory, { life, ...withoutLife } = memory;
   return <LiftSheet title={`What ${COACH_NAME} remembers`} onClose={onClose} note={thingsKept(memory) ? 'It stays on this device, and isn’t in your account or your backups.' : `Nothing yet. Tell ${COACH_NAME} something, such as “I can’t train on Fridays”, and it shows here.`}>
     {!kept && <p role="alert" className="lift-problem">This device can’t keep what you tell {COACH_NAME}. It lasts until you close the app.</p>}
     <ul role="list" className="lift-options">
       {memory.daysOff.map(day => row(`day-${day}`, `${weekdayName(day)}s are free`, withDayOff(memory, day, false)))}
       {memory.datesOff.map(date => row(date, `No training ${whenText(date, now)}`, withDateOff(memory, date, false)))}
       {memory.moves.map(move => row(`move-${move.day}`, `${move.day} is ${whenText(move.on, now)}`, withoutMove(memory, move.day)))}
+      {life && row('life', lifeText(life, now), withoutLife)}
+      {soreRecords(memory.sore, NO_WORKOUTS).map(({ spot, open, entries }) => row(spot.id, `${spot.name}: ${open ? 'still sore' : 'better'}, marked ${entries.length === 1 ? 'once' : `${entries.length} times`}`, { ...memory, sore: memory.sore!.filter(mark => mark.spot !== spot.id) }))}
       {today && row('today', `${today.easier && today.shorter ? 'Lighter and shorter' : today.easier ? 'Lighter' : 'Shorter'} today, because ${today.why}`, withoutToday)}
       {[...memory.notes].reverse().map(note => row(note.id, note.text, withoutNote(memory, note.id)))}
     </ul>
