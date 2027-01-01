@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-088. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-089. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085) and the phone Home (D-086), the code still has the
@@ -1443,4 +1443,19 @@ rules, the on-device video rule and existing tests still apply to the work.
   last. Their explanations are now read only by screen readers.
 - In the delete question, Keep it is the button that stands out. A filled Delete
   was turned down because it draws the thumb to the one step with no way back.
-- History, Progress, Analyze and the other pages keep the earlier look for now.
+- History, Progress, Analyze and the other pages kept the earlier look at this
+  step; D-089 changed the first three.
+
+### D-089 History, Progress and Analyze in the new look
+
+- On 2026-12-31 the user said yes to giving History, Progress and Analyze the
+  black and ivory look, as the last main screens still in the old blue.
+- They use the colors of `src/lift/lift.css` in both appearances, as Home does,
+  and keep the tab bar. What they record and count did not change.
+- The workout summary and the correction form are included, because they open
+  from a saved workout and would otherwise turn blue halfway.
+- Longer notes on how Progress counts moved behind a tap, following the user's
+  2026-12-25 wish for reading "on a click of a button". Filming advice and the
+  limits of the video estimates stay in view, because people need them first.
+- On a saved workout, Repeat workout comes first and is the one filled button.
+- The pose lines are ivory with a dark edge, so they show on pale clothes too.

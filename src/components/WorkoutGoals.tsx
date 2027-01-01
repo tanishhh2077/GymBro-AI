@@ -7,6 +7,7 @@ import { plainNumber } from '@/core/weightDisplay';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, WorkoutData, WorkoutGoal, WorkoutGoalInput } from '@/types/workout';
 import { confirmDiscard, useHoldSync, useUnsavedChanges } from './unsavedChanges';
+import { ReadMore } from './ReadMore';
 import { AlternateWeight } from './AlternateWeight';
 import { groupLabel, weightParts } from './weightText';
 import { nameSpellings } from './nameSpellings';
@@ -113,8 +114,8 @@ export function WorkoutGoals({ data, store, scope, onHistory }: {
 
   return <section ref={section} aria-labelledby={titleId} className="space-y-3">
     <h2 id={titleId} tabIndex={-1} className="text-xl font-semibold text-white outline-none">Goals</h2>
-    <p className="text-sm text-slate-400">Goal progress comes only from regular sets you logged in completed workouts. Warm-ups and planned targets never count.
-      {' '}Each goal matches one exact exercise name, unit and bodyweight setting.</p>
+    <ReadMore title="How goals count"><p>Goal progress comes only from regular sets you logged in completed workouts. Warm-ups and planned targets never count.
+      {' '}Each goal matches one exact exercise name, unit and bodyweight setting.</p></ReadMore>
     <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>
     {!goals.length && <p className="text-slate-400">{scope ? 'No goal for this exercise yet.' : 'No goals yet.'}</p>}
     {goals.length > 0 && <ul role="list" className="space-y-3">{goals.map(goal => <li key={goal.id}>
@@ -150,8 +151,8 @@ function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHisto
     inOtherUnit ? `${goal.name} sets were logged in ${otherUnit(goal.unit)}, which a goal in ${goal.unit} does not count.` : '',
   ].filter(Boolean);
   return <article aria-label={`Goal for ${label}`} data-goal-id={goal.id} tabIndex={-1}
-    className="card min-w-0 space-y-2 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-    <h3 className="break-words font-semibold text-white">{label}</h3>
+    className="page-record focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+    <h3 className="break-words">{label}</h3>
     <p className="text-sm tabular-nums text-slate-300">Goal: {sets(goal.reps, goal.weight, goal.unit, bodyweight)}
       <AlternateWeight weight={goal.weight} unit={goal.unit} bodyweight={bodyweight} /></p>
     {progress.status === 'none' && <p className="text-sm text-slate-400">{uncounted.length
@@ -214,7 +215,7 @@ function GoalForm({ store, editing, onReopen, onClose }: {
     const result = editing.id ? await store.getState().updateGoal(editing.id, editing.revision, input) : await store.getState().createGoal(input);
     if (result.ok) onClose(true); else setError(refused(result.message));
   }
-  return <form aria-label="Save goal" onSubmit={save} className="card min-w-0 space-y-4 p-4">
+  return <form aria-label="Save goal" onSubmit={save} className="page-panel min-w-0 space-y-4">
     <h3 className="font-semibold text-white">{editing.id ? 'Edit goal' : 'Add goal'}</h3>
     <p className="text-xs text-slate-500">A goal is a target you set. It is never counted as a logged set.</p>
     {error && <div id={`${id}-error`} role="alert" className="space-y-2 text-sm text-warn"><p className="break-words">{error}</p>

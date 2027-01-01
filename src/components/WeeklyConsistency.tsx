@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { MAX_WEEKLY_TARGET, readWeeklyTarget, WEEKLY_TARGET_NOTICE, writeWeeklyTarget } from './weeklyTargetPreference';
 import { weeklyWorkoutCounts } from '@/core/weeklyWorkoutCounts';
 import type { Workout } from '@/types/workout';
+import { ReadMore } from './ReadMore';
 import { LiveStatus } from './LiveStatus';
 
 const WEEKS = 12;
@@ -39,10 +40,10 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
 
   return <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-3">
     <h2 id={`${id}-title`} className="text-xl font-semibold text-white">Weekly consistency</h2>
-    {hasCompleted && <p className="text-sm text-slate-400">
+    {hasCompleted && <ReadMore title="How weeks are counted"><p>
       Completed workouts per week, oldest first. Weeks run Sunday through Saturday in local time,
       from {longDate(weeks[0].start)} through {longDate(lastDay(weeks[WEEKS - 1].end))}. Unfinished workouts are not counted.
-    </p>}
+    </p></ReadMore>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><label htmlFor={`${id}-target`} className="text-sm font-semibold text-white">Weekly workout target</label>
         <p id={`${id}-target-help`} className="mt-1 text-xs text-slate-400">Optional. Stored on this device only.</p></div>
@@ -72,7 +73,7 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
           <td className="py-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="w-24 shrink-0 tabular-nums text-slate-300">{workouts(week.count)}</span>
-              <div aria-hidden="true" className="h-2 min-w-0 flex-1 rounded-full bg-white/10">
+              <div aria-hidden="true" className="h-1 min-w-0 flex-1 rounded-full bg-white/10">
                 <div data-week-bar className="h-full rounded-full bg-accent" style={{ width: `${100 * week.count / scale}%` }} />
               </div>
             </div>
