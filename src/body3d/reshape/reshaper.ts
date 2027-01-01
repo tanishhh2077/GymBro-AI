@@ -57,6 +57,8 @@ export class Reshaper {
   private free: Float32Array;
   private evenly!: Spread;
   private softShade!: Uint8Array;
+  /** The sculpture's own shade, without the dark left where a resting hand nearly touched the thigh. */
+  private readonly ownShade: Uint8Array;
   private readonly skin: Uint8Array;
   private readonly corners: Uint32Array;
   /** One closed surface, for measuring; `corners` joins the coarser lists of the same points too. */
@@ -102,6 +104,7 @@ export class Reshaper {
     });
     this.shoulder = head.j1[head.names.indexOf('UpperArm_L')]; this.neckY = head.j1[head.names.indexOf('Head')][1];
     this.middles(arm, skull);
+    this.ownShade = this.unshade(arm);
     this.soften();
     this.all = { n, X: this.X, D: this.D, arm, head: skull, hand, skin: this.skin, out: new Float32Array(n * 3) };
     const ofArm = /^(UpperArm|ForeArm|Hand|Fingers|Thumb)/, ofHand = /^(Hand|Fingers|Thumb)/, per = (test: (name: string) => boolean) => Float32Array.from(head.names, name => test(name) ? 1 : 0);
@@ -131,9 +134,28 @@ export class Reshaper {
     this.wrist = [this.armX(K.wrist), K.wrist, this.armZ(K.wrist)];
   }
 
+  /** The arms move away from the body, so the shade between the two is lifted to what the skin around it has. */
+  private unshade(arm: Float32Array): Uint8Array {
+    const { X, K, n } = this, shade = Uint8Array.from({ length: n }, (_, i) => this.arrays.skin[i * 3]), low = K.wrist - .22, high = K.wrist + .12;
+    for (const side of [-1, 1]) {
+      const near: number[][] = [[], []];
+      for (let i = 0; i < n; i++) { const y = X[i * 3 + 1]; if (this.skin[i] && X[i * 3] * side > .04 && y > low && y < high) near[arm[i] > .5 ? 1 : 0].push(i); }
+      for (const [own, other] of [near, [near[1], near[0]]]) {
+        const usual = own.map(i => this.arrays.skin[i * 3]).sort((a, b) => a - b)[Math.floor(own.length * .6)];
+        for (const i of own) {
+          if (this.arrays.skin[i * 3] >= usual) continue;
+          let least = 1;
+          for (let o = 0; o < other.length; o += 4) { const j = other[o]; least = Math.min(least, (X[i * 3] - X[j * 3]) ** 2 + (X[i * 3 + 1] - X[j * 3 + 1]) ** 2 + (X[i * 3 + 2] - X[j * 3 + 2]) ** 2); }
+          shade[i] += (usual - shade[i]) * (1 - smooth(.03, .09, Math.sqrt(least)));
+        }
+      }
+    }
+    return shade;
+  }
+
   /** Body fat hides muscle, so a softer body moves towards a smoother copy of the surface. */
   private soften() {
-    const { X, n, free, corners } = this, { skin } = this.arrays, surface = { points: X, corners, free }, spread = heatSpread(surface, .026);
+    const { X, n, free, corners, ownShade } = this, surface = { points: X, corners, free }, spread = heatSpread(surface, .026);
     this.evenly = heatSpread(surface, .006);
     const smoother = new Float32Array(n * 3);
     // Once smoothed, then what that lost added back: muscles go, limbs keep their thickness.
@@ -143,9 +165,9 @@ export class Reshaper {
     }
     // Only along the surface's own direction, so points don't slide.
     const out = facing(smoother, corners), D = this.D = new Float32Array(n * 3);
-    const shade = this.softShade = Uint8Array.from(spread(Float32Array.from({ length: n }, (_, i) => skin[i * 3])));
+    const shade = this.softShade = Uint8Array.from(spread(Float32Array.from({ length: n }, (_, i) => ownShade[i])));
     for (let i = 0; i < n; i++) {
-      const own = skin[i * 3], j = i * 3;
+      const own = ownShade[i], j = i * 3;
       if (!free[i]) { shade[i] = own; continue; }
       // Deep folds such as the armpits stay dark.
       if (own < 110 && own < shade[i]) shade[i] = own + (shade[i] - own) * smooth(70, 110, own);
@@ -320,7 +342,7 @@ export class Reshaper {
 
   /** Which way the new skin faces and how dark its folds are. Fine detail stays where the body is lean and goes where it is soft. */
   private surface(places: Float32Array, s: Settings): Pick<BodyShape, 'facing' | 'shade'> {
-    const { n, free, rested, softShade } = this, { n1, skin } = this.arrays, hide = Math.max(0, 1 - s.keep), even = smooth(.35, 1, hide), now = facing(places, this.corners);
+    const { n, free, rested, softShade, ownShade } = this, { n1 } = this.arrays, hide = Math.max(0, 1 - s.keep), even = smooth(.35, 1, hide), now = facing(places, this.corners);
     if (even > .02) {
       // Soft skin catches the light evenly.
       for (let k = 0; k < 3; k++) { const axis = this.evenly(Float32Array.from({ length: n }, (_, i) => now[i * 3 + k])); for (let i = 0; i < n; i++) now[i * 3 + k] += (axis[i] - now[i * 3 + k]) * even; }
@@ -329,7 +351,7 @@ export class Reshaper {
     const out = new Int8Array(n * 3), shade = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const j = i * 3;
-      shade[i] = skin[j] + (softShade[i] - skin[j]) * hide * .8;
+      shade[i] = ownShade[i] + (softShade[i] - ownShade[i]) * hide * .8;
       if (!this.skin[i]) { out[j] = n1[j]; out[j + 1] = n1[j + 1]; out[j + 2] = n1[j + 2]; continue; }
       const fine = 1 - free[i] * hide, tilt = s.turn * this.all.arm[i] * (this.X[j] < 0 ? -1 : 1), c = Math.cos(tilt), q = Math.sin(tilt);
       const u = n1[j] / 127 - rested[j], v = n1[j + 1] / 127 - rested[j + 1], w = n1[j + 2] / 127 - rested[j + 2];
