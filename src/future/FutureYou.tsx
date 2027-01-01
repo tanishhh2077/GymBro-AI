@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronDownIcon, ChevronLeftIcon } from '@radix-ui/react-icons';
 import { FORECAST, forecastLift, forecastLifts, forecastWeight, futureDates, goalSteps, pastForecasts, plannedDays, recentDays, roundRange, weightFor, type ForecastLift, type Habit } from '@/core/forecast';
 import { groupFor, GROUP_LIGHTS, lightsFor } from '@/core/liftPlan';
@@ -42,7 +42,7 @@ export function FutureYou({ data, available, onClose }: { data: WorkoutData; ava
 }
 
 function Futures({ data, lifts, lift, now, onLift }: { data: WorkoutData; lifts: readonly ForecastLift[]; lift: ForecastLift; now: number; onLift: (key: string) => void }) {
-  const drawn = useBodyDrawn(), [choosing, setChoosing] = useState(false), [picked, setPicked] = useState(2), [tried, setTried] = useState<Choice['id'] | null>(null);
+  const chooser = useRef<HTMLButtonElement>(null), drawn = useBodyDrawn(), [choosing, setChoosing] = useState(false), [picked, setPicked] = useState(2), [tried, setTried] = useState<Choice['id'] | null>(null);
   const daysNow = useMemo(() => recentDays(data.history, now), [data.history, now]), planned = plannedDays(data), choices = choicesFor(daysNow, planned);
   const choice = choices.find(item => item.id === tried) ?? choices[0], dates = futureDates(now), date = dates[picked], { unit, reps, name } = lift;
   const at = (habit: Habit, when: number) => forecastLift(lift, habit, now, when), asNow: Habit = { days: daysNow };
@@ -59,7 +59,7 @@ function Futures({ data, lifts, lift, now, onLift }: { data: WorkoutData; lifts:
   const doneDays = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained;
   const side = (title: string, note: string, range: typeof left) => <div><h2>{title}</h2><p className="future-range" aria-hidden="true">{rangeNumbers(range)} <small>{unit}</small></p><p className="sr-only">{rangeText(range, unit)}</p><p className="lift-dim">{note}</p></div>;
   return <>
-    <button type="button" className="future-lift" aria-haspopup={lifts.length > 1 ? 'dialog' : undefined} disabled={lifts.length < 2} onClick={() => setChoosing(true)}>
+    <button ref={chooser} type="button" className="future-lift" aria-haspopup={lifts.length > 1 ? 'dialog' : undefined} disabled={lifts.length < 2} onClick={() => setChoosing(true)}>
       <span>{name}, {repsText(reps)}</span>{lifts.length > 1 && <ChevronDownIcon aria-hidden="true" width="20" height="20" />}</button>
     {drawn !== false && <BodySlot scene={scene} />}
     <div className="lift-foot">
@@ -98,7 +98,7 @@ function Futures({ data, lifts, lift, now, onLift }: { data: WorkoutData; lifts:
         <p>It follows the trend in your best set of each workout, turned into the weight you could lift for {repsText(reps)}. Gains slow down as months go by, more training days help a little less each time, and strength holds for about four weeks without training. The range widens further ahead.</p>
         <p>Sleep, food and injuries are not counted. It has not been tested on a large group of people, so trust your own results above it.</p></details>
     </div>
-    {choosing && <LiftSheet title="Choose a lift" onClose={() => setChoosing(false)}><div className="lift-rows">{lifts.map(item =>
+    {choosing && <LiftSheet title="Choose a lift" onClose={() => setChoosing(false)} onClosed={() => chooser.current?.focus()}><div className="lift-rows">{lifts.map(item =>
       <button key={item.key} type="button" className="lift-row" aria-pressed={item.key === lift.key} onClick={() => { setChoosing(false); onLift(item.key); }}><span>{item.name}</span><span className="lift-dim">{repsText(item.reps)}, {item.unit}</span></button>)}</div></LiftSheet>}
   </>;
 }
