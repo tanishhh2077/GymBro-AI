@@ -21,7 +21,7 @@ it('rejects active, malformed and backwards-clock sources', () => {
   expect(() => summarizeWorkout({ ...workout(), finishedAt: 999 })).toThrow();
   expect(() => summarizeWorkout({ ...workout(), video: 'private' } as never)).toThrow();
 });
-it.each([[0, '0s'], [59999, '59s'], [60000, '1m 0s'], [3661000, '1h 1m 1s']])('formats elapsed milliseconds %s', (value, label) => {
+it.each([[0, '0 sec'], [59999, '59 sec'], [60000, '1 min'], [3661000, '1 h 1 min']])('formats elapsed milliseconds %s', (value, label) => {
   expect(workoutDuration(value as number)).toBe(label);
 });
 
@@ -161,14 +161,14 @@ it('rejects explicit bodyweight: false since the schema requires true or omitted
 });
 
 it.each([
-  [1, '0s'],
-  [999, '0s'],
-  [1000, '1s'],
-  [120000, '2m 0s'],
-  [3600000, '1h 0m 0s'],
-  [7200000, '2h 0m 0s'],
-  [86400000, '24h 0m 0s'],
-  [360930000, '100h 15m 30s'],
+  [1, '0 sec'],
+  [999, '0 sec'],
+  [1000, '1 sec'],
+  [120000, '2 min'],
+  [3600000, '1 h'],
+  [7200000, '2 h'],
+  [86400000, '24 h'],
+  [360930000, '100 h 15 min'],
 ])('formats edge duration milliseconds %s to %s', (value, label) => {
   expect(workoutDuration(value as number)).toBe(label);
 });

@@ -6,12 +6,13 @@ import { RoutineEditor } from './RoutineEditor';
 import { LiveStatus } from './LiveStatus';
 import { durationText, countOf, supersetNames, unbroken } from './trainingDetailText';
 import { formatWeight } from '@/core/weightDisplay';
+import { PageBack } from './PageBack';
 
 const RoutineShare = lazy(() => import('./RoutineShare').then(module => ({ default: module.RoutineShare })).catch(() => ({
   default: () => <p role="alert" className="text-sm text-warn">Routine sharing could not be opened. Reload the app to try again.</p>,
 })));
 
-export function WorkoutRoutines({ store, onStarted, onResume }: { store: WorkoutStore; onStarted: () => void; onResume: () => void }) {
+export function WorkoutRoutines({ store, onHome, onStarted, onResume }: { store: WorkoutStore; onHome: () => void; onStarted: () => void; onResume: () => void }) {
   const state = useStore(store);
   // Capture record and revision together; a later reload must not legitimize an old draft.
   const [editor, setEditor] = useState<{ routine?: WorkoutRoutine; revision: number; opener?: 'new' | 'create' } | null>(null);
@@ -57,10 +58,11 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
       focusNext.current = { control: id ? `edit:${id}` : editor.opener };
       setEditor(null); setNotice({ text: saved ? 'Routine saved.' : '' });
     }} /> : <>
+    <PageBack onClick={onHome} />
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 tabIndex={-1} className="text-3xl font-bold text-white outline-none">Routines</h1><p className="mt-2 text-sm text-slate-400">Your exercise plans, ready for a fresh workout.</p></div>
-      <button type="button" className="btn-primary" data-routine-control="new" disabled={disabled || routines.length >= 100}
-        onClick={() => openEditor({ revision: state.data.revision, opener: 'new' })}>New routine</button>
+      {(!state.loaded || !!routines.length) && <button type="button" className="btn-primary" data-routine-control="new" disabled={disabled || routines.length >= 100}
+        onClick={() => openEditor({ revision: state.data.revision, opener: 'new' })}>New routine</button>}
     </div>
     <button type="button" className="btn-ghost" data-routine-control="import" disabled={disabled} onClick={() => openSharing({})}>Import routine file</button>
     {sharing && <section aria-label="Routine sharing" className="space-y-3">
@@ -85,20 +87,19 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
             className="w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
             <option value="creation">Creation order</option><option value="name">Name (A–Z)</option>
           </select></div>
-        <button type="button" className="btn-ghost" onClick={() => { setQuery(''); setSort('creation'); }}>Clear routine filters</button>
-        <p className="text-sm text-slate-400">{visibleRoutines.length} of {routines.length} routines match</p>
+        {(query || sort !== 'creation') && <button type="button" className="page-quiet" onClick={() => { setQuery(''); setSort('creation'); }}>Clear routine filters</button>}
+        {normalizedQuery && <p className="text-sm text-slate-400">{visibleRoutines.length} of {routines.length} routines match</p>}
       </div>}
-      {/* New routine above is this screen's one yellow action; the empty state's own button repeats it quietly. */}
       {!routines.length ? <section aria-labelledby="empty-routines-heading" className="empty-state min-w-0">
         <h2 id="empty-routines-heading" className="text-xl font-semibold text-white">No routines yet</h2>
-        <p>Save a routine to reuse your exercise plan without retyping it. Add target sets, reps, and weights to jump straight into your workouts.</p>
+        <p>Save the exercises you do together, with target sets, reps and weights, and start them in one tap.</p>
         <div>
-          <button type="button" className="btn-ghost" data-routine-control="create" disabled={disabled}
-            onClick={() => openEditor({ revision: state.data.revision, opener: 'create' })}>Create routine</button>
+          <button type="button" className="btn-primary" data-routine-control="create" disabled={disabled}
+            onClick={() => openEditor({ revision: state.data.revision, opener: 'create' })}>New routine</button>
         </div>
       </section> :
         !visibleRoutines.length ? <p className="text-slate-400">No routines match these filters.</p> :
-        <div className="space-y-4">{visibleRoutines.map(routine => <section key={routine.id} aria-labelledby={`routine-${routine.id}`} className="card min-w-0 p-4 sm:p-5">
+        <div>{visibleRoutines.map(routine => <section key={routine.id} aria-labelledby={`routine-${routine.id}`} className="page-record">
           <h2 id={`routine-${routine.id}`} className="break-words text-xl font-semibold text-white">{routine.name}</h2>
           <p className="mt-1 text-sm text-slate-400">{countOf(routine.exercises.length, 'exercise')} · weights in {routine.unit}</p>
           <ol role="list" className="my-4 list-inside list-decimal space-y-2 text-sm text-slate-300">{routine.exercises.map(e => <li key={e.id} className="break-words">
@@ -135,6 +136,6 @@ export function WorkoutRoutines({ store, onStarted, onResume }: { store: Workout
         </section>)}</div>}
       {routines.length >= 100 && <p className="text-sm text-slate-400">You have 100 routines. Delete one before creating another.</p>}
     </>)}
-    {!editor && <p className="text-xs text-slate-500">Routines are saved on this device. Clearing app or browser data removes them. Targets are plans; only logged sets count as completed work.</p>}
+    {!editor && <p className="text-xs text-slate-500">Routines are saved on this device. Deleting the app or its data removes them from this device. Targets are plans; only logged sets count as completed work.</p>}
   </div>;
 }

@@ -18,8 +18,9 @@ export function summarizeWorkout(workout: Workout) {
   return { durationMs: workout.finishedAt! - workout.startedAt, exercises: workout.exercises.length,
     sets, regular: sets - warmups, warmups, volume, bodyweightSets, timedSets, unit: workout.unit };
 }
+/** "45 sec", "42 min" or "1 h 2 min". Seconds say nothing once a workout has run for minutes. */
 export function workoutDuration(milliseconds: number): string {
-  const seconds = Math.floor(milliseconds / 1000);
-  const hours = Math.floor(seconds / 3600); const minutes = Math.floor(seconds % 3600 / 60);
-  return `${hours ? `${hours}h ` : ''}${hours || minutes ? `${minutes}m ` : ''}${seconds % 60}s`;
+  const seconds = Math.floor(milliseconds / 1000), minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60);
+  if (!minutes) return `${seconds} sec`;
+  return [hours ? `${hours} h` : '', minutes % 60 || !hours ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
 }

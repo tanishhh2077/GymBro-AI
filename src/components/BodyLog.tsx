@@ -11,6 +11,8 @@ import { BodyTrendChart } from './BodyTrendChart';
 import { useConfirmLeave } from './unsavedChanges';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
 import { weightParts } from './weightText';
+import { fullDayText } from '@/core/dateText';
+import { PageBack } from './PageBack';
 
 const BODY_MEASUREMENT_KEYS = BODY_MEASUREMENT_NAMES;
 
@@ -115,23 +117,13 @@ export function BodyLog({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={handleHome}
-          className="text-sm font-medium text-accent underline underline-offset-4"
-          aria-label="Back to Home"
-        >
-          Back to Home
-        </button>
-      </div>
-
+      <PageBack onClick={handleHome} />
       <header>
         <h1 id={titleId} className="text-3xl font-bold text-white">
           Body log
         </h1>
         <p className="mt-2 text-sm text-slate-400">
-          Track body weight and tape measurements over time. Values are stored in their entered units without conversion.
+          Your weight and tape measurements over time.
         </p>
       </header>
 
@@ -222,11 +214,7 @@ function BodyEntryRow({
   readonly onEdit?: () => void;
   readonly onDelete?: () => void;
 }) {
-  const formattedDate = new Date(entry.date).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  const formattedDate = fullDayText(entry.date);
 
   const weightInfo = entry.weight !== undefined && entry.unit !== undefined
     ? weightParts(entry.weight, entry.unit)

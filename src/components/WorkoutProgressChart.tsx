@@ -4,6 +4,7 @@ import type { WeightUnit } from '@/types/workout';
 import { exactNumber, middleNumber } from './axisNumber';
 import { weightParts } from './weightText';
 import { countOf } from './trainingDetailText';
+import { dayText } from '@/core/dateText';
 
 function tickAlternate(weight: number, unit: WeightUnit, bodyweight: boolean): string {
   // Plain bodyweight zero has no converted text; show an honest zero in the other unit.
@@ -83,8 +84,8 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
             fill="none" stroke="currentColor" strokeWidth={7} strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" />}
         </svg>
         <div aria-hidden="true" className={`mt-2 flex gap-3 px-[4%] text-xs text-slate-400 ${singleWorkout ? 'justify-center' : 'justify-between'}`}>
-          <span>{new Date(workouts[0].finishedAt).toLocaleDateString()}</span>
-          {!singleWorkout && <span>{new Date(workouts[workouts.length - 1].finishedAt).toLocaleDateString()}</span>}
+          <span>{dayText(workouts[0].finishedAt)}</span>
+          {!singleWorkout && <span>{dayText(workouts[workouts.length - 1].finishedAt)}</span>}
         </div>
       </div>
     </div>

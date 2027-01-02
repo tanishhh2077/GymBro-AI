@@ -25,6 +25,7 @@ test('integrated history, progress ranges and calculator retain saved and draft 
   });
   await goTo(page, 'History');
   await page.getByLabel('Search workouts or exercises', { exact: true }).fill('BENCH');
+  await page.getByText('Filter by date', { exact: true }).click();
   await page.getByLabel('From', { exact: true }).fill('2026-11-05');
   await page.getByLabel('To', { exact: true }).fill('2026-11-05');
   await expect(page.getByRole('status').filter({ hasText: '1 of 3 workouts match' })).toBeVisible();
@@ -32,6 +33,7 @@ test('integrated history, progress ranges and calculator retain saved and draft 
   await expect(page.getByRole('heading', { name: 'Synthetic recent upper', exact: true })).toBeVisible();
   await goTo(page, 'Home');
   await goTo(page, 'Progress');
+  await page.getByRole('button', { name: 'Open details for Bench press (kg)', exact: true }).click();
   const heaviest = page.getByRole('region', { name: 'Heaviest logged set', exact: true });
   await expect(heaviest).toContainText('100 kg × 8 reps');
   await page.getByLabel('Time period', { exact: true }).selectOption({ label: 'Last month' });

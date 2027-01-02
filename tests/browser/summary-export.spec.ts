@@ -32,14 +32,15 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
   }, { now, week });
   await goTo(page, 'Progress');
   const summary = page.getByRole('region', { name: 'Last seven days', exact: true });
-  await expect(summary.getByText('Completed workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
-  await expect(summary.getByText('Actual sets', { exact: true }).locator('..').locator('dd')).toHaveText('3');
-  await expect(summary.getByText('Elapsed workout time', { exact: true }).locator('..').locator('dd')).toHaveText('4m 0s');
-  await expect(summary.getByText('Entered-load volume (kg)', { exact: true }).locator('..').locator('dd')).toHaveText('266.375 kg');
-  await expect(summary.getByText('Entered-load volume (lb)', { exact: true }).locator('..').locator('dd')).toHaveText('0 lb');
+  await expect(summary.getByText('Workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
+  await expect(summary.getByText('Sets', { exact: true }).locator('..').locator('dd')).toHaveText('3');
+  await expect(summary.getByText('Time training', { exact: true }).locator('..').locator('dd')).toHaveText(/^4\smin$/);
+  await expect(summary.getByText('Volume (kg)', { exact: true }).locator('..').locator('dd')).toHaveText('266.375 kg');
+  // No workout in the week used pounds.
+  await expect(summary.getByText('Volume (lb)', { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.clock.setFixedTime(now + week + 2);
-  await expect(summary.getByText('Completed workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
+  await expect(summary.getByText('Workouts', { exact: true }).locator('..').locator('dd')).toHaveText('2');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
   const pending = page.waitForEvent('download');
@@ -70,5 +71,5 @@ test('seven-day totals and actual CSV download preserve the synthetic library at
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await goTo(page, 'Progress');
-  await expect(summary).toContainText('No completed workouts in this seven-day window.');
+  await expect(summary).toContainText('No workouts in the last seven days.');
 });

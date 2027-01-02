@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { AppearanceControl } from './AppearanceControl';
+import { TextSizeControl } from './TextSizeControl';
 import {
   applyStoredTextSize,
   isTextSize,
@@ -14,7 +14,6 @@ import {
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 let container: HTMLDivElement;
-const settings = { preference: 'system', resolved: 'dark', notice: '', setPreference: () => {} } as const;
 beforeEach(() => {
   localStorage.clear(); delete document.documentElement.dataset.textSize;
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
@@ -24,7 +23,7 @@ afterEach(async () => {
   // A refused size is kept for the session; a saved one ends that, so the next test starts from storage.
   writeTextSize('normal'); localStorage.clear(); delete document.documentElement.dataset.textSize;
 });
-const render = () => act(async () => root.render(<AppearanceControl settings={settings} />));
+const render = () => act(async () => root.render(<TextSizeControl />));
 function textSizeSelect() {
   const label = [...container.querySelectorAll('label')].find(element => element.textContent === 'Text size');
   expect(label, 'a Text size control is offered').toBeDefined();

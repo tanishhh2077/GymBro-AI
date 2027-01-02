@@ -96,18 +96,18 @@ it('names every control on Home, History, its calendar, a saved workout, its sum
   await press('History'); await expectNamesHoldWords('Workout history');
   await press('Show calendar'); await expectNamesHoldWords('Completed workouts by local day');
   await press(/^Push b/); await expectNamesHoldWords('Edit completed workout');
-  await press('View summary'); await expectNamesHoldWords('Workout complete');
+  await press('View summary'); await expectNamesHoldWords('Workout summary');
   await press('History', /^Push b/, 'Edit completed workout'); await expectNamesHoldWords('Correct the name, note and logged set values');
 });
 
 it('names every control on Progress, an exercise detail, goals and the goal form', async () => {
-  await press('Progress'); await expectNamesHoldWords('Personal records');
-  await press(/^Bench press \(kg\)/); await expectNamesHoldWords('Heaviest logged set');
+  await press('Progress'); await expectNamesHoldWords('Weekly consistency');
+  await press(/^Bench press/); await expectNamesHoldWords('Heaviest logged set');
   await press('Progress', 'Add goal'); await expectNamesHoldWords('Save goal');
 });
 
-it('names every control in Settings, Appearance, the Body log and its entry form, and Help', async () => {
-  await press('Settings'); await expectNamesHoldWords('Appearance');
+it('names every control in Settings, the Body log and its entry form, and Help', async () => {
+  await press('Settings'); await expectNamesHoldWords('Text size');
   await press('Body log'); await expectNamesHoldWords('Entries');
   await press(/^Edit$/); await expectNamesHoldWords('Cancel');
   await press('Settings', 'Help'); await expectNamesHoldWords('Search help');
@@ -134,7 +134,7 @@ it('names every control on Routines, the routine editor, routine sharing and its
   await pick('#routine-share-file-input', 'routine.json', routine, 'Routine preview'); await expectNamesHoldWords('Import this routine');
 });
 
-it('names every control in the undocked rest timer, the finished summary, Analyze and the first-run intro', async () => {
+it('names every control in the undocked rest timer, the finished summary and Analyze', async () => {
   await act(async () => { await store.getState().startWorkout('Synthetic upper', 'kg'); }); await act(idle);
   await act(async () => { await store.getState().addExercise('Bench press'); }); await act(idle);
   await act(async () => { await store.getState().addSet(store.getState().data.active!.exercises[0].id, 5, 60); }); await act(idle);
@@ -144,5 +144,4 @@ it('names every control in the undocked rest timer, the finished summary, Analyz
   await expectNamesHoldWords('Custom duration');
   await press('Home'); await showFullForm(); await press('Finish workout'); await expectNamesHoldWords('Workout complete');
   await press('Analyze'); await expectNamesHoldWords('Exercise for this analysis');
-  await press('Settings', 'Show intro again'); await expectNamesHoldWords('Skip intro');
 });

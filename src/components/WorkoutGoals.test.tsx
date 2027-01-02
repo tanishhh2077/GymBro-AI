@@ -10,6 +10,7 @@ import type { Workout, WorkoutGoal } from '@/types/workout';
 import { WorkoutProgress } from './WorkoutProgress';
 import { DISCARD_MESSAGE } from './unsavedChanges';
 import { labelInNameMismatches } from '@/testNames';
+import { fullDayText } from '@/core/dateText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -103,7 +104,7 @@ it('shows the achieving set with its workout link and date', async () => {
   const card = goalCard('Bench press (lb)')!;
   // The converted weight follows the logged one, as on the goal and "Best so far" lines.
   expect(card.textContent).toContain('Achieved: 6\u00a0reps × 230\u00a0lb≈\u00a0104.5\u00a0kg in Workout win');
-  expect(card.textContent).toContain(`Workout win on ${new Date(finished).toLocaleDateString()}`);
+  expect(card.textContent).toContain(`Workout win on ${fullDayText(finished)}`);
   expect(labelInNameMismatches(card)).toEqual([]);
   await click('View workout for achieving set of Bench press (lb)');
   expect(onHistory).toHaveBeenCalledWith('win');

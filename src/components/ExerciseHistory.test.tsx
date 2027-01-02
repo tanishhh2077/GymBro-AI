@@ -7,6 +7,7 @@ import { createWorkoutStore } from '@/store/useWorkoutStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { ExerciseHistory } from './ExerciseHistory';
 import { WorkoutEditor } from './WorkoutEditor';
+import { fullDayText } from '@/core/dateText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -46,7 +47,7 @@ it('starts collapsed and exposes its labelled history only when expanded', async
   expect(document.getElementById(region!.getAttribute('aria-labelledby')!)?.textContent).toBe('Recent exercise history');
   expect(panel?.textContent).toContain('Recent exercise history');
   expect(panel?.textContent).toContain('Yesterday');
-  expect(panel?.textContent).toContain(new Date(2_000).toLocaleDateString());
+  expect(panel?.textContent).toContain(fullDayText(2_000));
   expect(panel?.textContent).toContain('8 reps × 62.125 kg');
   expect(panel?.textContent).toContain('Regular');
   expect(panel?.textContent).toContain('finished by the start of this workout');

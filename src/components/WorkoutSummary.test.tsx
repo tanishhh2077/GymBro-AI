@@ -37,7 +37,7 @@ it('keeps each value with its unit and each converted weight with its ≈ on one
   expect(sets).toEqual(['1. 12_reps × 10000_kg (≈_22046_lb) · RPE_9.5', '1. 8_reps × bodyweight', '2. 6_reps × −20_kg_assist (≈_−44_lb_assist)']);
   const values = Object.fromEntries([...container.querySelectorAll('dl > div')].map(stat =>
     [stat.querySelector('dt')!.textContent, marked(stat.querySelector('dd')!)]));
-  expect(values['Elapsed time']).toBe('1h_30m_0s');
+  expect(values['Elapsed time']).toBe('1_h_30_min');
   expect(values['Logged volume']).toBe(`${(120_000).toLocaleString()}_kg`);
 });
 

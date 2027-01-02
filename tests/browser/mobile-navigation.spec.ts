@@ -5,13 +5,13 @@ test('Home keeps preferences out of the way and every destination reachable', as
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await expect(page.getByText('Your second set of eyes.', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Appearance', { exact: true })).toHaveCount(0);
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(navigation).toBeHidden();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
-  await expect(settings.getByRole('combobox', { name: 'Appearance', exact: true })).toBeVisible();
-  await settings.getByRole('combobox', { name: 'Appearance', exact: true }).selectOption('light');
+  await expect(settings.getByRole('combobox', { name: 'Text size', exact: true })).toBeVisible();
+  // The app has one look and no welcome window, so Settings offers neither.
+  await expect(settings.getByText(/appearance|show intro/i)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();

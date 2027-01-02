@@ -29,7 +29,6 @@ afterEach(async () => {
 const rowLabels = () => [...container.querySelectorAll('button[data-group-key]')].map(button => button.querySelector('span')!.textContent);
 /** What a reader sees: composed accents, no invisible format characters, collapsed spaces as HTML renders them. */
 const looks = (text: string | null) => text!.normalize('NFC').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ');
-const optionLabels = () => [...container.querySelectorAll<HTMLOptionElement>('#progress-exercise option')].map(option => option.textContent);
 
 describe('WorkoutProgress exact names that look alike', () => {
   it('keeps names that differ only in hidden spacing or encoding separate and labels them apart', async () => {
@@ -48,7 +47,6 @@ describe('WorkoutProgress exact names that look alike', () => {
     // Five exact names stay five groups; the marker never merges them.
     expect(rowLabels()).toHaveLength(5);
     expect(new Set(rowLabels().map(looks)).size).toBe(5);
-    expect(new Set(optionLabels().map(looks)).size).toBe(5);
     expect(rowLabels()).toContain('Bench press (kg, spelling 2)');
     expect(rowLabels()).toContain('Café row (kg, spelling 2)');
     expect(container.textContent).toContain('look alike but were saved with different spacing or characters');
@@ -64,7 +62,7 @@ describe('WorkoutProgress exact names that look alike', () => {
       root.render(<WorkoutProgress data={data} available onHistory={vi.fn()} />);
     });
 
-    expect(rowLabels()).toEqual(['Bench press (kg)', 'bench press (kg)']);
+    expect(rowLabels()).toEqual(['Bench press', 'bench press']);
     expect(container.textContent).not.toContain('spelling');
   });
 });

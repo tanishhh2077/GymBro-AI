@@ -18,7 +18,7 @@ export function NextSheet({ data, next, title, now, size, best, disabled, onOpen
   return <LiftSheet title={title} note={whyText(next)} className={`home-sheet ${size}`} clear onClose={onClose}>
     <dl className="home-facts">
       {sheetGroups(data, next).map(group => <div key={group}><dt>{GROUP_NAMES[group]} last trained</dt><dd>{sinceText(latest[group], now)}</dd></div>)}
-      <div><dt>Trained this week</dt><dd>{goal ? `${days} of ${goal} ${goal === 1 ? 'day' : 'days'}` : `${days} ${days === 1 ? 'day' : 'days'}`}</dd></div>
+      <div><dt>Trained this week</dt><dd>{goal && days <= goal ? `${days} of ${goal} ${goal === 1 ? 'day' : 'days'}` : `${days} ${days === 1 ? 'day' : 'days'}`}</dd></div>
       {best && <div><dt>Best time today<small>{PHASE_NAMES[best.phase]}</small></dt><dd className="health-when">{rangeText(best.start, best.end)}</dd></div>}
     </dl>
     <div className="lift-pair-buttons home-open">

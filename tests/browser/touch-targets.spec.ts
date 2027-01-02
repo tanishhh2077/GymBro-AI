@@ -60,7 +60,7 @@ test.describe('touch targets on the narrowest common phone screen', () => {
     await page.keyboard.press('Escape');
     await expect(settings).toHaveCount(0);
     await goTo(page, 'Progress');
-    await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your exercises', exact: true })).toBeVisible();
     found.Progress = await undersized(page);
     await goTo(page, 'Home');
     await goTo(page, 'Routines');

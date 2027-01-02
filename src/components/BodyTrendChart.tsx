@@ -7,6 +7,7 @@ import { BODY_MEASUREMENT_NAMES } from '@/core/workouts';
 import { exactNumber, middleNumber } from './axisNumber';
 import { BODY_MEASUREMENT_LABELS } from './bodyText';
 import { countOf } from './trainingDetailText';
+import { dayText } from '@/core/dateText';
 
 const BODY_TREND_LABELS: Record<BodyTrendKey, string> = {
   weight: 'Body weight',
@@ -247,11 +248,11 @@ export function BodyTrendChart({
                   single ? 'justify-center' : 'justify-between'
                 }`}
               >
-                <span>{new Date(trend.points[0].date).toLocaleDateString()}</span>
+                <span>{dayText(trend.points[0].date)}</span>
                 {/* A wide value axis can leave the plot narrower than both dates; wrapped, the newest stays on the right. */}
                 {!single && (
                   <span className="ml-auto">
-                    {new Date(trend.points[trend.points.length - 1].date).toLocaleDateString()}
+                    {dayText(trend.points[trend.points.length - 1].date)}
                   </span>
                 )}
               </div>
@@ -270,7 +271,7 @@ export function BodyTrendChart({
               <tbody>
                 {trend.points.map(pt => (
                   <tr key={pt.id}>
-                    <td>{new Date(pt.date).toLocaleDateString()}</td>
+                    <td>{dayText(pt.date)}</td>
                     <td>
                       {exactNumber(pt.value)} {unit}
                     </td>
