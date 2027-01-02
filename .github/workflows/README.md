@@ -4,9 +4,9 @@
 smoke against only five fixed, checksummed non-human H.264 patterns. It uses
 Node from `.nvmrc`, the locked Playwright runner and installed Chromium on
 standard Ubuntu 24.04, one worker, bounded runtime, read-only token and the
-existing pinned checkout/setup-node actions. It runs on Task 13/master pushes
-with relevant changes. Task14 through Task19 feature pushes are included. No captures,
-caches, signing or artifact uploads.
+existing pinned checkout/setup-node actions. A push to `master` with relevant
+changes runs the unit tests, lint and build only. A manual run, on a branch before
+its merge, adds the browser suite. No captures, caches, signing or artifact uploads.
 See [browser commands and limits](../../tests/browser/README.md). Hosted execution
 results belong in STATUS; this file's existence is not a passing run.
 
@@ -17,14 +17,18 @@ Ubuntu 24.04 (Java 21, installed Android SDK) and iOS on macOS 26 (installed Xco
 Node comes from `.nvmrc`; dependencies come from the lockfile. Third-party actions
 are pinned to exact release commits. No paid runner or Apple signing is used.
 
-Pushes to `feat/task6-mobile-app` or `master` trigger builds when relevant code,
-assets or build configuration change. Task14 through Task19 feature pushes trigger
-the same checks. Markdown-only changes do not. Manual
-dispatch is defined. GitHub's UI offers it only for workflows on the repository's
-default branch, which has been `master` since 2026-11-05, so the Actions page
-should now offer it (not yet tried). This workflow does not change repository
-settings.
-Feature-branch pushes work independently.
+It never starts by itself. Choose the branch and what to build under **Run
+workflow** on the Actions page, or send `build` with the API's `workflow_dispatch`:
+
+| `build` | What it makes | Typical time |
+| --- | --- | --- |
+| `iphone` (default) | Unsigned package for a real iPhone | 3 Mac minutes |
+| `simulator` | Simulator app, started and checked | 12 Mac minutes |
+| `android` | Debug APK | 3 Linux minutes |
+| `all` | All three | 15 Mac and 3 Linux minutes |
+
+Each run first spends about 4 Linux minutes on the shared checks, so a broken
+change never reaches a Mac.
 
 Artifacts, retained one day:
 
