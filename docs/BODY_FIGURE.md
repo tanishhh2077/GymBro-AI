@@ -7,25 +7,27 @@ another site.
 
 | File | Holds | SHA-256 |
 |------|-------|---------|
-| `male.body` | the man, his waking pose and six squat poses | `e54eb14ffbfa9dbda9c5533494c97d0c52968b1f9dc3ddc3c0d7c449e4acb885` |
-| `female.body` | the same for the woman | `74a8ed0bfca07767a06d58fd37d6cc125b4701fa69339bdb3aaff8fa3581b892` |
+| `male.body` | the man, his waking pose and six squat poses | `93f16051b49e4520ac360c8469ad2e3d280b765ce7602653d639b178d2296697` |
+| `female.body` | the same for the woman | `4ae9c3a3be8a35c389f37343c8eb049cc2621be294cfffe6cde1527a791cb873` |
 | `organs.body` | the heart and the brain | `8c1a3f9ac5471431eecc7774d0f8cfc1aff3ed50331155ebc362f9f6604084b6` |
 
 ## Sources and licences
 
 - **Bodies:** Blender Studio Human Base Meshes v1.4.1, by Dan Ulrich and team.
   CC0, so no credit is required. Posed, clothed and given hair for this app.
-- **Muscle map:** adapted from Z-Anatomy and BodyParts3D, CC BY-SA 4.0. Which
-  point of the skin belongs to which muscle comes from there.
+- **Muscle areas:** drawn for Sorma as outlines on these bodies. They decide which
+  point of the skin belongs to which muscle, and the slight swell of each muscle.
+- **Joint weights:** ecorche-body, from MakeHuman. CC0. They decide how the skin
+  follows each joint.
 - **Heart and brain:** BodyParts3D, © The Database Center for Life Science, via
   open-anatomy-3d. CC BY 4.0. Simplified.
 
-Because the muscle map is stored inside them, `male.body` and `female.body` are
-shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-`organs.body` is shared under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The drawing code does
-not contain that material. The credits are visible in the app under Help, and
-must stay there while the files ship.
+`organs.body` needs its credit under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The credits are visible
+in the app under Help, and must stay there while the files ship.
+
+Do not take muscle areas from another atlas or from an older copy of these files.
+To change one, edit the outlines and repack.
 
 ## File format
 
