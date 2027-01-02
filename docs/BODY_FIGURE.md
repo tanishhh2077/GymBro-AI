@@ -21,8 +21,9 @@ another site.
   point of the skin belongs to which muscle, and the slight swell of each muscle.
 - **Joint weights:** from MakeHuman, CC0, via ecorche-body. They decide how the skin
   follows each joint.
-- **Arm and head shares:** those joint weights, copied to each point from the nearest point of the same sculpture. Below the wrist
-  a whole hand counts as arm, because its repaired fingers lie nearest to the thigh.
+- **Arm and head shares:** those joint weights, copied to each point from the
+  nearest point of the same sculpture. Below the wrist a whole hand counts as arm,
+  because its repaired fingers lie nearest to the thigh.
 - **Heart and brain:** BodyParts3D, © The Database Center for Life Science, via
   open-anatomy-3d. CC BY 4.0. Simplified.
 
