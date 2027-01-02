@@ -73,17 +73,20 @@ export const deadlineFetch: typeof fetch = (input, init) => {
   const deadline = AbortSignal.timeout(20_000);
   return fetch(input, { ...init, signal: existing ? AbortSignal.any([existing, deadline]) : deadline });
 };
-const SESSION_KEY = 'gymbro-ai:sign-in';
-/** For signing out while the service itself could not be opened. */
-export function forgetStoredSignIn(): void {
-  try { window.localStorage.removeItem(SESSION_KEY); } catch { /* Without device storage there was nothing to forget. */ }
+export const SESSION_KEY = 'gymbro-ai:sign-in';
+/** Where a sign-in is kept between visits. */
+export interface SignInStorage {
+  readonly getItem: (key: string) => Promise<string | null>;
+  readonly setItem: (key: string, value: string) => Promise<void>;
+  readonly removeItem: (key: string) => Promise<void>;
 }
-export async function openAccountService(config: AccountConfiguration): Promise<AccountService> {
+/** Without `storage` the sign-in is kept in web storage. `forgetSession` removes it from wherever it is kept. */
+export async function openAccountService(config: AccountConfiguration, forgetSession: () => void, storage?: SignInStorage): Promise<AccountService> {
   const { createClient } = await import('@supabase/supabase-js');
   return createAccountService(createClient(config.url, config.key, {
-    auth: { persistSession: true, detectSessionInUrl: false, storageKey: SESSION_KEY },
+    auth: { persistSession: true, detectSessionInUrl: false, storageKey: SESSION_KEY, ...(storage && { storage }) },
     global: { fetch: deadlineFetch },
-  }), new URL(config.url).host, forgetStoredSignIn);
+  }), new URL(config.url).host, forgetSession);
 }
 /** `forgetSession` removes the stored sign-in when the service cannot be reached to end it. */
 export function createAccountService(client: SupabaseClient, namespace: string, forgetSession: () => void = () => {}): AccountService {
@@ -93,7 +96,9 @@ export function createAccountService(client: SupabaseClient, namespace: string, 
     return account(data.session?.user);
   }
   async function requireAccount(id: string) {
-    const { data, error } = await client.auth.getSession();
+    // A keychain that can't be read for a moment is no sign-out.
+    const { data, error } = await client.auth.getSession()
+      .catch(() => refused('busy', 'Your sign-in could not be read just now. Sync will try again.'));
     if (error) {
       const status = (error as { status?: number }).status;
       refused(unreachable(error) ? 'offline' : status === 429 ? 'busy' : 'signed-out',
