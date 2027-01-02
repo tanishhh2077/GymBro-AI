@@ -3690,7 +3690,6 @@ sync and real-bench acceptance remain unverified. Optional Task C was deferred.
 Task4 and all other worker branches/worktrees remain. Shared docs updated once
 for this final integration, with local link and diff checks.
 
-
 ### 2026-11-08 — Task A schema6 screen integration
 
 Codex wired BodyLog/Home navigation, ExerciseNoteField, body/note sync choosers
@@ -3761,7 +3760,6 @@ Progress/goals UI, combined on `chore/integrate-q34-q41`.
 - Limits: Supabase needs four migrations; live sync, iPhone behaviour and native
   compilation remain unverified.
 
-
 ### Historical utility-branch evidence (before master integration)
 
 The following records the earlier schema4 branch state. Master now has schema6;
@@ -3820,12 +3818,10 @@ on storage), combined on `chore/integrate-q26-q33`.
   behaviour and native compilation remain unverified; note and correction saves
   in the finished-workout view are two separate saves.
 
-
 Provider handover records Q26–Q33 all A approved for Claude Code under D-057.
 Implementation has not started. Handoff/product choices/decision updated, with
 local link and diff checks only. Existing 824-test/36-browser baseline applies
 to unchanged source. Next action is Claude's bounded shared-data plan and build.
-
 
 Tasks32–37 implement accepted Q20–Q25 under D-051–D-056. Three parallel Codex
 workers each owned two features in isolated worktrees. One fresh independent
