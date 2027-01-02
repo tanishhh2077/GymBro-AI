@@ -64,7 +64,7 @@ npm run mobile:sync   # build, copy the app and the pose model into both native 
 
 This copies and checks files; it does not compile or sign an app. Compiling
 needs Android Studio with Java 21 for Android, and a Mac with Xcode for iOS.
-GitHub Actions builds both when a push to `master` changes the app
+GitHub Actions builds either one when someone starts a run
 ([workflows](.github/workflows/README.md)). See the [iOS](ios/README.md) and
 [Android](android/README.md) guides.
 

@@ -38,10 +38,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   `npm run test:android` drives the debug app on 5556
   ([suite guide](../tests/android/README.md)). An emulator is not phone validation.
 - iOS cannot run on this Windows PC. `.github/workflows/mobile-builds.yml`
-  builds and starts the iPhone simulator app on GitHub's macOS runner after a
-  push, and its `ios-device` job builds an unsigned device `.ipa` (master
-  pushes since 2026-11-28 trigger it; no result is recorded yet, and its
-  artifact expires after one day). The user would sign it with their own
+  builds and starts the iPhone simulator app on GitHub's macOS runner, and its
+  `ios-device` job builds an unsigned device `.ipa`. Both run only when started
+  from the Actions tab; the files expire after one day. The user would sign it with their own
   free Apple ID in a Windows sideloading tool ([ios/README.md](../ios/README.md)).
   The user has an iPhone 12 Pro Max, no Android phone, no Mac and no paid
   Apple Developer membership.
