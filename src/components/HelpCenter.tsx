@@ -2,10 +2,11 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import archivoLicense from '@/assets/archivo-OFL.txt?raw';
 import interLicense from '@/assets/inter-OFL.txt?raw';
 import barlowLicense from '@/assets/BARLOW-OFL.txt?raw';
-import { APP_NAME } from '@/core/names';
+import { APP_NAME, COACH_NAME } from '@/core/names';
 import uiLicense from './shadcn-LICENSE.txt?raw';
 import { countOf } from './trainingDetailText';
 import dependencyLicenses from './ui-dependency-LICENSE.txt?raw';
+import packageNotices from './third-party-notices.txt?raw';
 
 const TOPICS = [
   {
@@ -47,10 +48,22 @@ const TOPICS = [
   {
     title: 'Privacy, storage and your account',
     paragraphs: [
-      'Workouts are saved on this device first, so logging works without a connection. When you are signed in, workouts, routines, goals, exercise notes and training answers also sync to your account by themselves. Body weight, measurements and personal details stay on this device. Keep a backup file for those.',
+      'Workouts are saved on this device first, so logging works without a connection. When you are signed in, workouts, routines, goals, exercise notes and training answers also sync to your account by themselves. Body weight, measurements and personal details are not uploaded, so keep a backup file for those.',
+      `If your phone backs itself up to iCloud or Google, that backup can include what ${APP_NAME} keeps on the phone. You control it in the phone’s own settings.`,
+      `If you connect an OpenAI or Anthropic account to ${COACH_NAME}, questions the built-in answers don’t cover go to that company with some of your training. Settings, You and your plan shows what is sent, and you can disconnect there.`,
       'If you change the same workout on two devices, sync keeps the sets logged on both. For any other detail changed on both, the device that syncs last keeps its version. Account in Settings shows when workouts last synced.',
       'Signing out keeps your workouts on this device and opens them again when you sign back in. Delete account removes your workouts and details from your account and from the device you delete it on. Other devices keep their own copy until you delete it there.',
       'Selecting a video gives the app local access; it does not upload the video to a server. Pose processing uses the on-device model and runtime. Analysis and links to logged sets last only for the session and are not saved in workout records.',
+    ],
+  },
+  {
+    title: 'Your health and safety',
+    paragraphs: [
+      `${APP_NAME} is for general fitness and wellness. It isn’t a medical device, and it can’t diagnose, treat or prevent an injury or illness. Nothing in it, including ${COACH_NAME}’s answers, replaces a doctor or physio.`,
+      'Talk to a doctor before you start or change how you train if you have a health condition, are pregnant or recently gave birth, are recovering from an injury or surgery, or take medicine that affects exercise.',
+      'Stop if you have chest pain, trouble breathing, faintness or sudden severe pain. If it is happening now, call your local emergency number.',
+      'Suggested weights, sets, rest times and plans are starting points. Choose what you can control, and use safety bars or a spotter for heavy lifts.',
+      'Sleep debt, energy, likely future lifts and body shapes are estimates and can be wrong.',
     ],
   },
   {
@@ -118,8 +131,8 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
       <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{archivoLicense}{'\n\n'}{barlowLicense}{'\n\n'}{interLicense}</pre>
     </details>
     <details className="border-t border-white/10 text-sm text-slate-400">
-      <summary>Interface component licenses</summary>
-      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{uiLicense}{'\n\n'}{dependencyLicenses}</pre>
+      <summary>Software licenses</summary>
+      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{uiLicense}{'\n\n'}{dependencyLicenses}{'\n\n'}{packageNotices}</pre>
     </details>
   </section>;
 }

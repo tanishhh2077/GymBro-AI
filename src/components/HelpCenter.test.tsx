@@ -103,8 +103,19 @@ it('covers CSV import from other apps and the restore refusals the screen shows'
 it('says what syncs, what stays on the device and what deleting an account removes', () => {
   const text = searchHelp('sync');
   expect(text).toContain('Privacy, storage and your account');
-  expect(text).toContain('Body weight, measurements and personal details stay on this device');
+  expect(text).toContain('Body weight, measurements and personal details are not uploaded');
   expect(text).toContain('Delete account removes your workouts');
+});
+
+it('says it is not medical advice, and that the phone’s own backup can hold the data', () => {
+  expect(searchHelp('chest pain')).toContain('Your health and safety');
+  expect(searchHelp('diagnose, treat')).toContain('replaces a doctor or physio');
+  expect(searchHelp('icloud')).toContain('that backup can include');
+});
+
+it('shows the licences of the packages the app ships with', () => {
+  act(() => root.render(<HelpCenter onClose={() => {}} />));
+  expect(container.textContent).toContain('@mediapipe/tasks-vision 0.10.35');
 });
 
 it('states the clip limits and catalog size the code enforces', () => {
