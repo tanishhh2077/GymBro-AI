@@ -27,6 +27,13 @@ test('mobile history calendar filters local days and completed corrections save 
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page);
   await page.getByRole('button', { name: 'Show calendar', exact: true }).click();
+  // Seven days side by side leave little room on a narrow phone with Larger text.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.evaluate(() => { document.documentElement.dataset.textSize = 'larger'; });
+  const day = await page.locator('[data-day="1"]').boundingBox();
+  expect(Math.min(day!.width, day!.height)).toBeGreaterThanOrEqual(44);
+  await page.evaluate(() => { delete document.documentElement.dataset.textSize; });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Tuesday, November 3, 2026, 1 workout', exact: true }).click();
   await expect(page.getByLabel('From', { exact: true })).toHaveValue('2026-11-03');
   await expect(page.getByLabel('To', { exact: true })).toHaveValue('2026-11-03');

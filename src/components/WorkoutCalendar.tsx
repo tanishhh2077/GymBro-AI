@@ -80,10 +80,10 @@ export function WorkoutCalendar({ history, from, to, onSelect }: {
       }}><ChevronRightIcon width={22} height={22} aria-hidden="true" /></button>
     </div>
     <p className="text-xs text-slate-400">Completed workouts by local day. Choose a day to set both date filters. Counts include all saved workouts.</p>
-    <div className="grid grid-cols-7 gap-1 text-center text-xs text-slate-400" aria-hidden="true">
+    <div className="grid grid-cols-7 gap-x-0.5 gap-y-1 text-center text-xs text-slate-400" aria-hidden="true">
       {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <span key={day}>{day}</span>)}
     </div>
-    <div ref={gridRef} role="group" aria-labelledby={id} className="grid grid-cols-7 gap-1">
+    <div ref={gridRef} role="group" aria-labelledby={id} className="grid grid-cols-7 gap-x-0.5 gap-y-1">
       {Array.from({ length: month.getDay() }, (_, i) => <span key={`blank-${i}`} aria-hidden="true" />)}
       {days.map(day => {
         const d = day.getDate();

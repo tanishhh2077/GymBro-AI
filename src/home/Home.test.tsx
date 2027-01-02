@@ -63,8 +63,8 @@ it('opens progress for a muscle, moves to another one there and leaves for all p
   await press('All progress'); expect(title()).toBe('Progress');
 });
 
-it('gives the focus back to Home when a muscle’s sheet closes', async () => {
-  await open(); await press('Chest', 'Close');
+it.each(['Chest', /Leg Day is next$/])('gives the focus back to Home when the sheet of %s closes', async name => {
+  await open({ history: [past('Push Day', 1, 'Bench press', 70), past('Leg Day', 5, 'Back squat', 100)] }); await press(name, 'Close');
   expect(sheet()).toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(host.querySelector('h1')));
 });
