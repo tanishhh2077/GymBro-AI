@@ -33,7 +33,7 @@ function contrast(a: Rgb, b: Rgb): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const themes = { dark: ":root", light: ':root[data-theme="light"]' } as const;
+const themes = { app: ":root" } as const;
 const surfaces = ["ink-950", "ink-900", "ink-850", "ink-800"] as const;
 const textOnSurface = [
   "foreground", "body", "secondary", "muted", "subtle", "accent", "warn", "danger", "electric", "pink-text",
@@ -67,8 +67,8 @@ describe("theme contrast (WCAG 2.x, normal text needs 4.5:1)", () => {
       expect(contrast(palette["on-action"], palette.action)).toBeGreaterThanOrEqual(4.5);
     });
 
-    // Tailwind's reset greys every placeholder with #9ca3af, 2.5:1 on a white field; a text area left on it was
-    // measured at that ratio in Light. The app's own rule must cover both kinds of text field.
+    // Tailwind's reset greys every placeholder with #9ca3af, which the app's own
+    // color token replaces. The app's own rule must cover both kinds of text field.
     it(`${theme}: placeholder text in inputs and text areas is readable on every page surface`, () => {
       const uncommented = css.replace(/\/\*[\s\S]*?\*\//g, "");
       const rule = [...uncommented.matchAll(/([^{}]*::placeholder[^{}]*)\{([^}]*)\}/g)]

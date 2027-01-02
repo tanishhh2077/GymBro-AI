@@ -55,8 +55,8 @@ async function jump(ms: number, event: 'focus' | 'visibilitychange' = 'focus') {
 }
 it('starts idle with explicit session limits and does not count down automatically', async () => {
   expect(remaining()).toBe('1:30');
-  expect(container.textContent).toContain('reload');
-  expect(container.textContent).toContain('background alert');
+  expect(container.textContent).toContain('Starts over when the app closes');
+  expect(container.textContent).toContain('Keep the app open');
   await act(async () => vi.advanceTimersByTime(120_000));
   expect(remaining()).toBe('1:30'); expect(vi.getTimerCount()).toBe(0);
 });

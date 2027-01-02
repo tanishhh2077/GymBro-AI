@@ -167,7 +167,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
     const listed = active?.exercises ?? draft?.exercises;
     return listed ? sceneFor(listed) : WHOLE_BODY;
   })();
-  const miniRest = seconds > 0 && !resting && <p className="lift-mini"><span>Rest</span> <b>{clockText(seconds)}</b></p>;
+  const miniRest = seconds > 0 && !resting && screen !== 'sum' && <p className="lift-mini"><span>Rest</span> <b>{clockText(seconds)}</b></p>;
   const bar = (back: { label: string; to: () => void } | null, right?: ReactNode) => <div className="lift-bar">
     {back ? <button type="button" data-app-back className="lift-icon lift-back" aria-label={back.label} onClick={back.to}><ChevronLeftIcon aria-hidden="true" width="26" height="26" /></button> : <span />}
     <div className="lift-bar-end">{miniRest}{right}</div>

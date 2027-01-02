@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
+import { ChevronRightIcon } from '@radix-ui/react-icons';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { buildExerciseHistory } from '@/core/exerciseHistory';
 import { buildWorkoutProgress } from '@/core/workoutProgress';
@@ -15,7 +15,9 @@ import { ReadMore } from './ReadMore';
 import { groupLabel, weightParts } from './weightText';
 import { nameSpellings, SPELLING_NOTE } from './nameSpellings';
 import { useConfirmLeave } from './unsavedChanges';
-import { countOf, localDateTime, unbroken } from './trainingDetailText';
+import { countOf, unbroken } from './trainingDetailText';
+import { dayText, dayTimeText, fullDayText } from '@/core/dateText';
+import { PageBack } from './PageBack';
 
 interface Props {
   data: WorkoutData;
@@ -31,6 +33,9 @@ interface Props {
   loading?: boolean;
 }
 
+/** Rows a table shows before the button for more. */
+const FIRST_ROWS = 6;
+
 /** The exact name/unit group a detail view shows; kept by value so a deletion can be explained. */
 interface DetailTarget { key: string; name: string; unit: WeightUnit; bodyweight: boolean }
 
@@ -42,7 +47,7 @@ function recordWeight(text: string): string {
 }
 
 function finishedDate(record: RecordedSet): string {
-  return new Date(record.finishedAt).toLocaleDateString();
+  return dayText(record.finishedAt);
 }
 
 export function WorkoutProgress({
@@ -63,18 +68,15 @@ export function WorkoutProgress({
   const groups = useMemo(() => buildWorkoutProgress(data.history), [data.history]);
   const spellings = useMemo(() => nameSpellings(data), [data]);
   const label = (group: { name: string; unit: WeightUnit; bodyweight?: boolean }) => groupLabel(group, spellings.get(group.name));
-  const [selectedKey, setSelectedKey] = useState('');
+  // With every exercise in one unit, naming it on each row says nothing.
+  const oneUnit = groups.every(group => group.unit === groups[0].unit);
   const [{ period, now }, setRange] = useState(() => ({ period: 'all' as ProgressPeriod, now: Date.now() }));
   const [openedAt] = useState(() => Date.now());
   const [detail, setDetail] = useState<DetailTarget | null>(null);
   const returnKey = useRef<string | null>(null);
   const exerciseList = useRef<HTMLUListElement>(null);
   const screenHeading = useRef<HTMLHeadingElement>(null);
-  const selected = groups.find(group => group.key === selectedKey) ?? groups[0];
   const periodLabel = PROGRESS_PERIODS.find(option => option.value === period)!.label;
-  const periodGroups = useMemo(() => period === 'all' ? groups :
-    buildWorkoutProgress(filterProgressHistory(data.history, period, now)), [data.history, groups, period, now]);
-  const periodGroup = periodGroups.find(group => group.key === selected?.key);
   const choosePeriod = (value: ProgressPeriod) => setRange({ period: value, now: Date.now() });
   // Show all time replaces the empty period it sits in, which would leave focus on the page, so the period control
   // it changed takes focus.
@@ -102,10 +104,10 @@ export function WorkoutProgress({
   // or the exercise detail view it was typed in, is still there after Reload.
   return <div ref={screenRoot} className={showDetail && available ? undefined : 'space-y-6'}>
     {!(showDetail && available) && <>
-      <button type="button" className="page-back" onClick={handleHome}><ChevronLeftIcon aria-hidden="true" />Back to Home</button>
+      <PageBack onClick={handleHome} />
       <div>
         <h1 ref={screenHeading} tabIndex={-1} className="text-3xl font-bold text-white">Progress</h1>
-        <p className="mt-2 text-sm text-slate-400">Personal records from regular sets in completed workouts saved on this device. Warm-ups are excluded.</p>
+        <p className="mt-2 text-sm text-slate-400">Records and charts from your finished workouts. Warm-ups don’t count.</p>
       </div>
       {loading && (
         <div role="status" aria-live="polite" data-progress-status className="space-y-2 py-2">
@@ -136,7 +138,7 @@ export function WorkoutProgress({
           returnKey.current = detail.key; setDetail(null);
         }}
         onWorkout={handleWorkout} /> : <>
-      {!selected && (
+      {!groups.length && (
         <div data-progress-status className="space-y-4 py-2">
           <div className="space-y-1">
             <h2 className="text-xl font-semibold text-white">
@@ -154,8 +156,7 @@ export function WorkoutProgress({
         </div>
       )}
       {groups.length > 0 && <section aria-labelledby="progress-exercises-title" className="space-y-3">
-        <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Exercise details</h2>
-        <p className="text-sm text-slate-400">Open one exact exercise name and unit for its records, chart and completed workouts.</p>
+        <h2 id="progress-exercises-title" className="text-xl font-semibold text-white">Your exercises</h2>
         {groups.some(group => spellings.has(group.name)) && <p className="text-sm text-slate-400">{SPELLING_NOTE}</p>}
         <ul role="list" ref={exerciseList} aria-label="Exercises" className="divide-y divide-white/10">
           {groups.map((group, index) => <li key={group.key}>
@@ -164,33 +165,15 @@ export function WorkoutProgress({
               onClick={() => {
                 if (confirmLeave()) setDetail({ key: group.key, name: group.name, unit: group.unit, bodyweight: group.bodyweight === true });
               }}>
-              <ChevronRightIcon aria-hidden="true" /><span>{label(group)}</span>
+              <ChevronRightIcon aria-hidden="true" /><span>{oneUnit && !group.bodyweight && !spellings.has(group.name) ? group.name : label(group)}</span>
               <span><span id={`${rowCount}-${index}`}>{group.workouts.length} {group.workouts.length === 1 ? 'workout' : 'workouts'}</span></span>
             </button>
           </li>)}
         </ul>
+        <ReadMore title="How exercises are grouped"><p>Each saved exercise name and weight unit has its own history. Use consistent names when logging.</p></ReadMore>
       </section>}
       <WorkoutGoals data={data} store={store} onHistory={onHistory} />
-      <WeeklyConsistency history={data.history} now={openedAt} />
-      {selected && <>
-        <div>
-          <label htmlFor="progress-exercise" className="text-sm text-slate-300">Exercise and unit</label>
-          <select id="progress-exercise" value={selected.key} onChange={event => setSelectedKey(event.target.value)}
-            className="mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
-            {groups.map(group => <option key={group.key} value={group.key}>{label(group)}</option>)}
-          </select>
-          <ReadMore title="How exercises are grouped"><p>Each saved exercise name and weight unit has its own history. Use consistent names when logging.</p></ReadMore>
-        </div>
-        <PeriodControl period={period} now={now} onChange={choosePeriod} />
-        {/* Only the period line is live: a live wrapper would read every card, chart label and table cell below it. */}
-        <div>
-          <p aria-live="polite" className="mb-3 text-sm text-slate-300">{period === 'all' ? 'All-time records' : `Records for ${periodLabel}`}</p>
-          {periodGroup ? <ProgressDetails key={`${selected.key}:${data.revision}:${period}`} group={periodGroup} spelling={spellings.get(periodGroup.name)} onHistory={onHistory} /> : (
-            // Every listed exercise has all-time records, so only a shorter period can leave this empty.
-            <EmptyPeriod detail={`Earlier records for ${label(selected)} are still saved.`} onAllTime={showAllTime} />
-          )}
-        </div>
-      </>}
+      <WeeklyConsistency history={data.history} now={openedAt} planned={data.training?.daysPerWeek} />
     </>}</div>}
   </div>;
 }
@@ -203,11 +186,12 @@ function PeriodControl({ period, now, onChange }: { period: ProgressPeriod; now:
       className="mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white">
       {PROGRESS_PERIODS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
-    {start !== null && <ReadMore title="Which days this covers"><p>{`${new Date(start).toLocaleDateString()} through ${localDateTime(now)}. Rolling calendar months from local midnight; shorter months use their last day. Reopen Progress or change periods to refresh the cutoff.`}</p></ReadMore>}
+    {start !== null && <ReadMore title="Which days this covers"><p>{`${fullDayText(start)} through ${dayTimeText(now)}. Rolling calendar months from local midnight; shorter months use their last day. Reopen Progress or change periods to refresh the cutoff.`}</p></ReadMore>}
   </div>;
 }
 
-function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onAllTime, onHistory, store, onBack, onWorkout }: {
+/** One exercise's records, chart and workouts: a screen of its own on a phone, or beside the list on a laptop (desk/DeskProgress.tsx). */
+export function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onAllTime, onHistory, store, onBack, onWorkout, wide = false }: {
   target: DetailTarget;
   spelling?: number;
   data: WorkoutData;
@@ -221,9 +205,12 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
   store?: WorkoutStore;
   onBack: () => void;
   onWorkout?: () => void;
+  /** Beside the list, which keeps focus and has the page's heading. */
+  wide?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => { if (!wide) heading.current?.focus(); }, [wide]);
+  const Title = wide ? 'h2' : 'h1';
   const periodHistory = useMemo(() => filterProgressHistory(data.history, period, now), [data.history, period, now]);
   const periodGroup = useMemo(() => buildWorkoutProgress(periodHistory).find(group => group.key === target.key),
     [periodHistory, target.key]);
@@ -237,13 +224,12 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
   const label = groupLabel(target, spelling);
 
   return <div className="space-y-6">
-    <button type="button" className="page-back" onClick={onBack}><ChevronLeftIcon aria-hidden="true" />Back to Progress</button>
+    {!wide && <PageBack onClick={onBack}>Back to Progress</PageBack>}
     <div>
-      <h1 ref={heading} tabIndex={-1} className="break-words text-3xl font-bold text-white focus:outline-none">{label}</h1>
-      <p className="mt-2 text-sm text-slate-400">Only this exact saved exercise name and {target.unit} unit. Other names and units stay separate and are never converted.{target.bodyweight ? ' Weights are added load on top of bodyweight; negative values are assistance. Loaded entries of this name are listed separately.' : ''}</p>
+      <Title ref={heading} tabIndex={-1} className="page-title break-words text-3xl font-bold text-white focus:outline-none">{label}</Title>
+      <ReadMore title="What this covers"><p>Only this exact saved exercise name and {target.unit} unit. Other names and units stay separate and are never converted.{target.bodyweight ? ' Weights are added load on top of bodyweight; negative values are assistance. Loaded entries of this name are listed separately.' : ''} Small converted values are rounded for display only; records stay in the saved unit.</p></ReadMore>
       {spelling !== undefined && <p className="mt-2 text-sm text-slate-400">{SPELLING_NOTE}</p>}
     </div>
-    <WorkoutGoals data={data} store={store} scope={target} onHistory={onHistory} />
     {!remaining ? (
       <div data-progress-status className="space-y-3 py-2">
         <h2 className="text-lg font-semibold text-white">No completed workouts left for this exercise</h2>
@@ -286,6 +272,7 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
       {entries.length > 0 && <ExerciseWorkoutHistory key={`${data.revision}:${period}`} entries={entries} unit={target.unit}
         bodyweight={target.bodyweight} onHistory={onHistory} />}
     </>}
+    <WorkoutGoals data={data} store={store} scope={target} onHistory={onHistory} />
   </div>;
 }
 
@@ -305,8 +292,8 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
   onHistory: (id: string) => void;
   showTitle?: boolean;
 }) {
-  const [visibleWorkouts, setVisibleWorkouts] = useState(20);
-  const [visibleWeights, setVisibleWeights] = useState(20);
+  const [visibleWorkouts, setVisibleWorkouts] = useState(FIRST_ROWS);
+  const [visibleWeights, setVisibleWeights] = useState(FIRST_ROWS);
   // The last page removes its Show more button, which would leave focus on the page, so the first row it revealed
   // takes focus instead, as in History. The row's View button is its only control.
   const details = useRef<HTMLDivElement>(null);
@@ -329,7 +316,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
   const label = groupLabel(group, spelling);
   const qualifiers = [bodyweight ? 'bodyweight' : '', spelling ? `spelling ${spelling}` : ''].filter(Boolean).join(', ');
 
-  return <div ref={details} className="space-y-6">
+  return <div ref={details} className="page-details space-y-6">
     <div>
       {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{qualifiers ? `${group.name} (${qualifiers})` : group.name}</h2>}
       <p className="mt-1 text-sm text-slate-400">{countOf(group.workouts.length, 'completed workout')} with {countOf(group.loggedSetCount, 'regular set')} in {group.unit}.
@@ -358,7 +345,6 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
           onClick={() => onHistory(group.mostRepsSet.workoutId)}>View workout</button>
       </section>
     </div>
-    <p className="text-xs text-slate-500">Small converted values are rounded for display only; records stay in the saved unit.</p>
     <WorkoutProgressChart workouts={group.workouts} unit={group.unit} bodyweight={bodyweight} />
     <section aria-labelledby="progress-workouts-title" className="space-y-3">
       <h3 id="progress-workouts-title" className="font-semibold text-white">Workout history</h3>
@@ -372,7 +358,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
             <td className="pr-2 tabular-nums sm:pr-4">{unbroken(weight(record.weight))} × {unbroken(countOf(record.reps, 'rep'))}
               <AlternateWeight weight={record.weight} unit={group.unit} bodyweight={bodyweight} /></td>
             <td className="text-right"><button type="button" className="py-2 text-accent underline underline-offset-4"
-              aria-label={`View workout ${record.workoutName} from ${new Date(record.finishedAt).toLocaleString()}`}
+              aria-label={`View workout ${record.workoutName} from ${dayTimeText(record.finishedAt)}`}
               onClick={() => onHistory(record.workoutId)}>View</button></td>
           </tr>)}</tbody>
         </table>

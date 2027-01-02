@@ -58,7 +58,7 @@ test('mobile history calendar filters local days and completed corrections save 
   await page.getByRole('button', { name: 'Thursday, November 5, 2026, 1 workout', exact: true }).click();
   await expect(page.getByText('No workouts match these filters.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '2 of 2 workouts match' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^2 workouts$/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

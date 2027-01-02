@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-02 - Goals by what you train for, and the future you speaks (D-103)
+### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven
 paths, and "Meet the future you" speaks and shows the same goals.
@@ -18,6 +18,19 @@ paths, and "Meet the future you" speaks and shows the same goals.
 - Checks in a cloud session on Node 22: see the pull request.
 - Limits: made-up logs only, not seen on a phone. Nobody has tested whether people
   reach the goals. Runs and swims need Apple Health to be ticked off.
+
+### 2027-01-02 - One look and simpler phone screens (D-104)
+
+Claude Code (Opus 5.6). The whole phone app was walked through as a new user and with
+twenty weeks of workouts. Every screen now has the black and ivory look, long
+explanations open on a tap, dates read like a person wrote them, and pages opened from
+Settings share one way back.
+
+- Checks in a cloud session on Node 22: see the pull request. Looked at in Chromium at
+  390 x 844 and 320 x 568.
+- Limits: not tried on a real phone. The Android suite's system bar case was rewritten
+  and has not been run. Android's own code for the old Light/Dark choice is still there,
+  unused.
 
 ### 2027-01-02 - The landing page (D-102)
 
@@ -103,6 +116,21 @@ compared, the guess showing while labeling, triceps extensions) are fixed with t
   Eight clips without whole legs in view were left unnamed.
 - Limits: naming deadlifts and bench presses has only synthetic tests. No iPhone
   video or phone was tested.
+
+### 2027-01-02 - Laptop pages, and a first look in WebKit (D-103)
+
+Claude Code (Opus 5.6). History, Progress and Check form have a laptop layout, with the
+same top line as Home.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 4093 passed, 2 skipped;
+  lint; build; 126 browser tests in Chromium, and the four laptop tests in WebKit too.
+  Self-reviewed.
+- Looked at with made-up workouts in Chromium and in Playwright's WebKit 27.2 on Linux,
+  from 1024 x 600 to 1920 x 1080 and with larger text. Check form was tried with the
+  fixed test clip and a made-up squat.
+- Limits: that WebKit shares Safari's engine but is not Safari on a Mac, which draws
+  fonts, date pickers and 3D with Apple's own parts. Not run on a real laptop or with
+  a real account.
 
 ### 2027-01-01 - The laptop Home (D-096)
 

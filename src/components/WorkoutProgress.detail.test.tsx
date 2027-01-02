@@ -8,6 +8,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { WeightUnit, Workout, WorkoutData } from '@/types/workout';
 import { WorkoutProgress } from './WorkoutProgress';
 import { createUnsavedChanges, DISCARD_MESSAGE, UnsavedChangesContext, type UnsavedChanges } from './unsavedChanges';
+import { dayTimeText } from '@/core/dateText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -93,7 +94,7 @@ it('links each history entry to its workout and filters history with the selecte
   await render(data(), onHistory);
   await click('Open details for Bench press (kg)');
   const recent = entries()[0].querySelector('button')!;
-  expect(recent.getAttribute('aria-label')).toBe(`View workout Workout recent from ${new Date(2026, 10, 6, 10).toLocaleString()}`);
+  expect(recent.getAttribute('aria-label')).toBe(`View workout Workout recent from ${dayTimeText(new Date(2026, 10, 6, 10).getTime())}`);
   await act(async () => recent.click());
   expect(onHistory).toHaveBeenLastCalledWith('recent');
   await selectPeriod('month');
@@ -119,12 +120,12 @@ it('pages long history and resets paging when the period changes', async () => {
   const items = Array.from({ length: 13 }, (_, index) => ({ ...workout(`w${index}`, 10, index + 1), finishedAt: now - (index + 1) * 60_000 }));
   await render(data(items));
   await click('Open details for Bench press (kg)');
-  expect(entries()).toHaveLength(10);
-  expect(container.textContent).toContain('Showing 10 of 13 completed workouts.');
+  expect(entries()).toHaveLength(3);
+  expect(container.textContent).toContain('Showing 3 of 13 completed workouts.');
   await click('Show more completed workouts');
   expect(entries()).toHaveLength(13);
   await selectPeriod('month');
-  expect(entries()).toHaveLength(10);
+  expect(entries()).toHaveLength(3);
 });
 
 it('explains deleted workouts when the open exercise no longer has history', async () => {

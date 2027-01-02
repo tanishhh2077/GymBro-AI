@@ -22,6 +22,7 @@ import { BODYWEIGHT_HELP, countOf, durationText, setAmount, exerciseBlocks, RPE_
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { useAfterReload, useClearRefusalOnReload } from './useClearRefusalOnReload';
+import { fullDayText } from '@/core/dateText';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 function numeric(value: string) { return value.trim() ? Number(value) : NaN; }
@@ -113,14 +114,14 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
         <button className="btn-primary" type="submit">Start workout</button>
       </fieldset>
     </form>
-    <p className="text-xs text-slate-500">Saved locally as you log. Clearing app or browser data removes workout history.</p>
+    <p className="text-xs text-slate-500">Saved on this device as you log. Deleting the app or its data removes your workouts from this device.</p>
   </div>;
   // Only still-present, ungrouped exercises count; a stale selection never reaches the store.
   const choosable = selected.filter(id => workout.exercises.some(e => e.id === id && e.superset === undefined));
   const groups = supersetNames(workout.exercises);
   return <div ref={view} className="workout-session space-y-6">
     <header className="session-header">
-      <div className="min-w-0 flex-1"><h1 tabIndex={-1} className="session-title break-words text-white outline-none">{workout.name}</h1><p className="mt-1 text-xs text-slate-400">Active workout · weights in {workout.unit}</p>
+      <div className="min-w-0 flex-1"><h1 tabIndex={-1} className="session-title break-words text-white outline-none">{workout.name}</h1><p className="mt-1 text-xs text-slate-400">Weights in {workout.unit}</p>
         <WorkoutElapsed startedAt={workout.startedAt} /></div>
       <FinishWorkout store={store} workout={workout} disabled={disabled} confirmLeave={confirmLeave} onFinished={onFinished} />
     </header>
@@ -151,7 +152,6 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
           {editors}
         </div>;
       })}
-      <ActiveWorkoutNote key={`note:${workout.id}`} store={store} workoutId={workout.id} note={workout.note} />
       {workout.exercises.length > 1 && <div className="flex flex-wrap items-center gap-3 rounded-lg bg-white/5 p-3">
         <button type="button" className="btn-ghost" disabled={choosable.length < 2} onClick={async () => {
           // Grouping re-nests the exercise sections, which resets their typed set entries.
@@ -174,6 +174,7 @@ export function WorkoutEditor({ store, onFinished, onSetLogged, analysis, restSe
         </ExercisePicker>
         <LiveStatus message={exerciseNotice.text} repeat={exerciseNotice} className="mt-2 text-sm text-accent" />
       </form>
+      <ActiveWorkoutNote key={`note:${workout.id}`} store={store} workoutId={workout.id} note={workout.note} />
       <PlateCalculator key={`calculator:${workout.id}`} unit={workout.unit} />
       <button type="button" className="btn-ghost text-danger" onClick={async () => {
         if (!window.confirm('Discard this workout and its logged sets?')) return;
@@ -483,7 +484,7 @@ function ExerciseEditor({ workoutId, exercise, unit, store, analysis, onSetLogge
     </form>
     {previous && <details className="previous-values">
       <summary>Previous workout <span>{countOf(previous.sets.length, 'set')}</span></summary>
-      <p className="mt-1 break-words text-xs text-slate-400">{previous.workoutName} · {new Date(previous.finishedAt).toLocaleDateString()}</p>
+      <p className="mt-1 break-words text-xs text-slate-400">{previous.workoutName} · {fullDayText(previous.finishedAt)}</p>
       <ul role="list" className="mt-2 space-y-1">{previous.sets.map((set, index) => <li key={set.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="text-slate-300">{index + 1}. {setAmount(set)} × {formatWeight(set.weight, unit, { bodyweight, inSentence: true })}</span>
         <button type="button" className="px-2 py-2 text-accent" aria-label={`Use values from previous set ${index + 1} for ${exercise.name}`}

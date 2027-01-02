@@ -88,7 +88,7 @@ write, unrelated-file and unreadable-copy failures are not exempted.
 
 The seven cases cover startup, local inference initialization, the real native
 picker/no-person outcome, two UI-created sets surviving force-stop, native export
-handoffs, appearance relaunch, and the native back key with number-field input.
+handoffs, system bars in both phone settings, and the native back key with number-field input.
 The runner waits for the native chooser window
 to receive focus before capturing and cancelling it; no recipient is
 selected. Export proof is a new nonempty cache file plus a native share intent.
@@ -96,25 +96,18 @@ Rep labeling exists only in development builds, so case 3 checks that the packag
 app does not offer it. The study files' native multi-file share is therefore no
 longer exercised here.
 
-The appearance case separately records immediate-force-stop durability, then
-tests backgrounding for two seconds followed by force-stop/relaunch. A failure of
-the immediate diagnostic remains visible even if normal relaunch passes.
-It also checks Light, the current resolved System theme, and Dark after relaunch:
-app-window icon flags plus raw screenshot samples of both native bar backgrounds
-must agree with the resolved theme. At least 20 pixels with 3:1 contrast must also
+The appearance case relaunches the app with the phone in light and then in dark
+mode, and puts the phone's setting back afterwards. The app is black in both, so
+each time the app-window icon flags and raw screenshot samples of both native bar
+backgrounds must be dark. At least 20 pixels with 3:1 contrast must also
 appear in each fixed clock/icons and gesture-pill region, so requested flags
 alone cannot pass while System UI still draws the wrong color. Those regions are
 specific to the dedicated Pixel 8 portrait display; another resolution fails.
-Dumps and Light/Dark screenshots are retained.
-Appearance also deliberately leaves the WebView mirror at Light while native
-storage holds Dark, then samples every animation frame through a page reload.
-Every sampled theme must already use Dark, with a dark computed background once
-React content appears. Frame JSON, a screenshot and a screen recording are
-retained. This checks page first paint, not the Android launch splash.
-The appearance case also renders an empty transparent document after Light,
-resolved System and Dark, waits for two frames, and samples the native viewport.
-This exposes a WebView backing color that opaque page CSS would otherwise hide.
-The app URL is restored even if the pixel assertion fails.
+Dumps and screenshots are retained. It then renders an empty transparent
+document, waits for two frames, and samples the native viewport, which exposes a
+WebView backing color that opaque page CSS would otherwise hide. The app URL is
+restored even if the pixel assertion fails. This version of the case was written
+where no emulator can run and has not been run yet.
 The SDK 36 reader recognizes `apr` and its omitted-zero representation only in a
 complete app window attributes block; unknown/incomplete output fails.
 System UI ANRs are recovered only when their dialog has focus; Android retains

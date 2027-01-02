@@ -1,12 +1,8 @@
 # Native lifecycle integration
 
-Android appearance reads and writes have a two-second bridge deadline. A missing
-or rejected response uses the local mirror/System or requested session choice
-with the storage-unavailable notice. Late answers cannot change the selection.
-The native plugin exposes a read-only in-memory preference snapshot before page
-navigation; the HTML bootstrap and React's initial selection both use it to
-avoid a stale localStorage theme on first paint. This snapshot contains no
-workout or media data and performs no storage operations when JavaScript reads it.
+The app has one black look, so `useNativeAppearance` only asks Android for light
+icons on its system bars. The Android plugin still holds the read and write
+methods of the earlier Light/Dark choice; nothing calls them.
 
 `workoutBackupExport.ts` handles Task18's manual JSON downloads and native
 cache/share-sheet export. Filesystem 8.1.5 and Share 8.0.3 are pinned. Successful

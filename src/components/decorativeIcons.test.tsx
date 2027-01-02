@@ -43,8 +43,8 @@ it('hides Home icons and keeps every Home button named', async () => {
 });
 
 it('hides Settings icons and keeps the gear, close and destination buttons named', async () => {
-  await act(async () => root.render(<AppSettings open onOpenChange={noop} appearance={null} onNavigate={() => false}
-    hasAccount={false} introOpen={false} />));
+  await act(async () => root.render(<AppSettings open onOpenChange={noop} textSize={null} onNavigate={() => false}
+    hasAccount={false} />));
   const dialog = document.querySelector('[role="dialog"]')!;
   expect(dialog.querySelectorAll('svg').length).toBeGreaterThanOrEqual(3);
   expect(exposedIcons(document.body)).toEqual([]);

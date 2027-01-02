@@ -19,7 +19,7 @@ export async function prepareNavigation(name: string): Promise<string | null> {
     if (find('Back to all exercises')) await act(async () => find('Back to all exercises')!.click());
     return 'Full form';
   }
-  if (['Routines', 'Backup and restore', 'Body log', 'Account', 'Help', 'You and your plan', 'Show intro again'].includes(name) && !find(name)) {
+  if (['Routines', 'Backup and restore', 'Body log', 'Account', 'Help', 'You and your plan'].includes(name) && !find(name)) {
     await act(async () => find('Settings')!.click());
   }
   return name;

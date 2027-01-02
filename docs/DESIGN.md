@@ -1,14 +1,10 @@
 # Sorma visual design
 
-> **To be replaced.** On 2026-12-26 the user chose black with ivory light and a
-> metallic body. Sign-up, the opening, Home, the lifting screens, Settings and the account page have it
-> (`src/lift/lift.css`: near-black, ivory, red muscles, Inter with thin numerals), and so do History,
-> Progress, Analyze and the workout summary (`src/components/pages.css`, on the same tokens); every
-> other screen still uses the look below. See
-> D-078 in [DECISIONS.md](DECISIONS.md#d-078-black-with-ivory-light-and-a-landing-page).
-
-This page records the visual identity chosen for the phone app and the rules
-that keep it consistent. The general standards every screen follows are in
+This page records the visual identity of the app and the rules that keep it
+consistent. The user chose it on 2026-12-26
+([D-078](DECISIONS.md#d-078-black-with-ivory-light-and-a-landing-page)) and it is on
+every screen ([D-104](DECISIONS.md#d-104-one-look-on-every-screen-and-less-text-before-the-content)).
+The general standards every screen follows are in
 [AGENTS.md](../AGENTS.md#visual-design); the user's product and interaction goals
 are in [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). Change this page when the
 identity itself changes, not for ordinary screen work.
@@ -20,68 +16,64 @@ their hands and a few seconds to spare. The screens exist to log a set, check
 the last one and get back to lifting. The numbers (weight, reps, rest time,
 totals) are the content; everything else supports finding and changing them.
 
-## Identity: chalk and iron
+## Identity: black with ivory light
 
-The look borrows from the training floor itself rather than from generic app
-templates: blued-steel and graphite surfaces like racks and rubber flooring,
-chalk-white text, and the yellow of a competition 15 kg plate for the single
-primary action.
+A dark room with one warm light on a metallic body. There is no light version.
 
-| Role | Dark | Light | Token |
-|------|------|-------|-------|
-| Page (matches native window and system bars) | `#05070D` | `#F5F7FB` | `--ink-950-rgb` |
-| Raised surface | `#0F1218` | `#FFFFFF` | `--ink-900-rgb` |
-| Text | chalk `#F0F1EC` | iron `#101217` | `--foreground-rgb` |
-| Primary action fill | plate yellow `#F2C230` | iron `#101217` | `--action-rgb` |
-| Interactive text, focus ring | straw `#E9D696` | ochre `#7A5200` | `--accent-rgb` |
-| Decorative marker (current tab) | plate yellow | plate yellow | `--marker-rgb` |
-| Analysis | plate blue | plate blue | `--pink-rgb` (historic name) |
-| Warning / danger | orange / red | dark orange / red | `--warn-rgb`, `--danger-rgb` |
+| Role | Color | Token |
+|------|-------|-------|
+| Page | `#0A0A0A` | `--ink-950-rgb`, `--lift-bg` |
+| Raised surface, fields | `#161513` | `--ink-900-rgb`, `--lift-raised` |
+| Text, main action fill, focus ring | ivory `#F1ECE2` | `--foreground-rgb`, `--action-rgb`, `--lift-ink` |
+| Quiet text | `#A39E95` | `--muted-rgb`, `--lift-dim` |
+| Field outline | `#726D64` | `--field-border-rgb` |
+| Warning, deleting | `#FF9D7A` | `--warn-rgb`, `--danger-rgb` |
+| Video analysis | blue `#78AAFF` | `--pink-rgb` (historic name) |
 
-- Saturated yellow appears only on the primary action of a screen and on the
-  current-tab marker. Links and secondary controls never use it.
-- In Light, yellow is never used as text or as a text background; the action is
-  iron with chalk text.
-- The page colours are mirrored in `index.html`, `public/manifest.webmanifest`,
-  `capacitor.config.ts`, `android/.../values/styles.xml` and
-  `src/store/useAppearance.ts`. Change them only together.
+- A screen has one ivory filled button, its main action. Other buttons are
+  raised with a thin outline, and links are quiet text.
+- Worked muscles are red with visible fibers. Red is used for nothing else.
+- The app-wide tokens are in `:root` of `src/index.css`. The full-screen figure
+  screens use `src/lift/lift.css`; ordinary pages add `src/components/pages.css`.
 - `src/themeContrast.test.ts` enforces 4.5:1 for every text token on every
   surface, the action pair and field outlines. Add new text tokens to it.
+- The phone's launch screen and window still use `#05070D`
+  (`capacitor.config.ts`, `public/manifest.webmanifest`, `android/.../styles.xml`),
+  which looks the same. Change them together.
 
 ## Type
 
-- **Barlow Condensed SemiBold** (DIN-like, as stencilled on plates and racks)
-  for screen titles, exercise names in the workout ledger, and numbers of record:
-  set weight and reps, rest time, summary totals. Use the `.figure` class or
-  `font-display` for new numbers of record. It has one weight; the browser is
-  told never to synthesise bold.
-- **Archivo** for everything else, in sentence case. No all-caps labels and no
-  eyebrow text above headings.
-- Both fonts are bundled locally with their licences shown in Help; adding a
-  typeface means adding its file, provenance and licence text the same way.
+Inter, bundled with its licence, in sentence case: weight 300 and tight spacing for
+screen titles, 200 to 300 for large numbers, 400 and 500 for the rest. No all-caps
+labels and no eyebrow text above headings. Adding a typeface means adding its file,
+provenance and licence text.
+
+## Words
+
+- Little text at first. What a person needs to act is on the screen; how a number is
+  worked out goes in a `ReadMore` under it.
+- Dates and times come from `src/core/dateText.ts`, such as "Tue, Dec 29".
 
 ## Layout and shape
 
-- One loud element per screen. On Home it is the body, with Lift as the
-  one filled button; on the workout screen it is the set ledger's numbers.
-- Sections are separated by hairlines and headings, not wrapped in cards.
-  Rows inside a section are separated by hairlines. A box is used only when
-  something is a distinct object (a dialog, sheet, timer or form field).
-- Corners follow a hierarchy: controls `rounded-lg` (6 px), panels `rounded-xl`
-  (8 px), sheets 12 px. No pills except genuinely circular controls.
-- No drop shadows, glows, gradients or decorative photographs.
+- One loud element per screen. On Home it is the body, with Lift as the one filled
+  button.
+- Sections are separated by thin rules and headings, not wrapped in cards. A box is
+  used only for a distinct object: a dialog, sheet, timer, video picker or field.
+- Buttons are fully rounded, fields 16 px, and sheets and panels 26 px.
+- Pages opened from Home, Settings or a list start with `PageBack`.
+- No glows, gradients on controls or decorative photographs.
 - The tab bar is docked to the bottom edge as on iOS and Android; the docked
   rest timer sits directly above it.
 
 ## Motion
 
 Motion answers an action: a screen fades in when opened, a sheet slides up,
-buttons press in. Nothing moves on its own. Reduced-motion settings remove all
-of it.
+buttons press in. Reduced-motion settings remove all of it.
 
 ## Checking a change
 
-Render the changed screens at 390 × 844 in both Dark and Light, with realistic
-synthetic workouts, and look at them before calling the work done. Check text
-size Larger, the on-screen keyboard state and the docked timer when the change
+Render the changed screens at 390 × 844 with no data and with realistic synthetic
+workouts, and look at them before calling the work done. Check text size Larger, a
+320 px wide phone, the on-screen keyboard state and the docked timer when the change
 touches the workout screen.

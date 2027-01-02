@@ -3,6 +3,7 @@ import { buildExerciseHistory } from '@/core/exerciseHistory';
 import type { WeightUnit, Workout } from '@/types/workout';
 import { formatWeight } from '@/core/weightDisplay';
 import { setAmount } from './trainingDetailText';
+import { fullDayText } from '@/core/dateText';
 
 interface Props {
   history: readonly Workout[];
@@ -41,7 +42,7 @@ function HistoryRecords({ history, name, unit, bodyweight = false, startedAt }: 
     {!entries.length && <p className="text-sm text-slate-400">No completed sets for {name} ({unit}) before this workout.</p>}
     {visible.map(entry => <article key={entry.workoutId} className="rounded-lg bg-white/5 p-3">
       <h4 className="break-words text-sm font-semibold text-slate-300">{entry.workoutName}</h4>
-      <p className="mt-1 text-xs text-slate-400">{new Date(entry.finishedAt).toLocaleDateString()}</p>
+      <p className="mt-1 text-xs text-slate-400">{fullDayText(entry.finishedAt)}</p>
       {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">
         {entry.exercises.length > 1 && <p className="text-xs text-slate-400">Entry {exerciseIndex + 1}</p>}
         <ol role="list" className="space-y-1 text-sm text-slate-300">{exercise.sets.map((set, setIndex) => <li key={set.id}>

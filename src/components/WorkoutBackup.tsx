@@ -10,6 +10,9 @@ import type { WorkoutData } from '@/types/workout';
 import { BackupBodyNoteCounts } from './BackupBodyNoteCounts';
 import { BackupReminder } from './BackupReminder';
 import { StorageProtectionNote } from './StorageProtectionNote';
+import { dayTimeText } from '@/core/dateText';
+import { PageBack } from './PageBack';
+import { ReadMore } from './ReadMore';
 
 const WorkoutImport = lazy(() => import('./WorkoutImport').then(module => ({ default: module.WorkoutImport })));
 
@@ -136,40 +139,29 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
   </Suspense>;
 
   return <div className="space-y-6">
-    <button type="button" className="text-sm text-accent underline underline-offset-4" onClick={onHome}>Back to Home</button>
+    <PageBack onClick={onHome} />
     <div>
       <h1 className="text-3xl font-bold text-white">Backup and restore</h1>
       <p className="mt-2 text-sm text-slate-400">Keep a recovery copy of your workouts, routines, goals, body log and exercise notes.</p>
     </div>
-    <BackupReminder blocked={blocked} onBackup={() => exportRecords()} />
     {!available && <p className="text-slate-400">Reload saved workouts to use backup and restore.</p>}
     <section aria-labelledby="backup-export-title" className="card space-y-3 p-4 sm:p-5">
       <h2 id="backup-export-title" className="text-lg font-semibold text-white">Save a backup</h2>
-      <p className="text-sm text-slate-400">Includes completed workouts, routines, goals, body log, exercise notes and your active workout. The file contains readable JSON workout records.</p>
-      <p className="text-sm text-slate-400">Your browser downloads the file. In the installed app, choose a destination in the share sheet, such as Save to Files. Keep the file somewhere you trust.</p>
+      <ReadMore title="What the file holds">
+        <p>Includes completed workouts, routines, goals, body log, exercise notes and your active workout. The file contains readable JSON workout records.</p>
+        <p>Your browser downloads the file. In the installed app, choose a destination in the share sheet, such as Save to Files. Keep the file somewhere you trust.</p>
+      </ReadMore>
       <StorageProtectionNote />
       <button type="button" className="btn-primary" disabled={blocked} onClick={() => { void exportRecords(); }}>{exporting ? 'Opening export…' : 'Export backup'}</button>
-    </section>
-    <section aria-labelledby="csv-export-title" className="card space-y-3 p-4 sm:p-5">
-      <h2 id="csv-export-title" className="text-lg font-semibold text-white">Export workout CSV</h2>
-      <p className="text-sm text-slate-400">All completed actual sets, including warm-ups, with workout and exercise names, IDs, UTC timestamps, original units and entered values. Oldest completions appear first.</p>
-      <p className="text-sm text-slate-400">Open the CSV in a spreadsheet. Use a JSON backup for recovery and restore. Names beginning with spreadsheet formula characters receive a protective apostrophe.</p>
-      <button type="button" className="btn-ghost" disabled={blocked} onClick={() => { void exportRecords('csv'); }}>Export workout CSV</button>
-    </section>
-    <section aria-labelledby="workout-csv-import-title" className="card space-y-3 p-4 sm:p-5">
-      <h2 id="workout-csv-import-title" className="text-lg font-semibold text-white">Import from another workout app</h2>
-      <p className="text-sm text-slate-400">Review supported Strong, Hevy or FitNotes CSV additions before saving them locally. Keep the original export for any information this importer cannot carry across.</p>
-      <button ref={importButton} type="button" className="btn-ghost" disabled={blocked} onClick={() => {
-        reader.current?.abort(); reader.current = null;
-        setReading(false); setPreview(null); setError(''); setNotice(''); setImporting(true);
-      }}>Import workout CSV</button>
     </section>
     <section aria-labelledby="backup-import-title" className="card min-w-0 space-y-3 p-4 sm:p-5">
       <h2 ref={restoreHeading} id="backup-import-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore from a file</h2>
       {/* Matches mergeWorkoutBackup: additive only, per-exercise goal and note skips, and a stop on any record conflict. */}
       <p className="text-sm text-slate-400">Restoring adds records from the backup and never changes or deletes what is already saved here. You review the additions before anything is saved.</p>
-      <p className="text-sm text-slate-400">Records that match what is already saved here are skipped. If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.
-        {' '}If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.</p>
+      <ReadMore title="When records are the same or differ">
+        <p>Records that match what is already saved here are skipped. If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.
+          {' '}If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.</p>
+      </ReadMore>
       <label htmlFor="workout-backup-file" className="block text-sm text-slate-300">Choose backup JSON file</label>
       {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
       <input ref={fileInput} id="workout-backup-file" type="file" accept=".json,application/json" disabled={!available || state.busy || exporting}
@@ -181,7 +173,25 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
           if (files.length !== 1) { setError('Choose one backup file at a time.'); return; }
           void choose(files[0]);
         }} />
-      <p className="text-xs text-slate-500">One UTF-8 .json file, up to 4 MiB. You can choose another file while a read is pending.</p>
+      <p className="text-xs text-slate-500">One UTF-8 .json file, up to 4 MiB.</p>
+    </section>
+    <BackupReminder blocked={blocked} onBackup={() => exportRecords()} />
+    <section aria-labelledby="workout-csv-import-title" className="card space-y-3 p-4 sm:p-5">
+      <h2 id="workout-csv-import-title" className="text-lg font-semibold text-white">Import from another workout app</h2>
+      <p className="text-sm text-slate-400">Review supported Strong, Hevy or FitNotes CSV additions before saving them locally. Keep the original export for any information this importer cannot carry across.</p>
+      <button ref={importButton} type="button" className="btn-ghost" disabled={blocked} onClick={() => {
+        reader.current?.abort(); reader.current = null;
+        setReading(false); setPreview(null); setError(''); setNotice(''); setImporting(true);
+      }}>Import workout CSV</button>
+    </section>
+    <section aria-labelledby="csv-export-title" className="card space-y-3 p-4 sm:p-5">
+      <h2 id="csv-export-title" className="text-lg font-semibold text-white">Export workout CSV</h2>
+      <p className="text-sm text-slate-400">Every completed set, for a spreadsheet.</p>
+      <ReadMore title="What the file holds">
+        <p>All completed actual sets, including warm-ups, with workout and exercise names, IDs, UTC timestamps, original units and entered values. Oldest completions appear first.</p>
+        <p>Open the CSV in a spreadsheet. Use a JSON backup for recovery and restore. Names beginning with spreadsheet formula characters receive a protective apostrophe.</p>
+      </ReadMore>
+      <button type="button" className="btn-ghost" disabled={blocked} onClick={() => { void exportRecords('csv'); }}>Export workout CSV</button>
     </section>
     {/* Visually hidden while empty, as in LiveStatus, so it adds no gap; it stays mounted so its messages are announced. */}
     <p ref={noticeText} role="status" aria-live="polite" tabIndex={-1} className={noticeMessage ? 'text-sm text-accent outline-none' : 'sr-only'}>{noticeMessage}</p>
@@ -190,7 +200,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
       <div>
         <h2 ref={previewHeading} id="backup-preview-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore preview</h2>
         <p className="mt-1 break-all text-sm text-slate-300">{preview.filename}</p>
-        <p className="mt-1 text-xs text-slate-500">Created {new Date(preview.backup.exportedAt).toLocaleString()}</p>
+        <p className="mt-1 text-xs text-slate-500">Created {dayTimeText(preview.backup.exportedAt)}</p>
       </div>
       <dl className="grid grid-cols-2 gap-4 text-sm">
         <div><dt className="text-slate-400">Completed workouts to add</dt><dd className="mt-1 text-xl font-semibold text-white">{preview.merge.addedWorkouts}</dd></div>

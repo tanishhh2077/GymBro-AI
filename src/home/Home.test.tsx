@@ -9,6 +9,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { settleLoadingScreen } from '@/testNavigation';
 import type { Workout, WorkoutData } from '@/types/workout';
 import { HomeStat } from './HomeStat';
+import { NextSheet } from './NextSheet';
 
 // jsdom draws no 3D figure, so every muscle is a button here, as it is on a phone that cannot draw it.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -103,4 +104,16 @@ it('starts a new count of days when the week turns, and stops following the cloc
   expect(host.textContent).toBe('0 days Trained this week');
   await act(async () => root.render(null));
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('counts days against the plan only until the plan is met', async () => {
+  const now = new Date(2026, 11, 4, 18).getTime(), day = (ago: number): Workout => ({ ...past('Leg Day', ago, 'Back squat', 100), startedAt: now - ago * DAY - 1000, finishedAt: now - ago * DAY });
+  const next = { why: 'longest', name: 'Leg Day', groups: [], reasons: [] } as unknown as Parameters<typeof NextSheet>[0]['next'];
+  const facts = async (history: Workout[]) => {
+    const data = { ...emptyWorkoutData(), history, training: { daysPerWeek: 2 } } as unknown as WorkoutData;
+    await act(async () => root.render(<NextSheet data={data} next={next} title="Next" now={now} size="" disabled={false} onOpen={() => {}} onAsk={() => {}} onClose={() => {}} />));
+    return sheet()!.querySelector('.home-facts')!.textContent;
+  };
+  expect(await facts([day(0)])).toBe('Trained this week1 of 2 days');
+  expect(await facts([day(0), day(1), day(2)])).toBe('Trained this week3 days');
 });

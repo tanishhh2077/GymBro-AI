@@ -68,15 +68,8 @@ async function click(name: string) {
   await act(async () => { button(name).click(); await idle(); });
   await settleLoadingScreen();
 }
-async function selectGroup(label: string) {
-  // The weekly target control is also a select, so pick the one that offers this group.
-  const select = [...container.querySelectorAll('select')].find(item => [...item.options].some(o => o.textContent === label))!;
-  const option = [...select.options].find(item => item.textContent === label)!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, option.value);
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-}
+/** The records live in an exercise's own view, one step behind the Progress list. */
+async function openGroup(label: string) { await click(`Open details for ${label}`); }
 function historyRows() { return container.querySelectorAll('table[aria-label="Workout progress history"] tbody tr'); }
 
 it('opens empty progress from Home and starts the existing workout flow', async () => {
@@ -100,24 +93,25 @@ it('shows separate units, opens the actual record workout and recomputes after d
     workout('pounds', 100, { unit: 'lb' }),
   ]);
   await render(); await click('View progress');
-  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('50\u00a0kg × 5\u00a0reps');
-  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('12\u00a0reps at 30\u00a0kg');
   expect(container.textContent).toContain('Weekly consistency');
   expect(container.textContent).toContain('Last seven days');
-  await selectGroup('Bench press (lb)');
+  await openGroup('Bench press (kg)');
+  expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('50\u00a0kg × 5\u00a0reps');
+  expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('12\u00a0reps at 30\u00a0kg');
+  await click('Back to Progress'); await openGroup('Bench press (lb)');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100\u00a0lb × 5\u00a0reps');
-  await selectGroup('Bench press (kg)');
+  await click('Back to Progress'); await openGroup('Bench press (kg)');
   await click('View workout for heaviest set');
   expect(container.querySelector('h1')?.textContent).toBe('Workout heavy');
   expect(container.querySelector('tbody')?.textContent).toContain('50\u00a0kg');
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  await click('Delete workout'); await click('Home'); await click('View progress');
+  await click('Delete workout'); await click('Home'); await click('View progress'); await openGroup('Bench press (kg)');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('30\u00a0kg × 12\u00a0reps');
   expect(historyRows()).toHaveLength(1);
 });
 
 it('renders a finite visible single-point chart for a zero-load set', async () => {
-  await seed([workout('zero', 0)]); await render(); await click('View progress');
+  await seed([workout('zero', 0)]); await render(); await click('View progress'); await openGroup('Bench press (kg)');
   const chart = container.querySelector('svg[role="img"]')!;
   expect(chart).not.toBeNull();
   expect(chart.querySelector('path')).not.toBeNull();
@@ -131,27 +125,27 @@ it('keeps all chart points, pages tables and resets rows when changing groups', 
     ...Array.from({ length: 25 }, (_, index) => workout(`w-${index}`, index + 1, { finishedAt: index + 1 })),
     workout('row', 20, { exerciseName: 'Row', unit: 'lb' }),
   ]);
-  await render(); await click('View progress');
-  expect(historyRows()).toHaveLength(20);
+  await render(); await click('View progress'); await openGroup('Bench press (kg)');
+  expect(historyRows()).toHaveLength(6);
   expect(container.querySelector('polyline')?.getAttribute('points')?.split(' ')).toHaveLength(25);
   await click('Show more workouts'); expect(historyRows()).toHaveLength(25);
   await click('Show more weight records');
   expect(container.querySelectorAll('table[aria-label="Rep records by weight"] tbody tr')).toHaveLength(25);
-  await selectGroup('Row (lb)'); expect(historyRows()).toHaveLength(1);
-  await selectGroup('Bench press (kg)'); expect(historyRows()).toHaveLength(20);
+  await click('Back to Progress'); await openGroup('Row (lb)'); expect(historyRows()).toHaveLength(1);
+  await click('Back to Progress'); await openGroup('Bench press (kg)'); expect(historyRows()).toHaveLength(6);
 });
 
 it('keeps the active timer while deriving records from completed workouts', async () => {
   const active = { ...workout('active', 999, { reps: 999 }), finishedAt: null };
   await seed([workout('finished', 40)], active);
-  await render(); await click('Start rest timer'); await click('Pause timer'); await click('View progress');
+  await render(); await click('Start rest timer'); await click('Pause timer'); await click('View progress'); await openGroup('Bench press (kg)');
   expect(button('Resume timer')).toBeTruthy();
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('40\u00a0kg × 5\u00a0reps');
   expect(historyRows()).toHaveLength(1);
 });
 
 it('shows reload recovery when saved progress becomes unavailable', async () => {
-  await seed([workout('saved', 40)]); await render(); await click('View progress');
+  await seed([workout('saved', 40)]); await render(); await click('View progress'); await openGroup('Bench press (kg)');
   vi.spyOn(repository, 'load').mockRejectedValueOnce(new Error('Unavailable'));
   await act(async () => { await store.getState().load(); });
   expect(container.textContent).toContain('Reload saved workouts to view progress.');

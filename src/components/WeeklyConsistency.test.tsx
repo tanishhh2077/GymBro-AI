@@ -180,3 +180,11 @@ it('says the week count and an unsaved target in regions already on the page, an
     expect(notice.textContent).toContain('applies for this session');
   } finally { vi.useRealTimers(); }
 });
+
+it("uses the plan's days a week until the person chooses a target here", async () => {
+  const two = [finished('a', new Date(2026, 9, 26, 9).getTime()), finished('b', new Date(2026, 9, 27, 9).getTime())];
+  await act(async () => root.render(<WeeklyConsistency history={two} now={now} planned={2} />));
+  expect(container.querySelector('option')?.textContent).toBe('From your plan (2)');
+  expect(rows()[10].textContent).toContain('Target met (2 of 2)');
+  expect(localStorage.getItem(WEEKLY_TARGET_KEY)).toBeNull();
+});

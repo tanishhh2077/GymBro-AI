@@ -165,6 +165,7 @@ it('previews additions before confirmation and makes restored history/routines u
   expect(store.getState().data.history).toHaveLength(1);
   expect(container.textContent).toContain('Backup additions saved');
   await click('Back to Home'); await click('View progress');
+  await act(async () => container.querySelector<HTMLButtonElement>('button[data-group-key]')!.click());
   expect(container.textContent).toContain('20\u00a0kg × 5\u00a0reps');
   await click('Routines');
   expect(container.textContent).toContain('Upper');

@@ -56,3 +56,36 @@ test('a narrower window shows the phone’s Home', async ({ page }) => {
   await expect(page.locator('.home-screen')).toBeVisible();
   await expect(page.locator('.desk')).toHaveCount(0);
 });
+
+test('the laptop pages keep a list beside what was chosen, and the top line on every one', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('.desk')).toBeVisible();
+  await seedYear(page);
+  const nav = page.getByRole('navigation', { name: 'Main navigation' }), go = (name: string) => nav.getByRole('button', { name, exact: true }).click();
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+  await go('History');
+  const workout = page.getByRole('region', { name: 'Chosen workout' }), rows = page.locator('[data-workout-id]');
+  await rows.nth(2).click();
+  await expect(workout.getByRole('heading', { level: 2 })).toHaveText(await rows.nth(2).locator('span').first().innerText());
+  // Beside each other, both in view.
+  const list = (await page.getByRole('region', { name: 'Your workouts' }).boundingBox())!, beside = (await workout.boundingBox())!;
+  expect(beside.x).toBeGreaterThanOrEqual(list.x + list.width); expect(Math.abs(beside.y - list.y)).toBeLessThan(8);
+  expect(await sideways()).toBe(0);
+
+  await go('Progress');
+  const exercise = page.getByRole('region', { name: 'Chosen exercise' }), chart = exercise.getByRole('img', { name: /^Heaviest logged load/ });
+  await expect(exercise.getByRole('heading', { name: 'Back squat (kg)' })).toBeVisible();
+  await chart.scrollIntoViewIfNeeded(); await chart.hover();
+  await expect(exercise.locator('.chart-pointed')).toHaveText(/^\d+(\.\d+)? kg × 5 /);
+  expect(await sideways()).toBe(0);
+  // A record opens its workout with the row marked, however far down the list it is.
+  await exercise.getByRole('button', { name: /^View workout Leg Day/ }).last().click();
+  await expect(page.locator('[data-workout-id][aria-current="true"]')).toBeInViewport();
+
+  await go('Check form');
+  await expect(page.getByRole('heading', { name: 'Check your form' })).toBeVisible();
+  const guide = (await page.locator('.page-guide').boundingBox())!, choose = (await page.getByRole('button', { name: 'Choose video' }).boundingBox())!;
+  expect(guide.x).toBeGreaterThan(choose.x + choose.width); expect(await sideways()).toBe(0);
+});

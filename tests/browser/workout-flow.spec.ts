@@ -37,10 +37,11 @@ test('warm-up labels, saved exercise rest and finish summary survive the normal 
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Workout complete', exact: true })).toBeVisible();
   await expect(page.getByText('684 kg', { exact: true })).toBeVisible();
-  await expect(page.getByText('3m 0s', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^3\smin$/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await goTo(page, 'Progress');
+  await page.getByRole('button', { name: 'Open details for Bench press (kg)', exact: true }).click();
   // \s matches the no-break spaces that keep each value with its unit.
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true }).getByText(/^60\.5\skg × 8\sreps/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Most reps in a set', exact: true })).toContainText('8 reps at 60.5 kg');

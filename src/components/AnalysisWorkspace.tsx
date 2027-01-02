@@ -131,6 +131,40 @@ export function AnalysisWorkspace({
     addHeadingRef.current?.focus();
   };
 
+  // A video linked to a set needs its exercise chosen before it can be opened, so only then is that asked first.
+  const pickFirst = !!pendingAnalysis && !suggestedId;
+  const picker = <>
+    {selected && <p className="mb-3 text-sm text-slate-300">{exerciseName} &middot; Unvalidated</p>}
+    <div className="mb-3 flex flex-wrap items-end gap-2">
+      <label className="min-w-0 flex-1 text-sm text-slate-300">
+        <span className="mb-1 block">Search exercises</span>
+        <input ref={searchRef} type="search" value={search} disabled={pickerLocked}
+          onChange={e => setSearch(e.target.value)} placeholder="Name or muscle group" maxLength={100}
+          className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
+      </label>
+      {search && <button type="button" aria-label="Clear exercise search" className="btn-ghost" disabled={pickerLocked}
+        onClick={() => { setSearch(""); searchRef.current?.focus(); }}>Clear</button>}
+    </div>
+    {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
+    <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
+      (matches.length ? `${countOf(matches.length, 'matching exercise')}.` :'No matching exercises. Try another name or clear the search.')
+      + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
+    <label className="mb-4 block text-sm text-slate-300">
+      <span className="mb-1 block">Exercise for this analysis</span>
+      <select value={selected?.id ?? ''} disabled={pickerLocked}
+        onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
+        className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
+        <option value="">Choose an exercise</option>
+        {ANALYSIS_GROUPS.filter(group => choices.some(e => e.group === group)).map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
+          {choices.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </optgroup>)}
+      </select>
+    </label>
+    <LiveStatus className="mb-3 text-sm text-slate-300" message={recognized ? `This looks like a ${recognized.id === 'back-squat' ? 'squat' : recognized.name.toLowerCase()}. Choose another exercise if that\u2019s wrong.` : ''} />
+    {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
+    {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
+  </>;
+
   return (
     // "user" makes every animation below, including the video stage, follow the system reduce-motion setting.
     <MotionConfig reducedMotion="user">
@@ -208,38 +242,10 @@ export function AnalysisWorkspace({
         <Section
           ruled={clips.length > 0}
           title="Add your exercise video"
-          subtitle="Add one video of a set. A squat, deadlift or bench press is named for you; choose any other exercise below."
+          subtitle="A squat, deadlift or bench press is named for you. For anything else, choose the exercise below."
           headingRef={addHeadingRef}
         >
-          {selected && <p className="mb-3 text-sm text-slate-300">{exerciseName} &middot; Unvalidated</p>}
-          <div className="mb-3 flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-sm text-slate-300">
-              <span className="mb-1 block">Search exercises</span>
-              <input ref={searchRef} type="search" value={search} disabled={pickerLocked}
-                onChange={e => setSearch(e.target.value)} placeholder="Name or muscle group" maxLength={100}
-                className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
-            </label>
-            {search && <button type="button" aria-label="Clear exercise search" className="btn-ghost" disabled={pickerLocked}
-              onClick={() => { setSearch(""); searchRef.current?.focus(); }}>Clear</button>}
-          </div>
-          {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
-          <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
-            (matches.length ? `${countOf(matches.length, 'matching exercise')}.` :'No matching exercises. Try another name or clear the search.')
-            + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
-          <label className="mb-4 block text-sm text-slate-300">
-            <span className="mb-1 block">Exercise for this analysis</span>
-            <select value={selected?.id ?? ''} disabled={pickerLocked}
-              onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
-              className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
-              <option value="">Choose an exercise</option>
-              {ANALYSIS_GROUPS.filter(group => choices.some(e => e.group === group)).map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
-                {choices.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </optgroup>)}
-            </select>
-          </label>
-          <LiveStatus className="mb-3 text-sm text-slate-300" message={recognized ? `This looks like a ${recognized.id === 'back-squat' ? 'squat' : recognized.name.toLowerCase()}. Choose another exercise if that\u2019s wrong.` : ''} />
-          {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
-          {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
+          {pickFirst && picker}
           {pendingAnalysis && (pending ? (
             // Hairlines set the pending set apart like a ledger row; accent is kept for interactive text (DESIGN.md).
             // Only the notice is live, so its button is not read out as part of it.
@@ -258,12 +264,13 @@ export function AnalysisWorkspace({
           ))}
           {refusal && <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">{refusal}</div>}
           {(pendingAnalysis || clips.some((c) => c.link)) && <p className="mb-4 text-xs text-slate-500">{SESSION_NOTE}</p>}
-          <RecordingGuide exercise={selected} />
           <ClipDropzone
             onSelect={admit}
             disabled={admissionBlocked}
             disabledMessage={releasing ? "Releasing the previous clip\u2026" : pendingAnalysis && !pendingChoice ? "Choose a matching analysis exercise first" : pendingAnalysis && !available ? "Reload workouts before linking a video" : undefined}
           />
+          {!pickFirst && <div className="mt-8">{picker}</div>}
+          <RecordingGuide exercise={selected} />
         </Section>
         {clips.length === 0 && <PastSelf scope={scope} figure={figure} />}
       </div>
@@ -323,9 +330,8 @@ function Hero() {
         Check your form
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
-        Film one set and add the video. {APP_NAME} follows your joints over it, and
-        replays a squat on the 3D body. It does not track the bar or judge your
-        technique. The video stays on this device.
+        Film one set. {APP_NAME} follows your joints over the video, and replays a
+        squat on the 3D body. It doesn’t track the bar or judge your technique.
       </p>
     </div>
   );
@@ -334,7 +340,7 @@ function Hero() {
 function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
   return (
     // Advice belongs to this section, so it is a heading and text rather than a box (DESIGN.md).
-    <div className="mb-5 text-sm text-slate-300">
+    <div className="page-guide mb-5 text-sm text-slate-300">
       <h3 className="mb-1.5">For the clearest overlay</h3>
       <p className="mb-2">{exercise ? `Recommended camera: ${exercise.view} view. This is unvalidated filming advice; the app does not verify the view.` : 'Choose an exercise to see its recommended camera view.'}</p>
       {exercise?.note && <p className="mb-2">{exercise.note}</p>}

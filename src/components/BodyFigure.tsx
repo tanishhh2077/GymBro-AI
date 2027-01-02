@@ -3,6 +3,7 @@ import type { BodyMode, BodyView } from '@/body3d/bodyView';
 import type { Figure } from '@/body3d/figureFile';
 import type { MuscleGroup } from '@/body3d/stage';
 import { LiveStatus } from './LiveStatus';
+import { PageBack } from './PageBack';
 
 const FIGURES: Array<[Figure, string]> = [['male', 'Man'], ['female', 'Woman']];
 const MODES: Array<[BodyMode, string]> = [['standing', 'Standing'], ['squat', 'Squat']];
@@ -99,10 +100,8 @@ export function BodyFigure({ onHome }: { onHome: () => void }) {
     : `A sculpted ${who} standing${lit ? `, with the ${lit} lit red` : ''}`;
   const problem = status === 'loading' || status === 'ready' ? undefined : PROBLEMS[status];
   return <section aria-label="3D body" className="mx-auto w-full max-w-xl space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-white outline-none">3D body</h1>
-      <button type="button" className="btn-ghost" onClick={onHome}>Back to Home</button>
-    </div>
+    <PageBack onClick={onHome} />
+    <h1 ref={heading} tabIndex={-1} className="outline-none">3D body</h1>
     {status !== 'unsupported' && <div className="body-stage" role="group" aria-label={`${picture}. Arrow keys turn the figure.`} tabIndex={0} aria-busy={status === 'loading'}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={event => up(event, true)} onKeyDown={key}>
       <canvas key={`figure-${opening}`} ref={canvas} aria-hidden="true" data-ready={status === 'ready'} />

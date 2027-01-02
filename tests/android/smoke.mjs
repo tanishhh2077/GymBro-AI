@@ -209,7 +209,6 @@ async function home() {
   if (await tab.isVisible()) await tab.click();
   await expect(page.locator('.home-screen')).toBeVisible();
 }
-/** Home and the lifting screens are black in both appearances, so the chosen one shows on History. */
 async function history() {
   await home();
   await page.getByRole('button', { name: /Trained this week$/ }).click();
@@ -217,10 +216,6 @@ async function history() {
 }
 async function settings() {
   if (!await page.getByRole('dialog', { name: 'Settings', exact: true }).count()) await page.getByRole('button', { name: 'Settings', exact: true }).click();
-}
-async function appearanceControl() {
-  await settings();
-  return page.getByRole('combobox', { name: 'Appearance', exact: true });
 }
 async function scenario(number, name, run) {
   if (only && !only.includes(number)) {
@@ -509,102 +504,23 @@ try {
     const backup = await share(page.getByRole('button', { name: 'Export backup', exact: true }), 'backup');
     return { backup };
   });
-  await scenario(6, 'native bars follow appearance and Dark survives relaunch', async () => {
-    await history();
-    await (await appearanceControl()).selectOption('light');
-    await expect((await appearanceControl())).toHaveValue('light');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    report.nativeBarContrast = { light: await assertNativeBarContrast('light') };
-    await device.screenshot({ path: path.join(output, '6-light.png') });
-    report.nativeBackdrop = { light: await assertNativeBackdrop('light') };
-    await history();
-    await (await appearanceControl()).selectOption('system');
-    await expect((await appearanceControl())).toHaveValue('system');
-    const systemTheme = await page.locator('html').getAttribute('data-theme');
-    assert(['light', 'dark'].includes(systemTheme));
-    report.nativeBarContrast.system = { theme: systemTheme, ...await assertNativeBarContrast(systemTheme) };
-    report.nativeBackdrop.system = await assertNativeBackdrop(systemTheme);
-    await (await appearanceControl()).selectOption('dark');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect((await appearanceControl())).toHaveValue('dark');
-    report.appearanceDiagnostic = { beforeStop: await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance')) };
-    await relaunch();
-    report.appearanceDiagnostic.afterImmediateStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
-    // Startup reads the committed native preference asynchronously. Poll only
-    // after killing/restarting, never delay the force-stop to let WebView flush.
+  await scenario(6, 'native bars stay light on black whatever the phone setting', async () => {
+    report.nativeBarContrast = {};
+    const night = /Night mode: (\w+)/.exec(adb('shell', 'cmd', 'uimode', 'night'))?.[1] ?? 'no';
     try {
-      await expect((await appearanceControl())).toHaveValue('dark');
-    } catch (error) {
-      report.appearanceDiagnostic.restorationError = error.message;
-    }
-    report.appearanceDiagnostic.restoredPreference = await (await appearanceControl()).inputValue();
-    report.appearanceDiagnostic.immediateForceStop = report.appearanceDiagnostic.restoredPreference === 'dark' ? 'passed' : 'failed';
-    // Reproduce a lost WebView mirror write while the native commit is intact.
-    // Sample each animation frame rather than only the settled React selection.
-    await page.evaluate(() => localStorage.setItem('gymbro-ai:appearance', 'light'));
-    await page.addInitScript(() => {
-      window.__appearanceStartupFrames = [];
-      const start = performance.now();
-      function sample() {
-        window.__appearanceStartupFrames.push({
-          ms: performance.now(), theme: document.documentElement.dataset.theme ?? null,
-          content: Boolean(document.getElementById('root')?.firstChild),
-          background: document.body ? getComputedStyle(document.body).backgroundColor : null,
-        });
-        if (performance.now() - start < 1500) requestAnimationFrame(sample);
+      for (const phone of ['no', 'yes']) {
+        adb('shell', 'cmd', 'uimode', 'night', phone);
+        await relaunch();
+        await history();
+        report.nativeBarContrast[`night-${phone}`] = await assertNativeBarContrast('dark');
+        await device.screenshot({ path: path.join(output, `6-night-${phone}.png`) });
       }
-      requestAnimationFrame(sample);
-    });
-    const startupRecording = spawn(adbPath, ['-s', SERIAL, 'shell', 'screenrecord', '--time-limit', '8', '/sdcard/gymbro-appearance-startup.mp4'],
-      { env, windowsHide: true, stdio: 'ignore' });
-    const startupRecordingExit = new Promise((resolve, reject) => {
-      startupRecording.once('error', reject);
-      startupRecording.once('exit', code => code === 0 ? resolve() : reject(new Error(`Startup screenrecord exited ${code}`)));
-    });
-    // Register rejection handling immediately, even if the page reload fails.
-    void startupRecordingExit.catch(() => {});
-    await pause(500);
-    await page.reload();
-    await pause(2000);
-    const startupFrames = await page.evaluate(() => window.__appearanceStartupFrames);
-    await writeFile(path.join(output, 'appearance-startup-frames.json'), JSON.stringify(startupFrames, null, 2));
-    await device.screenshot({ path: path.join(output, '6-native-startup.png') });
-    await startupRecordingExit;
-    adb('pull', '/sdcard/gymbro-appearance-startup.mp4', path.join(output, 'appearance-startup.mp4'));
-    assert(startupFrames.some(frame => frame.content), 'Startup sampling must include rendered app content');
-    assert(startupFrames.every(frame => frame.theme === 'dark'), 'The native saved theme must apply before the first page frame');
-    assert(startupFrames.filter(frame => frame.content).every(frame => frame.background === 'rgb(5, 7, 13)'),
-      'Rendered app content must use the native saved background');
-    report.appearanceDiagnostic.staleMirrorFirstPaint = 'passed';
-    if (report.appearanceDiagnostic.restoredPreference !== 'dark') {
-      // Diagnostics do not change the failing result of the immediate-stop case.
-      await (await appearanceControl()).selectOption('dark');
-      await page.reload();
-      report.appearanceDiagnostic.afterOrdinaryReload = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
+      report.nativeBackdrop = await assertNativeBackdrop('dark');
+    } finally {
+      adb('shell', 'cmd', 'uimode', 'night', night);
     }
-    report.appearanceDiagnostic.otherImmediateChoices = {};
-    for (const preference of ['light', 'system']) {
-      const control = (await appearanceControl());
-      await control.selectOption(preference);
-      await expect(control).toHaveValue(preference);
-      await relaunch();
-      await expect((await appearanceControl())).toHaveValue(preference);
-      report.appearanceDiagnostic.otherImmediateChoices[preference] = 'passed';
-    }
-    await (await appearanceControl()).selectOption('dark');
-    await expect((await appearanceControl())).toHaveValue('dark');
-    await device.shell('input keyevent KEYCODE_HOME');
-    await pause(2000);
-    await relaunch();
-    report.appearanceDiagnostic.afterBackgroundedStop = await page.evaluate(() => localStorage.getItem('gymbro-ai:appearance'));
-    await expect((await appearanceControl())).toHaveValue('dark');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    report.nativeBarContrast.dark = await assertNativeBarContrast('dark');
-    await device.screenshot({ path: path.join(output, '6-dark.png') });
-    report.nativeBackdrop.dark = await assertNativeBackdrop('dark');
-    assert.equal(report.appearanceDiagnostic.immediateForceStop, 'passed', 'A changed appearance must survive immediate force-stop without a background delay');
   });
-  await scenario(7, 'native back closes Settings and the intro; a dropped comma is refused, typed or inserted whole', async () => {
+  await scenario(7, 'native back closes Settings; a dropped comma is refused, typed or inserted whole', async () => {
     // The real Android back key, not a page Escape: the app's listener must turn it into a close.
     const back = async () => { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await pause(500); };
     await home();
@@ -613,17 +529,6 @@ try {
     await expect(sheet).toBeVisible();
     await back();
     await expect(sheet).not.toBeVisible();
-    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
-    await settings();
-    await page.getByRole('button', { name: 'Show intro again', exact: true }).click();
-    const intro = page.getByRole('dialog', { name: 'Welcome to Sorma', exact: true });
-    await expect(intro).toBeVisible();
-    // Let the sheet finish closing, so the Settings focus below comes from the intro alone
-    // (unit tests cover a back during the sheet's close animation).
-    await expect(sheet).toHaveCount(0);
-    await back();
-    await expect(intro).not.toBeVisible();
-    // The sheet that held Show intro again is gone, so focus returns to the button that opened it.
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
     // What back does with nothing open is an open product decision: record it, do not assert it.
     await back();

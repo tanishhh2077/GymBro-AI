@@ -15,6 +15,7 @@ import { unbroken } from './trainingDetailText';
 import { DROPPED_TEXT, useDroppedInput } from './useDroppedInput';
 import { REPS_DROPPED_TEXT } from './repsDroppedText';
 import { useClearRefusalOnReload } from './useClearRefusalOnReload';
+import { fullDayText } from '@/core/dateText';
 
 const inputClass = 'mt-1 w-full min-w-0 rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white';
 const STALE = 'Saved goals changed';
@@ -161,7 +162,7 @@ function GoalCard({ goal, spelling, progress, otherSetting, inOtherUnit, onHisto
     {progress.status !== 'none' && <div className="text-sm tabular-nums text-slate-300">
       {progress.status === 'achieved' ? <p>Achieved: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}
         <AlternateWeight weight={progress.set.weight} unit={goal.unit} bodyweight={bodyweight} />
-        {' '}in {progress.set.workoutName} on {new Date(progress.set.finishedAt).toLocaleDateString()}.</p> :
+        {' '}in {progress.set.workoutName} on {fullDayText(progress.set.finishedAt)}.</p> :
         <p>Best so far: {sets(progress.set.reps, progress.set.weight, goal.unit, bodyweight)}
           <AlternateWeight weight={progress.set.weight} unit={goal.unit} bodyweight={bodyweight} />
           {' — '}{shortfallText(goal, progress.set.weight, progress)} to go.</p>}

@@ -6,6 +6,7 @@ import { mergeWorkoutBackup, type BackupMerge } from '@/core/workoutBackup';
 import { createSafetyCopyKeeper, type SafetyCopyKeeper, type SafetyCopyStart } from '@/mobile/safetyCopyKeeper';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { LiveStatus } from './LiveStatus';
+import { dayTimeText } from '@/core/dateText';
 
 type KeeperFactory = (libraryName: string, onProblem: (message: string | null) => void) => SafetyCopyKeeper;
 const nativeKeeper: KeeperFactory = (libraryName, onProblem) => createSafetyCopyKeeper({ fs: Filesystem, libraryName, onProblem });
@@ -119,7 +120,7 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
   // As on the Backup screen: a merge that adds nothing returns the open library itself, and restoring it would write
   // nothing, so Restore is not offered and the line says why.
   const adds = preview !== null && preview.data !== state.data;
-  const saved = new Date(held.copy.savedAt).toLocaleString();
+  const saved = dayTimeText(held.copy.savedAt);
   const workouts = held.copy.backup.data.history.length;
   return <section aria-labelledby="safety-copy-title" className="card mb-5 space-y-3 border-warn/30 p-4 text-sm sm:p-5">
     <h2 ref={title} id="safety-copy-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore from this phone’s safety copy?</h2>
