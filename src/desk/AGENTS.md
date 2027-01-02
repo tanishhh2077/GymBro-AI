@@ -9,4 +9,5 @@ the weeks that moves both (D-075). It loads only there.
 - A week without a lift repeats the one before; the time before its first set is empty, never zero.
 - Apple Health and the body log do not sync, so no heart, sleep or body shape shows here until there is real data.
 - The lines about a week are plain facts from the log. Do not sign them as Mitra's.
+- What is next comes from `core/mitraPlan.ts`, as on the phone; only the Ask Mitra sheet speaks as Mitra.
 - Everything fits a 1024 by 600 window without page scrolling; the panel scrolls by itself when text is large.

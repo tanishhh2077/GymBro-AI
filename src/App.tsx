@@ -1,4 +1,4 @@
-import { Component, createRef, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, createRef, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
@@ -36,6 +36,9 @@ import { HealthPage } from '@/health/HealthPage';
 import { useHealth, useHealthReading } from '@/health/useHealth';
 import { unitFor } from '@/core/nextUp';
 import type { WorkoutDraft } from '@/core/liftPlan';
+import { withUsualSets } from '@/store/usualSets';
+import { applyMitraChange } from '@/mitra/applyMitraChange';
+import { useMitra } from '@/mitra/useMitra';
 import { Details } from '@/welcome/Details';
 import { Welcome } from '@/welcome/Welcome';
 import { hasOpened, rememberOpened, rememberSetup, setupDone } from '@/welcome/welcomeMemory';
@@ -107,13 +110,16 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const wide = useWide();
   const restSettings = useExerciseRest(restScope);
   const intro = useIntro();
-  const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available);
+  const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available), sleepNeed = useStore(health, state => state.sleepNeed);
+  const mitra = useMitra(restScope), mitraMemory = useStore(mitra, state => state.memory);
   useEffect(() => connectNativeLifecycle({
     isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
   useEffect(() => { void ensureSharedFolderNote({ isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), fs: Filesystem }); }, []);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
+  // A lighter or shorter day counts as it usually is for what Home plans next.
+  const planned = useMemo(() => withUsualSets(state.data, restScope), [state.data, restScope]);
   const main = useRef<HTMLElement>(null);
   const reloadButton = useRef<HTMLButtonElement>(null);
   useKeepFocusThroughSave(state.busy, { reload: reloadButton, screen: main });
@@ -323,16 +329,16 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
       {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onFigure={setTryFigure} onDone={() => { rememberSetup(restScope); navigate('home', true); }} />}
-      {view === 'details' && <Details store={workouts} onFigure={setTryFigure} onClose={() => navigate('home')} />}
+      {view === 'details' && <Details store={workouts} mitra={mitra} onFigure={setTryFigure} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
       {view === 'home' && wide && <AnalysisBoundary screen="Home"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening Home…</p>}>
-        <Desk data={state.data} available={available} busy={state.busy} synced={!!accountPanel} newId={state.newId} onLift={openLift} onOpenDraft={openDraft} onBackup={() => navigate('backup')} />
+        <Desk data={planned} available={available} busy={state.busy} synced={!!accountPanel} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)} onLift={openLift} onOpenDraft={openDraft} onBackup={() => navigate('backup')} />
         <ScreenReady onReady={() => screenAppeared('home')} />
       </Suspense></AnalysisBoundary>}
-      {view === 'home' && !wide && <Home data={state.data} health={reading} available={available} busy={state.busy} newId={state.newId}
+      {view === 'home' && !wide && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)}
         onLift={openLift} onOpenDraft={openDraft}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} />}
-      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings}
+      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings} memory={mitraMemory} scope={restScope}
         onHome={() => navigate('home')} onRoutines={() => navigate('routines')}
         onFullForm={() => navigate('workout')} onCheckForm={link => (analysis.openLink && sameSetLink(analysis.openLink, link) ? analysis.onView() : analysis.onAnalyze(link))}
         onFinished={() => { setLiftPlace(LIFT_START); setView('home'); setNotice({ text: 'Workout saved.' }); }} />}

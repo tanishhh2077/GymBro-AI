@@ -80,3 +80,15 @@ it('says what will be here before the first workout, with no slider over nothing
   expect(host.querySelector('.desk-empty')!.textContent).toBe('Your progress shows up here after your first workout.');
   expect(slider()).toBeNull(); expect(host.querySelector('.desk-under p')!.textContent).toBe('');
 });
+
+it('asks Mitra beside the body, and what Mitra moves changes what is next', async () => {
+  await open({ history }); await press('Ask Mitra');
+  const sheet = () => document.querySelector('[role="dialog"]')!, field = sheet().querySelector('input')!;
+  expect(sheet().querySelector('h2')!.textContent).toBe('Ask Mitra');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'I can’t train today'); field.dispatchEvent(new Event('input', { bubbles: true })); });
+  await press('Send');
+  await vi.waitFor(() => expect(sheet().querySelector('.mitra-answer')).not.toBeNull());
+  await press('Close');
+  await vi.waitFor(() => expect(document.activeElement).toBe(host.querySelector('main h1')));
+  expect(host.querySelector('.desk')).not.toBeNull();
+});

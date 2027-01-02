@@ -1,6 +1,6 @@
 # Sorma current handoff
 
-Updated 2026-12-31, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2027-01-01, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -49,7 +49,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 - **Vega:** `vega/` is a separate endurance coach app (FastAPI, Postgres, its own
   React site; see [vega/README.md](../vega/README.md)). The app no longer
   connects to it (D-082). It stays as the source for Mitra's training rules.
-- **Groundwork for Mitra (no caller in the app):** the
+- **Evidence checks for Mitra's later versions (no caller in the app):** the
   [input builder](../src/core/modelInput.ts) packages cited evidence, and the
   [response checker](../src/core/modelResponse.ts) refuses answers that cite
   anything not sent and keeps known gaps. Adapters prepare
@@ -61,8 +61,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   against four synthetic case pairs: `node tests/coach/printReport.mjs`,
   `replayCandidates.mjs` and `compareCandidates.mjs`. They call no model and give
   no score. The [design](superpowers/specs/2026-12-12-cross-source-training-insights.md)
-  explains the split. No real model has been evaluated, and a live model or real
-  health data each need a decision. The
+  explains the split. No real model has been evaluated, and sending a
+  model real health data needs a decision. The
   [HealthKit export check](../scripts/verify-healthkit-entitlements.mjs) still
   needs a signed device.
 - **Look and navigation:** the app is black with ivory light. The opening, Home
@@ -84,10 +84,19 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   a slider through the weeks. Code and rules: [src/desk/AGENTS.md](../src/desk/AGENTS.md)
   and `src/core/trainingYear.ts`. Browser specs run at 1000 px wide, so they get the
   phone's Home; `desk.spec.ts` sets its own size. Other screens have no laptop layout.
+- **Sleep debt and energy (D-094):** the Sleep sheet opens on Today, with
+  sleep debt, the day's energy line and the best time to lift; the body's light follows
+  it. After short sleep the next workout is offered with fewer sets. Code:
+  `core/sleepEnergy.ts`, `core/lighterDay.ts`, `store/usualSets.ts`,
+  `health/SleepToday.tsx`.
 - **Apple Health (D-092):** on iPhone, Settings has an Apple Health page, and Home
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
   GitHub's Mac and has never run on an iPhone.
+- **Mitra (D-093):** "Ask Mitra" on Home's next workout answers, moves workouts,
+  eases a day and remembers. Settings, You and your plan has how it talks, what it
+  remembers and its AI. Code and rules: [src/mitra/AGENTS.md](../src/mitra/AGENTS.md).
+  The iPhone's AI and real OpenAI and Anthropic accounts have never been tried.
 - **Opening and setup (D-085):** the body wakes up, setup asks
   its questions once per library, and a greeting leads Home. Code and rules:
   [src/welcome/AGENTS.md](../src/welcome/AGENTS.md) and `src/core/trainingPlan.ts`.

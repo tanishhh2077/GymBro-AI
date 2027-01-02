@@ -1,3 +1,4 @@
+import { useStore } from 'zustand';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import { BackupReminder } from '@/components/BackupReminder';
@@ -5,13 +6,18 @@ import { LibraryCapacityNote } from '@/components/LibraryCapacityNote';
 import { greeting } from '@/core/greeting';
 import { GROUP_LIGHTS, GROUP_NAMES, GROUPS, workoutOffers, type WorkoutDraft } from '@/core/liftPlan';
 import { lastTrained } from '@/core/muscleProgress';
-import { nextUp, unitFor } from '@/core/nextUp';
+import { voiceOf, type MitraChange } from '@/core/mitraCoach';
+import { mitraNext, type MitraNext } from '@/core/mitraPlan';
+import { COACH_NAME } from '@/core/names';
+import { unitFor } from '@/core/nextUp';
 import { trainedMost, trainingYear, type TrainingYear, type YearLift } from '@/core/trainingYear';
 import { plainNumber } from '@/core/weightDisplay';
 import { measured, nextLine, progressText, sinceText } from '@/home/homeText';
 import { useNow } from '@/home/useNow';
 import type { BodyScene } from '@/lift/bodyScene';
 import { BodySlot } from '@/lift/LiftBody';
+import { AskMitra } from '@/mitra/AskMitra';
+import type { MitraStore } from '@/store/mitraStore';
 import type { MuscleGroup } from '@/types/training';
 import type { WorkoutData } from '@/types/workout';
 import { changeText, listed, longDate, weekStory } from './deskText';
@@ -27,16 +33,20 @@ function sceneOf(open: MuscleGroup | null, lit: readonly MuscleGroup[], turned: 
 }
 
 /** Home on a laptop (D-075): the body on the left, progress on the right, and one slider through the weeks that moves both. */
-export function Desk({ data, available, busy, synced, newId, onLift, onOpenDraft, onBackup }: {
-  data: WorkoutData; available: boolean; busy: boolean; /** Workouts come from an account, so the phone's show up here. */ synced: boolean; newId: () => string; onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onBackup: () => void;
+export function Desk({ data, available, busy, synced, newId, mitra, onMitraChange, onLift, onOpenDraft, onBackup }: {
+  data: WorkoutData; available: boolean; busy: boolean; /** Workouts come from an account, so the phone's show up here. */ synced: boolean; newId: () => string;
+  mitra: MitraStore; /** Saves what Mitra changed; gives back a way to undo it, or null when it could not be saved. */ onMitraChange: (change: MitraChange) => Promise<(() => Promise<boolean>) | null>; onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onBackup: () => void;
 }) {
   const now = useNow(), { history } = data, year = useMemo(() => trainingYear(history, now), [history, now]), last = year.weeks.length - 1;
   // Kept as the distance from this week, so a new week or more weeks arriving from the phone do not move it.
   const [ago, setAgo] = useState(0), week = Math.max(0, last - ago), setWeek = (to: number) => setAgo(last - to);
   const [open, setOpen] = useState<MuscleGroup | null>(null), [turned, setTurned] = useState(false), [near, setNear] = useState<MuscleGroup | null>(null);
   const [tag, setTag] = useState<{ group: MuscleGroup; x: number; y: number } | null>(null);
+  const memory = useStore(mitra, state => state.memory), next = useMemo(() => mitraNext(data, memory, now), [data, memory, now]);
+  // The muscles an answer is about, while Ask Mitra is open.
+  const [asking, setAsking] = useState<readonly MuscleGroup[] | null>(null);
   const heading = useRef<HTMLHeadingElement>(null), moved = useRef(false);
-  const most = trainedMost(year, week), pointed = tag?.group ?? near, lit = open ? [open] : pointed ? [pointed] : most;
+  const most = trainedMost(year, week), pointed = tag?.group ?? near, lit = asking ?? (open ? [open] : pointed ? [pointed] : most);
   const show = (group: MuscleGroup | null) => { moved.current = true; setOpen(group); setTurned(group === 'back'); setNear(null); setTag(null); };
   useEffect(() => { if (moved.current) heading.current?.focus({ preventScroll: true }); moved.current = false; }, [open]);
   useEffect(() => {
@@ -45,12 +55,13 @@ export function Desk({ data, available, busy, synced, newId, onLift, onOpenDraft
     window.addEventListener('keydown', back);
     return () => window.removeEventListener('keydown', back);
   }, [open]);
+  const openNext = () => onOpenDraft(next.draft(unitFor(data), newId));
   const tagLift = tag && year.lifts[tag.group][0], tagValue = tagLift?.values[week];
   return <div className="desk" data-open={open ?? undefined}>
     <section className="desk-body" aria-label="Your body">
-      <BodySlot scene={sceneOf(open, lit, turned)} onTap={group => { if (available) show(group); }} onHover={available ? setTag : undefined} className={tag ? 'is-over' : ''} />
+      <BodySlot scene={sceneOf(asking ? null : open, lit, turned)} onTap={group => { if (available) show(group); }} onHover={available ? setTag : undefined} className={tag ? 'is-over' : ''} />
       {tag && <p className="desk-tag" aria-hidden="true" style={{ left: tag.x, top: tag.y }}><b>{GROUP_NAMES[tag.group]}</b>{tagLift && tagValue !== undefined && <> {tagLift.name} {measured(tagValue, tagLift.measure)}</>}</p>}
-      <div className="desk-under"><p>{lit.length > 0 && <i aria-hidden="true" />}{open || pointed ? GROUP_NAMES[lit[0]] : most.length ? `Trained most in four weeks: ${listed(most)}` : history.length ? 'No training in these four weeks' : ''}</p>
+      <div className="desk-under"><p>{lit.length > 0 && <i aria-hidden="true" />}{asking ? listed(lit).replace(/^./, letter => letter.toUpperCase()) : open || pointed ? GROUP_NAMES[lit[0]] : most.length ? `Trained most in four weeks: ${listed(most)}` : history.length ? 'No training in these four weeks' : ''}</p>
         <button type="button" onClick={() => setTurned(!turned)}>{turned ? 'See the front' : 'See the back'}</button></div>
     </section>
     <section className="desk-panel" aria-label="Your progress">
@@ -59,24 +70,26 @@ export function Desk({ data, available, busy, synced, newId, onLift, onOpenDraft
         {available && <LibraryCapacityNote data={data} />}
       </div>
       {open ? <Muscle key={open} group={open} year={year} week={week} now={now} lastAt={lastTrained(history)[open]} heading={heading} onWeek={setWeek} onGroup={show} />
-        : <Everything key={String(available)} data={data} year={year} week={week} now={now} available={available} busy={busy} synced={synced} heading={heading} onNear={setNear} onGroup={show} onLift={onLift} onNext={draft => onOpenDraft(draft(unitFor(data), newId))} />}
+        : <Everything key={String(available)} data={data} year={year} week={week} now={now} available={available} busy={busy} synced={synced} heading={heading} onNear={setNear} onGroup={show} next={next} onAsk={() => setAsking(next.groups)} onLift={onLift} onNext={openNext} />}
     </section>
     {available && history.length > 0 && <TimeSlider year={year} group={open} week={week} onWeek={setWeek} />}
+    {available && asking && <AskMitra data={data} mitra={mitra} health={null} now={now} disabled={busy} newId={newId} next={next.name} onChange={onMitraChange} onGroups={groups => setAsking(groups ?? next.groups)} onOpen={openNext} onClose={() => setAsking(null)} onClosed={() => heading.current?.focus()} />}
   </div>;
 }
 
-function Everything({ data, year, week, now, available, busy, synced, heading, onNear, onGroup, onLift, onNext }: {
-  data: WorkoutData; year: TrainingYear; week: number; now: number; available: boolean; busy: boolean; synced: boolean; heading: React.Ref<HTMLHeadingElement>;
-  onNear: (group: MuscleGroup | null) => void; onGroup: (group: MuscleGroup) => void; onLift: () => void; onNext: (draft: ReturnType<typeof nextUp>['draft']) => void;
+function Everything({ data, year, week, now, available, busy, synced, heading, next, onNear, onGroup, onAsk, onLift, onNext }: {
+  data: WorkoutData; year: TrainingYear; week: number; now: number; available: boolean; busy: boolean; synced: boolean; heading: React.Ref<HTMLHeadingElement>; next: MitraNext;
+  onNear: (group: MuscleGroup | null) => void; onGroup: (group: MuscleGroup) => void; onAsk: () => void; onLift: () => void; onNext: () => void;
 }) {
-  const { history, active } = data, next = useMemo(() => nextUp(data, now), [data, now]), latest = useMemo(() => workoutOffers(history, now).last, [history, now]);
-  const [hello] = useState(() => greeting({ name: data.about?.name, now, lastFinishedAt: latest?.finishedAt ?? undefined })), line = nextLine(next, latest, now);
+  const { history, active } = data, latest = useMemo(() => workoutOffers(history, now).last, [history, now]);
+  const [hello] = useState(() => greeting({ name: data.about?.name, now, lastFinishedAt: latest?.finishedAt ?? undefined })), line = nextLine(next, latest, now, voiceOf(data));
   const current = week === year.weeks.length - 1, rows = GROUPS.filter(group => year.lifts[group].length);
   return <>
     <h1 ref={heading} tabIndex={-1}>{!available ? 'Home' : current ? hello : `Week of ${longDate(year.weeks[week].start)}`}</h1>
     {!available ? null : !current ? <p className="desk-line">{weekStory(year, week)}</p>
-      : <button type="button" className="desk-line" disabled={busy} onClick={() => active ? onLift() : onNext(next.draft)}>
-        <small>{active ? active.name : line.note}</small><span>{active ? progressText(active) : line.title}<ChevronRightIcon aria-hidden="true" width="20" height="20" /></span></button>}
+      : <div className="desk-now-row"><button type="button" className="desk-line" disabled={busy} onClick={() => active ? onLift() : onNext()}>
+        <small>{active ? active.name : line.note}</small><span>{active ? progressText(active) : line.title}<ChevronRightIcon aria-hidden="true" width="20" height="20" /></span></button>
+        <button type="button" className="desk-link" onClick={onAsk}>Ask {COACH_NAME}</button></div>}
     {available && !history.length && <p className="desk-empty">Your progress shows up here after your first workout.{synced && ' Workouts you log on your phone appear here too when you sign in there with the same email.'}</p>}
     {available && history.length > 0 && !rows.length && <p className="desk-empty">A line shows up here for exercises you log by weight, or by reps without added weight.</p>}
     <div className="desk-rows">{rows.map(group => {

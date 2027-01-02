@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-31 (America/Chicago).
+Updated: 2027-01-01 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -21,6 +21,37 @@ main lift, and a slider through up to a year of weeks moves both.
   the woman, at 1440 x 900, 1280 x 720, 1024 x 768 and 1920 x 1000.
 - Limits: not run in Safari or Firefox or on a real laptop, and never with a real
   account's synced workouts. History, Progress and Analyze keep the phone's layout.
+
+### 2027-01-01 - Sleep debt and the day's energy (D-094)
+
+Claude Code (Opus 5.6). The Sleep sheet on Home opens on Today: sleep debt, the
+day's energy line, the best time to lift and when to be asleep. The light on the
+body follows the line. After short sleep the next workout is offered with fewer sets.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3896 passed,
+  2 skipped; lint; build; the health, Home and Mitra browser tests, all after
+  combining it with Mitra.
+- One fresh read-only review. Fixed: a lighter day became the next plan, the line
+  jumped at midnight, nights in two parts and long naps set the wrong waking time, an
+  early morning read as past bedtime, and six hours counted as short for someone who
+  needs little. Left: a check at 3 AM takes the sleep so far for the whole night.
+- The screens were looked at in Chromium with made-up nights at 390 x 844 and
+  320 x 568 with larger text.
+- Limits: the energy line is a published model of an average person, not checked
+  against anyone's real alertness. Nothing was run on a phone or on real Health records.
+### 2027-01-01 - Mitra, the first version (D-093)
+
+Claude Code (Opus 5.6). Ask Mitra answers from plain rules, moves and eases
+workouts, works around sore areas and remembers, with an undo. The iPhone's AI or a
+pasted OpenAI or Anthropic key covers the rest. Setup asks how Mitra should talk.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3866 passed, 2 skipped;
+  lint; build; 108 browser tests. After that browser run, the safety wording and
+  key removal changed; the Mitra browser test was run again at 320 x 568 with
+  larger text. Self-reviewed.
+- The screens were looked at in Chromium in Dark and Light at 390 x 844.
+- Limits: no real AI has answered yet. The cloud blocks OpenAI and Anthropic, and
+  Apple's AI needs an iPhone 15 Pro or newer. Nothing was run on a phone.
 
 ### 2026-12-31 - Apple Health on the phone (D-092)
 
