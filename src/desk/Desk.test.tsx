@@ -106,3 +106,34 @@ it('adjusts the plan for what is going on, and opens sore spots and the two minu
   await press('Ask Mitra'); await press('Sore spot'); expect(title()).toBe('Where does it hurt?');
   await press('Back to Home'); await press('Ask Mitra'); await press('Sat all day'); expect(title()).toBe('Two minutes after sitting');
 });
+
+it('keeps the list beside the chosen workout in History, with the top line in place of the tab bar', async () => {
+  await open({ history }); await press('History');
+  const nav = [...host.querySelectorAll('nav[aria-label="Main navigation"]')], rows = () => [...host.querySelectorAll<HTMLElement>('[data-workout-id]')];
+  expect(nav).toHaveLength(1); expect(nav[0].className).toBe('desk-nav'); expect(nav[0].querySelector('[aria-current="page"]')!.textContent).toBe('History');
+  // The newest one shows before anything is chosen.
+  const chosen = () => host.querySelector('[aria-label="Chosen workout"]')!;
+  expect(chosen().querySelector('h2')!.textContent).toBe('Leg Day'); expect(chosen().textContent).toMatch(/100\s?kg/);
+  await act(async () => rows()[1].click());
+  expect(chosen().querySelector('h2')!.textContent).toBe('Push Day'); expect(rows()).toHaveLength(3);
+  expect(host.querySelectorAll('h1')).toHaveLength(1); expect(rows().map(row => row.getAttribute('aria-current'))).toEqual([null, 'true', null]);
+  // Narrowing the list shows something that is in it.
+  const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'squat'); search.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(rows()).toHaveLength(2); expect(chosen().querySelector('h2')!.textContent).toBe('Leg Day');
+});
+
+it('shows the most trained exercise beside the list in Progress, and all training on its own', async () => {
+  await open({ history }); await press('Progress');
+  const pane = () => host.querySelector('.desk-pane')!;
+  expect(title()).toBe('Progress'); expect(pane().querySelector('h2')!.textContent).toBe('Back squat (kg)');
+  await press(/^Bench press \(kg\)/); expect(pane().querySelector('h2')!.textContent).toBe('Bench press (kg)');
+  expect(pane().querySelectorAll('svg[role="img"]')).toHaveLength(1);
+  await press('All training'); expect(pane().textContent).toContain('Last seven days'); expect(pane().textContent).toContain('Weekly consistency');
+  await press('Home'); expect(host.querySelector('.desk')).not.toBeNull();
+});
+
+it('keeps the phone’s first message in Progress when nothing is logged', async () => {
+  await open(); await press('Progress');
+  expect(host.querySelector('.desk-split')).toBeNull(); expect(host.textContent).toContain('No workouts logged yet');
+});

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { RecordedSet } from '@/types/progress';
 import type { WeightUnit } from '@/types/workout';
 import { exactNumber, middleNumber } from './axisNumber';
@@ -16,7 +16,7 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
   /** Weights are added load, which is negative for assisted sets. */
   bodyweight?: boolean;
 }) {
-  const id = useId();
+  const id = useId(), [over, setOver] = useState<number | null>(null);
   if (workouts.length === 0) return null;
 
   // Assisted bodyweight sets are negative, so the scale extends below zero when needed. Zero (bodyweight or no
@@ -28,6 +28,8 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
     x: singleWorkout ? 50 : 4 + 92 * index / (workouts.length - 1),
     y: 96 - 92 * (record.weight - scaleMinimum) / (scaleMaximum - scaleMinimum),
   }));
+  // A mouse reads any workout's value; the table below has them all for everyone else.
+  const pointed = over === null ? undefined : workouts[over], at = over === null ? undefined : coordinates[over];
   const points = coordinates.map(point => `${point.x.toFixed(3)},${point.y.toFixed(3)}`).join(' ');
   const firstPoint = coordinates[0];
   const ticks = [
@@ -64,7 +66,13 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
           <span className="block text-[0.6875rem] text-slate-400 whitespace-nowrap">≈ {label.alternate}</span>
         </span>)}
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1" onPointerLeave={() => setOver(null)} onPointerMove={event => {
+        if (event.pointerType !== 'mouse') return;
+        const box = event.currentTarget.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * 100;
+        setOver(singleWorkout ? 0 : Math.min(workouts.length - 1, Math.max(0, Math.round((x - 4) / 92 * (workouts.length - 1)))));
+      }}>
+        {pointed && at && <p aria-hidden="true" className="chart-pointed pointer-events-none absolute -top-9 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-700 px-3 py-1.5 text-sm text-slate-300" style={{ left: `clamp(7rem, ${at.x}%, calc(100% - 7rem))` }}>
+          <b className="font-medium text-white">{weightParts(pointed.weight, unit, bodyweight).text} × {pointed.reps}</b> {new Date(pointed.finishedAt).toLocaleDateString()}</p>}
         {/* index.css draws the shared focus ring only on buttons, links and summaries, so the chart repeats it.
             Chromium's own SVG style rings any focused SVG, even after a tap, so focus alone draws none. */}
         <svg role="img" tabIndex={0} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
@@ -77,6 +85,8 @@ export function WorkoutProgressChart({ workouts, unit, bodyweight = false }: {
             strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" /> :
             <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round"
               strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" />}
+          {at && <><line x1={at.x} x2={at.x} y1={4} y2={96} stroke="currentColor" vectorEffect="non-scaling-stroke" className="text-white/40" />
+            <path d={`M ${at.x} ${at.y} l 0.001 0`} fill="none" stroke="currentColor" strokeWidth={11} strokeLinecap="round" vectorEffect="non-scaling-stroke" className="text-accent" /></>}
           {/* As on Home, each workout is a dot, until there are too many to tell apart. The drawing stretches, so a dot is
               a round-capped line of no length, which keeps its shape. */}
           {!singleWorkout && workouts.length <= 24 && <path d={coordinates.map(({ x, y }) => `M ${x.toFixed(3)} ${y.toFixed(3)} l 0.001 0`).join(' ')}
