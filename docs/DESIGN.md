@@ -3,7 +3,7 @@
 This page records the visual identity of the app and the rules that keep it
 consistent. The user chose it on 2026-12-26
 ([D-078](DECISIONS.md#d-078-black-with-ivory-light-and-a-landing-page)) and it is on
-every screen ([D-103](DECISIONS.md#d-103-one-look-on-every-screen-and-less-text-before-the-content)).
+every screen ([D-104](DECISIONS.md#d-104-one-look-on-every-screen-and-less-text-before-the-content)).
 The general standards every screen follows are in
 [AGENTS.md](../AGENTS.md#visual-design); the user's product and interaction goals
 are in [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). Change this page when the

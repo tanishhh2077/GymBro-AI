@@ -340,7 +340,7 @@ function Hero() {
 function RecordingGuide({ exercise }: { exercise: AnalysisExercise | null }) {
   return (
     // Advice belongs to this section, so it is a heading and text rather than a box (DESIGN.md).
-    <div className="mb-5 text-sm text-slate-300">
+    <div className="page-guide mb-5 text-sm text-slate-300">
       <h3 className="mb-1.5">For the clearest overlay</h3>
       <p className="mb-2">{exercise ? `Recommended camera: ${exercise.view} view. This is unvalidated filming advice; the app does not verify the view.` : 'Choose an exercise to see its recommended camera view.'}</p>
       {exercise?.note && <p className="mb-2">{exercise.note}</p>}

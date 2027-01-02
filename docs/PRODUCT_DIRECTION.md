@@ -81,7 +81,7 @@ and brief reason.
 | 8. Accounts and sync | A: guest logging with optional accounts for backup and syncing; sign-up must not block a first workout |
 | 9. Sync contents | A: workout records only; no video uploads |
 | 10. Hevy resemblance | A: familiar workout flow with GymBro's own design |
-| 11. Appearance | A: follow the phone's light/dark setting, with a manual override (replaced by D-103: one black look) |
+| 11. Appearance | A: follow the phone's light/dark setting, with a manual override (replaced by D-104: one black look) |
 | 12. Exercise entry | A: searchable built-in exercise list plus custom exercises |
 | 13. Next development priority | A: previous-set values, faster set entry and optional automatic rest timers |
 | 14. After finishing a workout | A: summary of duration, exercises, sets and logged volume |

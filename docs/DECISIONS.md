@@ -36,7 +36,7 @@ basic sore spots, life, desk and past self (D-099), the code still has the earli
 | D-058 and Q39 (2026-11-07): three-screen intro | D-075 and D-078: first-time setup and a landing page |
 | D-058 and Q38: test rep counting on the user's own videos | D-077 (2026-12-26): internet videos are fine |
 | DESIGN.md (2026-12-12): chalk and iron | D-078 (2026-12-26): black with ivory light |
-| D-042 and Q11: System, Light and Dark | D-103 (2027-01-02): one black and ivory look |
+| D-042 and Q11: System, Light and Dark | D-104 (2027-01-02): one black and ivory look |
 | D-018 and D-019 (2026-11-03): merge once checks pass | D-079 (2026-12-23): ask the user first |
 
 ## Accepted direction
@@ -645,7 +645,7 @@ basic sore spots, life, desk and past self (D-099), the code still has the earli
 
 ### D-042 System appearance and manual override
 
-> **Replaced** by [D-103](#d-103-one-look-on-every-screen-and-less-text-before-the-content).
+> **Replaced** by [D-104](#d-104-one-look-on-every-screen-and-less-text-before-the-content).
 > Workout data is untouched, and an old saved choice is ignored.
 
 - Q11 A and the user's continued-development instruction authorize Task23's
@@ -1647,8 +1647,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 - **A week's line is plain facts** from the log, not signed as Mitra's.
 - **The slider covers** the time since the first workout, from 12 weeks to a year.
 - Ask Mitra (D-093) and the future you (D-095) open from it, as on the phone.
-- Lift, Check form, History and Progress are at the top. Those screens keep the
-  phone's layout for now.
+- Lift, Check form, History and Progress are at the top. D-103 gives the last three a
+  laptop layout.
 
 ### D-097 A squat replayed on the 3D body
 
@@ -1780,7 +1780,20 @@ rules, the on-device video rule and existing tests still apply to the work.
   starting from the mockup's figure files, which have the fingers from before the
   repair.
 
-### D-103 One look on every screen, and less text before the content
+### D-103 Laptop pages for History, Progress and Check form
+
+- The user's role for the website is analysis on a big screen (2026-12-23), and asked
+  for the laptop version to be polished (2027-01-02). The points below are Claude's choices.
+- **One top line on every page** in a laptop window, in place of the phone's tab bar.
+- **History and Progress keep their list on the left** and show the chosen workout or
+  exercise beside it: the newest workout and the most trained exercise before anything
+  is chosen. Turned down: stretching the phone's single column, which makes long lines
+  and still needs a step back between two exercises.
+- **Check form** puts the video beside the 3D figure, and the filming advice beside the picker.
+- Lift, the future you and the other full-screen figures keep the phone's column, since
+  logging belongs to the phone.
+
+### D-104 One look on every screen, and less text before the content
 
 - The user asked on 2027-01-01 that everything in the app work properly and read well.
   The points below are Claude's choices from a walk through the whole phone app, and

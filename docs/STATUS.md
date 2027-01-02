@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-02 - One look and simpler phone screens (D-103)
+### 2027-01-02 - One look and simpler phone screens (D-104)
 
 Claude Code (Opus 5.6). The whole phone app was walked through as a new user and with
 twenty weeks of workouts. Every screen now has the black and ivory look, long
@@ -107,6 +107,21 @@ compared, the guess showing while labeling, triceps extensions) are fixed with t
   Eight clips without whole legs in view were left unnamed.
 - Limits: naming deadlifts and bench presses has only synthetic tests. No iPhone
   video or phone was tested.
+
+### 2027-01-02 - Laptop pages, and a first look in WebKit (D-103)
+
+Claude Code (Opus 5.6). History, Progress and Check form have a laptop layout, with the
+same top line as Home.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 4093 passed, 2 skipped;
+  lint; build; 126 browser tests in Chromium, and the four laptop tests in WebKit too.
+  Self-reviewed.
+- Looked at with made-up workouts in Chromium and in Playwright's WebKit 27.2 on Linux,
+  from 1024 x 600 to 1920 x 1080 and with larger text. Check form was tried with the
+  fixed test clip and a made-up squat.
+- Limits: that WebKit shares Safari's engine but is not Safari on a Mac, which draws
+  fonts, date pickers and 3D with Apple's own parts. Not run on a real laptop or with
+  a real account.
 
 ### 2027-01-01 - The laptop Home (D-096)
 

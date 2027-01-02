@@ -195,7 +195,7 @@ task. They must not interfere with one another:
   all logged sets. Rest defaults are device-local and account scoped, with
   session-only fallback. Timer clocks and auto-start remain session-only.
 
-- D-103 gives every screen one black and ivory look and removes D-042's Light/Dark
+- D-104 gives every screen one black and ivory look and removes D-042's Light/Dark
   choice. Put explanations behind a tap (`ReadMore`), after the content they explain.
 
 - D-039/D-066 link a video analysis to any actual logged set for the session only.
