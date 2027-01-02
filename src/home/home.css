@@ -5,6 +5,8 @@
 .home-next-2 { --home-sheet: min(19.5rem, 60dvh); }
 .home-next-3 { --home-sheet: min(22.5rem, 60dvh); }
 .home-next-4 { --home-sheet: min(25.5rem, 60dvh); }
+.home-next-5 { --home-sheet: min(28rem, 60dvh); }
+.home-next-6 { --home-sheet: min(31rem, 60dvh); }
 /* The clip is for the fade behind the buttons, which reaches past both sides. */
 .app-home { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
 .app-home main { display: flex; flex: 1; flex-direction: column; width: 100%; padding: 0 var(--home-side) calc(var(--app-safe-bottom) + 1.25rem); }
@@ -37,6 +39,10 @@
 .home-actions .lift-go { flex: 1; }
 .home-round { display: grid; flex-shrink: 0; justify-items: center; gap: .375rem; min-width: 3.75rem; font-size: .8125rem; line-height: 1.2; }
 .home-round i { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border: 1px solid var(--lift-line); border-radius: 50%; background: rgb(22 21 19 / .8); }
+
+/* Quieter than the line under it, which is about today. */
+.home-screen .home-future { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 2.875rem; padding-right: .125rem; font-size: .9375rem; font-weight: 500; text-align: left; }
+.home-future svg { color: var(--lift-dim); }
 
 /* A thin line from the muscle to its name. The positions come from the figure. */
 .home-pointers { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }

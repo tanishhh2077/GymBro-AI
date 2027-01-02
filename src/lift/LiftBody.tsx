@@ -65,8 +65,11 @@ class Room {
     const tight = box.width < 40 || box.height < 40;
     this.canvas.parentElement?.toggleAttribute('data-empty', tight);
     if (tight) return;
+    // The room's own light would mean drawing every picture again, so the finished one is dimmed instead.
+    const { light } = this.scene;
+    this.canvas.style.filter = light === undefined ? '' : `brightness(${(.4 + .8 * light).toFixed(3)})`;
     const place: Place = { left: box.left - whole.left, top: box.top - whole.top, width: box.width, height: box.height };
-    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks, this.scene.organs);
+    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks, this.scene.organs, this.scene.pair);
   }
   drag(dx: number, seconds: number) { this.view?.drag(dx, seconds); }
   release(spin: boolean) { this.view?.release(spin); }
@@ -158,10 +161,12 @@ export function useBodySpots(follow: (spots: Spots | null) => void) {
   }, [room, follow]);
 }
 
-/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, with `onOrgan` the showing heart or brain, and with `onMark` the ringed joint. */
-export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onOrgan?: (organ: Organ) => void; onMark?: (key: string) => void }) {
+/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, with `onHover` a mouse does without a click, with `onOrgan` the showing heart or brain, and with `onMark` the ringed joint. */
+export function BodySlot({ className = '', scene, onTap, onHover, onOrgan, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onHover?: (over: { group: MuscleGroup; x: number; y: number } | null) => void; onOrgan?: (organ: Organ) => void; onMark?: (key: string) => void }) {
   const room = useContext(RoomContext), slot = useRef<HTMLDivElement>(null);
   const finger = useRef<{ id: number; x: number; from: [number, number]; at: number; dragging: boolean } | null>(null);
+  const looking = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(looking.current), []);
   useLayoutEffect(() => { if (scene) room?.show(scene); });
   useLayoutEffect(() => {
     const element = slot.current;
@@ -185,9 +190,20 @@ export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { cl
     event.currentTarget.setPointerCapture(event.pointerId);
     finger.current = { id: event.pointerId, x: event.clientX, from: [event.clientX, event.clientY], at: event.timeStamp, dragging: false };
   }
+  // Finding the muscle looks through the whole skin, so it is done once a picture at most.
+  function look(clientX: number, clientY: number) {
+    cancelAnimationFrame(looking.current);
+    looking.current = requestAnimationFrame(() => {
+      const group = room?.muscleAt(clientX, clientY), box = slot.current?.getBoundingClientRect();
+      onHover?.(group && box ? { group, x: clientX - box.left, y: clientY - box.top } : null);
+    });
+  }
+  function leave() { cancelAnimationFrame(looking.current); onHover?.(null); }
   function move(event: PointerEvent<HTMLDivElement>) {
     const f = finger.current;
+    if (!f && onHover && event.pointerType === 'mouse') look(event.clientX, event.clientY);
     if (!f || f.id !== event.pointerId || (!f.dragging && Math.abs(event.clientX - f.from[0]) < TAP)) return;
+    if (!f.dragging && onHover) leave();
     f.dragging = true;
     room?.drag(event.clientX - f.x, (event.timeStamp - f.at) / 1000);
     f.x = event.clientX; f.at = event.timeStamp;
@@ -206,6 +222,6 @@ export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { cl
     if (group) onTap(group);
   }
   // It only turns a decoration, and every muscle has a button too, so it stays out of the tab order and screen readers.
-  return <div ref={slot} className={`lift-slot ${className}`} aria-hidden="true" onPointerDown={down} onPointerMove={move}
+  return <div ref={slot} className={`lift-slot ${className}`} aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerLeave={onHover && leave}
     onPointerUp={up} onPointerCancel={event => up(event, true)} />;
 }

@@ -14,6 +14,9 @@ const FRAMES = {
   head: [.795, 1.015, .175, -.42],
 } satisfies Record<MuscleGroup | 'all' | 'allBack' | 'legsBack' | 'head', Framing>;
 export type FrameName = keyof typeof FRAMES;
+/** How strongly the muscles light on each of two figures, 0 to 1. */
+export type PairLight = readonly [left: number, right: number];
+const PAIR_TURN = .55, PAIR_SECONDS = 1.5;
 /** Where on the canvas the figure stands, in CSS pixels. */
 export interface Place { left: number; top: number; width: number; height: number }
 /** The front of the thighs and the glutes, which do most of a squat's work. */
@@ -58,6 +61,8 @@ export class BodyView {
   private last = 0;
   private wake: number;
   private lift = 0;
+  /** Where a squat's depth comes from when something else, such as a video, sets the pace. */
+  private paced: { depth: () => number; moving: boolean } | null = null;
   private turn = 0;
   private spin = 0;
   private held = false;
@@ -69,7 +74,10 @@ export class BodyView {
   private mode: BodyMode = 'standing';
   private muscle: MuscleGroup | null = null;
   /** Set by `stand`, for a figure that shares its canvas with a screen's text. */
-  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[]; organs: readonly Organ[] } | null = null;
+  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[]; organs: readonly Organ[]; pair?: PairLight } | null = null;
+  /** How far one figure has parted into two, 0 to 1. */
+  private parted = 1;
+  private pairLights = [new Float32Array(10), new Float32Array(10)] as const;
   private resized: ResizeObserver;
   /** Called after each picture; `front` is true once the figure has settled facing the viewer. */
   onDrawn?: (front: boolean) => void;
@@ -128,16 +136,20 @@ export class BodyView {
     this.refresh();
   }
 
+  /** Shows the squat at the depth this returns, asked before each picture while `moving`, and once when it stops. */
+  follow(depth: () => number, moving: boolean) { this.paced = { depth, moving }; this.refresh(); }
+
   /** Stands the figure in one part of the canvas with these muscle numbers lit, these joints ringed and these organs showing. */
-  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS, organs: readonly Organ[] = NO_ORGANS) {
+  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS, organs: readonly Organ[] = NO_ORGANS, pair?: PairLight) {
     const old = this.standing;
-    if (old && old.frame === frame && String(old.lights) === String(lights) && String(old.organs) === String(organs) && JSON.stringify(old.marks) === JSON.stringify(marks) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    if (old && old.frame === frame && String(old.lights) === String(lights) && String(old.organs) === String(organs) && JSON.stringify(old.marks) === JSON.stringify(marks) && String(old.pair) === String(pair) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    if (!old?.pair !== !pair) { this.from = null; this.moved = 1; this.turn = this.spin = 0; this.parted = this.still ? 1 : 0; this.pairLights.forEach(lights => lights.fill(0)); }
     // A new view glides there; a resize during a glide keeps gliding.
-    if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
+    else if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
     else if (old && !this.still && this.camera && this.moved >= 1 && Math.abs(old.place.height - place.height) + Math.abs(old.place.top - place.top) > 2) {
       this.from = { ...this.camera, angle: this.camera.angle - this.turn }; this.moved = 0;
     }
-    this.standing = { frame, lights, place, marks, organs };
+    this.standing = { frame, lights, place, marks, organs, ...(pair ? { pair } : {}) };
     this.refresh();
   }
 
@@ -201,13 +213,33 @@ export class BodyView {
       this.turn += this.spin * dt; this.spin *= Math.exp(-dt * 3.2);
       if (Math.abs(this.spin) < .02) this.spin = 0; else busy = true;
     }
-    if (this.mode === 'squat') {
+    if (this.mode === 'standing' && this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
+    const pair = this.standing?.pair;
+    if (pair && this.standing) {
+      const { place, frame } = this.standing, half = place.width / 2;
+      this.wake = WAKE_LENGTH; this.camera = null;
+      this.parted = Math.min(1, this.parted + dt / PAIR_SECONDS);
+      if (this.parted < 1) busy = true;
+      // Both start in the middle, where the split picture shows one whole body, and step apart.
+      const apart = inOut(this.parted);
+      const cameras = ([0, 1] as const).map(side => {
+        const camera = frameInside(FRAMES[frame], this.stage.tall, { ...place, left: place.left + half / 2 + (side - .5) * half * apart, width: half }, width, height);
+        // Each turned a little toward the other, as two people talking stand.
+        return { ...camera, angle: (side ? -PAIR_TURN : PAIR_TURN) * apart + this.turn };
+      }) as [Camera, Camera];
+      this.pairLights.forEach((lights, side) => lights.forEach((was, g) => {
+        const goal = lit.includes(g) ? pair[side] * apart : 0, left = goal - was;
+        if (this.still || Math.abs(left) < .004) lights[g] = goal; else { lights[g] += left * Math.min(1, dt * 5); busy = true; }
+      }));
+      this.stage.drawPair(cameras, this.pairLights, (place.left + half) / width);
+      this.onDrawn?.(false);
+    } else if (this.mode === 'squat') {
       const camera = gymFrame(width, height);
       camera.angle += this.turn; this.camera = camera;
-      if (!this.still) { this.lift += dt; busy = true; }
-      this.stage.drawSquat(this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
+      if (this.paced) busy ||= this.paced.moving;
+      else if (!this.still) { this.lift += dt; busy = true; }
+      this.stage.drawSquat(this.paced ? this.paced.depth() : this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
     } else {
-      if (this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
       let camera = this.standing ? frameInside(FRAMES[this.standing.frame], this.stage.tall, this.standing.place, width, height)
         : frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);
       if (this.from && this.moved < 1) {

@@ -43,10 +43,11 @@ for (const [width, height, size] of [[390, 844, ''], [320, 568, '125%'], [844, 3
     await press(page, 'Next day'); await press(page, 'Back'); await press(page, 'Back');
     await title(page, 'How do you split them?'); await press(page, /^Push, pull, legs/);
     await title(page, 'Anything we should work around?'); await fits(page, 'care'); await press(page, 'Shoulders'); await press(page, 'Continue');
+    await title(page, 'How should Mitra talk?'); await fits(page, 'voice'); await press(page, /^Honest friend/);
     await title(page, 'About you'); await fits(page, 'about, metric or not'); await press(page, 'lb, ft'); await fits(page, 'about in pounds');
     await page.getByLabel('Name', { exact: true }).fill('Asha'); await press(page, 'kg, cm'); await press(page, 'Done');
     await title(page, 'Welcome, Asha'); await title(page, 'Home');
-    expect(await saved(page)).toMatchObject({ training: { goal: 'muscle', daysPerWeek: 3, plan: { name: 'Push, pull, legs' } }, about: { name: 'Asha', injuries: ['Shoulders'] } });
+    expect(await saved(page)).toMatchObject({ training: { goal: 'muscle', daysPerWeek: 3, coachVoice: 'friend', plan: { name: 'Push, pull, legs' } }, about: { name: 'Asha', injuries: ['Shoulders'] } });
 
     await press(page, 'Lift'); await press(page, /^Push Day/);
     await expect(page.getByText('Goes easy on your shoulders')).toBeVisible(); await fits(page, 'the first workout');

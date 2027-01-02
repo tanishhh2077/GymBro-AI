@@ -3,6 +3,8 @@ import { ChevronLeftIcon } from '@radix-ui/react-icons';
 import type { PlanDay, TrainingGoal } from '@/types/training';
 import type { WorkoutData } from '@/types/workout';
 import { careAreas, CARE_AREAS, GOAL_NAMES, OWN_PLAN, SPLITS, type CareArea } from '@/core/trainingPlan';
+import { DEFAULT_VOICE, VOICES } from '@/core/mitraCoach';
+import { COACH_NAME } from '@/core/names';
 import type { BodyScene } from '@/lift/bodyScene';
 import { BodySlot } from '@/lift/LiftBody';
 import { AboutForm } from './AboutForm';
@@ -102,6 +104,10 @@ export function Setup({ data, topics, first, figure, onFigure, onBack, onFinish 
           <button type="button" className="lift-go" disabled={saving === 'yes'} onClick={() => next({ ...answers, about: { ...answers.about, injuries: withAreas(data.about?.injuries, areas) } })}>{!first ? 'Save' : areas.length ? 'Continue' : 'Nothing right now'}</button>
         </div></>;
     }
+    if (topic === 'voice') return <><BodySlot scene={FACE} /><div className="lift-foot">
+      <h1 ref={heading} tabIndex={-1}>How should {COACH_NAME} talk?</h1>
+      <p className="welcome-note">{COACH_NAME} is your coach here. Say you missed two workouts.</p>
+      <div className="welcome-options welcome-voices" role="group" aria-label={`How ${COACH_NAME} talks`}>{VOICES.map(({ id, name, sample }) => option(id, name, sample, (training.coachVoice ?? (first ? undefined : DEFAULT_VOICE)) === id, () => next(answer({ coachVoice: id }))))}</div></div></>;
     return <><BodySlot scene={FACE} /><div className="lift-foot"><AboutForm about={{ ...data.about, ...answers.about }} figure={figure} onFigure={onFigure} heading={heading} busy={saving === 'yes'} action={first ? 'Done' : 'Save'}
       onDone={about => { void finish({ ...answers, about: { ...answers.about, ...about } }); }} /></div></>;
   }

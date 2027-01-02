@@ -146,6 +146,7 @@ export interface Night {
   readonly start: number; readonly end: number;
   /** Absent when only time in bed was recorded: an iPhone without a watch does not know when its owner slept. */
   readonly asleep?: number;
+  /** When they got up for good, if they slept again soon after the main sleep ended. */ readonly up?: number;
   /** The part of `asleep` outside the main sleep, such as a nap. */ readonly other: number;
   readonly inBed?: number;
   /** Absent when the source does not tell stages apart. */ readonly stages?: SleepStages;
@@ -153,6 +154,10 @@ export interface Night {
 }
 /** A longer gap than this starts another sleep. */
 const SLEEP_GAP = 2 * 60 * 60 * 1000;
+
+/** Back to sleep sooner than this is the same night in two parts; later is a nap. */
+const SAME_NIGHT = 3 * 60 * 60 * 1000;
+export const gotUp = (night: Night) => night.up ?? night.end;
 
 /** One sleep as one source recorded it. */
 function sleepFrom(records: readonly SleepRecord[]) {
@@ -196,7 +201,9 @@ export function nights(reading: Pick<HealthReading, 'sleep' | 'from'>): readonly
     const [main, rest] = (night.asleep ?? 0) > (before.asleep ?? 0) - before.other ? [night, before] : [before, night];
     const other = before.other + (rest === before ? (before.asleep ?? 0) - before.other : night.asleep ?? 0);
     const own = (main.asleep ?? 0) - main.other;
-    days.set(night.at, { ...main, ...(main.asleep === undefined ? {} : { asleep: own + other }), other });
+    // Sleeps come in order, so `night` is the later one. Time in bed alone does not say anyone slept.
+    const up = night.asleep !== undefined && night.start - gotUp(before) <= SAME_NIGHT ? night.end : main === night ? undefined : before.up;
+    days.set(night.at, { ...main, ...(up !== undefined && up !== main.end ? { up } : {}), ...(main.asleep === undefined ? {} : { asleep: own + other }), other });
   }
   return [...days.values()].sort((a, b) => a.at - b.at);
 }

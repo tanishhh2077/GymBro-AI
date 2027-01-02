@@ -75,6 +75,12 @@ describe('nights', () => {
     expect(rest).toEqual([]);
     expect(day).toMatchObject({ start: at(5, 4), end: at(5, 10), asleep: 7 * HOUR, other: HOUR });
   });
+  it('knows when someone got up after a night in two parts, and that a nap is not a night', () => {
+    const first = slept('asleep', at(5, -1), at(5, 3));
+    expect(night(first, slept('asleep', at(5, 6), at(5, 8)))).toMatchObject([{ end: at(5, 3), up: at(5, 8), asleep: 6 * HOUR }]);
+    expect(night(first, slept('asleep', at(5, 14), at(5, 15)))[0].up).toBeUndefined();
+    expect(night(slept('asleep', at(5, -1), at(5, 1)), slept('asleep', at(5, 4), at(5, 8)))[0]).toMatchObject({ end: at(5, 8) });
+  });
   it('adds up three sleeps in one day whichever comes first', () => {
     const [day] = night(slept('asleep', at(5, 0), at(5, 1)), slept('asleep', at(5, 4), at(5, 10)), slept('asleep', at(5, 14), at(5, 15)));
     expect(day).toMatchObject({ start: at(5, 4), asleep: 8 * HOUR, other: 2 * HOUR });

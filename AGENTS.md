@@ -7,7 +7,7 @@ Before any product, design or feature work, read
 in the decision record. The user changed the product in December 2026, including
 its platforms, accounts, coach, Home, look and names. Where a product rule below
 is older and disagrees, the later decision wins. Apart from the names, a first
-clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the app opening and setup (D-085) and the phone Home (D-086), those changes are not built, so the
+clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092) and the first version of Mitra (D-093), those changes are not built, so the
 rest of the code still shows the earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 
@@ -172,9 +172,12 @@ task. They must not interfere with one another:
   model-assisted and blind answers honestly, save only on explicit taps through
   the local export path, and never persist, upload or score these files.
 
-- D-081 adds a back squat count to development builds only. It refuses when
-  tracking is unclear and notes movement it left out. Naming uneven reps, other
-  exercises and release need their own decision.
+- D-081 added a back squat count that refuses when tracking is unclear and notes
+  movement it left out. D-097 adds clear depth differences, a
+  squat replay on the 3D body and the naming of a squat, deadlift or bench press,
+  and shows all of it in the installed app, marked as a test. Check the count and
+  takeaway again before anyone but the user gets the app. Other findings need
+  their own decision.
 
 - D-082 removed the Endurance screen and the coach demo. `vega/` stays as a
   separate app until Mitra replaces it: do not connect to it, and never send it
