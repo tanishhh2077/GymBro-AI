@@ -18,8 +18,13 @@ export interface FigureHead extends PackedHead {
   lo: Vec3; hi: Vec3;
   names: string[]; j0: Vec3[]; j1: Vec3[]; jw: number[];
   hair: { o: Vec3; x: Vec3 };
-  squat: { poses: number; lo: Vec3; hi: Vec3; joints: Vec3[][]; bar: [number, number][] };
+  squat: LiftPoses;
 }
+/** Key poses of one lift, from the top to the bottom, with the height and depth of the bar in each. */
+export interface LiftPoses { poses: number; lo: Vec3; hi: Vec3; joints: Vec3[][]; bar: [number, number][]; /** Where the pad of the bench starts under the figure's back, how far up it goes, and its height. */ pad?: Vec3 }
+/** A lift in a file of its own, for the same points as the figure it belongs to. */
+export interface LiftHead extends PackedHead { points: number; lift: LiftPoses }
+export type LiftName = 'bench' | 'deadlift';
 export interface OrganHead extends PackedHead { heart: { triangles: number; scale: number }; brain: { triangles: number; scale: number } }
 export interface Opened<Head> { head: Head; arrays: Record<string, FigureArray> }
 
@@ -57,7 +62,7 @@ export async function openFigure<Head extends PackedHead>(file: ArrayBuffer): Pr
 }
 
 /** The packed files are served by the app itself, beside the pose model. */
-export async function loadPacked<Head extends PackedHead>(name: Figure | `${Figure}-shares` | 'organs', signal?: AbortSignal): Promise<Opened<Head>> {
+export async function loadPacked<Head extends PackedHead>(name: Figure | `${Figure}-${LiftName | 'shares'}` | 'organs', signal?: AbortSignal): Promise<Opened<Head>> {
   const response = await fetch(`${import.meta.env.BASE_URL}models/body/${name}.body`, { signal });
   if (!response.ok) throw new Error(`The figure file could not be read (${response.status}).`);
   return openFigure<Head>(await response.arrayBuffer());

@@ -1,12 +1,12 @@
 import { fibresOf } from './fibreMaker';
-import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
+import { loadPacked, type Figure, type FigureHead, type LiftHead, type LiftName, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
 import type { BodyShape, Reshaper } from './reshape/reshaper';
 import type { Growth, Measures } from './reshape/tapes';
 import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
 
-export type BodyMode = 'standing' | 'squat';
+export type BodyMode = 'standing' | 'squat' | LiftName;
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
 type Framing = readonly [bottom: number, top: number, halfWidth: number, angle: number];
 const FRAMES = {
@@ -20,8 +20,9 @@ export type PairLight = readonly [left: number, right: number];
 const PAIR_TURN = .55, PAIR_SECONDS = 1.5;
 /** Where on the canvas the figure stands, in CSS pixels. */
 export interface Place { left: number; top: number; width: number; height: number }
-/** The front of the thighs and the glutes, which do most of a squat's work. */
-const SQUAT_MUSCLES: readonly number[] = [1, 2];
+/** The muscles that do most of each lift's work: front of the thighs and glutes; chest and shoulders; glutes, back of the
+ * thighs and back. The triceps press too, but the figure's arm is one area and the biceps and forearm would light with them. */
+const LIFT_MUSCLES: Record<Exclude<BodyMode, 'standing'>, readonly number[]> = { squat: [1, 2], bench: [5, 7], deadlift: [2, 3, 6] };
 const REP = { down: 1.3, hold: .15, up: 1.15, rest: .3 }, REP_LENGTH = REP.down + REP.hold + REP.up + REP.rest;
 const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9, NO_MARKS: readonly BodyMark[] = [], NO_ORGANS: readonly Organ[] = [];
 
@@ -45,8 +46,11 @@ export function frameInside(framing: Framing, tall: number, place: Place, width:
   return { ...inner, half: inner.half * height / place.height,
     x: (place.left + place.width / 2) / width * 2 - 1, y: 1 - (place.top + place.height / 2) / height * 2 };
 }
-export function gymFrame(width: number, height: number): Camera {
-  return { half: height / 2 / Math.min(height * .86 / 2, width * .96 / 1.8), cy: .98, x: 0, y: 0, angle: -.72, up: .06 };
+/** Height and width to fit in metres, the height to look at, and the turn and tilt that show the lift best. */
+const GYM_VIEWS = { squat: [2, 1.8, .98, -.72, .06], bench: [1.72, 2.05, .56, -.8, .3], deadlift: [2, 1.8, .9, -1.25, .08] } as const;
+export function gymFrame(width: number, height: number, lift: Exclude<BodyMode, 'standing'> = 'squat'): Camera {
+  const [tall, wide, cy, angle, up] = GYM_VIEWS[lift];
+  return { half: height / 2 / Math.min(height * .86 / tall, width * .96 / wide), cy, x: 0, y: 0, angle, up };
 }
 const pulse = (t: number) => [0, .28].reduce((sum, b, i) => sum + (i ? .6 : 1) * Math.exp(-(((t % 1.1 - b - .08) / .07) ** 2)), 0);
 
@@ -87,7 +91,7 @@ export class BodyView {
 
   private shaper: Promise<Reshaper> | null = null;
 
-  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true, private openShaper?: () => Promise<Reshaper>) {
+  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true, private openShaper?: () => Promise<Reshaper>, private openLift?: (name: LiftName) => Promise<void>) {
     this.stage = stage;
     this.wake = wake && !still ? 0 : WAKE_LENGTH;
     this.resized = new ResizeObserver(() => this.refresh());
@@ -105,7 +109,7 @@ export class BodyView {
     const view = new BodyView(canvas, stage, options.still, options.wake, async () => {
       const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`)]);
       return reshaperFor(figure, body, shares);
-    });
+    }, async name => stage.addLift(name, await loadPacked<LiftHead>(`${figure}-${name}`, options.signal)));
     // The fibers only show on a lit muscle, so nobody waits for them.
     void fibresOf(figure, body).then(fibres => { stage.setFibres(fibres); view.refresh(); });
     return view;
@@ -128,6 +132,9 @@ export class BodyView {
     cancelAnimationFrame(this.request); this.resized.disconnect(); this.stage.dispose();
   }
 
+  /** Brings a lift that has a file of its own, before `show` asks for it. */
+  async bring(name: LiftName) { await this.openLift?.(name); }
+
   /** What to show. A change moves the camera there and forgets how far the figure was turned. */
   show(mode: BodyMode, muscle: MuscleGroup | null) {
     if (mode === this.mode && muscle === this.muscle) return;
@@ -140,7 +147,7 @@ export class BodyView {
     this.refresh();
   }
 
-  /** Shows the squat at the depth this returns, asked before each picture while `moving`, and once when it stops. */
+  /** Shows the lift at the depth this returns, asked before each picture while `moving`, and once when it stops. */
   follow(depth: () => number, moving: boolean) { this.paced = { depth, moving }; this.refresh(); }
 
   /** Stands the figure in one part of the canvas with these muscle numbers lit, these joints ringed and these organs showing. */
@@ -202,7 +209,7 @@ export class BodyView {
     if (!width || !height) return;
 
     let busy = false;
-    const lit = this.standing ? this.standing.lights : this.mode === 'squat' ? SQUAT_MUSCLES : this.muscle ? MUSCLE_GROUPS[this.muscle] as readonly number[] : [];
+    const lit = this.standing ? this.standing.lights : this.mode !== 'standing' ? LIFT_MUSCLES[this.mode] : this.muscle ? MUSCLE_GROUPS[this.muscle] as readonly number[] : [];
     for (let g = 0; g < this.lights.length; g++) {
       const goal = lit.includes(g) ? 1 : 0, left = goal - this.lights[g];
       if (this.still || Math.abs(left) < .004) this.lights[g] = goal;
@@ -237,12 +244,12 @@ export class BodyView {
       }));
       this.stage.drawPair(cameras, this.pairLights, (place.left + half) / width);
       this.onDrawn?.(false);
-    } else if (this.mode === 'squat') {
-      const camera = gymFrame(width, height);
+    } else if (this.mode !== 'standing') {
+      const camera = gymFrame(width, height, this.mode);
       camera.angle += this.turn; this.camera = camera;
       if (this.paced) busy ||= this.paced.moving;
       else if (!this.still) { this.lift += dt; busy = true; }
-      this.stage.drawSquat(this.paced ? this.paced.depth() : this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
+      this.stage.drawLift(this.mode, this.paced ? this.paced.depth() : this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
     } else {
       let camera = this.standing ? frameInside(FRAMES[this.standing.frame], this.stage.tall, this.standing.place, width, height)
         : frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);
