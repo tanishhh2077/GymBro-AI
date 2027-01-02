@@ -13,8 +13,8 @@ It shares code with the app in `src/` and is never part of the app's build.
   `figure/` the 3D figure. One figure stands still while the sections scroll past;
   `scene()` in `page/main.ts` says what each section shows.
 - Take muscles, splits, exercises, units and names from `src/`, so the page can't
-  promise what the app doesn't do. Sample numbers say so. Anything not built yet,
-  such as Mitra, says it is coming later where people can try it.
+  promise what the app doesn't do. Sample numbers say so. Mitra's
+  answers are the app's own, to a sample log; `page.test.ts` asks it again.
 - Plain words. No slogans, no promises about form accuracy, no medical claims.
 - The words must still read well without the 3D figure, with reduced motion and at
   375 x 667. Look at the page at that size, 390 x 844, a tablet and a laptop.

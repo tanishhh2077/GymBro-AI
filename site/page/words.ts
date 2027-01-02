@@ -31,15 +31,15 @@ export const LIFT_WORDS: Readonly<Record<LiftName, { name: string; slide: string
 export const TABS = [
   { name: 'Log a set', about: 'Last time’s weight and reps are already filled in. Tap Done and the rest timer starts.' },
   { name: 'Plan', about: 'Choose how many days you lift and how to split them. Tap a day to see what it trains.' },
-  { name: COACH_NAME, about: `${COACH_NAME} is the coach we’re building into ${APP_NAME}. It isn’t ready yet, so these are examples.` },
+  { name: COACH_NAME, about: `${COACH_NAME} is the coach in ${APP_NAME}. Ask it to move a workout or go easier, and it changes your plan and says why.` },
 ] as const;
 
-/** Example questions, with the muscles each answer is about. */
+/** What the app's own Mitra answers to a made-up log. `page.test.ts` asks it again, so these can't drift from the app. */
 export const ASKS: readonly { ask: string; answer: string; groups: readonly MuscleGroup[] }[] = [
-  { ask: 'What should I train today?', answer: 'Legs. You last trained them six days ago, and they’re next in your plan. Warm up first, then start with squats.', groups: ['legs'] },
-  { ask: 'I slept badly', answer: 'Train if you feel up to it. Do fewer sets, and leave your heaviest lifts for another day.', groups: [] },
-  { ask: 'My knee is sore', answer: 'Skip squats today and train your back. If it’s swollen, or still hurts in a few days, see a doctor or a physio.', groups: ['back'] },
-  { ask: 'Can I move leg day?', answer: 'Yes. Do your upper body day today and legs on Friday. That still leaves a rest day between them.', groups: ['chest', 'back', 'shoulders', 'arms'] },
+  { ask: 'What should I train today?', answer: 'Leg Day. You last trained your legs 6 days ago.', groups: ['legs'] },
+  { ask: 'I slept badly', answer: 'I’ve made Leg Day lighter for today, because you slept badly: one set fewer of each exercise. Stop each set with about three reps left in you. Resting today is fine too.', groups: ['legs'] },
+  { ask: 'My knee is sore', answer: 'I’ll go easy on your knees. Leg Day now has Romanian deadlift instead of back squat. I can’t judge pain. If it’s sharp, new or getting worse, leave it alone and see a doctor or physio first.', groups: ['legs'] },
+  { ask: 'Move leg day to Friday', answer: 'Leg Day is on Friday now. Until then, Push Day is next.', groups: ['legs'] },
 ];
 
 export type Topic = 'progress' | 'form' | 'gym';
@@ -52,22 +52,22 @@ export const MORE: Readonly<Record<Topic, { title: string; items: readonly (read
   form: { title: 'How to film it', items: [
     ['Set the phone to your side', 'About hip height for a squat or deadlift, and level with the bench for a press. Keep your whole body in view.'],
     ['Watch it back', `${APP_NAME} finds your joints in each frame and follows one angle: the knee, the elbow or the hip, depending on the lift.`],
-    ['The video stays on your phone', 'It’s read there and never uploaded.'],
+    ['The video isn’t uploaded', `${APP_NAME} reads it on your phone.`],
     ['What it can’t tell you', 'The angles are estimates from one camera. They don’t grade your lift.'],
   ] },
   gym: { title: 'In the gym', items: [
     ['Start any way you like', 'Follow your plan, repeat your last workout, or tap the muscles you want to train.'],
     ['Warm-ups, effort and supersets', 'They’re under More, out of the way until you need them.'],
     ['If you close the app', 'It opens again on the set you were doing.'],
-    [COACH_NAME, `The coach comes later. The plan is for it to remember your training, change your week when you ask, and send medical questions to a doctor.`],
+    [COACH_NAME, 'Tell it what’s sore, how you slept or which days you can’t train, and it plans around that. If a question is medical, it tells you to ask a doctor.'],
   ] },
 };
 
 export const QUESTIONS: readonly (readonly [string, string])[] = [
   ['Can I use it today?', `Not yet. ${APP_NAME} is still being built and tested, and there’s nothing to download.`],
-  ['What works so far?', 'Logging workouts, planning your week, the rest timer, progress for each muscle, and watching a set back with your joints drawn on.'],
-  ['What comes next?', `Heart rate and sleep from Apple Health, then ${COACH_NAME}, the coach. After that, a version for your computer with more room to look at your progress.`],
-  ['What will it cost?', 'Nothing. It will be free.'],
-  ['Where do my videos go?', 'Nowhere. They’re read on your phone and never uploaded. Your body measurements stay on your phone too.'],
+  ['What works so far?', `Logging workouts, planning your week, the rest timer, progress for each muscle, watching a set back with your joints drawn on, and the first version of ${COACH_NAME}.`],
+  ['What comes next?', 'More testing on iPhones, including sleep and heart rate from Apple Health. After that, a version for your computer with more room to look at your progress.'],
+  ['What will it cost?', `It’s planned to be free. If you connect your own OpenAI or Anthropic account to ${COACH_NAME}, they charge you for its answers.`],
+  ['What gets uploaded?', 'Your workouts, plan, goals and notes sync to your account, so you can open them on another device. Your videos and body measurements aren’t uploaded.'],
   ['Is it for beginners?', 'It’s for anyone who lifts. If you don’t have a plan yet, it suggests one for the days you can train.'],
 ];

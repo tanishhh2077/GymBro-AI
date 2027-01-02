@@ -2,7 +2,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GROUPS } from '../../src/core/liftPlan';
-import { COACH_NAME } from '../../src/core/names';
+import { mitraReply } from '../../src/core/mitraCoach';
+import { NO_MEMORY } from '../../src/core/mitraMemory';
+import { SPLITS } from '../../src/core/trainingPlan';
+import { emptyWorkoutData } from '../../src/core/workouts';
+import type { Workout } from '../../src/types/workout';
 import { bodyFile, liftFile, openPacked, rigFile, type BodyHead, type LiftHead, type RigHead } from '../figure/files';
 import { fitCamera, FULL_TURN, mixCamera, near } from './camera';
 import { levels, load, smoothPath } from './chartLine';
@@ -14,10 +18,22 @@ const html = readFileSync('site/index.html', 'utf8');
 describe('the landing page', () => {
   it('stays hidden from search engines until it is meant to be public', () => expect(html).toContain('<meta name="robots" content="noindex">'));
   it('uses only the current names', () => expect(html + JSON.stringify([TABS, ASKS, MORE, QUESTIONS])).not.toMatch(/narova|gymbro(?!-ai")|vega|genki/i));
-  it('does not point to the source code, which is to stay closed', () => expect(html + JSON.stringify([TABS, ASKS, MORE, QUESTIONS])).not.toMatch(/github|open.?source/i));
-  it('says that the coach is not ready wherever it can be tried', () => {
-    expect(html).toContain('Coming later. These answers are examples.');
-    expect(TABS.find(tab => tab.name === COACH_NAME)?.about).toContain('isn’t ready yet');
+  it('has no link to the source code', () => expect(html + JSON.stringify([TABS, ASKS, MORE, QUESTIONS])).not.toMatch(/github|open.?source/i));
+  it('promises no price, and says that only videos and measurements stay off the account', () => {
+    const words = html + JSON.stringify([TABS, MORE, QUESTIONS]);
+    expect(words).not.toMatch(/will be free|a free workout|never uploaded|stays? on your phone/i);
+    expect(words).toContain('planned to be free');
+  });
+  it('shows what the app’s Mitra really answers', () => {
+    const now = new Date(2027, 0, 6, 12).getTime();
+    const done = (name: string, ago: number, lift: string): Workout => ({ id: name, name, unit: 'kg', startedAt: now - ago * 86_400_000 - 1000, finishedAt: now - ago * 86_400_000,
+      exercises: [{ id: lift, name: lift, sets: [{ id: `${lift}-set`, reps: 5, weight: 70 }] }] });
+    const data = { ...emptyWorkoutData(), training: { daysPerWeek: 3, plan: SPLITS[3][0] }, history: [done('Leg Day', 6, 'Back squat'), done('Push Day', 4, 'Bench press'), done('Pull Day', 2, 'Deadlift')] };
+    for (const { ask, answer, groups } of ASKS) {
+      const reply = mitraReply({ text: ask, data, memory: NO_MEMORY, now, newId: () => 'new' });
+      expect([reply?.text, reply?.note].filter(Boolean).join(' ')).toBe(answer);
+      expect(reply?.groups).toEqual(groups);
+    }
   });
   it('has a sample lift for every muscle that the app shows', () => expect(Object.keys(SAMPLE_LIFTS).sort()).toEqual([...GROUPS].sort()));
   it('points every "read more" button at a topic', () => {
