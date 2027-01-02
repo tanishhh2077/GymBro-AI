@@ -8,11 +8,12 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-097. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-099. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
-first version of Mitra (D-093), the laptop Home (D-096) and the squat replay (D-097), the code still has the earlier screens and behavior.
+first version of Mitra (D-093), the laptop Home (D-096), the squat replay (D-097), Build your body (D-098) and the
+basic sore spots, life, desk and past self (D-099), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1676,7 +1677,28 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Not chosen: copying the whole body onto the figure. One camera does not
   measure depth toward it, so the back and knees would be invented.
 
-### D-next (basic body ideas): Sore spots, life, two minutes after sitting, and your past squat
+### D-098 Build your body
+
+- On 2026-12-27 the user put this in the build order, agreed to keep it for people
+  18 and over, asked for a clear beta label and a way back to the standard sizes,
+  and corrected two faults in the prototype: fingers that distorted and rings at the
+  clothing edges. The points below are Claude's choices, not asked one by one.
+- The figure takes height, weight and up to eight tape measurements. It moves until
+  a tape round it reads each number. Missing ones are estimated from the US Army's
+  ANSUR II survey and shown in gray.
+- Hands follow the wrist in one piece, so fingers cannot bend. Smoothing spreads
+  over the skin like heat, which leaves no rings where points are denser.
+- Nothing new is stored. Height goes to personal details and the rest to the body
+  log, only the numbers typed, and both stay on the device.
+- No score and no ideal. Body fat is an opt-in range. The figure stops at about
+  17 kg/m² and then suggests talking to someone.
+- It sits behind Settings. Home and the lifts keep the standard figure, because
+  other people can see those screens and the lift poses were not made for it.
+- Not chosen: saving the estimates, because a guess would read as a measurement
+  later; a forearm field, which the body log does not have; and side-by-side
+  bodies, which do not fit a phone.
+
+### D-099: Sore spots, life, two minutes after sitting, and your past squat
 
 - On 2027-01-01 the user picked four ideas and asked for a basic version of each.
   They want value that other apps don't have. The points below are Claude's choices.
@@ -1701,6 +1723,7 @@ rules, the on-device video rule and existing tests still apply to the work.
   too, because its day can be set. Differences are facts, never "better", and a
   difference in depth is named only from about 11% of a leg's length, the limit
   found in the 2026-12-26 tests.
+- On a laptop, Ask Mitra opens the same screens, and the spot glows there too.
 - **What is stored.** Sore spots and life are in Mitra's memory on the device. A
   kept squat is a day, times, hip depths and the logged weight, in local storage
   for each account, at most 60. It is saved only on a tap. No video, file name or

@@ -40,6 +40,6 @@ Inherit [source guidance](../AGENTS.md). Follow the
   actual sets, with targets and units independent of later template edits.
 - Retain missingness and quality information from processing rather than reducing
   it to a ready/error boolean or an arbitrary quality score.
-- Exception (basic body ideas, see DECISIONS): `squatStore` keeps a squat's day, times,
+- Exception (D-099): `squatStore` keeps a squat's day, times,
   hip depths and logged weight for one account in `localStorage`, only on a tap. Never
   add a video, file name or landmarks to it, or put it in sync or a backup.

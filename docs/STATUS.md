@@ -10,7 +10,7 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-01 - Sore spots, life, desk and past self (D-next, basic body ideas)
+### 2027-01-01 - Sore spots, life, desk and past self (D-099)
 
 Claude Code (Opus 5.6). People can mark a sore spot and share its history, tell
 Sorma about exams, travel, fasting or a period, follow a two-minute routine after
@@ -24,6 +24,20 @@ sitting, and play a filmed squat beside one they kept earlier.
 - Limits: the squat pair was only tried with made-up joint positions, not a real
   video, and nothing was run on a phone. Nothing measures sitting. Squats deeper
   than the figure's lowest pose look alike.
+
+### 2027-01-01 - Build your body (D-098)
+
+Claude Code (Opus 5.6). The 3D figure takes on someone's own height, weight and
+tape measurements, for people 18 and over. Nothing new is stored or sent.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3986 passed, 2 skipped;
+  lint; build, after merging D-093 to D-097; GitHub's browser and mobile checks on the
+  branch. Self-reviewed.
+- Both hands were looked at up close on the man and the woman, from very slim to
+  very heavy, and the screens at 390 x 844 and 320 x 568 with larger text.
+- Limits: on very heavy or unusual bodies the shoulders can miss their number by 1 to
+  4%. One change takes 0.06 to 0.2 seconds on the cloud machine; nothing was run on a
+  phone. In landscape the figure is hidden, as on the lifting screens.
 
 ### 2027-01-01 - Squat replay on the 3D body (D-097)
 

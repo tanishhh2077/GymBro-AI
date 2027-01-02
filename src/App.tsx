@@ -33,6 +33,7 @@ import { WeeklyTrainingSummary } from '@/components/WeeklyTrainingSummary';
 import { FirstRunIntro, ShowIntroAgain } from '@/components/FirstRunIntro';
 import { useIntro } from '@/components/useIntro';
 import { HealthPage } from '@/health/HealthPage';
+import { BuildBody } from '@/shape/BuildBody';
 import { useHealth, useHealthReading } from '@/health/useHealth';
 import { unitFor } from '@/core/nextUp';
 import type { WorkoutDraft } from '@/core/liftPlan';
@@ -99,7 +100,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
 /** The account page belongs to AccountRoot; only the way back is this App's. */
 function AccountPage({ panel, onHome }: { panel: (onHome: () => void) => ReactNode; onHome: () => void }) { return <>{panel(onHome)}</>; }
 
-type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'health' | 'future' | 'sore' | 'desk' | 'help';
+type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'shape' | 'health' | 'future' | 'sore' | 'desk' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges, sync }:
   { workouts?: WorkoutStore; session?: SessionStore; /** The account page, given the way back Home. */ accountPanel?: (onHome: () => void) => ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -140,7 +141,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // Reloading the page is not opening the app again.
   useEffect(rememberOpened, []);
   // These screens are black in both appearances (D-078), so the system bars follow them. They share one 3D figure.
-  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account' || view === 'health' || view === 'future' || view === 'sore' || view === 'desk';
+  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account' || view === 'health' || view === 'future' || view === 'sore' || view === 'desk' || view === 'shape';
   // Scrolling pages in the same black and ivory (components/pages.css), with the tab bar and no figure.
   const page = view === 'history' || view === 'progress' || view === 'analysis' || view === 'summary';
   // The man or woman being looked at in setup, before it is saved.
@@ -335,6 +336,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       <div key={view} className="screen-fade">
       {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onFigure={setTryFigure} onDone={() => { rememberSetup(restScope); navigate('home', true); }} />}
       {view === 'details' && <Details store={workouts} mitra={mitra} onFigure={setTryFigure} onClose={() => navigate('home')} />}
+      {view === 'shape' && <BuildBody store={workouts} scope={restScope} figure={tryFigure ?? state.data.about?.figure ?? 'man'} onFigure={setTryFigure} onBodyLog={() => navigate('body')} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
       {view === 'sore' && <SoreScreen data={state.data} mitra={mitra} start={soreSpot} busy={state.busy} newId={state.newId} onChange={change => applyMitraChange(workouts, mitra, change)} onClose={() => navigate('home')} />}
       {view === 'desk' && <DeskScreen data={state.data} onClose={() => navigate('home')} />}
