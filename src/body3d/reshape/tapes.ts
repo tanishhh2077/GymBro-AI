@@ -10,6 +10,8 @@ import type { Figure } from '../figureFile';
 export const TAPES = ['neck', 'shoulders', 'chest', 'arm', 'forearm', 'waist', 'hips', 'thigh', 'calf'] as const;
 export type Tape = typeof TAPES[number];
 export type TapeValues = Record<Tape, number>;
+/** What a tape reads later against now, as a factor; tapes left out stay as they are. */
+export type Growth = Readonly<Partial<TapeValues>>;
 export type Measures = { height: number; weight: number } & Partial<TapeValues>;
 
 /** Average, how it grows with weight and with height (as powers), and how far people of one height and weight differ (as a share). */
@@ -26,6 +28,9 @@ const SURVEY: Record<Figure, Survey> = {
       waist: [86.3, .72, -.9, .055], hips: [102.4, .46, -.3, .028], thigh: [61.8, .58, -.54, .036], calf: [37.4, .41, -.24, .045] },
     together: [[], [.24], [.19, .14], [.06, .06, -.09], [.21, .17, -.15, .5], [.09, -.03, .37, -.12, -.22], [-.31, -.31, -.22, -.16, -.24, .02], [-.36, -.22, -.44, .01, -.09, -.2, .61], [-.24, -.17, -.42, .03, .17, -.46, -.05, .12]] },
 };
+
+/** The average man or woman in the survey. */
+export const averageBody = (figure: Figure): Measures => ({ height: SURVEY[figure].height, weight: SURVEY[figure].weight });
 
 function solveLinear(matrix: number[][], right: number[]): number[] {
   const n = right.length, rows = matrix.map((row, i) => [...row, right[i]]), x = Array<number>(n).fill(0);

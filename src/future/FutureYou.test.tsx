@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { Workout, WorkoutData } from '@/types/workout';
 import { FutureYou } from './FutureYou';
+import { bodyText } from './futureText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -12,7 +13,7 @@ const squats = (weeks: number, reps = 5): Workout[] => Array.from({ length: week
   exercises: [{ id: `e${i}`, name: 'Back squat', sets: [{ id: `s${i}`, reps, weight: 100 + i }] }] }; });
 beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(NOW); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
-const open = (data: Partial<WorkoutData>) => act(async () => root.render(<FutureYou data={{ ...emptyWorkoutData(), ...data }} available onClose={() => {}} />));
+const open = (data: Partial<WorkoutData>) => act(async () => root.render(<FutureYou data={{ ...emptyWorkoutData(), ...data }} available scope="guest" onShape={() => {}} onClose={() => {}} />));
 const press = (name: string) => act(async () => [...document.querySelectorAll('button')].find(item => item.textContent === name)!.click());
 const titles = () => [...host.querySelectorAll('.future-pair h2')].map(item => item.textContent);
 const ranges = () => [...host.querySelectorAll('.future-pair .sr-only')].map(item => item.textContent!);
@@ -38,4 +39,15 @@ it('shows what earlier estimates would have been, and says when there are none y
   expect(host.textContent).toMatch(/\d of your last \d results landed inside the range/);
   await open({ history: squats(4) });
   expect(host.textContent).toContain('logged this lift for about six weeks');
+});
+it('says how much the body differs as a range, and when it hardly does', () => {
+  const plain = (...args: Parameters<typeof bodyText>) => bodyText(...args).replace('\u00a0', ' ');
+  expect(plain(2, 'chest', 'kg')).toBe('Round the chest, your body is likely 0.5 to 3 cm larger than if nothing changes. A change that small is hard to see.');
+  expect(plain(-1, 'thigh', 'kg')).toContain('likely up to 1.5 cm smaller'); expect(plain(2.54, 'chest', 'lb')).toContain('0.25 to 1.5 in larger');
+  expect(plain(7, 'chest', 'kg')).not.toContain('hard to see');
+  expect(plain(.1, 'thigh', 'kg')).toBe('Your body would look almost the same either way.');
+});
+it('compares bodies only for people known to be 18 or over', async () => {
+  const shown = async (birthYear?: number) => { await open({ history: squats(12), training: { daysPerWeek: 4 }, ...(birthYear ? { about: { birthYear } } : {}) }); return host.textContent!.includes('Round the thigh'); };
+  expect([await shown(1995), await shown(2009), await shown(2012), await shown()]).toEqual([true, false, false, false]);
 });

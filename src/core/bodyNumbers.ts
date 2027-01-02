@@ -90,6 +90,9 @@ export function bodySave(data: Pick<WorkoutData, 'about' | 'bodyLog'>, changed: 
   return { ...(about ? { about } : {}), entry: { ...(old ? { id: old.id } : {}), input } };
 }
 
+/** Whether someone's shape may be drawn: 18 or over by their birth year, or by their own word in Build your body. */
+export const shapeAllowed = (birthYear: number | undefined, said: boolean, now: number) => ageGate(birthYear, now) !== 'under' && (said || (birthYear !== undefined && new Date(now).getFullYear() - birthYear > 18));
+
 /** Build your body is for people 18 and over. Only a birth year is known, so the year someone turns 18 still counts as unknown. */
 export function ageGate(birthYear: number | undefined, now: number): 'under' | 'ask' {
   return birthYear !== undefined && new Date(now).getFullYear() - birthYear < 18 ? 'under' : 'ask';
