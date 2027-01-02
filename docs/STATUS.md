@@ -10,6 +10,16 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Muscle areas drawn for Sorma (D-101)
+
+Claude Code (Opus 5.6). `male.body` and `female.body` hold new muscle areas and swells.
+
+- Checks in a cloud session on Node 22: 4,049 unit tests, lint, build and the browser
+  tests of every screen with a figure, then the figure tests again with D-100. Both
+  hands were looked at up close in every lift, on the man and the woman.
+- Limits: not seen on a phone. The baked shading was worked out on the earlier,
+  almost equal shape.
+
 ### 2027-01-02 - The two futures have their own shapes (D-100)
 
 Claude Code (Opus 5.6). On "Meet the future you" each body now has the size its

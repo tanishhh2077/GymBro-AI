@@ -1750,3 +1750,13 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Not chosen: drawing it larger without being asked, because it would promise a body
   training rarely gives; and a change in fat or body weight, because the log cannot
   tell it and nobody should be shown a thinner self to aim for.
+
+### D-101 Muscle areas drawn for Sorma
+
+- Chosen by the user on 2027-01-01: the lit muscle areas and the slight swell of each
+  muscle are our own outlines, drawn on the man and the woman, in place of an adapted
+  atlas. Joint weights stay from MakeHuman (CC0).
+- The skin moved by about 0.6 mm on average and 5 mm at most. Hands, face and hair did
+  not move in any pose.
+- Turned down: keeping the atlas's areas, and taking areas from another atlas.
+  [BODY_FIGURE.md](BODY_FIGURE.md) has the sources and how to change an area.
