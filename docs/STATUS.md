@@ -10,6 +10,16 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - The two futures have their own shapes (D-100)
+
+Claude Code (Opus 5.6). On "Meet the future you" each body now has the size its
+training is likely to give, drawn to scale, on the standard figure or the person's
+own shape. `Reshaper.fit` takes a growth, and the stage can hold two shapes.
+
+- Checks in a cloud session on Node 22: see the pull request.
+- Limits: averages from studies of mostly young beginners, never checked against a
+  real person's tapes, and not tried on a phone.
+
 ### 2027-01-01 - Sore spots, life, desk and past self (D-099)
 
 Claude Code (Opus 5.6). People can mark a sore spot and share its history, tell

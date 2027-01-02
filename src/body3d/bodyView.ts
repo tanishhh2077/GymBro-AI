@@ -2,7 +2,7 @@ import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figu
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
 import type { BodyShape, Reshaper } from './reshape/reshaper';
-import type { Measures } from './reshape/tapes';
+import type { Growth, Measures } from './reshape/tapes';
 import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
@@ -153,17 +153,17 @@ export class BodyView {
     this.refresh();
   }
 
-  /** The body for these measurements, for `reshape`. The first one takes longer, because the figure is studied first. */
-  async shapeFor(measures: Measures): Promise<BodyShape> {
+  /** The body for these measurements, or the sculpted one without them, for `reshape`. The first one takes longer, because the figure is studied first. */
+  async shapeFor(measures: Measures | null, growth?: Growth): Promise<BodyShape> {
     if (!this.openShaper) throw new Error('This figure cannot be reshaped.');
     // A failed download may work the next time.
     this.shaper ??= this.openShaper().catch((error: unknown) => { this.shaper = null; throw error; });
-    return (await this.shaper).fit(measures);
+    return (await this.shaper).fit(measures, growth);
   }
 
-  /** Glides the standing figure into someone's own shape, or back to the sculpted one with null. */
-  reshape(shape: StageShape | null, seconds = .65) {
-    this.stage.reshape(shape); this.shaping = this.still ? 0 : seconds;
+  /** Glides the standing figure, or the left of two, into someone's own shape, or back to the sculpted one with null. `right` is the other of two. */
+  reshape(shape: StageShape | null, seconds = .65, right: StageShape | null = null) {
+    this.stage.reshape(shape); this.stage.reshape(right, 1); this.shaping = this.still ? 0 : seconds;
     if (this.still) this.stage.glideShape(1);
     this.refresh();
   }
