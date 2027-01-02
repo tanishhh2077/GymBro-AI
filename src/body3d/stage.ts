@@ -60,6 +60,8 @@ export class BodyStage {
   private shadowFrame: WebGLFramebuffer;
   private view: Mat4 = new Float32Array(16);
   private lost = false;
+  /** The part of the picture being drawn, when it holds two figures. */
+  private clip: [number, number, number, number] | null = null;
   // Kept for finding what is under a finger.
   private skin: { places: FigureArray; muscle: FigureArray };
 
@@ -195,7 +197,7 @@ export class BodyStage {
 
   private intoShadowMap(draw: () => void) {
     const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFrame); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFrame); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE); gl.disable(gl.SCISSOR_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindTexture(gl.TEXTURE_2D, null);
     draw();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
@@ -203,6 +205,8 @@ export class BodyStage {
 
   private backdrop(w: number, h: number, values: Uniforms, left = 0) {
     const gl = this.gl;
+    // Set after the shadow map, which is always drawn whole.
+    if (this.clip) { gl.enable(gl.SCISSOR_TEST); gl.scissor(...this.clip); }
     gl.viewport(left, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
     this.use(this.programs.back, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
   }
@@ -211,6 +215,22 @@ export class BodyStage {
   drawStanding(time: number, camera: Camera, on: MuscleLight, beat: number, organs: Readonly<Record<Organ, number>>, dt: number, still: boolean) {
     const size = this.fit();
     if (!size) return;
+    this.standingAt(size, time, camera, on, beat, organs, dt, still);
+  }
+
+  /** The same figure twice, each in its own side of the picture, split at `middle` (a share of the width). Hair hangs still. */
+  drawPair(cameras: readonly [Camera, Camera], lights: readonly [MuscleLight, MuscleLight], middle: number) {
+    const size = this.fit();
+    if (!size) return;
+    const gl = this.gl, split = Math.round(size.w * middle);
+    cameras.forEach((camera, side) => {
+      this.clip = side ? [split, 0, size.w - split, size.h] : [0, 0, split, size.h];
+      this.standingAt(size, WAKE_LENGTH, camera, lights[side], 0, { heart: 0, brain: 0 }, 0, true);
+    });
+    this.clip = null; gl.disable(gl.SCISSOR_TEST);
+  }
+
+  private standingAt(size: { w: number; h: number }, time: number, camera: Camera, on: MuscleLight, beat: number, organs: Readonly<Record<Organ, number>>, dt: number, still: boolean) {
     const gl = this.gl, b = this.head, { w, h } = size, aspect = w / h, tall = this.tall, pose = span(time, WAKE.pose), br = span(time, WAKE.breath);
     const breath = Math.sin(Math.PI * Math.min(1, pose * 1.05)) * .9 + (br > 0 ? .5 - .5 * Math.cos(br * 2 * Math.PI) : 0) * 1.1;
     const distance = camera.half / Math.tan(FIELD_OF_VIEW / 2), eye: Vec3 = [0, camera.cy + .10, distance];

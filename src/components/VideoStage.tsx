@@ -28,6 +28,8 @@ interface VideoStageProps {
   after?: ReactNode;
   /** Lease the clip's URL while this player shows it; returns the release. */
   retainMedia: (id: string) => () => void;
+  /** Told while someone labels reps without seeing the model's answers, so the screen around it hides them too. */
+  onBlind?: (blind: boolean) => void;
 }
 
 const SPEEDS = [0.25, 0.5, 1] as const;
@@ -50,6 +52,7 @@ function VideoStagePlayer({
   figure = "male",
   after,
   retainMedia,
+  onBlind,
 }: VideoStageProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -73,6 +76,7 @@ function VideoStagePlayer({
   const playable = ready || clip.status === "no-pose";
   const frames = clip.pose?.frames ?? [];
   const showModel = !labeling || modelShownWhileLabeling;
+  useEffect(() => { onBlind?.(!showModel); return () => onBlind?.(false); }, [onBlind, showModel]);
   const pose = clip.pose, isSquat = exercise !== null && supportsRepFindings(exercise);
   const squat = useMemo(() => pose && isSquat ? findSquatReps(pose) : null, [pose, isSquat]);
   const trace = useMemo(() => pose && squat?.status === "counted" ? squatTrace(pose, squat.reps) : null, [pose, squat]);

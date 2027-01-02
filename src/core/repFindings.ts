@@ -49,7 +49,7 @@ export interface RepStandout { rep: number; direction: 'shallower' | 'deeper' }
 export type NotCountedReason = 'legs-hidden' | 'legs-implausible' | 'tracking-gap' | 'no-full-reps' | 'unclear-reps' | 'signals-disagree' | 'invalid-pose';
 export type RepFindings =
   // `movementLeftOut`: something before the first or after the last repetition was not counted, such as a walkout, a rerack or half a squat.
-  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; movementLeftOut: boolean; /** Null when the depths could not be compared, which is not the same as even. */ standouts: RepStandout[] | null }
+  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; movementLeftOut: boolean; /** Null when the depths could not be compared, which is not the same as even. */ standouts: RepStandout[] | null; /** Repetitions, from 1, whose depth was too unclear to compare with the others. */ notCompared: number[] }
   | { status: 'not-counted'; version: typeof REP_FINDINGS_VERSION; reason: NotCountedReason };
 
 /** Back squat is the only exercise with any real-footage check so far. */
@@ -215,15 +215,16 @@ function depthAt(bodies: readonly (Body | null)[], times: readonly number[], bot
     knee: middle(b => (b.left.knee + b.right.knee) / 2), torso: middle(b => b.torso), shin: middle(b => b[side].shin) };
 }
 
-function findStandouts(depths: readonly (Depth | null)[]): RepStandout[] | null {
-  if (depths.length < P.minRepsToCompare) return null;
+function findStandouts(depths: readonly (Depth | null)[]): Pick<Extract<RepFindings, { status: 'counted' }>, 'standouts' | 'notCompared'> {
+  const none = { standouts: null, notCompared: [] };
+  if (depths.length < P.minRepsToCompare) return none;
   const measured = depths.filter((d): d is Depth => d !== null);
-  if (measured.length < P.minCleanReps) return null;
+  if (measured.length < P.minCleanReps) return none;
   // The tracker sometimes folds the body onto the hands or a bystander; that changes its proportions.
   const torso = median(measured.map(d => d.torso)), shin = median(measured.map(d => d.shin));
   const keepsShape = (d: Depth) => Math.abs(d.torso / torso - 1) < P.maxShapeChange && Math.abs(d.shin / shin - 1) < P.maxShapeChange;
   const clean = measured.filter(keepsShape);
-  if (clean.length < P.minCleanReps) return null;
+  if (clean.length < P.minCleanReps) return none;
   const usual = (name: 'hip' | 'thigh' | 'shoulder' | 'knee') => median(clean.map(d => d[name]));
   const typical = { hip: usual('hip'), thigh: usual('thigh'), shoulder: usual('shoulder'), knee: usual('knee') };
   const standouts = depths.flatMap((d, i): RepStandout[] => {
@@ -234,7 +235,8 @@ function findStandouts(depths: readonly (Depth | null)[]): RepStandout[] | null 
     return [{ rep: i + 1, direction: up > 0 ? 'shallower' : 'deeper' }];
   });
   // When many repetitions differ there is no usual depth to compare with.
-  return standouts.length <= depths.length * P.maxStandoutShare ? standouts : null;
+  if (standouts.length > depths.length * P.maxStandoutShare) return none;
+  return { standouts, notCompared: depths.flatMap((d, i) => d && keepsShape(d) ? [] : [i + 1]) };
 }
 
 export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
@@ -287,6 +289,6 @@ export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
   const uncounted = [...all, ...small].some(m => shownBy(m, 0) > 1 && (m.bottom <= from - P.maxBottomGapSeconds || m.bottom >= to + P.maxBottomGapSeconds));
   const movementLeftOut = uncounted || SIGNALS.filter(name => found[name]?.cutOff).length >= 2;
   const shin = median(seen.map(i => Math.max(bodies[i]!.left.shin, bodies[i]!.right.shin)));
-  const standouts = findStandouts(set.map(m => depthAt(bodies, times, (m.hip ?? m).bottom, side, P.legPerShin * shin)));
-  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, movementLeftOut, standouts };
+  const compared = findStandouts(set.map(m => depthAt(bodies, times, (m.hip ?? m).bottom, side, P.legPerShin * shin)));
+  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, movementLeftOut, ...compared };
 }

@@ -121,6 +121,10 @@ describe('squat rep count', () => {
     const fold: Edit = (l, t) => { if (t > 7.8 && t < 8.2) for (const i of [11, 12, 23, 24]) l[i].y = l[25].y + .02; return l; };
     expect(findSquatReps(squats(alike, fold))).not.toMatchObject({ standouts: [expect.anything()] });
   });
+  it('names the rep it could not compare', () => {
+    expect(findSquatReps(squats([80, 80, 108, 80, 80, 80, 80, 80], hide(5.9, 6.1)))).toMatchObject({ status: 'counted', standouts: [], notCompared: [3] });
+    expect(findSquatReps(squats(alike))).toMatchObject({ standouts: [], notCompared: [] });
+  });
   it('has no usual depth to compare with when many reps differ', () => {
     expect(findSquatReps(squats([80, 80, 80, 108, 108, 108, 80, 108, 80]))).toMatchObject({ status: 'counted', standouts: null });
   });

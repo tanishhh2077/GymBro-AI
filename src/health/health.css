@@ -38,3 +38,21 @@
 .health-reads b { display: block; color: var(--lift-ink); font-weight: 500; }
 .health-off { width: 100%; margin-top: 1.5rem; }
 @media (prefers-reduced-motion: reduce) { .health-reads summary svg { transition: none; } }
+
+/* Sleep debt and the day's energy. */
+.health-views { margin-block: .25rem .5rem; }
+.health-energy { padding-bottom: .5rem; }
+.health-energy [data-past] { stroke: #8d887f; }
+.health-energy svg { cursor: ew-resize; }
+.health-rested { fill: none; stroke: #8d887f; stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
+.health-key { display: flex; align-items: center; gap: .5rem; margin-top: .375rem; color: var(--lift-dim); font-size: .875rem; }
+.health-key i { width: 1.125rem; border-top: 2px dotted #8d887f; }
+.home-facts > div:has(small) { padding-block: .5rem; }
+.home-sheet .lift-pair-buttons .lift-second { flex: 1 0 auto; white-space: nowrap; }
+.health-next { padding-block: 1rem; border-top: 1px solid var(--lift-rule); }
+.health-next > p { margin-bottom: .875rem; text-wrap: pretty; }
+.health-next + .lift-row { border-top: 1px solid var(--lift-rule); }
+.health-how p { padding-bottom: .875rem; color: var(--lift-dim); font-size: .9375rem; text-wrap: pretty; }
+/* A range of times may break in two before it squeezes its name. */
+.home-facts div:has(> .health-when) > dt { flex: 1 0 7.5rem; }
+.home-facts dd.health-when { flex: 0 1 auto; text-wrap: balance; }

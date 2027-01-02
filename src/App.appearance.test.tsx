@@ -27,7 +27,8 @@ beforeEach(() => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(false);
   vi.mocked(SystemBars.setStyle).mockReset().mockResolvedValue();
   localStorage.clear(); systemDark = false; listeners.clear();
-  vi.stubGlobal('matchMedia', () => ({
+  // Only the color question is under test; the window is a phone's.
+  vi.stubGlobal('matchMedia', (query: string) => !query.includes('prefers-color-scheme') ? { matches: false, addEventListener() {}, removeEventListener() {} } : ({
     get matches() { return systemDark; }, media: '(prefers-color-scheme: dark)', onchange: null,
     addEventListener: (_name: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_name: string, listener: () => void) => listeners.delete(listener),

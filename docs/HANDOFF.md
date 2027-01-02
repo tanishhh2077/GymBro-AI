@@ -20,8 +20,8 @@ the fixed 31-entry catalog (`ml/gymbro_ml/exercises.py`, mirrored in the app)
 and one local video; MediaPipe pose estimation (body landmark positions per
 frame) runs on the phone and the app draws a skeleton overlay and the main
 joint's 2D angle chart. It names a squat, deadlift or bench press by itself and
-replays a squat on the 3D body (D-next, check your form). Development builds also
-count squats and name a clearly higher or deeper rep.
+replays a squat on the 3D body (D-097). It also
+counts squats and names a clearly higher or deeper rep, marked as a test.
 There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## How to start
@@ -85,11 +85,24 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   [src/home/AGENTS.md](../src/home/AGENTS.md), `src/core/nextUp.ts` and
   `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
   the opening, Home and Lift share. Browser specs move around with `goTo` in
-  `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
+  `tests/browser/app.ts`, because Home has no tab bar.
+- **Laptop Home:** a window of 1024 by 560 or more shows the body, progress by muscle and
+  a slider through the weeks. Code and rules: [src/desk/AGENTS.md](../src/desk/AGENTS.md)
+  and `src/core/trainingYear.ts`. Browser specs run at 1000 px wide, so they get the
+  phone's Home; `desk.spec.ts` sets its own size. Other screens have no laptop layout.
+- **Sleep debt and energy (D-094):** the Sleep sheet opens on Today, with
+  sleep debt, the day's energy line and the best time to lift; the body's light follows
+  it. After short sleep the next workout is offered with fewer sets. Code:
+  `core/sleepEnergy.ts`, `core/lighterDay.ts`, `store/usualSets.ts`,
+  `health/SleepToday.tsx`.
 - **Apple Health (D-092):** on iPhone, Settings has an Apple Health page, and Home
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
   GitHub's Mac and has never run on an iPhone.
+- **Meet the future you (D-095):** Home opens two likely versions of the
+  person, with ranges for a lift, goals and past checks. Code and rules:
+  [src/future/AGENTS.md](../src/future/AGENTS.md), `src/core/forecast.ts` and
+  [FORECAST.md](FORECAST.md). Tested on made-up logs only.
 - **Mitra (D-093):** "Ask Mitra" on Home's next workout answers, moves workouts,
   eases a day and remembers. Settings, You and your plan has how it talks, what it
   remembers and its AI. Code and rules: [src/mitra/AGENTS.md](../src/mitra/AGENTS.md).

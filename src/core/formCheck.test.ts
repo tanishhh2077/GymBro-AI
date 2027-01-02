@@ -38,8 +38,12 @@ describe('naming the exercise', () => {
   });
   it('stays silent when it cannot tell', () => {
     const standing = () => squat(0), pushUp = (t: number) => ({ ...bench(t), ...both(13, [.3, .7] as const), ...both(15, [.3, .8 + .1 * beat(t)] as const) });
-    const lunge = (t: number) => ({ ...squat(t), 28: [.9, .9] as const }), carried = (t: number) => hands(lower(beat(t), 0), 0, .24);
-    for (const body of [standing, pushUp, lunge, carried]) expect(recognizeExercise(video(12, body))).toBeNull();
+    // Feet together between reps; from the front only the back knee shows the step.
+    const lunge = (t: number) => ({ ...squat(t), 28: [.5 + .4 * beat(t), .9] as const });
+    const frontLunge = (t: number) => ({ ...squat(t), 26: [.5, .7 + .16 * beat(t)] as const });
+    const extension = (t: number) => ({ ...bench(t), ...both(13, [.3, .48] as const) });
+    const carried = (t: number) => hands(lower(beat(t), 0), 0, .24);
+    for (const body of [standing, pushUp, lunge, frontLunge, extension, carried]) expect(recognizeExercise(video(12, body))).toBeNull();
     expect(recognizeExercise(video(12, t => squat(t), .3))).toBeNull();
     expect(recognizeExercise({ ...video(1, standing), frames: [] })).toBeNull();
   });
@@ -63,6 +67,15 @@ describe('the squat the figure replays', () => {
   it('shows a higher rep as higher', () => {
     const made = trace(video(12, t => squat(t, t > 5 && t < 7 ? .6 : 1)));
     expect(depthAtTime(made, 6)).toBeLessThan(depthAtTime(made, 4) - .2);
+  });
+  it('stands up between reps when the lifter walks nearer after the set', () => {
+    const near = (t: number): Joints => {
+      const size = t < 11.5 ? 1 : 1.4;
+      return Object.fromEntries(Object.entries(squat(t)).map(([i, [x, y]]) => [i, [.5 + (x - .5) * size, .9 + (y - .9) * size] as const]));
+    };
+    const made = trace(video(15, near));
+    expect(depthAtTime(made, 5)).toBeLessThan(.05);
+    expect(depthAtTime(made, 14)).toBe(0);
   });
   it('keeps nothing but times and depths', () => {
     expect(Object.keys(trace(video(12, t => squat(t)))).sort()).toEqual(['depth', 'reps', 'seconds', 'version']);

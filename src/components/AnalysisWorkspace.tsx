@@ -91,7 +91,9 @@ export function AnalysisWorkspace({
   const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
   // Named from the video only while nobody has chosen; a choice always wins.
   const recognizedId = useMemo(() => clips[0]?.pose ? recognizeExercise(clips[0].pose) : null, [clips]);
-  const recognized = !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
+  // Someone labeling reps without the model's answers must not see its guess either.
+  const [blind, setBlind] = useState(false);
+  const recognized = !blind && !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
   const selected = selectedId ? analysisExercise(selectedId) : recognized;
   const open = clips[0], squatPose = selected && supportsRepFindings(selected) ? open?.pose : undefined;
   const trace = useMemo(() => {
@@ -191,6 +193,7 @@ export function AnalysisWorkspace({
                           filmedAt={clip.file instanceof File ? clip.file.lastModified : undefined}
                           load={openSet && openSet.set.weight > 0 ? { weight: openSet.set.weight, unit: openSet.workout.unit } : undefined} />}
                         accent={accent}
+                        onBlind={setBlind}
                         retainMedia={retainClipMedia}
                       />
                     </motion.div>
