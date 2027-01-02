@@ -1,8 +1,11 @@
 // The drawing programs (GLSL, the graphics chip's own language) for the page's detailed figure. The metal is lit by a
 // small imagined photo studio, so it reflects windows of light with shape to them instead of one even shine.
 
+import { CLOTH } from '../../src/body3d/clothLook';
+import { LAID, MUSCLE } from '../../src/body3d/muscleLook';
+
 const HEAD = `#version 300 es
-precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler3D;`;
+precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler3D;precision highp sampler2DArray;`;
 
 // hair trails behind the head: free is how far along the lock a point is, over 128 for the ponytail. sway holds the
 // ponytail's drift (x, z) and how far the short hair lags (y)
@@ -11,11 +14,11 @@ uniform vec3 lo,size,nk,sway;uniform mat4 M,VP,LVP;
 vec3 trail(vec3 p,float free,float id){float k=free*255.;
  if(k>127.5){float w=(k-128.)/127.;w=w*(.25+.75*w);p.xz+=sway.xz*w;p.y+=dot(sway.xz,sway.xz)*w*2.4;return p;}
  k=min(1.,k/100.);k*=k*(.45+.9*id);return p+vec3(p.z-nk.z,0.,nk.x-p.x)*sway.y*k;}`;
-// what the surface program needs: U how lit the muscle is, B its fibers, H hair, O the same spot on the standing figure
+// what the surface program needs: U how lit the muscle is, B where it is on the fiber chart, H hair, O the same spot on the standing figure
 const SKIN = `
 layout(location=4)in vec3 skin;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;uniform float on[10];
-out float U;out vec4 B,L;out vec3 H,P,N,O,A;
-void dress(vec3 p,vec3 n,int gi,vec3 rest){vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;B=fib;A=skin;O=rest;
+out float U;` + LAID + `out vec4 L;out vec3 H,P,N,O,A;
+void dress(vec3 p,vec3 n,int gi,vec3 rest){vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;lay(fib);A=skin;O=rest;
  H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);
  P=w.xyz;N=mat3(M)*n;L=LVP*vec4(P+N*.004,1.);gl_Position=VP*w;}`;
 
@@ -68,36 +71,36 @@ vec3 comb(vec3 n,float h){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,n),s=cross(n,a);flo
 
 /** Cast metal skin, dark hair, matte shorts, and red muscle that shows through the metal where it is lit. */
 export const SURFACE = HEAD + `
-in float U;in vec4 B;in vec3 H,P,N,O,A;out vec4 col;uniform mat4 M;uniform vec3 eye,key,ho,hx;uniform sampler3D grain;` + LIGHT + `
-const vec3 EMBER=vec3(.17,.011,.008),GLOW=vec3(.74,.085,.045);
-float shadow(){vec3 s=L.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;float r=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)r+=texture(sh,vec3(s.xy+vec2(i,j)*1.7/1536.,s.z-.0016));return r/25.;}` + FIBRES + `
+in float U;in vec4 D,C,B;in vec3 H,P,N,O,A;out vec4 col;uniform mat4 M;uniform vec3 eye,key,ho,hx;uniform sampler3D grain;uniform sampler2DArray chart;` + LIGHT + `
+float shadow(){vec3 s=L.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;float r=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)r+=texture(sh,vec3(s.xy+vec2(i,j)*1.7/1536.,s.z-.0016));return r/25.;}` + FIBRES + MUSCLE + CLOTH + `
 // a slow unevenness from the casting, then the fine grain a blasted surface keeps. xyz leans the surface, w is its height
 vec4 casting(vec3 p){return (texture(grain,p*7.)-.5)*.16+(texture(grain,p.yzx*33.+.37)-.5)*.34+(texture(grain,p.zxy*97.+.71)-.5)*.9;}
 void main(){
- vec3 n=normalize(N),v=normalize(eye-P);float ao=A.x,edge=(A.z*255.-128.)/127.,f=max(fwidth(edge),.002),cloth=smoothstep(-f,f,edge),seam=exp(-pow((edge-.13)/.05,2.));
+ vec3 n=normalize(N),v=normalize(eye-P);float ao=A.x,edge=(A.z*255.-128.)/127.,f=max(fwidth(edge),.002),cloth=smoothstep(-f,f,edge);ao*=beside(edge);
  bool brow=H.z<-.002;float st=brow?.5:strands(),hair=brow?H.x:smoothstep(.12,.88,H.x+(st-.5)*1.1*(1.-H.z)*step(.03,H.x)*(1.-H.x)*2.),lock=brow?0.:smoothstep(.45,.95,H.x);
  // curves smaller than a pixel would sparkle, so they count as roughness
  vec3 dx=dFdx(n),dy=dFdy(n);float tight=min(.20,dot(dx,dx)+dot(dy,dy));
  n=comb(n,(st-.5)*.0005*lock);
- vec4 g=casting(O);n=normalize(n+mat3(M)*g.xyz*mix(.20,.10,max(hair,cloth)));
- float near=smoothstep(.02,.85,U),m=0.;vec3 red=vec3(0.);
- if(near>.001){float fb=lines(vec2(B.x*21.+B.y*34.+100.,B.y/.045)),fine=lines(vec2(B.x*58.+B.y*70.+300.,B.y/.02)),groove=1.-smoothstep(.0,.30,B.z),tendon=smoothstep(.45,1.10,B.w+(fb-.5)*.5)*(1.-cloth);
-  // the red thins out along its fibers and sinks back into the metal, so it has no edge
-  m=smoothstep(.10,.80,near+((fb-.5)*.55+(fine-.5)*.25)*(1.-near))*(1.-.93*tendon);
-  n=comb(n,((fb-.5)*.0012+(fine-.5)*.0005)*near*(1.-cloth)*(1.-groove));
-  red=mix(EMBER,GLOW,clamp(.42+(fb-.5)*1.3+(fine-.5)*.7,0.,1.))*mix(1.,.30,groove)*mix(.45,1.,ao);}
- float s=shadow(),kd=max(dot(n,key),0.),nv=max(dot(n,v),.001);
- float rough=mix(.36+g.w*.30+.16*(1.-ao),.44,hair);rough=mix(mix(rough,.86,cloth),.40,m*(1.-cloth));rough=min(1.,sqrt(rough*rough+tight*1.6));
+ vec4 g=casting(O);n=normalize(n+mat3(M)*g.xyz*mix(.20,.10,hair)*(1.-cloth));Knit k=knit(n,edge,smoothstep(.05,.9,U)*border());
+ float near=smoothstep(.0,.45,U),m=0.,open=1.,shade=1.;vec3 red=vec3(0.),wet=n;
+ if(near>.001){Meat q=meat(n,near,cloth,ao,v,key);m=q.m*(1.-cloth);red=q.red;n=q.n;wet=q.film;open=mix(1.,q.open,near);ao*=open;shade=q.shade;}
+ n=normalize(mix(n,k.n,cloth));ao*=mix(1.,k.open,cloth);
+ float s=shadow()*shade,kd=max(dot(n,key),0.),nv=max(dot(n,v),.001);
+ float rough=mix(.36+g.w*.30+.16*(1.-ao),.44,hair);rough=mix(mix(rough,.86,cloth),.58,m*(1.-cloth));rough=min(1.,sqrt(rough*rough+tight*1.6));
  vec3 f0=mix(vec3(.50,.465,.415),vec3(.56,.52,.46),clamp(.5+g.w*1.4,0.,1.));
- f0=mix(mix(mix(f0,vec3(.13,.112,.095)*(.45+1.1*st),hair),vec3(.030),cloth),vec3(.060,.045,.04),m);
- vec3 base=mix(mix(vec3(.060,.055,.049),vec3(.020,.017,.015),hair),vec3(.016,.0155,.015)*(1.+g.w),cloth);
- base=mix(base*mix(1.,.55,seam*cloth),mix(red*1.35,vec3(.016)+red*.10,cloth),m);
+ f0=mix(mix(mix(f0,vec3(.13,.112,.095)*(.45+1.1*st),hair),vec3(.012),cloth),vec3(.030,.020,.018),m);
+ vec3 base=mix(mix(vec3(.060,.055,.049),vec3(.020,.017,.015),hair),k.base,cloth);
+ base=mix(base,red,m);
  vec3 mirror=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  float seen=clamp(pow(nv+ao,mix(2.2,1.2,rough))-1.+ao,0.,1.); // folds see less of the studio
  vec3 c=studio(reflect(-v,n),key,rough,mix(.10,1.,s)*smoothstep(-.25,.25,dot(n,key)))*mirror*seen*1.25;
  c+=base*(kd*s*vec3(1.5,1.38,1.18)*mix(.3,1.,ao)+mix(vec3(.06),vec3(.16,.157,.153),n.y*.5+.5)*ao*ao);
  c+=base*pow(max(dot(n,normalize(vec3(.80,.30,-.72))),0.),1.4)*vec3(1.2,1.12,1.)*ao;
- c+=red*m*mix(1.,.3,cloth)*.17*ao*(.35+.65*nv);
+ c+=vec3(.060,.058,.055)*k.sheen*pow(1.-nv,2.5)*(.35+kd*s)*ao*cloth;
+ if(m>.001){float bare=m*(1.-cloth),f=pow(1.-max(dot(wet,v),0.),5.);
+  // light soaks into muscle and comes back redder past the edge of the shade, and a wet film on top mirrors the windows
+  c+=red*vec3(1.,.5,.4)*bare*(smoothstep(-.45,.6,dot(n,key))-max(dot(n,key),0.))*.55*ao*mix(.4,1.,s);
+  c+=studio(reflect(-v,wet),key,.42,mix(.10,1.,s)*smoothstep(-.25,.25,dot(wet,key)))*(.050+.35*f)*bare*ao*1.5;}
  col=vec4(film(c*mix(.5,1.,smoothstep(-.02,.30,P.y))),1.);}`;
 
 export const IRON = HEAD + `

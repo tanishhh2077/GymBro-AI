@@ -23,6 +23,24 @@ Settings share one way back.
   and has not been run. Android's own code for the old Light/Dark choice is still there,
   unused.
 
+### 2027-01-02 - Muscles with depth and smooth fibers, app and landing page
+
+Claude Code (Opus 5.6). The red fibers ran in zigzags, worst on the back. They are now
+looked up at every pixel from one chart that the app and the landing page share, the
+squat shows them too, and pale tendon patches are gone. Lit muscles also have real
+depth now: bellies, grooves and bundles that catch the light. A second pass then fixed
+what still looked torn or unfinished: the edges between muscles, tendon ends, the middle
+of the body and the ribs. A third made the strands uneven and separate, with a soft shine
+and tan tendons, gave the top and shorts a real knit with hems, and stopped the arm's red
+from spilling onto the ribs. How it works:
+[BODY_FIGURE.md](BODY_FIGURE.md#the-fibers-on-lit-muscles).
+
+- Checks in a cloud session on Node 22: 4,101 unit tests, lint, both builds, and the 17
+  browser tests of the screens with a figure. Every muscle looked at up close, standing
+  and in the squat, on the man and the woman, and the bench press and deadlift looked at.
+- Limits: the lit muscles cost the graphics chip more than before, and speed and look
+  were not tried on a real phone or in Safari.
+
 ### 2027-01-02 - The landing page (D-102)
 
 Claude Code (Opus 5.6). `site/` holds the landing page as a site of its own, with the
