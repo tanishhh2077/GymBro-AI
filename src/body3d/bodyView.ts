@@ -1,7 +1,9 @@
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
-import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot } from './stage';
+import type { BodyShape, Reshaper } from './reshape/reshaper';
+import type { Measures } from './reshape/tapes';
+import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
@@ -64,6 +66,8 @@ export class BodyView {
   private turn = 0;
   private spin = 0;
   private held = false;
+  /** Seconds a change of shape takes. */
+  private shaping = 0;
   private from: Camera | null = null;
   private moved = 1;
   private camera: Camera | null = null;
@@ -80,7 +84,9 @@ export class BodyView {
   private closed = new AbortController();
   private measuring = false;
 
-  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true) {
+  private shaper: Promise<Reshaper> | null = null;
+
+  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true, private openShaper?: () => Promise<Reshaper>) {
     this.stage = stage;
     this.wake = wake && !still ? 0 : WAKE_LENGTH;
     this.resized = new ResizeObserver(() => this.refresh());
@@ -95,7 +101,10 @@ export class BodyView {
     const stage = new BodyStage(canvas, bones, figure, body, organs);
     stage.onLost = options.onLost;
     stage.pace.begin(beat);
-    return new BodyView(canvas, stage, options.still, options.wake);
+    return new BodyView(canvas, stage, options.still, options.wake, async () => {
+      const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`)]);
+      return reshaperFor(figure, body, shares);
+    });
   }
 
   // Low Power Mode may have been switched while the app was out of sight, so watch the screen again before drawing on.
@@ -144,6 +153,21 @@ export class BodyView {
     this.refresh();
   }
 
+  /** The body for these measurements, for `reshape`. The first one takes longer, because the figure is studied first. */
+  async shapeFor(measures: Measures): Promise<BodyShape> {
+    if (!this.openShaper) throw new Error('This figure cannot be reshaped.');
+    // A failed download may work the next time.
+    this.shaper ??= this.openShaper().catch((error: unknown) => { this.shaper = null; throw error; });
+    return (await this.shaper).fit(measures);
+  }
+
+  /** Glides the standing figure into someone's own shape, or back to the sculpted one with null. */
+  reshape(shape: StageShape | null, seconds = .65) {
+    this.stage.reshape(shape); this.shaping = this.still ? 0 : seconds;
+    if (this.still) this.stage.glideShape(1);
+    this.refresh();
+  }
+
   /** Follows a finger; the figure keeps a little of the speed when let go. */
   drag(pixels: number, seconds: number) {
     const angle = pixels * TURN_PER_PIXEL;
@@ -189,6 +213,7 @@ export class BodyView {
       this.turn += this.spin * dt; this.spin *= Math.exp(-dt * 3.2);
       if (Math.abs(this.spin) < .02) this.spin = 0; else busy = true;
     }
+    if (this.mode === 'standing' && this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
     const pair = this.standing?.pair;
     if (pair && this.standing) {
       const { place, frame } = this.standing, half = place.width / 2;

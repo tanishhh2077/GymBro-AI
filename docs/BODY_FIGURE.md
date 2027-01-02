@@ -10,6 +10,8 @@ another site.
 | `male.body` | the man, his waking pose and six squat poses | `82bff0627c81135fdb5a1570eeb2c4d5a2f2515c8b638badcde0ebe80c83331b` |
 | `female.body` | the same for the woman | `a89ad3d478b7913ef7ef93c15ae751caf41695c54831b5362369f48e5c8baedc` |
 | `organs.body` | the heart and the brain | `8c1a3f9ac5471431eecc7774d0f8cfc1aff3ed50331155ebc362f9f6604084b6` |
+| `male-shares.body` | how much each point of the man belongs to an arm and to the head, for reshaping | `b1dcdf2972299b1d3497843269b3381697a07480d085ad89277576b91089afef` |
+| `female-shares.body` | the same for the woman | `f99f70c9f081f7f4998f7edd682f468a7a0bc9196cd29bad0b4b927c4266f4c9` |
 
 ## Sources and licences
 
@@ -17,8 +19,10 @@ another site.
   CC0, so no credit is required. Posed, clothed and given hair for this app.
 - **Muscle areas:** drawn for Sorma as outlines on these bodies. They decide which
   point of the skin belongs to which muscle, and the slight swell of each muscle.
-- **Joint weights:** ecorche-body, from MakeHuman. CC0. They decide how the skin
+- **Joint weights:** from MakeHuman, CC0, via ecorche-body. They decide how the skin
   follows each joint.
+- **Arm and head shares:** those joint weights, copied to each point from the nearest point of the same sculpture. Below the wrist
+  a whole hand counts as arm, because its repaired fingers lie nearest to the thigh.
 - **Heart and brain:** BodyParts3D, © The Database Center for Life Science, via
   open-anatomy-3d. CC BY 4.0. Simplified.
 
@@ -39,6 +43,19 @@ of the face alone; that needs about 105,000 and a repack.
 
 The programs that made the files need the original sculptures and are not in
 this repository.
+
+## Someone's own shape
+
+`src/body3d/reshape/` turns height, weight and any tape measurements into a body.
+`reshaperFor(...)` opens once per figure, `fit({ height, weight, waist, ... })` takes
+centimetres and kilograms and returns a `BodyShape`, and `BodyView.reshape(shape)`
+glides the figure on screen into it; `null` is the sculpted figure again. The hands
+move in one piece with the wrists, and smoothing is solved as heat spreading over the
+skin, because averaging neighbours left rings at the clothing edges. The heights in
+`PLACES` belong to this sculpture and need checking again for a new one.
+
+Missing tapes are estimated from the US Army's ANSUR II survey (public data from
+www.openlab.psu.edu/ansur2/), so very heavy bodies are the roughest guess.
 
 ## Changing or copying a figure
 
