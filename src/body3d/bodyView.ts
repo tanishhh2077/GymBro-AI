@@ -1,7 +1,9 @@
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
-import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot } from './stage';
+import type { BodyShape, Reshaper } from './reshape/reshaper';
+import type { Measures } from './reshape/tapes';
+import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
@@ -59,9 +61,13 @@ export class BodyView {
   private last = 0;
   private wake: number;
   private lift = 0;
+  /** Where a squat's depth comes from when something else, such as a video, sets the pace. */
+  private paced: { depth: () => number; moving: boolean } | null = null;
   private turn = 0;
   private spin = 0;
   private held = false;
+  /** Seconds a change of shape takes. */
+  private shaping = 0;
   private from: Camera | null = null;
   private moved = 1;
   private camera: Camera | null = null;
@@ -78,7 +84,9 @@ export class BodyView {
   private closed = new AbortController();
   private measuring = false;
 
-  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true) {
+  private shaper: Promise<Reshaper> | null = null;
+
+  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true, private openShaper?: () => Promise<Reshaper>) {
     this.stage = stage;
     this.wake = wake && !still ? 0 : WAKE_LENGTH;
     this.resized = new ResizeObserver(() => this.refresh());
@@ -93,7 +101,10 @@ export class BodyView {
     const stage = new BodyStage(canvas, bones, figure, body, organs);
     stage.onLost = options.onLost;
     stage.pace.begin(beat);
-    return new BodyView(canvas, stage, options.still, options.wake);
+    return new BodyView(canvas, stage, options.still, options.wake, async () => {
+      const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`)]);
+      return reshaperFor(figure, body, shares);
+    });
   }
 
   // Low Power Mode may have been switched while the app was out of sight, so watch the screen again before drawing on.
@@ -125,6 +136,9 @@ export class BodyView {
     this.refresh();
   }
 
+  /** Shows the squat at the depth this returns, asked before each picture while `moving`, and once when it stops. */
+  follow(depth: () => number, moving: boolean) { this.paced = { depth, moving }; this.refresh(); }
+
   /** Stands the figure in one part of the canvas with these muscle numbers lit, these joints ringed and these organs showing. */
   stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS, organs: readonly Organ[] = NO_ORGANS, pair?: PairLight) {
     const old = this.standing;
@@ -136,6 +150,21 @@ export class BodyView {
       this.from = { ...this.camera, angle: this.camera.angle - this.turn }; this.moved = 0;
     }
     this.standing = { frame, lights, place, marks, organs, ...(pair ? { pair } : {}) };
+    this.refresh();
+  }
+
+  /** The body for these measurements, for `reshape`. The first one takes longer, because the figure is studied first. */
+  async shapeFor(measures: Measures): Promise<BodyShape> {
+    if (!this.openShaper) throw new Error('This figure cannot be reshaped.');
+    // A failed download may work the next time.
+    this.shaper ??= this.openShaper().catch((error: unknown) => { this.shaper = null; throw error; });
+    return (await this.shaper).fit(measures);
+  }
+
+  /** Glides the standing figure into someone's own shape, or back to the sculpted one with null. */
+  reshape(shape: StageShape | null, seconds = .65) {
+    this.stage.reshape(shape); this.shaping = this.still ? 0 : seconds;
+    if (this.still) this.stage.glideShape(1);
     this.refresh();
   }
 
@@ -184,6 +213,7 @@ export class BodyView {
       this.turn += this.spin * dt; this.spin *= Math.exp(-dt * 3.2);
       if (Math.abs(this.spin) < .02) this.spin = 0; else busy = true;
     }
+    if (this.mode === 'standing' && this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
     const pair = this.standing?.pair;
     if (pair && this.standing) {
       const { place, frame } = this.standing, half = place.width / 2;
@@ -206,8 +236,9 @@ export class BodyView {
     } else if (this.mode === 'squat') {
       const camera = gymFrame(width, height);
       camera.angle += this.turn; this.camera = camera;
-      if (!this.still) { this.lift += dt; busy = true; }
-      this.stage.drawSquat(this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
+      if (this.paced) busy ||= this.paced.moving;
+      else if (!this.still) { this.lift += dt; busy = true; }
+      this.stage.drawSquat(this.paced ? this.paced.depth() : this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
     } else {
       let camera = this.standing ? frameInside(FRAMES[this.standing.frame], this.stage.tall, this.standing.place, width, height)
         : frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);

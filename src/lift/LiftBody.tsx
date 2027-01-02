@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import type { BodyView, Place } from '@/body3d/bodyView';
 import type { Organ, Spot } from '@/body3d/stage';
 import type { Figure } from '@/body3d/figureFile';
+import type { BodyShape } from '@/body3d/reshape/reshaper';
+import type { Measures } from '@/body3d/reshape/tapes';
 import type { MuscleGroup } from '@/types/training';
 import { WHOLE_BODY, type BodyScene } from './bodyScene';
 
@@ -28,6 +30,30 @@ class Room {
     if (view) view.onDrawn = front => this.tell(front ? { chest: view.spot('chest'), legs: view.spot('legs'), heart: view.spot('heart'), brain: view.spot('brain') } : null);
     else this.tell(null);
     this.place();
+    void this.fit();
+  }
+  private measures: Measures | null = null;
+  private told: ((shape: BodyShape | null) => void) | null = null;
+  private seconds: number | undefined;
+  private fitting = false;
+  /** Gives the figure someone's own shape, or the sculpted one back. `told` hears the body once it is on its way, or null when it could not be made. */
+  wear(measures: Measures | null, told: ((shape: BodyShape | null) => void) | null = null, seconds?: number) { this.measures = measures; this.told = told; this.seconds = seconds; void this.fit(); }
+  /** Always works on the newest numbers and skips the ones in between. */
+  private async fit() {
+    if (this.fitting) return;
+    this.fitting = true;
+    try {
+      for (let done: Measures | null | undefined; this.view && done !== this.measures;) {
+        const view: BodyView = this.view, measures: Measures | null = this.measures, shape: BodyShape | null = measures && await view.shapeFor(measures);
+        // Let the screen draw between two bodies.
+        await new Promise(next => window.setTimeout(next));
+        done = measures;
+        if (view !== this.view) { done = undefined; continue; }
+        if (measures !== this.measures && !measures !== !this.measures) continue;
+        view.reshape(shape, this.seconds);
+        if (measures === this.measures) this.told?.(shape);
+      }
+    } catch (error) { console.warn('Body shape', error); this.told?.(null); } finally { this.fitting = false; }
   }
   show(scene: BodyScene) { this.scene = scene; this.place(); }
   enter(slot: HTMLElement) { this.slots.push(slot); this.place(); }
@@ -117,6 +143,13 @@ export function useBodyScene(scene: BodyScene) {
   const room = useContext(RoomContext);
   useLayoutEffect(() => room?.show(scene));
 }
+/** Shows the figure in this shape while the screen is open. `measures` and `told` must stay the same between renders until they change. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useBodyShape(measures: Measures | null, told: (shape: BodyShape | null) => void, seconds?: number) {
+  const room = useContext(RoomContext);
+  useEffect(() => { room?.wear(measures, told, seconds); }, [room, measures, told, seconds]);
+  useEffect(() => () => room?.wear(null), [room]);
+}
 /** Follows where the pointers to the figure end. The callback must stay the same between renders. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useBodySpots(follow: (spots: Spots | null) => void) {
@@ -128,10 +161,12 @@ export function useBodySpots(follow: (spots: Spots | null) => void) {
   }, [room, follow]);
 }
 
-/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, with `onOrgan` the showing heart or brain, and with `onMark` the ringed joint. */
-export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onOrgan?: (organ: Organ) => void; onMark?: (key: string) => void }) {
+/** The part of a screen where the figure stands. Drag turns it; with `onTap`, a tap names the muscle under the finger, with `onHover` a mouse does without a click, with `onOrgan` the showing heart or brain, and with `onMark` the ringed joint. */
+export function BodySlot({ className = '', scene, onTap, onHover, onOrgan, onMark }: { className?: string; scene?: BodyScene; onTap?: (group: MuscleGroup) => void; onHover?: (over: { group: MuscleGroup; x: number; y: number } | null) => void; onOrgan?: (organ: Organ) => void; onMark?: (key: string) => void }) {
   const room = useContext(RoomContext), slot = useRef<HTMLDivElement>(null);
   const finger = useRef<{ id: number; x: number; from: [number, number]; at: number; dragging: boolean } | null>(null);
+  const looking = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(looking.current), []);
   useLayoutEffect(() => { if (scene) room?.show(scene); });
   useLayoutEffect(() => {
     const element = slot.current;
@@ -155,9 +190,20 @@ export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { cl
     event.currentTarget.setPointerCapture(event.pointerId);
     finger.current = { id: event.pointerId, x: event.clientX, from: [event.clientX, event.clientY], at: event.timeStamp, dragging: false };
   }
+  // Finding the muscle looks through the whole skin, so it is done once a picture at most.
+  function look(clientX: number, clientY: number) {
+    cancelAnimationFrame(looking.current);
+    looking.current = requestAnimationFrame(() => {
+      const group = room?.muscleAt(clientX, clientY), box = slot.current?.getBoundingClientRect();
+      onHover?.(group && box ? { group, x: clientX - box.left, y: clientY - box.top } : null);
+    });
+  }
+  function leave() { cancelAnimationFrame(looking.current); onHover?.(null); }
   function move(event: PointerEvent<HTMLDivElement>) {
     const f = finger.current;
+    if (!f && onHover && event.pointerType === 'mouse') look(event.clientX, event.clientY);
     if (!f || f.id !== event.pointerId || (!f.dragging && Math.abs(event.clientX - f.from[0]) < TAP)) return;
+    if (!f.dragging && onHover) leave();
     f.dragging = true;
     room?.drag(event.clientX - f.x, (event.timeStamp - f.at) / 1000);
     f.x = event.clientX; f.at = event.timeStamp;
@@ -169,13 +215,13 @@ export function BodySlot({ className = '', scene, onTap, onOrgan, onMark }: { cl
     // Holding still before letting go means stop here, not spin.
     if (f.dragging) { room?.release(!cancelled && event.timeStamp - f.at < 80); return; }
     if (cancelled || Math.hypot(event.clientX - f.from[0], event.clientY - f.from[1]) >= TAP) return;
-    const mark = onMark && room?.markAt(event.clientX, event.clientY), organ = onOrgan && room?.organAt(event.clientX, event.clientY);
-    const group = onTap && !organ && room?.muscleAt(event.clientX, event.clientY);
+    const mark = onMark && room?.markAt(event.clientX, event.clientY), organ = !mark && onOrgan && room?.organAt(event.clientX, event.clientY);
+    const group = onTap && !mark && !organ && room?.muscleAt(event.clientX, event.clientY);
     if (mark) onMark(mark);
     if (organ) onOrgan(organ);
     if (group) onTap(group);
   }
   // It only turns a decoration, and every muscle has a button too, so it stays out of the tab order and screen readers.
-  return <div ref={slot} className={`lift-slot ${className}`} aria-hidden="true" onPointerDown={down} onPointerMove={move}
+  return <div ref={slot} className={`lift-slot ${className}`} aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerLeave={onHover && leave}
     onPointerUp={up} onPointerCancel={event => up(event, true)} />;
 }

@@ -388,7 +388,7 @@ it('keeps the active workout and its timer in order with every panel open', asyn
 });
 
 // The h1 is the screen's tagline rather than its name; that wording is a product choice, recorded in the report.
-const analyzeTitle = 'See your exercise pose,sample by sample.';
+const analyzeTitle = 'Check your form';
 
 it('keeps Analyze in order, empty and after a clip with no pose', async () => {
   await render(library());

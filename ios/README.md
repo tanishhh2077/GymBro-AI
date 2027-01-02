@@ -42,8 +42,8 @@ The `ios-device` job in `.github/workflows/mobile-builds.yml` builds an
 the file format iPhones install apps from. "Unsigned" means it carries no Apple
 signature yet, and an iPhone refuses to run an app without one.
 
-- The job runs only on GitHub after a push (or a manual run from the Actions
-  tab). Download the `GymBroAI-ios-unsigned-<run number>` artifact from that
+- The job runs only on GitHub, when someone starts "Mobile prototypes" from the
+  Actions tab with `iphone`, the default choice. Download the `GymBroAI-ios-unsigned-<run number>` artifact from that
   run's summary within one day, before it expires.
 - The artifact also holds `GymBroAI-unsigned-health-<run number>.ipa`. It is the
   same app with Apple's Health permission (an entitlement) attached, which a

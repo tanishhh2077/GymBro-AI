@@ -5,7 +5,7 @@ import { Button } from './ui-button';
 import '@/lift/lift.css';
 import './account.css';
 
-type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'health' | 'help';
+type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'shape' | 'health' | 'help';
 
 export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, hasHealth = false, introOpen }: {
   open: boolean; onOpenChange: (open: boolean) => void;
@@ -30,7 +30,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
     else if (open) introTookFocus.current = false;
   }, [introOpen, open]);
   const places: Array<[Destination, string]> = [['details', 'You and your plan'], ...(hasAccount ? [['account', 'Account'] as [Destination, string]] : []),
-    ['routines', 'Routines'], ...(hasHealth ? [['health', 'Apple Health'] as [Destination, string]] : []), ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ['help', 'Help']];
+    ['routines', 'Routines'], ...(hasHealth ? [['health', 'Apple Health'] as [Destination, string]] : []), ['shape', 'Build your body'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ['help', 'Help']];
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Trigger asChild><Button ref={triggerRef} variant="ghost" size="icon" aria-label="Settings"><GearIcon aria-hidden="true" /></Button></Dialog.Trigger>
     <Dialog.Portal>

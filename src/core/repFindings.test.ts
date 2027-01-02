@@ -80,6 +80,61 @@ describe('squat rep count', () => {
   it('counts reps of clearly different depth', () => {
     expect(findSquatReps(squats([80, 80, 108, 80, 80, 50, 80, 80]))).toMatchObject({ status: 'counted', reps: { length: 8 } });
   });
+  it('points out one clearly shallower and one clearly deeper rep', () => {
+    const found = findSquatReps(squats([80, 80, 108, 80, 80, 50, 80, 80]));
+    expect(found).toMatchObject({ status: 'counted', standouts: [{ rep: 3, direction: 'shallower' }, { rep: 6, direction: 'deeper' }] });
+  });
+  it('stays quiet about differences the measurement cannot support', () => {
+    expect(findSquatReps(squats([80, 87, 74, 90, 80, 72]))).toMatchObject({ status: 'counted', standouts: [] });
+  });
+  // Only rep 4 changes: its knees move forward or up, its hips stay higher or its chest stays up, by these image shares.
+  const change = (kneeX: number, kneeY: number, hipY: number, chestY: number): Edit => (l, t) => {
+    const weight = t > 7 && t < 9 ? Math.sin((t - 7) * Math.PI / 2) ** 2 : 0;
+    for (const i of [25, 26]) { l[i].x += kneeX * weight; l[i].y -= kneeY * weight; }
+    for (const i of [23, 24]) l[i].y -= hipY * weight;
+    for (const i of [11, 12]) l[i].y -= chestY * weight;
+    return l;
+  };
+  const alike = [80, 80, 80, 80, 80, 80, 80];
+  // Every other measure passes in each of these, so each one shows that its own limit works.
+  it.each([
+    ['the hips are barely higher', .02, 0, .045, .06],
+    ['the hips are no higher above the knees', .02, .04, .06, .06],
+    ['the chest is barely higher', 0, 0, .06, .03],
+    ['the knees bend almost as far', -.02, 0, .05, .06],
+  ])('stays quiet when not every measure differs clearly: %s', (_, kneeX, kneeY, hipY, chestY) => {
+    expect(findSquatReps(squats(alike, change(kneeX, kneeY, hipY, chestY)))).toMatchObject({ status: 'counted', standouts: [] });
+  });
+  it('stays quiet when the hips are not steady at the bottom', () => {
+    const shaking: Edit = (l, t) => {
+      change(0, 0, .07, .07)(l, t);
+      if (t > 7.8 && t < 8.2) for (const i of [23, 24]) l[i].y += [0, .04, -.04][Math.round(t * FPS) % 3];
+      return l;
+    };
+    expect(findSquatReps(squats(alike, shaking))).toMatchObject({ status: 'counted', standouts: [] });
+  });
+  it('points the rep out once they all do', () => {
+    expect(findSquatReps(squats(alike, change(0, 0, .07, .07)))).toMatchObject({ standouts: [{ rep: 4, direction: 'shallower' }] });
+  });
+  it('does not call a rep deeper when the tracked body folds up', () => {
+    // Real footage did this: at the bottom the whole body was found on the hands.
+    const fold: Edit = (l, t) => { if (t > 7.8 && t < 8.2) for (const i of [11, 12, 23, 24]) l[i].y = l[25].y + .02; return l; };
+    expect(findSquatReps(squats(alike, fold))).not.toMatchObject({ standouts: [expect.anything()] });
+  });
+  it('names the rep it could not compare', () => {
+    expect(findSquatReps(squats([80, 80, 108, 80, 80, 80, 80, 80], hide(5.9, 6.1)))).toMatchObject({ status: 'counted', standouts: [], notCompared: [3] });
+    expect(findSquatReps(squats(alike))).toMatchObject({ standouts: [], notCompared: [] });
+  });
+  it('has no usual depth to compare with when many reps differ', () => {
+    expect(findSquatReps(squats([80, 80, 80, 108, 108, 108, 80, 108, 80]))).toMatchObject({ status: 'counted', standouts: null });
+  });
+  it('does not compare depth in a short set', () => {
+    expect(findSquatReps(squats([80, 110, 80, 80]))).toMatchObject({ status: 'counted', standouts: null });
+  });
+  it('does not call a rep deeper when the tracked foot jumped', () => {
+    const jump: Edit = (l, t) => { if (t > 7.8 && t < 8.2) { l[27].x += .25; l[28].x += .25; l[23].y += .15; l[24].y += .15; } return l; };
+    expect(findSquatReps(squats(alike, jump))).not.toMatchObject({ standouts: [expect.anything()] });
+  });
   it('does not count a step back and a rerack that do not drop the shoulders', () => {
     // Before and after the set the knees and hips bend, as when stepping away from the rack.
     const steps: Edit = (l, t) => {

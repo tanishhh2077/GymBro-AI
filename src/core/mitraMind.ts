@@ -1,7 +1,7 @@
 import { GROUP_NAMES, GROUPS, liftIn } from './liftPlan';
 import { easeToday, groupIn, keepFree, keepNote, leaveOut, moveDay, notSure, voiceOf, weekdaysIn, workAround, workoutIn, type MitraAsk, type MitraReply } from './mitraCoach';
 import { current, dateKey, dayAhead, weekdayName, type Weekday } from './mitraMemory';
-import { mitraNext } from './mitraPlan';
+import { lifeText, mitraNext } from './mitraPlan';
 import { DANGER_TEXT, dangerIn, soundsMedical } from './mitraSafety';
 import { muscleProgress } from './muscleProgress';
 import { COACH_NAME } from './names';
@@ -44,7 +44,7 @@ export function mindRequest(ask: MitraAsk, where: 'phone' | 'online'): MindReque
     `Today: ${weekdayName(new Date(now).getDay() as Weekday)}`, training?.goal && `Goal: ${GOAL_NAMES[training.goal]}`, training?.daysPerWeek && `Days a week: ${training.daysPerWeek}`,
     `Workouts: ${rotation(data, now).map(item => `${item.name} (${item.groups.map(group => GROUP_NAMES[group].toLowerCase()).join(', ')})`).join('; ') || 'none yet'}`, `Next workout: ${next.name}`, `Days trained this week: ${week.daysTrained}`,
     lifts.length && `Main exercises: ${lifts.join('; ')}`,
-    ...(where === 'phone' ? [training?.avoid?.length && `Does not want: ${training.avoid.join(', ')}`, data.about?.injuries?.length && `Go easy on: ${areaWords(data.about.injuries)}`, memory.daysOff.length && `Keeps free: ${memory.daysOff.map(weekdayName).join(', ')}`, memory.notes.length && `They told you: ${memory.notes.slice(-8).map(note => note.text).join('; ')}`] : []),
+    ...(where === 'phone' ? [training?.avoid?.length && `Does not want: ${training.avoid.join(', ')}`, data.about?.injuries?.length && `Go easy on: ${areaWords(data.about.injuries)}`, memory.life && `Going on: ${lifeText(memory.life, now)}`, memory.daysOff.length && `Keeps free: ${memory.daysOff.map(weekdayName).join(', ')}`, memory.notes.length && `They told you: ${memory.notes.slice(-8).map(note => note.text).join('; ')}`] : []),
   ].filter(Boolean);
   return {
     instructions: [

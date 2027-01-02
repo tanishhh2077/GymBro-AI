@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useSessionStore, type SessionStore } from "@/store/useSessionStore";
 import { resolveLinkedSet, matchingAnalysisExercise, type ResolvedSet } from "@/core/setLinks";
@@ -6,6 +6,9 @@ import { emptyWorkoutData } from "@/core/workouts";
 import type { Clip, SetLink, SetAnalysisRequest } from "@/types";
 import type { WorkoutData } from "@/types/workout";
 import { ANALYSIS_EXERCISES, ANALYSIS_GROUPS, analysisExercise, type AnalysisExercise } from "@/core/analysisExercises";
+import { recognizeExercise, squatTrace } from "@/core/formCheck";
+import { findSquatReps, supportsRepFindings } from "@/core/repFindings";
+import { PastSelf } from "@/past/PastSelf";
 import { ClipDropzone } from "@/components/ClipDropzone";
 import { VideoStage } from "@/components/VideoStage";
 import { TrashIcon } from "@/components/icons";
@@ -34,6 +37,8 @@ interface AnalysisWorkspaceProps {
   pendingAnalysis?: SetAnalysisRequest;
   onClearPending?: () => void;
   onBackToSet?: (link: SetLink) => void;
+  /** The account whose kept squats are shown. */
+  scope?: string;
 }
 
 export function AnalysisWorkspace({
@@ -43,6 +48,7 @@ export function AnalysisWorkspace({
   pendingAnalysis,
   onClearPending,
   onBackToSet,
+  scope = "guest",
 }: AnalysisWorkspaceProps = {}) {
   const exerciseId = session((s) => s.analysisExerciseId);
   const setExercise = session((s) => s.setAnalysisExercise);
@@ -83,7 +89,19 @@ export function AnalysisWorkspace({
 
   // A pending request never relabels a clip already open for another set.
   const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
-  const selected = selectedId ? analysisExercise(selectedId) : null;
+  // Named from the video only while nobody has chosen; a choice always wins.
+  const recognizedId = useMemo(() => clips[0]?.pose ? recognizeExercise(clips[0].pose) : null, [clips]);
+  // Someone labeling reps without the model's answers must not see its guess either.
+  const [blind, setBlind] = useState(false);
+  const recognized = !blind && !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
+  const selected = selectedId ? analysisExercise(selectedId) : recognized;
+  const open = clips[0], squatPose = selected && supportsRepFindings(selected) ? open?.pose : undefined;
+  const trace = useMemo(() => {
+    const found = squatPose && findSquatReps(squatPose);
+    return found?.status === "counted" ? squatTrace(squatPose!, found.reps) ?? undefined : undefined;
+  }, [squatPose]);
+  const openSet = open?.link && available ? resolveLinkedSet(data, open.link, open.linkedExerciseName) : null;
+  const figure = data.about?.figure === "woman" ? "female" as const : "male" as const;
   const exerciseName = selected?.name ?? 'Choose an exercise';
   const accent = '#f1ece2';
   const linked = clips.some(c => c.link);
@@ -91,12 +109,16 @@ export function AnalysisWorkspace({
   const terms = search.toLowerCase().trim().split(/[\s_-]+/).filter(Boolean);
   const matches = ANALYSIS_EXERCISES.filter(e => terms.every(term => `${e.name} ${e.id} ${e.group}`.toLowerCase().includes(term)));
   // Filtering must never silently clear a chosen exercise or a pending mapping.
-  const choices = ANALYSIS_EXERCISES.filter(e => matches.includes(e) || e.id === selectedId);
+  const choices = ANALYSIS_EXERCISES.filter(e => matches.includes(e) || e.id === selected?.id);
   const selectionOutsideSearch = selected !== null && !matches.includes(selected);
   const admissionBlocked = clips.length > 0 || processingState !== "idle" || (!!pendingAnalysis && (!pendingChoice || !available));
   const releasing = clips.length === 0 && processingState === "cancelling";
   const addHeadingRef = useRef<HTMLHeadingElement>(null);
   const confirmLeave = useConfirmLeave();
+  const resultRef = useRef<HTMLDivElement>(null);
+  const openId = clips[0]?.id;
+  // The result appears above the button that was pressed, so bring it into view.
+  useEffect(() => { if (openId) resultRef.current?.scrollIntoView?.({ block: 'start' }); }, [openId]);
 
   // The removed clip's section unmounts after its exit animation, taking the
   // focused remove button with it; move keyboard focus somewhere that remains.
@@ -117,65 +139,8 @@ export function AnalysisWorkspace({
       <div className="space-y-6">
         <Hero />
 
-        <Section
-          title="Add your exercise video"
-          subtitle="Choose an exercise for filming advice and its main joint angle, then add one video."
-          headingRef={addHeadingRef}
-        >
-          {selected && <p className="mb-3 text-sm text-slate-300">{exerciseName} &middot; Unvalidated</p>}
-          <div className="mb-3 flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-sm text-slate-300">
-              <span className="mb-1 block">Search exercises</span>
-              <input ref={searchRef} type="search" value={search} disabled={pickerLocked}
-                onChange={e => setSearch(e.target.value)} placeholder="Name or muscle group" maxLength={100}
-                className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
-            </label>
-            {search && <button type="button" aria-label="Clear exercise search" className="btn-ghost" disabled={pickerLocked}
-              onClick={() => { setSearch(""); searchRef.current?.focus(); }}>Clear</button>}
-          </div>
-          {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
-          <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
-            (matches.length ? `${countOf(matches.length, 'matching exercise')}.` :'No matching exercises. Try another name or clear the search.')
-            + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
-          <label className="mb-4 block text-sm text-slate-300">
-            <span className="mb-1 block">Exercise for this analysis</span>
-            <select value={selected?.id ?? ''} disabled={pickerLocked}
-              onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
-              className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
-              <option value="">Choose an exercise</option>
-              {ANALYSIS_GROUPS.filter(group => choices.some(e => e.group === group)).map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
-                {choices.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </optgroup>)}
-            </select>
-          </label>
-          {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
-          {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
-          {pendingAnalysis && (pending ? (
-            // Hairlines set the pending set apart like a ledger row; accent is kept for interactive text (DESIGN.md).
-            // Only the notice is live, so its button is not read out as part of it.
-            <div className="mb-4 border-y border-white/10 py-3 text-sm text-slate-200">
-              <div role="status">
-                <p>{describeSet("For your logged", pending)}</p>
-                {clips.length > 0 && <p className="mt-2 text-warn">Remove the open video to analyze set {pending.setNumber} of {pending.exercise.name}.</p>}
-              </div>
-              <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
-            </div>
-          ) : (
-            <div className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
-              <p role="alert">That set is no longer available or its exercise name changed. Choose a set again, or analyze without linking.</p>
-              <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
-            </div>
-          ))}
-          {refusal && <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">{refusal}</div>}
-          {(pendingAnalysis || clips.some((c) => c.link)) && <p className="mb-4 text-xs text-slate-500">{SESSION_NOTE}</p>}
-          <RecordingGuide exercise={selected} />
-          <ClipDropzone
-            onSelect={admit}
-            disabled={admissionBlocked}
-            disabledMessage={releasing ? "Releasing the previous clip\u2026" : pendingAnalysis && !pendingChoice ? "Choose a matching analysis exercise first" : pendingAnalysis && !available ? "Reload workouts before linking a video" : undefined}
-          />
-        </Section>
-
+        {/* The result leads once there is one; choosing another video or exercise comes after it. */}
+        <div ref={resultRef} className="scroll-mt-4">
         <AnimatePresence>
           {clips.length > 0 && (
             <motion.div
@@ -184,9 +149,8 @@ export function AnalysisWorkspace({
               exit={{ opacity: 0 }}
             >
               <Section
-                ruled
-                title="Pose overlay"
-                subtitle="Estimated landmarks drawn over your video during playback. Remove the clip to cancel or start over."
+                title="Your set"
+                subtitle="Your joints are estimated and drawn over the video."
               >
                 <div className="space-y-6">
                   {clips.map((clip) => (
@@ -224,7 +188,12 @@ export function AnalysisWorkspace({
                       <VideoStage
                         clip={clip}
                         exercise={selected}
+                        figure={figure}
+                        after={squatPose && <PastSelf scope={scope} trace={trace} figure={figure}
+                          filmedAt={clip.file instanceof File ? clip.file.lastModified : undefined}
+                          load={openSet && openSet.set.weight > 0 ? { weight: openSet.set.weight, unit: openSet.workout.unit } : undefined} />}
                         accent={accent}
+                        onBlind={setBlind}
                         retainMedia={retainClipMedia}
                       />
                     </motion.div>
@@ -234,6 +203,69 @@ export function AnalysisWorkspace({
             </motion.div>
           )}
         </AnimatePresence>
+        </div>
+
+        <Section
+          ruled={clips.length > 0}
+          title="Add your exercise video"
+          subtitle="Add one video of a set. A squat, deadlift or bench press is named for you; choose any other exercise below."
+          headingRef={addHeadingRef}
+        >
+          {selected && <p className="mb-3 text-sm text-slate-300">{exerciseName} &middot; Unvalidated</p>}
+          <div className="mb-3 flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-sm text-slate-300">
+              <span className="mb-1 block">Search exercises</span>
+              <input ref={searchRef} type="search" value={search} disabled={pickerLocked}
+                onChange={e => setSearch(e.target.value)} placeholder="Name or muscle group" maxLength={100}
+                className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
+            </label>
+            {search && <button type="button" aria-label="Clear exercise search" className="btn-ghost" disabled={pickerLocked}
+              onClick={() => { setSearch(""); searchRef.current?.focus(); }}>Clear</button>}
+          </div>
+          {/* On the screen before the first letter, so each count is a change a screen reader announces. */}
+          <LiveStatus className="mb-2 text-xs text-slate-400" message={!search.trim() ? '' :
+            (matches.length ? `${countOf(matches.length, 'matching exercise')}.` :'No matching exercises. Try another name or clear the search.')
+            + (selectionOutsideSearch ? ' Current selection is kept in the list.' : '')} />
+          <label className="mb-4 block text-sm text-slate-300">
+            <span className="mb-1 block">Exercise for this analysis</span>
+            <select value={selected?.id ?? ''} disabled={pickerLocked}
+              onChange={e => pendingAnalysis ? setChoice({ request: pendingAnalysis, id: e.target.value || null }) : setExercise(e.target.value || null)}
+              className="w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60">
+              <option value="">Choose an exercise</option>
+              {ANALYSIS_GROUPS.filter(group => choices.some(e => e.group === group)).map(group => <optgroup key={group} label={group[0].toUpperCase() + group.slice(1)}>
+                {choices.filter(e => e.group === group).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </optgroup>)}
+            </select>
+          </label>
+          <LiveStatus className="mb-3 text-sm text-slate-300" message={recognized ? `This looks like a ${recognized.id === 'back-squat' ? 'squat' : recognized.name.toLowerCase()}. Choose another exercise if that\u2019s wrong.` : ''} />
+          {linked && <p className="mb-3 text-xs text-slate-400">The analysis exercise stays fixed while this video is linked to a logged set.</p>}
+          {pendingAnalysis && !suggestedId && <p className="mb-3 text-sm text-slate-300">Choose a catalog exercise only if it matches your logged exercise. The app does not guess from custom names. If none matches, analyze without linking.</p>}
+          {pendingAnalysis && (pending ? (
+            // Hairlines set the pending set apart like a ledger row; accent is kept for interactive text (DESIGN.md).
+            // Only the notice is live, so its button is not read out as part of it.
+            <div className="mb-4 border-y border-white/10 py-3 text-sm text-slate-200">
+              <div role="status">
+                <p>{describeSet("For your logged", pending)}</p>
+                {clips.length > 0 && <p className="mt-2 text-warn">Remove the open video to analyze set {pending.setNumber} of {pending.exercise.name}.</p>}
+              </div>
+              <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
+            </div>
+          ) : (
+            <div className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+              <p role="alert">That set is no longer available or its exercise name changed. Choose a set again, or analyze without linking.</p>
+              <button type="button" className="mt-2 underline underline-offset-4" onClick={onClearPending}>Analyze without linking</button>
+            </div>
+          ))}
+          {refusal && <div role="alert" className="mb-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">{refusal}</div>}
+          {(pendingAnalysis || clips.some((c) => c.link)) && <p className="mb-4 text-xs text-slate-500">{SESSION_NOTE}</p>}
+          <RecordingGuide exercise={selected} />
+          <ClipDropzone
+            onSelect={admit}
+            disabled={admissionBlocked}
+            disabledMessage={releasing ? "Releasing the previous clip\u2026" : pendingAnalysis && !pendingChoice ? "Choose a matching analysis exercise first" : pendingAnalysis && !available ? "Reload workouts before linking a video" : undefined}
+          />
+        </Section>
+        {clips.length === 0 && <PastSelf scope={scope} figure={figure} />}
       </div>
       <p role="status" aria-live="polite" data-processing-announcement className="sr-only">
         {processingAnnouncement(clips[0], removalNotice)}
@@ -288,15 +320,12 @@ function Hero() {
     // No entrance of its own: the shared screen fade already answers opening Analyze (DESIGN.md).
     <div className="mb-8 mt-2">
       <h1 className="text-3xl text-white">
-        See your exercise pose,
-        <br />
-        sample by sample.
+        Check your form
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
-        Choose a video of one exercise set.{" "}
-        {APP_NAME} estimates body landmarks in sampled frames and draws them over playback.
-        It does not count reps, track the bar, or judge your technique. The video
-        is processed on this device and is not uploaded.
+        Film one set and add the video. {APP_NAME} follows your joints over it, and
+        replays a squat on the 3D body. It does not track the bar or judge your
+        technique. The video stays on this device.
       </p>
     </div>
   );

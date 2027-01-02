@@ -2,11 +2,12 @@ import type { CoachVoice, MuscleGroup, TrainingGoal, TrainingSetup } from '@/typ
 import type { WeightUnit, WorkoutData, WorkoutSet } from '@/types/workout';
 import type { HealthReading } from './health';
 import { daysBetween, equipmentFor, groupFor, GROUPS, liftIn, nameInSentence, plannedExercise, sameLift, type DraftExercise } from './liftPlan';
-import { current, dateKey, dayAhead, weekdayName, whenText, withDateOff, withDayOff, withMove, withNote, withoutNote, withToday, type MitraMemory, type Weekday } from './mitraMemory';
-import { mitraNext, trainedToday } from './mitraPlan';
+import { current, dateKey, dateOf, dayAhead, weekdayName, whenText, withDateOff, withDayOff, withMove, withNote, withoutNote, withToday, type LifeKind, type LifeTraining, type MitraLife, type MitraMemory, type Weekday } from './mitraMemory';
+import { lifeText, mitraNext, trainedToday } from './mitraPlan';
 import { DANGER_TEXT, dangerIn, plainText, type Danger } from './mitraSafety';
 import { lastTrained, liftProgress, muscleProgress, type MainLift } from './muscleProgress';
 import { rotation, unitFor } from './nextUp';
+import { openSpots, spotsFor, withSore, type SoreLevel, type SoreSpot } from './soreSpots';
 import { areaWords, careAreas, CARE_AREAS, GOAL_NAMES, isAvoided, loadsArea, swapOut, wishesOf, withAvoided, type CareArea } from './trainingPlan';
 import { plainNumber } from './weightDisplay';
 
@@ -29,6 +30,7 @@ export interface MitraReply {
   readonly change?: MitraChange;
   readonly danger?: Danger;
   /** Offers to open the next workout. */ readonly open?: boolean;
+  /** Offers the two minutes for the hips and the neck. */ readonly desk?: boolean;
   readonly groups?: readonly MuscleGroup[];
 }
 type Say = Readonly<Record<CoachVoice, string>>;
@@ -112,6 +114,39 @@ export function workAround(ask: MitraAsk, areas: readonly CareArea[]): MitraRepl
   return { kind: 'done', change: { injuries }, open: true, groups: next.groups, note: PAIN_NOTE, text: say(ask, {
     calm: `I’ll go easy on your ${words}. ${what}${stays}`, friend: `Sorry to hear that. I’ll go easy on your ${words}. ${what}${stays}`, tough: `We work around your ${words}. ${what}${stays}`, brief: `Easy on your ${words}. ${what}${stays}` }).trim() };
 }
+const BAD_NOTE = 'You marked it as bad, so leave it alone and see a doctor or physio before you train it. I can’t judge pain.';
+/** Marks where it hurts, and works around it from now on. */
+export function markSore(ask: MitraAsk, spots: readonly SoreSpot[], level?: SoreLevel): MitraReply {
+  const reply = workAround(ask, [...new Set(spots.map(spot => spot.area))]);
+  return { ...reply, change: { ...reply.change, memory: { ...ask.memory, sore: withSore(ask.memory.sore ?? [], spots.map(spot => spot.id), level, ask.now) } }, ...(level === 3 ? { note: BAD_NOTE, open: false } : {}) };
+}
+/** Closes the marks on these areas. An area is trained normally again only once nothing in it hurts. */
+export function markBetter(ask: MitraAsk, areas: readonly CareArea[], spots: readonly SoreSpot[]): MitraReply {
+  const { data, memory, now } = ask, marks = memory.sore ?? [], sore = spots.length ? withSore(marks, spots.map(spot => spot.id), 0, now) : marks;
+  const left = openSpots(sore), done = areas.filter(area => !left.some(spot => spot.area === area)), still = left.filter(spot => areas.includes(spot.area));
+  return { kind: 'done', change: { injuries: (data.about?.injuries ?? []).filter(item => !done.includes(item as CareArea)), ...(spots.length ? { memory: { ...memory, sore } } : {}) },
+    ...(done.length ? { note: 'Start lighter than before and build up.' } : {}),
+    text: !done.length ? `Good to hear. I’ll keep going easy, because your ${areaWords(still.map(spot => spot.name))} still ${still.length === 1 ? 'hurts' : 'hurt'}.`
+      : say(ask, { calm: `Good to hear. I’ll stop working around your ${areaWords(done)}.`, friend: `That’s great news! Your ${areaWords(done)} can work normally again.`, tough: `Good. Your ${areaWords(done)} can work again.`, brief: 'Good. Back to normal.' }) };
+}
+/** How people usually want to train through it, and for how long, until they choose otherwise. */
+export const LIFE_USUAL: Readonly<Record<LifeKind, { readonly train: LifeTraining; readonly days: number }>> = {
+  exams: { train: 'shorter', days: 14 }, travel: { train: 'anywhere', days: 7 }, fasting: { train: 'lighter', days: 30 }, period: { train: 'lighter', days: 5 }, other: { train: 'shorter', days: 7 } };
+const LIFE_NOTE: Partial<Record<LifeKind, string>> = {
+  fasting: 'Many people train shortly before they eat, or a while after. Stop if you feel weak or unwell. If you have a health condition, ask your doctor about fasting and training.',
+  period: 'Everyone is different. If you feel strong, train as normal and add the set back.' };
+/** Plans around something that gets in the way, and lets the weekly target wait. */
+export function planLife(ask: MitraAsk, life: MitraLife): MitraReply {
+  const memory = { ...ask.memory, life }, next = mitraNext(ask.data, memory, ask.now), today = dateKey(ask.now), on = lifeText(life, ask.now);
+  const what = { shorter: 'Each workout is only its first three exercises', lighter: 'Each exercise has one set fewer', anywhere: 'Your workouts need no equipment, only some floor', rest: 'No training' }[life.train];
+  const wait = ask.data.training?.daysPerWeek ? ' Your weekly target waits too.' : '', note = LIFE_NOTE[life.kind];
+  return { kind: 'done', change: { memory }, groups: next.groups, open: life.train !== 'rest' && life.from <= today && !trainedToday(ask.data.history, ask.now), ...(note ? { note } : {}), text: say(ask, {
+    calm: `${on}. ${what}, then it’s back to normal.${wait}`, friend: `Got it. ${on}. ${what}, and no catching up afterwards.${wait}`, tough: `${on}. ${what}. Then back to work.`, brief: `${on}. ${what}.` }) };
+}
+export function endLife(ask: MitraAsk): MitraReply {
+  const memory: MitraMemory = { ...ask.memory, life: undefined }, next = mitraNext(ask.data, memory, ask.now), done = trainedToday(ask.data.history, ask.now);
+  return { kind: 'done', change: { memory }, groups: next.groups, open: !done, text: say(ask, { calm: `Welcome back. Everything is as before, and ${next.name} is next. There’s nothing to catch up on.`, friend: `Good to have you back! ${next.name} is up next, and there’s nothing to catch up on.`, tough: `Back to work. ${next.name} is next.`, brief: `Back to normal. ${next.name} next.` }) };
+}
 export function leaveOut(ask: MitraAsk, name: string, out: boolean): MitraReply {
   const lift = nameInSentence(name), training = withAvoided(ask.data.training, name, out);
   return { kind: 'done', change: { training }, text: say(ask, out ? { calm: `I won’t suggest ${lift} any more. Something for the same muscles takes its place.`, friend: `Fair enough, no more ${lift}. I’ll pick something else for the same muscles.`, tough: `No ${lift}. You’ll do something else for those muscles.`, brief: `No more ${lift}.` }
@@ -182,9 +217,75 @@ function recall({ data, memory }: MitraAsk): MitraReply {
 
 const QUESTION = /^(how|what|when|which|why|who|where|is|are|am|do|does|did|can|could|should|would|will)\b|\?\s*$/;
 const PAIN = /\b(hurts?|hurting|pain|painful|aches?|aching|sore|injur\w*|tweaked|strain(ed)?|sprain(ed)?|stiff|bad|clicks?|clicking|bothers?|bothering|acting up|messed up)\b/;
+/** "Not better", which would otherwise read as better. */
+const NOT_BETTER = /\b(not|isn'?t|aren'?t|no|never|hasn'?t|haven'?t|doesn'?t|don'?t)( \w+){0,3} (better|healed|recovered|fine|ok(ay)?)\b/;
+const NO_PAIN = /\b(no|without|zero|free of|stopped having)( more| any)? (knee |hip |back |shoulder |elbow |wrist |joint )?(pain|aches?|soreness)\b|\bpain ?free\b|\b(isn'?t|aren'?t|not) (painful|aching|in pain)\b/;
 const BETTER = /\b(better|healed|fine now|ok(ay)? now|good now|recovered|no longer (hurts?|sore)|(doesn'?t|don'?t|not|stopped) (hurt(s|ing)?|sore|bother\w*)( (any ?more|now))?)\b/;
 const CANNOT = /\b(can'?t|cannot|can not|won'?t|not|never|no|busy|off|free|away|unable|don'?t|skip|keep)\b/;
 const GOALS: readonly (readonly [RegExp, TrainingGoal])[] = [[/\b(stronger|strength)\b/, 'strength'], [/\b(build|gain|grow|put on|more) (some |more )?(muscle|mass|size)|\b(bigger|hypertrophy)\b/, 'muscle'], [/\b(marathon|triathlon|race|10 ?k|5 ?k|ironman|hyrox|competition)\b/, 'event'], [/\b(stay|get|getting|staying) (fit|fitter|in shape|healthy)\b/, 'fitness']];
+
+const LIFE_WORDS: readonly (readonly [RegExp, LifeKind])[] = [[/\b(exams?|finals week|finals|midterms?)\b/, 'exams'], [/\b(ramadan|fasting)\b/, 'fasting'], [/\b(on|got|started|have) my period\b|\bmy period (started|came|is here)\b/, 'period'],
+  [/\b(travell?ing|vacation|on (a )?(business )?trip|on holiday|out of town|(in|at) a hotel)\b/, 'travel']];
+const LIFE_OVER = /\b(finished|done with|through with|completed|survived) (with )?(all )?(my |the )?(last )?(exams?|finals|midterms?|ramadan|fasting|trip|travell?ing|vacation|holidays?)\b|\b(i'?m (back|home)( (now|again|from .+))?$|back (from|at) (my |the )?(trip|travel\w*|vacation|holiday|gym|home)|(exams?|finals|midterms?|ramadan|trip|vacation|holidays?|fasting|period|it)('s| is| are)? (is |are )?(over|done|finished|ended))\b/;
+const SITTING = /\b(been sitting|(sitting|sat) (all|for|at|down all)|(hours|all day|stuck) (at|on) (a |my |the )?(desk|computer|laptop|chair)|desk (all day|job|body)|stiff neck|neck (is |feels |'s )?(so |really |very )?(stiff|tight))\b/;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** "January 20" or "20 January": the next one from this moment. Otherwise a weekday or tomorrow. */
+function dayIn(text: string, from: number): string | undefined {
+  const month = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?', number = '(?:the )?(\\d{1,2})(?:st|nd|rd|th)?\\b';
+  const first = new RegExp(`\\b${month} ${number}`).exec(text), last = first ? null : new RegExp(`\\b${number} (?:of )?${month}`).exec(text);
+  const name = first?.[1] ?? last?.[2], day = Number(first?.[2] ?? last?.[1]);
+  if (!name) return dateIn(text, from);
+  const start = new Date(from), at = (year: number) => new Date(year, MONTHS.indexOf(name), day), on = dateKey(at(start.getFullYear()).getTime()) < dateKey(from) ? at(start.getFullYear() + 1) : at(start.getFullYear());
+  return on.getDate() === day ? dateKey(on.getTime()) : undefined;
+}
+/** "I have exams until Friday", "travelling for 5 days", "I'm back". */
+function lifeIn(text: string, ask: MitraAsk): MitraReply | null {
+  const { memory, now } = ask, today = dateKey(now);
+  if (QUESTION.test(text)) return null;
+  if (memory.life && LIFE_OVER.test(text)) return endLife(ask);
+  const kind = LIFE_WORDS.find(([word]) => word.test(text))?.[1];
+  if (!kind || LIFE_OVER.test(text) || /\b(not|no|never|don'?t have|after|used to|last (week|month|year))\b.*\b(exams?|finals|midterms?|ramadan|fasting|period|travell?ing|vacation|trip|holiday)\b/.test(text)) return null;
+  const { days: usual, train } = LIFE_USUAL[kind], monday = dayAhead(now, (8 - new Date(now).getDay()) % 7 || 7);
+  const [, start] = /\b(?:from|starting|starts?) (.+?)(?= (?:until|till|to|for)\b|$)/.exec(text) ?? [], from = /\bnext week\b/.test(text) ? monday : start ? dayIn(start, now) ?? today : /\btomorrow\b/.test(text) && !/\b(until|till) tomorrow\b/.test(text) ? dayAhead(now, 1) : today;
+  // "Travelling to Texas" names a place, so "to" only ends a stretch that was given a start.
+  const home = /\bback (?:on |by )(.+)/.exec(text)?.[1], end = /\b(?:until|till|through) (.+)/.exec(text)?.[1] ?? /\bfrom .+? to (.+)/.exec(text)?.[1] ?? home;
+  const [, count, unit] = /\b(?:for |next )(?:the next |another |about )?(\d+|a|one|two|three|four|five|six) (days?|weeks?)\b/.exec(text) ?? [];
+  const number = Number(count) || { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[count ?? ''] || 0, begin = new Date(`${from}T12:00`).getTime();
+  const named = end ? dayIn(end, begin) : undefined, said = named && end === home ? dayAhead(dateOf(named), -1) : named, last = said && said >= from ? said : number ? dayAhead(begin, Math.min(number * (unit.startsWith('w') ? 7 : 1), 90) - 1) : /\bweek\b/.test(text) ? dayAhead(begin, (7 - new Date(begin).getDay()) % 7) : dayAhead(begin, usual - 1);
+  const none = /\b(can'?t|cannot|won'?t|not going to|no) (train|lift|work ?out|gym|training|time to train)\b/.test(text);
+  return planLife(ask, { kind, from, until: last, train: none ? 'rest' : train });
+}
+
+interface Feeling { readonly areas: readonly CareArea[]; readonly side?: 'left' | 'right'; readonly hurts: boolean }
+const sideIn = (text: string) => /\bleft\b/.test(text) === /\bright\b/.test(text) ? undefined : /\bleft\b/.test(text) ? 'left' as const : 'right' as const;
+/** What a message says about each joint, part by part: "my left knee is better but my right one hurts". Questions say nothing. */
+function feelingsIn(text: string): readonly Feeling[] {
+  const found: Feeling[] = []; let waiting = { areas: [] as readonly CareArea[], text: '' }, before: readonly CareArea[] = [];
+  for (const part of text.split(/(?<=[.;!?,])\s+|\b(?:but|while|although|though|however)\b|\band (?=(?:now )?(?:my|the)\b)/).map(item => item.trim()).filter(Boolean)) {
+    const asked = QUESTION.test(part) && !/^(is|are) (sore|hurting)\b/.test(part), named = areasIn(part), areas: readonly CareArea[] = named.length ? named : /\b(one|other|it|left|right)\b/.test(part) ? before : [];
+    if (named.length) before = named;
+    if (asked) { waiting = { areas: [], text: '' }; continue; }
+    const well = !NOT_BETTER.test(part) && (BETTER.test(part) || NO_PAIN.test(part)), bad = !well && (NOT_BETTER.test(part) || PAIN.test(part));
+    // "My knees and my hips hurt": the first part has no verdict of its own yet.
+    if (!well && !bad) { if (named.length) waiting = { areas: [...waiting.areas, ...named], text: part }; continue; }
+    const side = sideIn(part);
+    if (waiting.areas.length) found.push({ areas: waiting.areas, ...(sideIn(waiting.text) ? { side: sideIn(waiting.text) } : {}), hurts: bad });
+    if (areas.length) found.push({ areas, ...(side ? { side } : {}), hurts: bad });
+    waiting = { areas: [], text: '' };
+  }
+  return found;
+}
+/** Closes what is better, marks what hurts, and says both. */
+function howItFeels(ask: MitraAsk, feelings: readonly Feeling[]): MitraReply {
+  const well = feelings.filter(item => !item.hurts), sore = feelings.filter(item => item.hurts), had = careAreas(ask.data.about?.injuries);
+  const closing = openSpots(ask.memory.sore).filter(spot => well.some(({ areas, side }) => areas.includes(spot.area) && (!side || !spot.side || spot.side === side)));
+  const hurting = sore.flatMap(({ areas, side }) => spotsFor(areas, side)), areas = [...new Set(well.flatMap(item => item.areas))].filter(area => had.includes(area) || closing.some(spot => spot.area === area));
+  const better = areas.length ? markBetter(ask, areas.filter(area => !hurting.some(spot => spot.area === area)), closing) : null;
+  if (!hurting.length) return better ?? { kind: 'answer', text: 'Good to hear. I had nothing marked there, so nothing changes.' };
+  const memory = better?.change?.memory ?? ask.memory, data = { ...ask.data, about: { ...ask.data.about, injuries: better?.change?.injuries ?? ask.data.about?.injuries } };
+  const marked = markSore({ ...ask, memory, data }, hurting);
+  return better && areas.some(area => !hurting.some(spot => spot.area === area)) ? { ...marked, text: `${better.text} ${marked.text}` } : marked;
+}
 
 /** What Mitra's own rules make of a message; null when they do not understand it. */
 export function mitraReply(ask: MitraAsk): MitraReply | null {
@@ -216,14 +317,17 @@ export function mitraReply(ask: MitraAsk): MitraReply | null {
     if (on) return { kind: 'unsure', text: 'There’s no workout to move yet. Do one, or choose a plan in Settings, under You and your plan.' };
   }
   const areas = areasIn(text);
-  if (areas.length && BETTER.test(text) && !question) {
-    const had = careAreas(data.about?.injuries).filter(area => areas.includes(area));
-    if (had.length) return { kind: 'done', change: { injuries: (data.about?.injuries ?? []).filter(item => !had.includes(item as CareArea)) }, note: 'Start lighter than before and build up.', text: say(ask, { calm: `Good to hear. I’ll stop working around your ${areaWords(had)}.`, friend: `That’s great news! Your ${areaWords(had)} can work normally again.`, tough: `Good. Your ${areaWords(had)} can work again.`, brief: 'Good. Back to normal.' }) };
-  }
+  const life = lifeIn(text, known);
+  if (life) return life;
+  if (SITTING.test(text) && !/\b(hurts?|hurting|pain|painful)\b/.test(text)) return { kind: 'answer', desk: true, note: 'General stretches, not treatment. Skip any that hurts.', text: say(ask, { calm: 'Your hips stay bent and your neck reaches forward when you sit. Two minutes of moving them the other way feels good.', friend: 'Your hips and neck have had a long day. Want to do two minutes for them?', tough: 'Stand up. Two minutes for your hips and neck. Now.', brief: 'Two minutes. Hips and neck.' }) };
+  const feelings = areas.length ? feelingsIn(text) : [];
+  if (feelings.length && (feelings.some(({ hurts }) => !hurts) || NOT_BETTER.test(text))) return howItFeels(known, feelings);
   if (PAIN.test(text) && !/\b(not|too|so) bad\b|\bbad(ly)? (at|idea|form|sleep|night|day|week)\b|\bsleep\w* bad/.test(text)) {
     const sore = /\bsore\b/.test(text) && !/\b(knees?|hips?|elbows?|wrists?|lower back|joints?)\b/.test(text);
     if (sore && !question) return { ...easeToday(known, 'easier', 'you’re sore'), note: `Soreness for a few days after hard sets is normal. ${PAIN_NOTE}` };
-    if (areas.length) return workAround(known, areas);
+    // Asking about a joint is not the same as saying that it hurts.
+    if (areas.length && !feelings.length) return { kind: 'careful', text: `${PAIN_NOTE} If your ${areaWords(areas)} ${areas.length === 1 && !areaWords(areas).endsWith('s') ? 'hurts' : 'hurt'} now, tap Sore spot and I’ll work around ${areas.length === 1 && !areaWords(areas).endsWith('s') ? 'it' : 'them'}.` };
+    if (feelings.length) return howItFeels(known, feelings);
     if (/\b(hurts?|hurting|pain|painful|aches?|aching|injur\w*|tweaked|strained|sprained)\b/.test(text)) return { kind: 'careful', text: `${PAIN_NOTE} I can work around ${areaWords(CARE_AREAS)}, if it’s one of those.` };
   }
   if (!question && (days.length || /\b(today|tomorrow)\b/.test(text))) {

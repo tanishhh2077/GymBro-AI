@@ -19,7 +19,9 @@ workout sync through Supabase) plus on-device video analysis: the user picks one
 the fixed 31-entry catalog (`ml/gymbro_ml/exercises.py`, mirrored in the app)
 and one local video; MediaPipe pose estimation (body landmark positions per
 frame) runs on the phone and the app draws a skeleton overlay and the main
-joint's 2D angle chart. Development builds also count back squats (D-081).
+joint's 2D angle chart. It names a squat, deadlift or bench press by itself and
+replays a squat on the 3D body (D-097). It also
+counts squats and names a clearly higher or deeper rep, marked as a test.
 There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## How to start
@@ -36,16 +38,19 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   `npm run test:android` drives the debug app on 5556
   ([suite guide](../tests/android/README.md)). An emulator is not phone validation.
 - iOS cannot run on this Windows PC. `.github/workflows/mobile-builds.yml`
-  builds and starts the iPhone simulator app on GitHub's macOS runner after a
-  push, and its `ios-device` job builds an unsigned device `.ipa` (master
-  pushes since 2026-11-28 trigger it; no result is recorded yet, and its
-  artifact expires after one day). The user would sign it with their own
+  builds and starts the iPhone simulator app on GitHub's macOS runner, and its
+  `ios-device` job builds an unsigned device `.ipa`. Both run only when started
+  from the Actions tab; the files expire after one day. The user would sign it with their own
   free Apple ID in a Windows sideloading tool ([ios/README.md](../ios/README.md)).
   The user has an iPhone 12 Pro Max, no Android phone, no Mac and no paid
   Apple Developer membership.
 
 ## Current state by area
 
+- **Sore spots, life, desk and past self (D-099):** screens in
+  [src/care](../src/care/AGENTS.md) and `src/past/`, opened from Ask Mitra, a
+  muscle on Home and Analyze. Marks and life live in Mitra's memory; kept squats
+  in `src/store/squatStore.ts`. All stay on the device.
 - **Vega:** `vega/` is a separate endurance coach app (FastAPI, Postgres, its own
   React site; see [vega/README.md](../vega/README.md)). The app no longer
   connects to it (D-082). It stays as the source for Mitra's training rules.
@@ -79,7 +84,15 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   [src/home/AGENTS.md](../src/home/AGENTS.md), `src/core/nextUp.ts` and
   `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
   the opening, Home and Lift share. Browser specs move around with `goTo` in
-  `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
+  `tests/browser/app.ts`, because Home has no tab bar.
+- **Build your body (D-098):** Settings has a beta screen where the 3D figure takes
+  on someone's measurements, for 18 and over. Rules: [src/shape/AGENTS.md](../src/shape/AGENTS.md);
+  the shape is `src/body3d/reshape/`, and another screen can wear it with
+  `useBodyShape` in `src/lift/LiftBody.tsx`. Not tried on a phone.
+- **Laptop Home:** a window of 1024 by 560 or more shows the body, progress by muscle and
+  a slider through the weeks. Code and rules: [src/desk/AGENTS.md](../src/desk/AGENTS.md)
+  and `src/core/trainingYear.ts`. Browser specs run at 1000 px wide, so they get the
+  phone's Home; `desk.spec.ts` sets its own size. Other screens have no laptop layout.
 - **Sleep debt and energy (D-094):** the Sleep sheet opens on Today, with
   sleep debt, the day's energy line and the best time to lift; the body's light follows
   it. After short sleep the next workout is offered with fewer sets. Code:
