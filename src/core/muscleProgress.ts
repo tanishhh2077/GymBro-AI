@@ -1,6 +1,7 @@
+import type { ExerciseProgress } from '@/types/progress';
 import type { MuscleGroup } from '@/types/training';
 import type { WeightUnit, Workout } from '@/types/workout';
-import { daysBetween, groupFor } from './liftPlan';
+import { daysBetween, groupFor, sameLift } from './liftPlan';
 import { weeklyMuscleTraining } from './weeklyMuscleTraining';
 import { buildWorkoutProgress } from './workoutProgress';
 
@@ -43,8 +44,17 @@ function mainLift(history: readonly Workout[], group: MuscleGroup, now: number):
     .filter(lift => groupFor(lift.name) === group && (!lift.bodyweight || lift.repRecords.every(record => record.weight === 0)))
     .sort((a, b) => b.workouts.length - a.workouts.length || place(a.name) - place(b.name));
   if (!best) return undefined;
-  const points = best.workouts.slice(-MOST_POINTS).map(record => ({ at: record.finishedAt, value: best.bodyweight ? record.reps : record.weight }));
-  return { name: best.name, measure: best.bodyweight ? 'reps' : best.unit, points };
+  return trendOf(best);
+}
+function trendOf({ name, bodyweight, unit, workouts }: ExerciseProgress): MainLift {
+  const points = workouts.slice(-MOST_POINTS).map(record => ({ at: record.finishedAt, value: bodyweight ? record.reps : record.weight }));
+  return { name, measure: bodyweight ? 'reps' : unit, points };
+}
+/** The recent trend of one exercise, in the unit it was logged in most. */
+export function liftProgress(history: readonly Workout[], name: string, now: number): MainLift | undefined {
+  const recent = history.filter(workout => workout.finishedAt !== null && daysBetween(workout.finishedAt, now) <= RECENT_DAYS);
+  const [best] = buildWorkoutProgress(recent).filter(lift => sameLift(lift.name, name) && (!lift.bodyweight || lift.repRecords.every(record => record.weight === 0))).sort((a, b) => b.workouts.length - a.workouts.length);
+  return best && trendOf(best);
 }
 
 export function muscleProgress(history: readonly Workout[], group: MuscleGroup, now: number): MuscleProgress {

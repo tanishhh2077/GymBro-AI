@@ -4,7 +4,10 @@ import { emptyWorkoutData } from '@/core/workouts';
 import type { WorkoutBackup } from '@/core/workoutBackup';
 import { finishWorkout } from '@/core/workoutSync';
 import { eraseSafetyCopy } from '@/mobile/safetyCopyKeeper';
-import { healthKey } from './healthStore';
+import { mitraDevice } from '@/mobile/mitraDevice';
+import { healthKey, sleepNeedKey } from './healthStore';
+import { mitraKey } from './mitraStore';
+import { leftOutKey, usualSetsKey } from './usualSets';
 import { exerciseRestKey } from './useExerciseRest';
 import { accountLibrary, GUEST_LIBRARY, LIBRARY_PREFIX, type RememberedAccount } from './rememberedAccount';
 import type { WorkoutData } from '@/types/workout';
@@ -24,7 +27,8 @@ async function eraseLibrary(factory: IDBFactory, libraryName: string): Promise<v
   });
   await eraseCopy(libraryName);
   const scope = libraryName.slice(LIBRARY_PREFIX.length);
-  try { for (const key of [exerciseRestKey(scope), healthKey(scope)]) window.localStorage.removeItem(key); } catch { /* Nothing was stored. */ }
+  try { for (const key of [exerciseRestKey(scope), healthKey(scope), sleepNeedKey(scope), mitraKey(scope), usualSetsKey(scope), leftOutKey(scope)]) window.localStorage.removeItem(key); } catch { /* Nothing was stored. */ }
+  await mitraDevice()?.removeKey({ scope });
 }
 /**
  * Removes a deleted account from this device, with any earlier library of the same person that was still waiting to be

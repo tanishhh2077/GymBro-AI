@@ -23,7 +23,11 @@ it('only reads, and keeps nothing', () => {
 it('puts the plugin in the view controller the app opens with', () => {
   expect(read('ios/App/App/AppViewController.swift')).toContain('registerPluginInstance(HealthPlugin())');
   expect(read('ios/App/App/SceneDelegate.swift')).toContain('rootViewController = AppViewController()');
-  for (const file of ['HealthPlugin.swift', 'AppViewController.swift']) expect(read('ios/App/App.xcodeproj/project.pbxproj')).toContain(`${file} in Sources */,`);
+  const project = read('ios/App/App.xcodeproj/project.pbxproj');
+  for (const file of ['HealthPlugin.swift', 'MitraPlugin.swift', 'AppViewController.swift']) expect(project).toContain(`${file} in Sources */,`);
+  // Xcode keeps only one of two entries with the same id, and silently leaves the other file out of the app.
+  const ids = [...project.matchAll(/^\t\t(\w{24}) (?:\/\*.*\*\/ )?= \{/gm)].map(([, id]) => id);
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 });
 
 // A sideloading tool asks Apple only for the capabilities it finds in the app it is given.

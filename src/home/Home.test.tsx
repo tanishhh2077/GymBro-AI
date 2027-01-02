@@ -44,7 +44,7 @@ it('shows the days trained, one line about what is next, Lift and Check form, an
   await open({ history: [past('Push Day', 0, 'Bench press', 70), past('Leg Day', 5, 'Back squat', 100)] });
   expect(title()).toBe('Home');
   expect(host.querySelector('.home-stat')!.textContent).toMatch(/^1 day Trained this week$|^2 days Trained this week$/);
-  expect(buttons(host.querySelector('.home-foot')!).map(spoken)).toEqual(['Push Day done today Leg Day is next', 'Lift', 'Check form']);
+  expect(buttons(host.querySelector('.home-foot')!).map(spoken)).toEqual(['Meet the future you', 'Push Day done today Leg Day is next', 'Lift', 'Check form']);
 });
 
 it('opens progress for a muscle, moves to another one there and leaves for all progress', async () => {

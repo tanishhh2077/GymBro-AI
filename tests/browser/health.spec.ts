@@ -19,6 +19,15 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
 
     await sleep.click();
     const sheet = page.getByRole('dialog');
+    // Today comes first: the debt, the day's line and the workout that is next. The body's light follows the line.
+    const line = sheet.getByRole('slider', { name: 'Energy today' }), light = () => page.locator('.lift-room canvas').first().evaluate(canvas => Number(/[\d.]+/.exec((canvas as HTMLElement).style.filter)?.[0]));
+    await expect(sheet.getByText(/^of sleep debt, from 13 of the last 14 nights$/)).toBeVisible();
+    await line.focus(); await page.keyboard.press('Home'); const dark = await light();
+    await page.keyboard.press('End'); for (let i = 0; i < 2; i++) await page.keyboard.press('PageDown');
+    await expect(line).toHaveAttribute('aria-valuetext', /second peak$/); expect(await light()).toBeGreaterThan(dark + .2);
+    expect(await sheet.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    await sheet.getByRole('button', { name: 'More sleep', exact: true }).click(); await expect(sheet.getByRole('group', { name: 'Sleep you need' })).toContainText('8 h 15');
+    await sheet.getByRole('button', { name: 'Nights', exact: true }).click();
     const slept = sheet.locator('.health-slept b');
     await expect(slept).toHaveText('6 h 25 min');
     // The night with no record is a gap, and another night can be read from the chart.

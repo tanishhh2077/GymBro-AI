@@ -1,0 +1,118 @@
+/* Home on a laptop, in the lifting screens' black and ivory (lift/lift.css): the body, the progress, and the weeks under both. */
+.app-desk { --desk-side: clamp(1.5rem, 3.4vw, 3.5rem); display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.app-desk > .app-header, .app-desk main > :not(.lift-room, .screen-fade) { position: relative; z-index: 1; }
+.app-lifting.app-desk > .app-header { display: block; border: 0; background: none; }
+.app-desk .app-toolbar { max-width: none; min-height: 4rem; padding: 0 var(--desk-side); color: var(--lift-ink); }
+.app-desk .app-toolbar > :last-child { width: 2.75rem; height: 2.75rem; margin-right: -.625rem; border-radius: 50%; color: var(--lift-dim); }
+.app-desk .app-toolbar > :last-child svg { width: 1.375rem; height: 1.375rem; }
+.app-desk main { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.app-desk .screen-fade { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.desk-brand { margin-right: auto; font-size: 1.1875rem; font-weight: 500; letter-spacing: -.02em; }
+.desk-nav { display: flex; margin-right: .5rem; }
+.desk-nav button { min-height: 2.75rem; padding-inline: .875rem; color: var(--lift-dim); font-size: .9375rem; font-weight: 400; transition: color .15s; }
+.desk-nav button:hover:not(:disabled), .app-desk .app-toolbar > :last-child:hover { background: none; color: var(--lift-ink); }
+.desk button:focus-visible, .desk-nav button:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
+.desk button { -webkit-user-select: none; user-select: none; }
+
+.desk { display: grid; flex: 1; grid-template: minmax(0, 1fr) auto / minmax(0, 43fr) minmax(0, 57fr); min-height: 0; }
+.desk-body { position: relative; display: flex; flex-direction: column; min-height: 0; }
+.desk-body .lift-slot { margin: 0; min-height: 0; }
+.desk-body .is-over { cursor: pointer; }
+/* A close view ends in black above the weeks instead of running on behind them, and the legs end at the hips. */
+.desk::before { content: ""; position: fixed; inset: auto 0 0; height: 17rem; pointer-events: none; opacity: 0; background: linear-gradient(rgb(10 10 10 / 0), var(--lift-bg) 6rem); transition: opacity .35s; }
+.desk[data-open]:not([data-open="legs"])::before { opacity: 1; }
+.desk::after { content: ""; position: fixed; inset: 0 0 auto; height: 10rem; pointer-events: none; opacity: 0; background: linear-gradient(var(--lift-bg) 4rem, rgb(10 10 10 / 0)); transition: opacity .35s; }
+.desk[data-open="legs"]::after { opacity: 1; }
+.desk > * { z-index: 1; }
+.desk-tag, .desk-tip { position: absolute; z-index: 2; padding: .4375rem .75rem; border-radius: .625rem; background: #1c1a17; color: var(--lift-dim); font-size: .875rem; white-space: nowrap; pointer-events: none; }
+.desk-tag { transform: translate(1rem, -2.75rem); }
+.desk-tag b, .desk-tip b { margin-right: .375rem; color: var(--lift-ink); font-weight: 500; }
+.desk-under { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-left: var(--desk-side); color: var(--lift-dim); font-size: .875rem; }
+.desk-under p { display: flex; align-items: center; gap: .5625rem; }
+.desk-under i { flex: none; width: .625rem; height: .625rem; border-radius: 50%; background: #c8412f; }
+.desk-under button { flex: none; min-height: 2.75rem; transition: color .15s; }
+.desk-under button:hover, .desk-back:hover, .desk-tabs button:hover { color: var(--lift-ink); }
+
+.desk-panel { display: flex; flex-direction: column; min-height: 0; padding: 0 var(--desk-side) 0 clamp(1.25rem, 3vw, 3rem); overflow: hidden auto; }
+.desk-panel > * { flex-shrink: 0; }
+.desk-notes > * { margin-bottom: 1rem; }
+.app-desk main h1 { margin-top: clamp(0rem, 1.4vh, 1.25rem); color: var(--lift-ink); font-family: inherit; font-size: clamp(2rem, 3.2vw, 3.125rem); font-weight: 300; line-height: 1.1; letter-spacing: -.032em; outline: none; }
+.desk-line { min-height: 3.5rem; max-width: 40rem; margin-block: clamp(.5rem, 1.5vh, 1.125rem) clamp(.5rem, 1.8vh, 1.5rem); font-size: 1.125rem; line-height: 1.5; text-align: left; text-wrap: pretty; }
+.desk-line small { display: block; color: var(--lift-dim); font-size: .875rem; }
+.desk-line span { display: flex; align-items: center; gap: .5rem; }
+.desk-line svg { color: var(--lift-dim); transition: transform .15s; }
+.desk-line:hover svg { transform: translateX(.1875rem); }
+.desk-now-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+/* Side by side where there is room, stacked where the line about what is next needs it. */
+.desk-links { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.desk-link { flex: none; min-height: 2.75rem; padding-inline: 1.125rem; border: 1px solid var(--lift-line); border-radius: 1.375rem; font-size: .9375rem; transition: border-color .15s; }
+.desk-link:hover { border-color: var(--lift-ink); }
+/* Ask Mitra opens over the progress, so the body stays in view beside it. */
+body:has(.desk) .mitra-sheet { inset: auto clamp(1.5rem, 3.4vw, 3.5rem) 1.5rem auto; margin: 0; border-radius: 1.875rem; }
+.desk-empty { max-width: 32rem; padding-block: 1.25rem; border-top: 1px solid var(--lift-rule); color: var(--lift-dim); text-wrap: pretty; }
+.desk-rows { display: flex; flex: 1 0 auto; flex-direction: column; }
+.desk-row { position: relative; display: grid; flex: 1 0 4rem; grid-template-columns: 9.5rem 12.5rem minmax(0, 1fr); align-items: center; gap: 1.25rem; max-height: 8rem; border-top: 1px solid var(--lift-rule); text-align: left; }
+.desk-row::before { content: ""; position: absolute; inset: 0 -1rem; opacity: 0; background: linear-gradient(90deg, rgb(241 236 226 / 0), rgb(241 236 226 / .05) 12%, rgb(241 236 226 / .05) 88%, rgb(241 236 226 / 0)); transition: opacity .15s; }
+.desk-row:hover::before { opacity: 1; }
+.desk-row > span > small { display: block; overflow: hidden; color: var(--lift-dim); font-size: .875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.desk-name { min-width: 0; }
+.desk-name b { font-size: 1.0625rem; font-weight: 500; }
+.desk-figure { display: block; font-size: 1.75rem; font-weight: 200; line-height: 1.15; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-figure i { margin-left: -.1em; font-size: .6em; font-style: normal; font-weight: 400; letter-spacing: 0; }
+.desk-spark { align-self: stretch; min-height: 0; margin-block: .5rem; max-height: 5.5rem; }
+.desk svg polyline { fill: none; stroke: var(--lift-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.desk svg polyline.is-later { opacity: .3; }
+.desk-spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.desk-spark line, .desk-now { stroke: var(--lift-ink); opacity: .4; }
+.desk svg circle { fill: var(--lift-ink); stroke: var(--lift-bg); stroke-width: 2; }
+
+.desk-back { display: flex; align-items: center; align-self: flex-start; gap: .25rem; min-height: 2.75rem; margin-left: -.375rem; color: var(--lift-dim); font-size: .9375rem; }
+.app-desk .desk-back + h1 { margin-top: 0; }
+.desk-tabs { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .5rem; border-bottom: 1px solid var(--lift-rule); }
+.desk-tabs button { min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--lift-dim); font-size: .9375rem; text-align: left; }
+.desk-tabs [aria-pressed="true"] { border-color: var(--lift-ink); color: var(--lift-ink); }
+.desk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin-top: clamp(.75rem, 2vh, 1.5rem); color: var(--lift-dim); }
+.desk-head p { flex-basis: 100%; font-size: .9375rem; }
+.desk-head .desk-figure { color: var(--lift-ink); font-size: clamp(2.5rem, 4vw, 3.75rem); line-height: 1; }
+.desk-chart { position: relative; flex: 1 0 8.5rem; max-height: 20rem; margin-block: .75rem; cursor: ew-resize; touch-action: pan-y; }
+.desk-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.desk-chart text { fill: var(--lift-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.desk-grid { stroke: var(--lift-rule); }
+.desk-chart .desk-peek { fill: var(--lift-dim); }
+.desk-tip { top: -.5rem; transform: translateX(-50%); }
+.desk-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.5rem; }
+.desk-facts > div { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; border-top: 1px solid var(--lift-rule); }
+.app-desk .desk-facts dt { margin: 0; font-size: .9375rem; }
+.app-desk .desk-facts dd { font-size: .9375rem; font-weight: 500; letter-spacing: 0; }
+.desk-lifts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.5rem; }
+.desk-lifts button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 2.75rem; border-top: 1px solid var(--lift-rule); color: var(--lift-dim); font-size: .9375rem; text-align: left; transition: color .15s; }
+.desk-lifts button:hover, .desk-lifts [aria-pressed="true"] { color: var(--lift-ink); }
+.desk-lifts b { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.desk-lifts span { flex: 1; overflow-wrap: anywhere; }
+.desk-lifts [aria-pressed="true"]::before { content: ""; flex: none; width: .4375rem; height: .4375rem; margin-right: -.375rem; border-radius: 50%; background: var(--lift-ink); }
+
+.desk-time { display: grid; grid-column: 1 / -1; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: center; gap: clamp(1.125rem, 2vw, 2rem); padding: .5rem var(--desk-side) clamp(.75rem, 2vh, 1.5rem); }
+.desk-play { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--lift-ink); color: var(--lift-bg); transition: transform .15s; }
+.desk-play:hover { transform: scale(1.05); }
+.desk-weeks p { display: flex; justify-content: space-between; color: var(--lift-dim); font-size: .875rem; }
+.desk-weeks b { color: var(--lift-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.desk-track { position: relative; height: clamp(2.75rem, 7vh, 4rem); border-bottom: 1px solid var(--lift-line); }
+.desk-bars { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); align-items: end; justify-items: center; height: 100%; padding-top: .375rem; }
+.desk-bars i { width: 52%; max-width: 1.5rem; min-height: 2px; border-radius: .1875rem .1875rem 0 0; background: var(--lift-ink); opacity: .16; transition: height .35s, opacity .15s, background .25s; }
+.desk-bars .is-past { opacity: .42; }
+.is-red .desk-bars i { background: #c8412f; opacity: .35; }
+.is-red .desk-bars .is-past { opacity: .75; }
+.desk-bars .is-now, .is-red .desk-bars .is-now { opacity: 1; }
+.is-red .desk-bars .is-now { background: #ef6a52; }
+/* The real slider lies over the bars, unseen; the thumb's middle is the middle of a bar. */
+.desk-track input { position: absolute; inset: 0; width: 100%; height: calc(100% + 1rem); margin: 0; appearance: none; background: none; opacity: 0; cursor: ew-resize; }
+.desk-track input::-webkit-slider-thumb { appearance: none; width: calc((100vw - 2 * var(--desk-side) - 5.5rem) / var(--weeks)); height: 4rem; }
+.desk-track input::-moz-range-thumb { width: calc((100vw - 2 * var(--desk-side) - 5.5rem) / var(--weeks)); height: 4rem; border: 0; }
+.desk-knob { position: absolute; bottom: -.6875rem; width: 1.375rem; height: 1.375rem; margin-left: -.6875rem; border-radius: 50%; background: var(--lift-ink); box-shadow: 0 0 0 4px var(--lift-bg); pointer-events: none; }
+.desk-track input:focus-visible + .desk-knob { outline: 2px solid var(--lift-ink); outline-offset: 6px; }
+.desk-months { position: relative; height: 1.5rem; color: var(--lift-dim); font-size: .8125rem; }
+.desk-months span { position: absolute; top: .375rem; }
+
+@media (max-width: 1239px) { .desk-row { grid-template-columns: 8rem 11.5rem minmax(0, 1fr); gap: .75rem; } }
+@media (max-height: 720px) { .app-desk main h1 { font-size: 2rem; } .desk-figure { font-size: 1.5rem; } .desk-row { flex-basis: 3.5rem; } .desk-line { min-height: 3rem; font-size: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .desk *, .desk::before, .desk::after { transition: none !important; } }

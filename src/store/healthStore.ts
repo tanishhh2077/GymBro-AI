@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { parseHealthReading, type HealthReading } from '@/core/health';
+import { isSleepNeed } from '@/core/sleepEnergy';
 import type { HealthSource } from '@/mobile/healthSource';
 
 /** Long enough for every trend the app shows. */
@@ -15,12 +16,14 @@ export interface HealthState {
   readonly busy: boolean;
   readonly reading: HealthReading | null;
   readonly problem: HealthProblem | null;
+  /** The sleep the person set as their own need, in milliseconds; null while the usual one for their age applies. */ readonly sleepNeed: number | null;
 }
 export interface HealthActions {
   /** Finds out whether Health is there and reads it if it is on. Safe to call again. */ readonly start: () => Promise<void>;
   /** Shows Apple's sheet and reads. */ readonly connect: () => Promise<void>;
   /** Reads again when what is shown has aged. */ readonly refresh: () => Promise<void>;
   /** Forgets the numbers and stops reading. Only the Health app can take the permission back. */ readonly disconnect: () => void;
+  readonly setSleepNeed: (need: number) => void;
 }
 export type HealthStore = StoreApi<HealthState & HealthActions>;
 
@@ -29,13 +32,17 @@ function remembered(scope: string): boolean { try { return window.localStorage.g
 function remember(scope: string, on: boolean) {
   try { if (on) window.localStorage.setItem(healthKey(scope), 'on'); else window.localStorage.removeItem(healthKey(scope)); } catch { /* It lasts until the app closes. */ }
 }
+export const sleepNeedKey = (scope: string) => `gymbro-ai:sleep-need:${scope}`;
+function savedNeed(scope: string): number | null {
+  try { const need = Number(window.localStorage.getItem(sleepNeedKey(scope))); return isSleepNeed(need) ? need : null; } catch { return null; }
+}
 function problemOf(error: unknown): HealthProblem {
   const code = (error as { code?: unknown } | null)?.code;
   return code === 'NOT_SIGNED' ? 'signed' : code === 'LOCKED' ? 'locked' : 'failed';
 }
 
 /**
- * Apple Health for one account on this device. Only the choice to use it is remembered. The records stay in memory:
+ * Apple Health for one account on this device. Only the choice to use it and the sleep need the person set are remembered. The records stay in memory:
  * Apple does not allow them in iCloud, and anything saved on the iPhone would go into its iCloud backup.
  */
 export function createHealthStore(source: HealthSource | null, scope: string, now: () => number = Date.now): HealthStore {
@@ -58,7 +65,7 @@ export function createHealthStore(source: HealthSource | null, scope: string, no
       if (mine === turn) set({ busy: false });
     }
     return {
-      available: source ? null : false, on: !!source && remembered(scope), busy: false, reading: null, problem: null,
+      available: source ? null : false, on: !!source && remembered(scope), busy: false, reading: null, problem: null, sleepNeed: savedNeed(scope),
       start: () => run(async mine => {
         try {
           const { available } = await source!.state();
@@ -81,6 +88,11 @@ export function createHealthStore(source: HealthSource | null, scope: string, no
         await run(read);
       },
       disconnect: () => { turn++; remember(scope, false); set({ on: false, busy: false, reading: null, problem: null }); },
+      setSleepNeed: need => {
+        if (!isSleepNeed(need)) return;
+        set({ sleepNeed: need });
+        try { window.localStorage.setItem(sleepNeedKey(scope), String(need)); } catch { /* It lasts until the app closes. */ }
+      },
     };
   });
 }
