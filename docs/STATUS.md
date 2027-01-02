@@ -10,6 +10,25 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Faster 3D body, and an accessibility check
+
+Claude Code (Opus 5.6). The body used to get its squat ready, unseen, on every opening,
+which Home never shows. A screen now prepares only what it draws. Lit muscles and
+clothes also cost the graphics chip less, with the same picture. A closed sheet gives the
+focus back, so VoiceOver and the keyboard keep their place.
+
+- Measured in Chromium with software graphics, before and after: body on Home 2.3 s to
+  0.3 s, and 3.0 s to 0.6 s with the processor slowed four times. One drawing of the man
+  with every muscle lit 161 ms to 130 ms, chest up close 302 ms to 235 ms. None of
+  2,962,440 color values changed in six views each of the man and the woman, and the
+  landing page looks the same.
+- Checked with axe (WCAG 2.2 A and AA) on phone and laptop screens, Larger text, 320 x 568
+  and on its side. Found and fixed: lost focus after a sheet, and calendar days under 44 px
+  on a 360 px phone with Larger text. At 320 px they are still 39 px wide.
+- 4,116 unit tests, lint, build and 123 browser tests pass in a cloud session.
+- Limits: software graphics exaggerate what the chip costs, so these are not phone times.
+  Frames a second, heat, the first opening and VoiceOver need a real iPhone.
+
 ### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven
