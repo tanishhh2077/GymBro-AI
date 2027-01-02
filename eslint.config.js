@@ -7,7 +7,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   globalIgnores([
-    'dist', '.superpowers/**', 'build/**', 'ml/.venv/**',
+    'dist', 'dist-site', '.superpowers/**', 'build/**', 'ml/.venv/**',
     'ios/App/App/public/**', 'ios/**/DerivedData/**',
     'android/**/build/**', 'android/app/src/main/assets/public/**',
     // Vega is a separate app with its own linter (vega/src/frontend, oxlint).

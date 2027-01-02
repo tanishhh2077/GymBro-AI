@@ -8,8 +8,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && tsc --project tsconfig.mobile.json && tsc --project tsconfig.node.json && tsc --project tsconfig.browser.json && vite build",
+    "build": "tsc -b && tsc --project tsconfig.mobile.json && tsc --project tsconfig.node.json && tsc --project tsconfig.browser.json && tsc --project tsconfig.site.json && vite build",
     "preview": "vite preview",
+    "site:dev": "vite --config vite.site.config.ts",
+    "site:build": "tsc --project tsconfig.site.json && vite build --config vite.site.config.ts",
+    "site:preview": "vite preview --config vite.site.config.ts",
     "lint": "eslint .",
     "test": "vitest run",
     "mobile:sync": "npm run build && cap sync && node scripts/remove-native-service-worker.mjs && npm run mobile:verify",
