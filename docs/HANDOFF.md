@@ -79,7 +79,11 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   [src/home/AGENTS.md](../src/home/AGENTS.md), `src/core/nextUp.ts` and
   `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
   the opening, Home and Lift share. Browser specs move around with `goTo` in
-  `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
+  `tests/browser/app.ts`, because Home has no tab bar.
+- **Laptop Home:** a window of 1024 by 560 or more shows the body, progress by muscle and
+  a slider through the weeks. Code and rules: [src/desk/AGENTS.md](../src/desk/AGENTS.md)
+  and `src/core/trainingYear.ts`. Browser specs run at 1000 px wide, so they get the
+  phone's Home; `desk.spec.ts` sets its own size. Other screens have no laptop layout.
 - **Sleep debt and energy (D-094):** the Sleep sheet opens on Today, with
   sleep debt, the day's energy line and the best time to lift; the body's light follows
   it. After short sleep the next workout is offered with fewer sets. Code:

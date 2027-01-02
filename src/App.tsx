@@ -19,6 +19,8 @@ import { useNativeAppearance } from '@/mobile/useNativeAppearance';
 import { useNativeKeyboard } from '@/mobile/useNativeKeyboard';
 import { Home } from '@/home/Home';
 import { HomeStat } from '@/home/HomeStat';
+import { DeskBar } from '@/desk/DeskBar';
+import { useWide } from '@/desk/useWide';
 import { BodyRoom } from '@/lift/LiftBody';
 import { LiftFlow } from '@/lift/LiftFlow';
 import { LIFT_START, resumePlace, type LiftPlace } from '@/lift/liftPlace';
@@ -33,6 +35,7 @@ import { useIntro } from '@/components/useIntro';
 import { HealthPage } from '@/health/HealthPage';
 import { useHealth, useHealthReading } from '@/health/useHealth';
 import { unitFor } from '@/core/nextUp';
+import type { WorkoutDraft } from '@/core/liftPlan';
 import { withUsualSets } from '@/store/usualSets';
 import { applyMitraChange } from '@/mitra/applyMitraChange';
 import { useMitra } from '@/mitra/useMitra';
@@ -48,6 +51,8 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 
 // Progress and Backup are opened rarely, so they load on demand and keep the first screen small.
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
+// Only a wide window opens the laptop Home, so phones never load it.
+const Desk = lazy(() => import('@/desk/Desk').then(module => ({ default: module.Desk })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
 const BodyFigure = lazy(() => import('@/components/BodyFigure').then(module => ({ default: module.BodyFigure })));
 // History (with its calendar and correction editor) and Routines (with the routine editor) are
@@ -103,6 +108,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     /** The account's sync, which the opening waits for before it asks anything. */ sync?: SyncView } = {}) {
   const appearance = useAppearance();
   const keyboardVisible = useNativeKeyboard();
+  const wide = useWide();
   const restSettings = useExerciseRest(restScope);
   const intro = useIntro();
   const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available), sleepNeed = useStore(health, state => state.sleepNeed);
@@ -254,6 +260,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
    * same task means the browser never paints that in-between screen.
    */
   function openStartedWorkout() { flushSync(() => { const { active } = workouts.getState().data; if (active) setLiftPlace(resumePlace(active)); navigate('lift'); }); }
+  function openLift() { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }
+  function openDraft(draft: WorkoutDraft) { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }
   function openHistory(id?: string) {
     // A new selection closes an open correction even when History is already showing.
     if (!leave()) return;
@@ -283,8 +291,9 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     },
     onView: () => navigate('analysis'),
   };
-  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${black ? ' app-lifting' : ''}${page ? ' app-page' : ''}${view === 'home' ? ' app-home' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
-    <header className="app-header app-safe-top"><div className="app-toolbar">{view === 'home' && available ? <HomeStat history={state.data.history} onHistory={() => openHistory()} />
+  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${black ? ' app-lifting' : ''}${page ? ' app-page' : ''}${view === 'home' ? wide ? ' app-desk' : ' app-home' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
+    <header className="app-header app-safe-top"><div className="app-toolbar">{view === 'home' && wide ? <DeskBar active={!!state.data.active} ready={available && !state.busy} onLift={openLift} onHistory={() => openHistory()} onProgress={() => navigate('progress')} onCheckForm={() => navigate('analysis')} />
+      : view === 'home' && available ? <HomeStat history={state.data.history} onHistory={() => openHistory()} />
       : <span>{view === 'home' || page ? '' : view === 'workout' ? 'Training' : view === 'help' ? 'Support' : 'Library'}</span>}
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
         appearance={<><AppearanceControl settings={appearance} /><ShowIntroAgain intro={{ ...intro, show: () => { setSettingsOpen(false); intro.show(); } }} /></>}
@@ -323,9 +332,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onFigure={setTryFigure} onDone={() => { rememberSetup(restScope); navigate('home', true); }} />}
       {view === 'details' && <Details store={workouts} mitra={mitra} onFigure={setTryFigure} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
-      {view === 'home' && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)}
-        onLift={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
-        onOpenDraft={draft => { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }}
+      {view === 'home' && wide && <AnalysisBoundary screen="Home"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening Home…</p>}>
+        <Desk data={planned} available={available} busy={state.busy} synced={!!accountPanel} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)} onLift={openLift} onOpenDraft={openDraft} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />
+        <ScreenReady onReady={() => screenAppeared('home')} />
+      </Suspense></AnalysisBoundary>}
+      {view === 'home' && !wide && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)}
+        onLift={openLift} onOpenDraft={openDraft}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />}
       {view === 'future' && <AnalysisBoundary screen="Future you"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening future you…</p>}>
         <FutureYou data={state.data} available={available} onClose={() => navigate('home')} />

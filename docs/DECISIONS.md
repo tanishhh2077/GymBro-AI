@@ -8,11 +8,11 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-095. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-096. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
-app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094) and the
-first version of Mitra (D-093), the code still has the earlier screens and behavior.
+app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
+first version of Mitra (D-093) and the laptop Home (D-096), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -31,7 +31,7 @@ first version of Mitra (D-093), the code still has the earlier screens and behav
 | D-032 (2026-11-04) and the body log's sync: body entries sync with workouts | D-083 (2026-12-27): body data stays on the device |
 | D-071 (2026-12-11): separate Vega account and data, no gym records sent | D-074 (2026-12-23): one account, one set of data |
 | D-071: optional, endurance only, no chat or weekly plans | D-073 (2026-12-25 and 26): the main coach, for everything |
-| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25) and D-086: new phone Home; laptop Home is not built |
+| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25) and D-086: new phone Home; D-096: the laptop Home |
 | D-058 and Q39 (2026-11-07): three-screen intro | D-075 and D-078: first-time setup and a landing page |
 | D-058 and Q38: test rep counting on the user's own videos | D-077 (2026-12-26): internet videos are fine |
 | DESIGN.md (2026-12-12): chalk and iron | D-078 (2026-12-26): black with ivory light |
@@ -1629,3 +1629,21 @@ rules, the on-device video rule and existing tests still apply to the work.
   tomorrow, Mitra speaking as future you, and goals by sport.
 - Not chosen: one exact number, because it would look surer than it is; and
   storing each prediction, because the log can give the same check at once.
+
+### D-096 The laptop Home
+
+- The user asked for the body on the left and progress on the right, agreed to a
+  slider through time (2026-12-27: "ok") and called the mockup a "good start".
+- **When it shows.** A window of at least 1024 by 560 gets it in place of the phone's
+  Home, in the same app and the same library. Nothing is published by this.
+- The points below are Claude's choices, where the app has less than the mockup.
+- **Muscles in place of Heart, Mind and Shape.** Apple Health and body measurements
+  stay on the phone (D-083, D-092), so the laptop has no such numbers. It shows a row
+  for each muscle with its main lift instead of made-up or empty rows.
+- **The body keeps its shape** and "Compare with January" is left out until Build your
+  body exists.
+- **A week's line is plain facts** from the log, not signed as Mitra's.
+- **The slider covers** the time since the first workout, from 12 weeks to a year.
+- Ask Mitra (D-093) and the future you (D-095) open from it, as on the phone.
+- Lift, Check form, History and Progress are at the top. Those screens keep the
+  phone's layout for now.
