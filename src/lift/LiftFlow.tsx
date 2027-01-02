@@ -39,6 +39,9 @@ function useSecondsLeft(endsAt: number | null): number {
   return useSyncExternalStore(follow, () => endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
 }
 
+const sameExercises = (one: readonly { readonly name: string }[], other: readonly { readonly name: string }[]) =>
+  one.map(item => item.name).sort().join('\n') === other.map(item => item.name).sort().join('\n');
+
 export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restSettings, memory = NO_MEMORY, scope = 'guest', onHome, onRoutines, onFullForm, onCheckForm, onFinished }: {
   store: WorkoutStore; place: LiftPlace; onPlace: (place: LiftPlace) => void;
   rest: { current: WorkoutRestTimerHandle | null }; restEndsAt: number | null; restSettings: ExerciseRestSettings; /** What Mitra was told, which can change what is next. */ memory?: MitraMemory; /** Whose library this is. */ scope?: string;
@@ -238,7 +241,8 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
       <BodySlot />
       <div className="lift-foot">
         <button type="button" className="lift-pick" onClick={() => openDraft(suggested.draft(unit, newId))}><span><b>{suggested.name}</b><small>{note}</small></span><ChevronRightIcon aria-hidden="true" width="26" height="26" /></button>
-        {last && why !== 'again' && option('last', `Repeat ${last.name}`, `Done ${agoText(last.finishedAt!, today)}`, () => openDraft(plan.draftFromWorkout(last, newId)))}
+        {/* The plan's day is often the last workout too. A last time with other exercises is still worth offering. */}
+        {last && why !== 'again' && !sameExercises(last.exercises, suggested.draft(unit, newId).exercises) && option('last', `Repeat ${last.name}`, `Done ${agoText(last.finishedAt!, today)}`, () => openDraft(plan.draftFromWorkout(last, newId)))}
         {option('new', 'Start new', 'Tap the muscles you want', () => { setGroups([]); setTurned(false); go({ screen: 'pick' }); })}
         {(why === 'plan' || !!data.routines?.length) && option('saved', 'My workouts', [why === 'plan' && 'Your plan', data.routines?.length && `${data.routines.length} saved by you`].filter(Boolean).join(', '), () => go({ screen: 'saved' }))}
       </div>

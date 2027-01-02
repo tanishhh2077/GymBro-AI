@@ -7,7 +7,7 @@ import App from '@/App';
 import { emptyWorkoutData } from '@/core/workouts';
 import { createWorkoutRepository, type WorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
-import type { Workout } from '@/types/workout';
+import type { Workout, WorkoutData } from '@/types/workout';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement, store: WorkoutStore, repository: WorkoutRepository;
@@ -22,8 +22,8 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); localStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
-async function open(history: Workout[] = []) {
-  if (history.length) await repository.save(0, { ...emptyWorkoutData(), history });
+async function open(history: Workout[] = [], answers: Partial<WorkoutData> = {}) {
+  if (history.length) await repository.save(0, { ...emptyWorkoutData(), ...answers, history });
   store = createWorkoutStore(repository);
   await act(async () => root.render(<App workouts={store} />)); await idle();
 }
@@ -43,6 +43,20 @@ async function type(label: string, value: string) {
 }
 const title = () => host.querySelector('main h1')!.textContent;
 const active = () => store.getState().data.active!;
+
+it('does not offer the same workout twice, but does offer a last time that was different', async () => {
+  const days = [{ muscles: ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'] as const }], training = { daysPerWeek: 2, plan: { name: 'Full body', days } };
+  const other = past('Full Body', 3, 'Back squat', 50);
+  await open([other], { training });
+  await press('Lift');
+  expect(find(/^Full Body/)!.textContent).toContain('Next in your plan'); expect(find(/^Repeat/)).toBeUndefined();
+  await act(async () => root.unmount()); root = createRoot(host);
+  repository = createWorkoutRepository(new IDBFactory());
+  // A sore knee swaps the squat in the plan, so last time is no longer the same list.
+  await open([other], { training, about: { injuries: ['Knees'] } });
+  await press('Lift');
+  expect(find(/^Repeat Full Body/)).toBeDefined();
+});
 
 it('goes from Lift to a finished workout, one set at a time', async () => {
   await open([past('Pull Day', 1, 'Barbell row', 70), past('Leg Day', 5, 'Squat', 100)]);
