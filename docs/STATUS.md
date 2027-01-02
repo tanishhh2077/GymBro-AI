@@ -10,6 +10,19 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - One look and simpler phone screens (D-103)
+
+Claude Code (Opus 5.6). The whole phone app was walked through as a new user and with
+twenty weeks of workouts. Every screen now has the black and ivory look, long
+explanations open on a tap, dates read like a person wrote them, and pages opened from
+Settings share one way back.
+
+- Checks in a cloud session on Node 22: see the pull request. Looked at in Chromium at
+  390 x 844 and 320 x 568.
+- Limits: not tried on a real phone. The Android suite's system bar case was rewritten
+  and has not been run. Android's own code for the old Light/Dark choice is still there,
+  unused.
+
 ### 2027-01-02 - The landing page (D-102)
 
 Claude Code (Opus 5.6). `site/` holds the landing page as a site of its own, with the

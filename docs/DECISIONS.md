@@ -36,6 +36,7 @@ basic sore spots, life, desk and past self (D-099), the code still has the earli
 | D-058 and Q39 (2026-11-07): three-screen intro | D-075 and D-078: first-time setup and a landing page |
 | D-058 and Q38: test rep counting on the user's own videos | D-077 (2026-12-26): internet videos are fine |
 | DESIGN.md (2026-12-12): chalk and iron | D-078 (2026-12-26): black with ivory light |
+| D-042 and Q11: System, Light and Dark | D-103 (2027-01-02): one black and ivory look |
 | D-018 and D-019 (2026-11-03): merge once checks pass | D-079 (2026-12-23): ask the user first |
 
 ## Accepted direction
@@ -644,7 +645,8 @@ basic sore spots, life, desk and past self (D-099), the code still has the earli
 
 ### D-042 System appearance and manual override
 
-> **Open** (2026-12-26): whether light stays with the new black look. See D-080.
+> **Replaced** by [D-103](#d-103-one-look-on-every-screen-and-less-text-before-the-content).
+> Workout data is untouched, and an old saved choice is ignored.
 
 - Q11 A and the user's continued-development instruction authorize Task23's
   System/Light/Dark choice on Home. System follows live device changes. Shared
@@ -1262,7 +1264,6 @@ rules, the on-device video rule and existing tests still apply to the work.
   is Apple's on-device model first, with the AI behind the coach swappable.
 - What may be sent to the coach's AI. What syncs is settled in D-083.
 - The laptop Home and signed-in website, which are not designed.
-- Whether the light theme (D-042) stays alongside the black look.
 - What people who only do cardio get, now that Endurance has no button.
 - How accurate form check must be before people see it.
 - Whether Apple or Google sign-in joins the emailed code (D-083), and what
@@ -1778,3 +1779,20 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Not chosen: a page inside the app, which would put its weight on every phone; and
   starting from the mockup's figure files, which have the fingers from before the
   repair.
+
+### D-103 One look on every screen, and less text before the content
+
+- The user asked on 2027-01-01 that everything in the app work properly and read well.
+  The points below are Claude's choices from a walk through the whole phone app, and
+  they count once the user approves the merge.
+- **Every screen is black with ivory light** (D-078). The Light/Dark choice only changed
+  the screens that still had the older look, so it is gone, as is the old intro window
+  that D-075 had already replaced. This settles the open question in D-080.
+- **The content comes first.** History, Progress, Backup, Help, Routines and the full
+  workout form put explanations behind a tap. Progress lists each exercise once, with its
+  records on a page of its own, and the weekly target follows the plan's days until the
+  person picks another.
+- **Check your form asks for the video first**, because the app names a squat, deadlift
+  or bench press by itself (D-097).
+- Turned down: a light version of the new look, because no design for one was ever
+  approved; and hiding the converted weight (≈ kg or lb), because Q40 chose to show it.
