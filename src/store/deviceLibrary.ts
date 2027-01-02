@@ -4,7 +4,7 @@ import { emptyWorkoutData } from '@/core/workouts';
 import type { WorkoutBackup } from '@/core/workoutBackup';
 import { byDay, MOST_SQUATS, parseSquats, writeSquats } from '@/core/keptSquats';
 import { joinMemories, parseMitraMemory, writeMitraMemory } from '@/core/mitraMemory';
-import { finishWorkout } from '@/core/workoutSync';
+import { finishWorkout, missingSets } from '@/core/workoutSync';
 import { eraseSafetyCopy } from '@/mobile/safetyCopyKeeper';
 import { mitraDevice } from '@/mobile/mitraDevice';
 import { healthKey, sleepNeedKey } from './healthStore';
@@ -14,7 +14,7 @@ import { leftOutKey, moveUsualSets, usualSetsKey } from './usualSets';
 import { createExerciseRestPreferences, exerciseRestKey } from './useExerciseRest';
 import { shapeKey } from '@/shape/shapeMemory';
 import { forgetGreeting, setupKey } from '@/welcome/welcomeMemory';
-import { accountLibrary, forgetLibrary, GUEST_LIBRARY, LIBRARY_PREFIX, type RememberedAccount } from './rememberedAccount';
+import { accountLibrary, earlierLibraries, forgetLibrary, GUEST_LIBRARY, LIBRARY_PREFIX, type RememberedAccount } from './rememberedAccount';
 import type { WorkoutData } from '@/types/workout';
 import { createWorkoutRepository } from './workoutRepository';
 import type { WorkoutStore } from './useWorkoutStore';
@@ -42,8 +42,8 @@ async function eraseLibrary(factory: IDBFactory, libraryName: string): Promise<v
  * added. Workouts saved without an account may be someone else's, so they stay. Safe to repeat after an interruption.
  */
 export async function eraseAccountLibrary(factory: IDBFactory, account: RememberedAccount): Promise<void> {
-  const own = [...account.ask, ...account.left].filter(name => name !== GUEST_LIBRARY);
-  for (const name of [...own, accountLibrary(account)]) await eraseLibrary(factory, name);
+  const own = [...account.ask, ...account.left, ...earlierLibraries(account)].filter(name => name !== GUEST_LIBRARY);
+  for (const name of new Set([...own, accountLibrary(account)])) await eraseLibrary(factory, name);
   forgetGreeting();
 }
 export async function readLibrary(factory: IDBFactory, libraryName: string): Promise<WorkoutBackup> {
@@ -51,18 +51,19 @@ export async function readLibrary(factory: IDBFactory, libraryName: string): Pro
 }
 /**
  * What `source` can bring into the account. A record that is already there came from an earlier, interrupted move and
- * may have been edited since, so the account's version stays.
+ * may have been edited since, so the account's version stays. Sets that only the source has come as a workout of their own.
  */
 export function withoutRecordsOf(account: WorkoutData, source: WorkoutBackup): WorkoutBackup {
-  const workouts = new Set([...account.history, ...(account.active ? [account.active] : [])].map(item => item.id));
+  const mine = [...account.history, ...(account.active ? [account.active] : [])], workouts = new Set(mine.map(item => item.id));
   const known = new Set([...(account.routines ?? []), ...(account.goals ?? []), ...(account.bodyLog ?? [])].map(item => item.id));
   const { active, history, routines, goals, bodyLog, ...rest } = source.data;
   const open = active && !workouts.has(active.id) ? active : null;
   // Only one workout can be open. Nobody knows when the other one ended, so it closes at its start, as sync does.
   const closed = open && account.active ? finishWorkout(open, open.startedAt) : null;
+  const apart = missingSets(mine, [...history, ...(active ? [active] : [])].filter(item => workouts.has(item.id)));
   const fresh = <T extends { id: string }>(items: readonly T[]) => items.filter(item => !known.has(item.id));
   return { ...source, data: { ...rest, active: account.active ? null : open,
-    history: [...history.filter(item => !workouts.has(item.id)), ...(closed ? [closed] : [])],
+    history: [...history.filter(item => !workouts.has(item.id)), ...(closed ? [closed] : []), ...apart],
     ...(routines ? { routines: fresh(routines) } : {}), ...(goals ? { goals: fresh(goals) } : {}), ...(bodyLog ? { bodyLog: fresh(bodyLog) } : {}) } };
 }
 /** Small choices kept beside a library: rest times, normal set counts, sleep need and Build your body. The account's own stay. */

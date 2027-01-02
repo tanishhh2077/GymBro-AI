@@ -241,3 +241,18 @@ it('says what to do about a different active workout for each source', () => {
   expect(() => mergeWorkoutBackup(current, incoming, 'csv')).toThrow('This CSV has an unfinished workout, and a different workout ' +
     'is active here. Nothing was saved. Finish or discard the active workout, then import the CSV again.');
 });
+it('takes only sets from the safety copy, never a setting or an end that was changed here', () => {
+  const open = { ...workout('w', null), exercises: [{ id: 'e', name: 'Dip', sets: [{ id: 'a', reps: 5, weight: 10 }] }, { id: 'next', name: 'Row', sets: [] }] };
+  const copied = { ...open, note: 'Old', finishedAt: 20, exercises: [{ id: 'e', name: 'Dip', bodyweight: true as const, sets: [{ id: 'a', reps: 5, weight: 10 }, { id: 'b', reps: 4, weight: 10 }] }] };
+  const { data } = mergeWorkoutBackup(library({ active: open }), backup(library({ history: [copied] })), 'safety-copy');
+  expect(data.history).toEqual([]);
+  expect(data.active).toEqual({ ...open, exercises: [{ ...open.exercises[0], sets: copied.exercises[0].sets }, open.exercises[1]] });
+});
+it('keeps both kinds of set when an exercise counted reps in the safety copy and seconds here', () => {
+  const held = { id: 'e', name: 'Plank', timed: true as const, sets: [{ id: 'a', seconds: 40, weight: 0 }] }, counted = { id: 'e', name: 'Plank', sets: [{ id: 'b', reps: 9, weight: 0 }] };
+  for (const [mine, theirs] of [[held, counted], [counted, held]]) {
+    const { data } = mergeWorkoutBackup(library({ history: [{ ...workout('w'), exercises: [mine] }] }), backup(library({ history: [{ ...workout('w'), exercises: [theirs] }] })), 'safety-copy');
+    expect(data.history[0].exercises[0]).toEqual(mine);
+    expect(data.history[0].exercises[1]).toMatchObject({ sets: theirs.sets });
+  }
+});

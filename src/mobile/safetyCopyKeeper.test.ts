@@ -65,6 +65,17 @@ describe('safety copy keeper', () => {
     expect(problems).toHaveBeenLastCalledWith(null);
   });
 
+  it('replaces both files after a choice, also when the second one failed at first', async () => {
+    const fs = fakeFs(new Map([[slotB, createSafetyCopy(library(50, 3), 1)]])), keeper = keeperFor(fs);
+    expect(await keeper.start(library(1))).toMatchObject({ kind: 'offer' });
+    keeper.resolve(); keeper.schedule(library(2));
+    const write = vi.mocked(fs.writeFile), real = write.getMockImplementation()!;
+    write.mockImplementation(async options => { if (options.path === slotB) throw new Error('disk full'); await real(options); });
+    await keeper.flush();
+    write.mockImplementation(real); await keeper.flush();
+    expect([revisionIn(fs, slotA), revisionIn(fs, slotB)]).toEqual([2, 2]);
+  });
+
   it('alternates files so the previous copy survives a failed write', async () => {
     const fs = fakeFs();
     const keeper = keeperFor(fs);

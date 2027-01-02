@@ -89,7 +89,7 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
   async function write() {
     const data = pending;
     pending = null;
-    if (!data || !allowed || data.revision === lastRevision) return;
+    if (!data || !allowed || (data.revision === lastRevision && !supersede)) return;
     const index: 0 | 1 = lastSlot === 0 ? 1 : 0;
     try {
       const text = createSafetyCopy(data, now());

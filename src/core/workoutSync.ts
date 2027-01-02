@@ -187,21 +187,71 @@ const mergeWorkout = (spill: (workout: Workout) => void): Combine<Workout> => (b
   const merged = finishedAt === null ? open : finishWorkout(open, finishedAt);
   return merged && isValidWorkout(merged) ? merged : apart();
 };
+/** A workout of sets that did not fit in `id` is named after it. */
+const apartId = (id: string, n: number) => `${id.slice(0, 70)}-more${n}`;
+const APART = /^(.*)-more(\d+)$/s;
+function freeId(id: string, taken: Set<string>): string {
+  let n = 1;
+  while (taken.has(apartId(id, n))) n += 1;
+  taken.add(apartId(id, n)); return apartId(id, n);
+}
+/** The sets of `workout` that no other listed workout of the same origin holds. */
+function setsNotIn(others: readonly Workout[], workout: Workout): Workout | null {
+  const held = new Set(others.flatMap(other => other.exercises.flatMap(exercise => exercise.sets.map(set => set.id))));
+  if (!workout.exercises.some(exercise => exercise.sets.some(set => held.has(set.id)))) return workout;
+  return finishWorkout({ ...workout, exercises: workout.exercises.map(exercise => ({ ...exercise, sets: exercise.sets.filter(set => !held.has(set.id)) })) },
+    workout.finishedAt ?? workout.startedAt);
+}
+/** A set corrected on one device while another moved it into a workout of its own would otherwise count twice. */
+function countOnce(workouts: readonly Workout[]): Workout[] {
+  const result = new Map(workouts.map(workout => [workout.id, workout]));
+  const apart = workouts.flatMap(workout => { const match = APART.exec(workout.id); return match ? [{ workout, origin: match[1], n: Number(match[2]) }] : []; });
+  for (const { workout, origin, n } of apart.sort((a, b) => a.n - b.n)) {
+    const earlier = [...result.values()].filter(other => other.id.slice(0, 70) === origin
+      || apart.some(item => item.workout.id === other.id && item.origin === origin && item.n < n));
+    const rest = setsNotIn(earlier, workout);
+    if (rest) result.set(workout.id, rest); else result.delete(workout.id);
+  }
+  return [...result.values()];
+}
 /** Merges two libraries' workouts. Sets that do not fit beside the others become a workout with an ID nothing here uses. */
 function mergeWorkouts(base: readonly Workout[], device: readonly Workout[], cloud: readonly Workout[]): Workout[] {
   const spilled: Workout[] = [];
   const merged = mergeRecords(base, device, cloud, mergeWorkout(workout => { spilled.push(workout); }));
   const taken = new Set([...base, ...device, ...cloud].map(workout => workout.id));
-  for (const workout of spilled) {
-    let id = '';
-    for (let n = 1; !id || taken.has(id); n += 1) id = `${workout.id.slice(0, 70)}-more${n}`;
-    taken.add(id); merged.push({ ...workout, id });
-  }
-  return merged;
+  return countOnce([...merged, ...spilled.map(workout => ({ ...workout, id: freeId(workout.id, taken) }))]);
 }
-/** Two versions of one workout with no common ancestor, such as a saved one and its safety copy: every set of both, `mine` where they differ. */
-export function combineWorkouts(mine: readonly Workout[], theirs: readonly Workout[]): Workout[] {
-  return mergeWorkouts([], mine, theirs);
+/** For workouts both sides have: the sets only `theirs` holds, as finished workouts of their own. */
+export function missingSets(mine: readonly Workout[], theirs: readonly Workout[]): Workout[] {
+  const taken = new Set([...mine, ...theirs].map(workout => workout.id));
+  return theirs.flatMap(workout => {
+    const family = mine.filter(other => other.id === workout.id || APART.exec(other.id)?.[1] === workout.id.slice(0, 70));
+    const rest = family.length ? setsNotIn(family, workout) : null;
+    const closed = rest && finishWorkout(rest, rest.finishedAt ?? rest.startedAt);
+    return closed ? [{ ...closed, id: freeId(workout.id, taken) }] : [];
+  });
+}
+/**
+ * `mine` with the sets that only `theirs`, an earlier copy of the same library, still has. Everything else about a
+ * workout stays as it is in `mine`: a copy cannot tell a setting that was turned off from one that was lost.
+ */
+export function withSetsOf(mine: readonly Workout[], theirs: readonly Workout[]): Workout[] {
+  const own = byId(mine);
+  return mergeWorkouts([], mine, theirs).map(workout => {
+    const saved = own.get(workout.id);
+    if (!saved) return workout;
+    const kept = saved.exercises.map(exercise => {
+      const sets = workout.exercises.find(other => other.id === exercise.id && other.timed === exercise.timed)?.sets ?? exercise.sets;
+      return { ...exercise, sets, ...(sets.some(set => set.weight < 0) ? { bodyweight: true as const } : {}) };
+    });
+    // What is left belongs to an exercise that is gone here, or that counted seconds on one side and reps on the other.
+    const known = byId(saved.exercises), held = new Set(kept.flatMap(exercise => exercise.sets.map(set => set.id)));
+    const added = workout.exercises.flatMap(exercise => {
+      const plain = { ...exercise, id: known.has(exercise.id) ? `${exercise.id.slice(0, 74)}-copy` : exercise.id, sets: exercise.sets.filter(set => !held.has(set.id)) };
+      delete plain.superset; return plain.sets.length ? [plain] : [];
+    });
+    return { ...saved, exercises: [...kept, ...added] };
+  });
 }
 /** Each device can create its own goal for one exercise, unit and bodyweight setting; the newer one is the current intention. */
 function onePerExercise(goals: readonly WorkoutGoal[]): WorkoutGoal[] {

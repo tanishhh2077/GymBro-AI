@@ -45,9 +45,13 @@ function writeKnown(known: ReadonlyMap<string, readonly string[]>) {
 const ownerOf = (email: string) => Array.from(new Sha256().update(new TextEncoder().encode(email.trim().toLowerCase())).digest().slice(0, 16),
   byte => byte.toString(16).padStart(2, '0')).join('');
 function noteLibraries(account: RememberedAccount) {
-  const known = readKnown(), owner = ownerOf(account.email), before = known.get(owner) ?? [];
-  const names = [...new Set([...before, ...account.ask, ...account.left, accountLibrary(account)])].filter(name => name !== GUEST_LIBRARY).slice(-MOST_KNOWN);
-  if (names.length !== before.length || names.some(name => !before.includes(name))) writeKnown(known.set(owner, names));
+  const own = accountLibrary(account), all = readKnown(), owner = ownerOf(account.email);
+  // An account that changed its address takes its library along: the next person with the old one must not be offered it.
+  const moved = [...all].some(([other, names]) => other !== owner && names.includes(own));
+  const known = moved ? new Map([...all].map(([other, names]) => [other, other === owner ? names : names.filter(name => name !== own)])) : all;
+  const before = known.get(owner) ?? [];
+  const names = [...new Set([...before, ...account.ask, ...account.left, own])].filter(name => name !== GUEST_LIBRARY).slice(-MOST_KNOWN);
+  if (moved || names.length !== before.length || names.some(name => !before.includes(name))) writeKnown(known.set(owner, names));
 }
 /** The libraries of earlier accounts with this address that are still on this device. */
 export function earlierLibraries(account: { namespace: string; id: string; email: string }): readonly string[] {

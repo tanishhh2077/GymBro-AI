@@ -9,7 +9,7 @@ import { createUnsavedChanges } from '@/components/unsavedChanges';
 import { syncHeadline, useSyncStatus } from '@/components/useSyncStatus';
 import { createAutoSync, createSyncSlot, type SyncView } from '@/store/autoSync';
 import { eraseAccountLibrary } from '@/store/deviceLibrary';
-import { accountLibrary, accountScope, earlierLibraries, forgetLibrary, GUEST_LIBRARY, onRememberedAccountChange, readRememberedAccount, writeRememberedAccount,
+import { accountLibrary, accountScope, earlierLibraries, GUEST_LIBRARY, onRememberedAccountChange, readRememberedAccount, writeRememberedAccount,
   type RememberedAccount } from '@/store/rememberedAccount';
 import { useSessionStore } from '@/store/useSessionStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
@@ -165,7 +165,6 @@ function SignedIn({ account, service, signIns, arrived, factory, store, remember
   useEffect(() => { if (sync.getStatus().phase === 'signed-out') void sync.syncNow(); }, [signIns, sync]);
 
   if (asked) return <KeepWorkouts key={asked} store={workouts} libraryName={asked} scope={accountScope(account)} factory={factory} onDone={(outcome: KeepOutcome) => {
-    if (outcome === 'empty') forgetLibrary(asked);
     if (outcome === 'added') setArrival({ opened: 'Your workouts are in your account.', failed: 'Your workouts could not be opened.' });
     remember({ ...account, ask: account.ask.slice(1), left: outcome === 'left' ? [...account.left, asked] : account.left });
   }} />;

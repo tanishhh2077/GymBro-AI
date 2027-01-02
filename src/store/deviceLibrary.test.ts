@@ -113,3 +113,19 @@ it('deletes everything this device kept for an account, the greeting with their 
   expect(earlierLibraries({ ...account, id: 'new' })).toEqual([]);
   for (const key of keys) expect(localStorage.getItem(key('guest'))).toBe('x');
 });
+it('brings the sets that only the old library has when the account holds an older version of the workout', async () => {
+  const done = workout('done', 2_000), longer = { ...done, exercises: [{ ...done.exercises[0], sets: [...done.exercises[0].sets, { id: 'late', reps: 3, weight: 60 }] }] };
+  const { factory, guest, library, store } = await setup({ history: [longer] }, { history: [done] });
+  await moveLibrary(factory, GUEST_LIBRARY, store, scope);
+  const { history } = await library.load();
+  expect(history.map(item => [item.id, item.exercises[0].sets.map(set => set.id)]).sort()).toEqual([['done', ['done-s']], ['done-more1', ['late']]]);
+  // A move that was interrupted and runs again adds nothing twice.
+  await guest.save((await guest.load()).revision, { ...emptyWorkoutData(), revision: (await guest.load()).revision, history: [longer] });
+  await moveLibrary(factory, GUEST_LIBRARY, store, scope);
+  expect((await library.load()).history).toHaveLength(2);
+});
+it('stops offering a library to an address its account no longer has', () => {
+  writeRememberedAccount(account); writeRememberedAccount({ ...account, email: 'moved@example.invalid' });
+  expect(earlierLibraries({ ...account, id: 'next' })).toEqual([]);
+  expect(earlierLibraries({ ...account, id: 'next', email: 'moved@example.invalid' })).toEqual([accountLibrary(account)]);
+});

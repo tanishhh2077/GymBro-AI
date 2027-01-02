@@ -32,7 +32,10 @@ const setsOf = (workouts: readonly Workout[]) => workouts.flatMap(workout => wor
 async function season(seed: number, steps: number) {
   const dice = random(seed);
   let ids = 0, clock = 1_000_000, faults = true;
-  const row: { shared: SharedWorkoutSnapshot } = { shared: { revision: 0, data: emptyWorkoutData() } };
+  // Every third season opens on a workout so full that the devices' sets cannot all fit in it.
+  const full: Workout | null = seed % 3 ? null : { id: 'full', name: 'Full', unit: 'kg', startedAt: 1, finishedAt: null,
+    exercises: [{ id: 'full-e', name: 'E0', sets: Array.from({ length: 95 }, (_, n) => ({ id: `full${n}`, reps: 5, weight: 50 })) }] };
+  const row: { shared: SharedWorkoutSnapshot } = { shared: { revision: 1, data: { ...emptyWorkoutData(), active: full } } };
   const offline = () => new CloudError('offline', 'No connection.');
   const cloud: WorkoutCloud = {
     read: async known => {
@@ -53,7 +56,7 @@ async function season(seed: number, steps: number) {
     if (faults && dice.chance(.04)) throw new DOMException('full', 'QuotaExceededError');
     return put.apply(this, args) as never;
   });
-  const logged = new Set<string>(), removed = new Set<string>(), trail: string[] = [];
+  const logged = new Set<string>(full ? setsOf([full]) : []), removed = new Set<string>(), trail: string[] = [];
   const open = async (factory: IDBFactory) => {
     const store = createWorkoutStore(createWorkoutRepository(factory), { id: () => `id${++ids}`, now: () => ++clock });
     await store.getState().load();
@@ -65,9 +68,9 @@ async function season(seed: number, steps: number) {
   async function act(at: number) {
     const device = devices[at], state = device.store.getState();
     if (state.needsReload) { await state.load(); return; }
-    const before = state.data, { active } = before, exercise = active && dice.pick(active.exercises), set = exercise && dice.pick(exercise.sets);
+    const before = state.data, { active } = before, crowded = active?.id === 'full' && dice.chance(.9), exercise = active && (crowded ? active.exercises[0] : dice.pick(active.exercises)), set = exercise && dice.pick(exercise.sets);
     const old = dice.pick(before.history);
-    const what = dice.pick(['log', 'log', 'log', 'log', 'log', 'log', 'correct', 'remove set', 'exercise', 'exercise', 'remove exercise', 'move', 'group', 'ungroup',
+    const what = crowded ? dice.chance(.7) ? 'log' : 'correct' : dice.pick(['log', 'log', 'log', 'log', 'log', 'log', 'correct', 'remove set', 'exercise', 'exercise', 'remove exercise', 'move', 'group', 'ungroup',
       'timed', 'bodyweight', 'finish', 'finish', 'discard', 'delete', 'note', 'fix old', 'repeat', 'plan'] as const)!;
     let result: { ok: boolean } | undefined, gone: readonly string[] = [];
     if (!active) {
@@ -101,6 +104,7 @@ async function season(seed: number, steps: number) {
     gone.forEach(id => removed.add(id));
     trail.push(`${at} ${what} ${result?.ok}`);
   }
+  if (full) for (const { store } of devices) await store.getState().sync(cloud, () => true);
   for (let step = 0; step < steps; step += 1) {
     const at = dice.below(3), device = devices[at];
     if (dice.chance(.8)) { await act(at); continue; }
@@ -117,7 +121,8 @@ async function season(seed: number, steps: number) {
     expect(await device.store.getState().sync(cloud, () => true), `seed ${seed}`).toMatchObject({ status: 'synced' });
   }
   for (const [at, { store }] of devices.entries()) {
-    const here = new Set(setsOf(workoutsOf(store.getState().data)));
+    const held = setsOf(workoutsOf(store.getState().data)), here = new Set(held);
+    expect(held, `seed ${seed}, device ${at} counts a set twice`).toHaveLength(here.size);
     const lost = [...logged].filter(id => !here.has(id) && !removed.has(id));
     expect(lost, `seed ${seed}, device ${at} lost sets\n${trail.join('\n')}`).toEqual([]);
     expect(sameSyncData(store.getState().data, devices[0].store.getState().data), `seed ${seed}, device ${at} differs`).toBe(true);

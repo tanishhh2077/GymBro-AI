@@ -3,7 +3,7 @@ import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/
 import { RESCUE_FORMAT } from './libraryRescue';
 import { APP_NAME } from './names';
 import { ROUTINE_SHARE_FORMAT } from './routineShare';
-import { combineWorkouts } from './workoutSync';
+import { withSetsOf } from './workoutSync';
 import { BODY_MEASUREMENT_NAMES, MAX_AVOIDED_EXERCISES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError,
   type LibrarySource } from './workouts';
 
@@ -161,7 +161,7 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   const merged = mergeRecords(allOf(destination), allOf(incoming), 'workout', source);
   // The safety copy is this phone's own library at another moment, so a set only it has was logged here and then lost.
   const combined = new Map(source === 'safety-copy' && merged.differing.length
-    ? combineWorkouts(allOf(destination), allOf(incoming)).map(item => [item.id, item]) : []);
+    ? withSetsOf(allOf(destination), allOf(incoming)).map(item => [item.id, item]) : []);
   const inPlace = merged.records.map(item => combined.get(item.id) ?? item), known = new Set(inPlace.map(item => item.id));
   const workouts = [...inPlace, ...[...combined.values()].filter(item => !known.has(item.id))];
   const addedSets = JSON.stringify(workouts, recordFields) !== JSON.stringify(merged.records, recordFields);

@@ -226,6 +226,17 @@ describe('sets that do not fit in one workout', () => {
     expect(allSets(merged)).toEqual(everything);
     expect(sameSyncData(mergeWorkoutSync(one, one, merged).data, merged)).toBe(true);
   });
+  it('counts a set once when one device corrects it while another moves it to its own workout', () => {
+    const base = library(withExercises([exercise('e', 'Bench press', many('s', 60))]));
+    const one = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('one', 30)])]));
+    const two = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('two', 30)])]));
+    const moved = syncSnapshot(mergeWorkoutSync(base, two, one).data);
+    const corrected = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), set('one0', 12), ...many('one', 30).slice(1), ...many('late', 10)])]));
+    const merged = syncSnapshot(mergeWorkoutSync(one, corrected, moved).data), ids = allSets(merged);
+    expect(ids).toHaveLength(130); expect(new Set(ids).size).toBe(130);
+    expect(merged.history.flatMap(item => item.exercises[0].sets).find(item => item.id === 'one0')!.reps).toBe(12);
+    expect(sameSyncData(mergeWorkoutSync(moved, moved, merged).data, merged)).toBe(true);
+  });
   it('does not bring back a set that was removed here', () => {
     const base = library(withExercises([exercise('e', 'Bench press', many('s', 60))]));
     const here = library(withExercises([exercise('e', 'Bench press', [...many('s', 60).slice(1), ...many('one', 41)])]));

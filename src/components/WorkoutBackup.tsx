@@ -217,7 +217,7 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
         {' '}you already have a goal for that exercise. Your saved goal is kept.</p>}
       {preview.merge.differing.length > 0 && <div className="text-sm text-slate-300">
         <p>{preview.merge.differing.length === 1 ? '1 record is' : `${preview.merge.differing.length} records are`} different in the backup. {preview.merge.differing.length === 1 ? 'Yours is' : 'Yours are'} kept:</p>
-        <ul className="mt-1 list-disc break-words pl-5">{preview.merge.differing.slice(0, DIFFERING_SHOWN).map((name, index) => <li key={index} className="first-letter:uppercase">{name}</li>)}
+        <ul role="list" className="mt-1 list-disc break-words pl-5">{preview.merge.differing.slice(0, DIFFERING_SHOWN).map((name, index) => <li key={index} className="first-letter:uppercase">{name}</li>)}
           {preview.merge.differing.length > DIFFERING_SHOWN && <li>{preview.merge.differing.length - DIFFERING_SHOWN} more</li>}</ul>
         <p className="mt-1 text-slate-400">To use the backup’s version of one instead, delete yours first, then choose the backup again.</p>
       </div>}
