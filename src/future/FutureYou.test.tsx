@@ -55,7 +55,7 @@ it('compares bodies only for people known to be 18 or over', async () => {
 it('speaks as the future you, and answers from the log', async () => {
   await open({ history: squats(12), training: { daysPerWeek: 4 } });
   const said = () => host.querySelector('blockquote')!.textContent!;
-  expect(said()).toMatch(/^I’m you on December 31\. My back squat is probably [\d.]+ to [\d.]+ kg for 5 reps\. Yours is about [\d.]+ kg today\.$/);
+  expect(said()).toMatch(/^I’m you on December 31, 2027\. My back squat is probably [\d.]+ to [\d.]+ kg for 5 reps\. Yours is about [\d.]+ kg today\.$/);
   await press('How sure are you?'); expect(said()).toContain('an estimate, not a promise'); expect(said()).toMatch(/of your last \d results/);
   await press('Did we ever stop?'); expect(said()).toBe('Not so far. Your longest gap this past year was 7 days. If a longer one comes, just start again.');
   await press('Did we ever stop?'); await press('Three weeks off'); expect(said()).toContain('I took three weeks off');

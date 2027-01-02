@@ -7,7 +7,10 @@ import { agoText } from '@/lift/liftText';
 import type { CoachVoice } from '@/types/training';
 import type { Workout, WorkoutData } from '@/types/workout';
 
-export const shortDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/** From here on, a day and month alone could be taken for the nearer one: "Oct 31" is tomorrow, or a year from now. */
+export const needsYear = (at: number) => Math.abs(at - Date.now()) > 300 * 86_400_000;
+/** "Oct 31", or "Oct 31, 2027" when that is most of a year away or more. */
+export const shortDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(needsYear(at) ? { year: 'numeric' } : {}) });
 export const measured = (value: number, measure: MainLift['measure']) => `${plainNumber(value)} ${measure === 'reps' && value === 1 ? 'rep' : measure}`;
 
 /** "Today", "Yesterday" or "6 days ago", standing on its own. */
@@ -31,7 +34,7 @@ export function nextLine(next: NextUp & Partial<MitraNext>, latest: Workout | un
 }
 
 const WHY: Record<NextUp['why'], string> = {
-  plan: 'The day in your plan you did longest ago', turn: 'The one you did longest ago', again: 'Your last workout', first: 'It works every muscle and helps you find your weights',
+  plan: 'Next in your plan', turn: 'The one you did longest ago', again: 'Your last workout', first: 'It works every muscle and helps you find your weights',
 };
 /** Why this workout: what the person asked for, else the plain rule that chose it. */
 export const whyText = (next: NextUp & Partial<MitraNext>) => next.dayOff ? `${next.dayOff}. ${next.name} can wait` : next.reasons?.length ? next.reasons.join('. ') : next.why === 'plan' && !next.last ? 'A day in your plan you haven’t done yet' : WHY[next.why];

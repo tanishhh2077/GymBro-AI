@@ -234,13 +234,15 @@ export const weightStep = (unit: WeightUnit) => unit === 'kg' ? 2.5 : 5;
 export const barWeight = (unit: WeightUnit) => unit === 'kg' ? 20 : 45;
 export interface SetValues { readonly weight: number; readonly amount: number }
 
+/** Small muscles at the end of a long lever, so the usual first dumbbell is far too heavy. */
+const RAISES = ['Lateral raise', 'Cable lateral raise', 'Front raise', 'Reverse dumbbell fly'];
 /**
  * The values to show for the next working set: this workout's last set, else the same set last time, else the plan.
  * With nothing to go on it starts light, at an empty bar or a small weight.
  */
 export function suggestedSet(exercise: WorkoutExercise, previous: readonly WorkoutSet[], unit: WeightUnit): SetValues {
   const now = regular(exercise.sets), today = now.at(-1), before = previous[Math.min(now.length, previous.length - 1)];
-  const light = exercise.bodyweight ? 0 : equipmentFor(exercise.name) === 'Barbell' ? barWeight(unit) : unit === 'kg' ? 10 : 20;
+  const light = exercise.bodyweight ? 0 : equipmentFor(exercise.name) === 'Barbell' ? barWeight(unit) : RAISES.includes(exercise.name) ? weightStep(unit) : unit === 'kg' ? 10 : 20;
   const planned = exercise.timed ? exercise.targetSeconds : exercise.targetReps;
   return { weight: today?.weight ?? before?.weight ?? exercise.targetWeight ?? light,
     amount: planned ?? (before && amountOf(before)) ?? (today && amountOf(today)) ?? (exercise.timed ? 45 : 10) };

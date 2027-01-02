@@ -47,7 +47,7 @@ it('asks each question once, saves the answers and leads Home', async () => {
   await shows('How many days a week do you lift?'); await press('3 days');
   await shows('How do you split them?'); await press('Push, pull, legs');
   await shows('Anything we should work around?'); await press('Knees'); await press('Continue');
-  await shows('How should Mitra talk?'); await press('Few words');
+  await shows('How should Mitra talk?'); expect(document.body.textContent).toContain('185 lb'); await press('Few words');
   await shows('About you');
   await press('kg, cm'); await type('Name', 'Asha'); await type('Height, cm', '17'); await press('Woman'); await press('Done');
   expect(host.querySelector('.lift-problem')!.textContent).toContain('centimeters');
