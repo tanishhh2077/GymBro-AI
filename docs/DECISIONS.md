@@ -1830,3 +1830,16 @@ rules, the on-device video rule and existing tests still apply to the work.
   weight for anyone not known to be an adult.
 - "Meet the future you" now opens on a main lift. Where two futures hardly differ, it
   says so, and what stopping would probably cost.
+
+### D-next (advice-check) Every piece of advice has a source or says it has none
+
+- On 2027-01-01 the user asked for "zero liability" and good wording throughout. The
+  points below are Claude's choices from checking all the health and training advice,
+  and they count once the user approves the merge.
+- [ADVICE_SOURCES.md](ADVICE_SOURCES.md) lists each piece of advice with its source, how
+  sure it is and what is open for a trainer or dietitian. New advice adds a row.
+- Where the evidence is weak the smaller step wins. Running, swimming, pull-up and
+  handstand goals became slower, and a first lift goal falls with age.
+- No protein number under 18, and no calorie numbers from Mitra at all.
+- Turned down: removing handstands and marathons, which are what some people train for;
+  and naming a professional as reviewer before one has read the page.

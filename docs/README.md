@@ -11,6 +11,7 @@ Read only the relevant sections of the longer records after that.
 | [spec.md](../spec.md) | Current milestone contract and acceptance |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Existing system and intended boundaries |
 | [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md) | Evidence gates, stop conditions, fallback paths and validation experiments before major AI investments |
+| [ADVICE_SOURCES.md](ADVICE_SOURCES.md) | Every piece of health and training advice, its source and how sure it is |
 | [BODY_FIGURE.md](BODY_FIGURE.md) | The 3D body: file format, sources and licences |
 | [WORKFLOW.md](WORKFLOW.md) | Teaching, independent review, and tool handoffs |
 | [STATUS.md](STATUS.md) | Detailed verification history and limits |

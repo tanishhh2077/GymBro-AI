@@ -19,5 +19,6 @@ Mitra sheet on Home and its settings behind You and your plan.
   sentences; safety words are the same in every voice.
 - Goals (`core/goalPath.ts`, `Goals.tsx`) are worked out from the log and fixed for about a month;
   only the path and a distance the person gave are stored. Each starts easy, each later one is
-  larger, and nothing sore or unwanted is asked for. Their tables are in docs/FORECAST.md.
+  larger, and nothing sore or unwanted is asked for. Every number and piece of
+  advice, here and in Mitra's answers, has a row in docs/ADVICE_SOURCES.md; change both together.
 - Development builds take a made-up iPhone AI and keychain from `window.sormaTestMitra`.

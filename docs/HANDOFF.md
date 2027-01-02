@@ -50,6 +50,8 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 - **Goals and the future you's voice (D-105):** `src/core/goalPath.ts` and
   `src/core/futureVoice.ts`, shown by `src/mitra/Goals.tsx` and `src/future/`.
   The chosen path lives in Mitra's memory; the goals are worked out each time.
+- **Advice and its sources:** [ADVICE_SOURCES.md](ADVICE_SOURCES.md) has a row for every
+  piece of advice. Next: a trainer or dietitian answers the six questions at its top.
 - **Landing page (D-102):** a separate small site in `site/`, not public and never in
   the app's build. Rules and commands: [site/AGENTS.md](../site/AGENTS.md). Not tried
   on a real phone or in Safari.
