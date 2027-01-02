@@ -14,7 +14,7 @@ Meat meat(vec3 n,float near,float cloth,float ao){
  // skin between two sheets of the chart has no place on either, so it is plain
  // neither has skin where a limb's sheet closes, which shows as the whole sheet squeezed into one triangle
  float packed=length(vec2(dFdx(B.x),dFdy(B.x)))/max(length(dFdx(P))+length(dFdy(P)),1e-6);
- float whole=(1.-step(.01,fwidth(B.z)+abs(fract(B.z+.5)-.5)))*(1.-step(12.,packed))*at.w,clear=whole*smoothstep(.04,.30,at.y),y=O.y+abs(O.x)*.3;
+ float whole=(1.-step(.01,fwidth(B.z)+abs(fract(B.z+.5)-.5)))*(1.-step(12.,packed))*at.w,clear=whole*smoothstep(.22,.55,at.y),y=O.y+abs(O.x)*.3;
  // the slope of the belly, taken over a few spots of the chart so that it bends without creases
  vec2 e=vec2(2.2/160.,2.2/224.),dx=dFdx(B.xy),dy=dFdy(B.xy);
  vec2 slope=vec2(rise(B.xy+vec2(e.x,0.),sheet)-rise(B.xy-vec2(e.x,0.),sheet),rise(B.xy+vec2(0.,e.y),sheet)-rise(B.xy-vec2(0.,e.y),sheet))/(2.*e)*whole;
@@ -26,11 +26,11 @@ Meat meat(vec3 n,float near,float cloth,float ao){
  float end=smoothstep(.45,1.10,mix(B.w,at.z,whole)+(bundle-.7)*.5+(fb-.5)*.3)*(1.-cloth);
  Meat o;
  // the relief reaches further than the red, so the muscle grows out of the metal instead of lying on it
- float shape=smoothstep(.0,.55,near),bare=1.-cloth;
+ float shape=smoothstep(.0,.55,near),bare=1.-cloth,strand=smoothstep(.25,.75,near);
  vec3 round=lean(n,vec2(dot(slope,dx),dot(slope,dy))*.0065*shape*(1.-.75*end)*mix(1.,.10,cloth));
  // the slope of a bundle is worked out, not measured between pixels, which would leave steps
- float thick=.0009*shape*bare*(1.-.92*end);o.film=lean(round,tilt*thick*vec2(dFdx(bx),dFdy(bx)));
- float h=((fb-.5)*.00038+(fine-.5)*.00020)*shape*bare*(1.-.6*end);
+ float thick=.0009*strand*bare*(1.-.92*end);o.film=lean(round,tilt*thick*vec2(dFdx(bx),dFdy(bx)));
+ float h=((fb-.5)*.00038+(fine-.5)*.00020)*strand*bare*(1.-.6*end);
  o.n=lean(o.film,vec2(dFdx(h),dFdy(h)));
  o.m=smoothstep(.18,.85,near+((bundle-.7)*.7+(fb-.5)*.4)*(1.-near)*bare)*(1.-.95*end);
  o.open=mix(1.,mix(.30,1.,smoothstep(.0,.75,high)),bare*(1.-.6*end))*mix(1.,mix(.50,1.,smoothstep(.25,.85,bundle)),bare);
