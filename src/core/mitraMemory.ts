@@ -14,6 +14,10 @@ export const LIFE_TRAINING = ['shorter', 'lighter', 'anywhere', 'rest'] as const
 export type LifeKind = typeof LIFE_KINDS[number];
 export type LifeTraining = typeof LIFE_TRAINING[number];
 export interface MitraLife { readonly kind: LifeKind; readonly from: string; /** The last day it counts. */ readonly until: string; readonly train: LifeTraining }
+/** What someone trains for, which decides the goals Mitra sets (`goalPath.ts`). */
+export const GOAL_PATHS = ['lift', 'athlete', 'run', 'swim', 'yoga', 'trainer', 'desk'] as const;
+export type GoalPathId = typeof GOAL_PATHS[number];
+export interface MitraPath { readonly id: GoalPathId; /** Metres they said they can run or swim, used only while nothing is recorded. */ readonly from?: number }
 /**
  * What Mitra was told. It stays on this device, out of backups and sync, because people tell a coach private things.
  * Sore areas, the goal and unwanted exercises are not here: they already have a place in the library.
@@ -26,6 +30,7 @@ export interface MitraMemory {
   readonly today?: MitraToday;
   readonly life?: MitraLife;
   /** Where it hurt, when and how badly (`soreSpots.ts`). */ readonly sore?: readonly SoreMark[];
+  readonly path?: MitraPath;
 }
 export const NO_MEMORY: MitraMemory = { notes: [], daysOff: [], datesOff: [], moves: [] };
 export const LONGEST_NOTE = 300, MOST_NOTES = 50;
@@ -59,14 +64,15 @@ export function parseMitraMemory(raw: string): MitraMemory {
   };
   const { today } = value as { today?: MitraToday };
   if (today !== undefined && !(today && isDate(today.on) && isText(today.why, LONGEST_NOTE) && [undefined, true].includes(today.easier) && [undefined, true].includes(today.shorter))) throw fail();
-  const { life, sore } = value as { life?: MitraLife; sore?: unknown };
+  const { life, sore, path } = value as { life?: MitraLife; sore?: unknown; path?: MitraPath };
   if (life !== undefined && !(life && LIFE_KINDS.includes(life.kind) && LIFE_TRAINING.includes(life.train) && isDate(life.from) && isDate(life.until))) throw fail();
+  if (path !== undefined && !(path && GOAL_PATHS.includes(path.id) && (path.from === undefined || (isTime(path.from) && path.from >= 0 && path.from <= 100_000)))) throw fail();
   return {
     notes: list<MitraNote>(value.notes, MOST_NOTES, note => !!note && isText(note.id, 100) && isText(note.text, LONGEST_NOTE) && isTime(note.at)),
     daysOff: list<Weekday>(value.daysOff, 7, day => Number.isInteger(day) && day >= 0 && day <= 6),
     datesOff: list<string>(value.datesOff, 60, isDate),
     moves: list<MitraMove>(value.moves, 20, move => !!move && isText(move.day, 200) && isDate(move.on) && isTime(move.at)),
-    ...(today ? { today } : {}), ...(life ? { life } : {}),
+    ...(today ? { today } : {}), ...(life ? { life } : {}), ...(path ? { path } : {}),
     ...(sore === undefined ? {} : { sore: list<SoreMark>(sore, MOST_MARKS, mark => !!mark && typeof mark.spot === 'string' && !!spotOf(mark.spot) && isTime(mark.at) && [undefined, 0, 1, 2, 3].includes(mark.level)) }),
   };
 }
@@ -96,9 +102,9 @@ export function withToday(memory: MitraMemory, now: number, change: 'easier' | '
 }
 /** Two memories of one person, when an account takes over what was told before it. Its own word wins where both have one. */
 export function joinMemories(old: MitraMemory, own: MitraMemory): MitraMemory {
-  const life = own.life ?? old.life, sore = [...old.sore ?? [], ...own.sore ?? []].sort((a, b) => a.at - b.at).slice(-MOST_MARKS);
+  const life = own.life ?? old.life, path = own.path ?? old.path, sore = [...old.sore ?? [], ...own.sore ?? []].sort((a, b) => a.at - b.at).slice(-MOST_MARKS);
   return { ...own, notes: [...old.notes.filter(note => !own.notes.some(other => other.id === note.id)), ...own.notes].slice(-MOST_NOTES),
     daysOff: [...new Set([...own.daysOff, ...old.daysOff])].sort(), datesOff: [...new Set([...old.datesOff, ...own.datesOff])].sort().slice(-60),
     moves: [...old.moves.filter(move => !own.moves.some(other => other.day === move.day)), ...own.moves].slice(-20),
-    ...(life ? { life } : {}), ...(sore.length ? { sore } : {}) };
+    ...(life ? { life } : {}), ...(path ? { path } : {}), ...(sore.length ? { sore } : {}) };
 }

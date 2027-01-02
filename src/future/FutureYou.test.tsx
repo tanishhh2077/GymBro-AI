@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { Workout, WorkoutData } from '@/types/workout';
 import { FutureYou } from './FutureYou';
-import { bodyText } from './futureText';
+import { createMitraStore } from '@/store/mitraStore';
+import { bodyText, gapText } from './futureText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -13,7 +14,7 @@ const squats = (weeks: number, reps = 5): Workout[] => Array.from({ length: week
   exercises: [{ id: `e${i}`, name: 'Back squat', sets: [{ id: `s${i}`, reps, weight: 100 + i }] }] }; });
 beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(NOW); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
-const open = (data: Partial<WorkoutData>) => act(async () => root.render(<FutureYou data={{ ...emptyWorkoutData(), ...data }} available scope="guest" onShape={() => {}} onClose={() => {}} />));
+const open = (data: Partial<WorkoutData>) => act(async () => root.render(<FutureYou data={{ ...emptyWorkoutData(), ...data }} mitra={createMitraStore(null, 'guest')} available scope="guest" onShape={() => {}} onClose={() => {}} />));
 const press = (name: string) => act(async () => [...document.querySelectorAll('button')].find(item => item.textContent === name)!.click());
 const titles = () => [...host.querySelectorAll('.future-pair h2')].map(item => item.textContent);
 const ranges = () => [...host.querySelectorAll('.future-pair .sr-only')].map(item => item.textContent!);
@@ -50,4 +51,17 @@ it('says how much the body differs as a range, and when it hardly does', () => {
 it('compares bodies only for people known to be 18 or over', async () => {
   const shown = async (birthYear?: number) => { await open({ history: squats(12), training: { daysPerWeek: 4 }, ...(birthYear ? { about: { birthYear } } : {}) }); return host.textContent!.includes('Round the thigh'); };
   expect([await shown(1995), await shown(2009), await shown(2012), await shown()]).toEqual([true, false, false, false]);
+});
+it('speaks as the future you, and answers from the log', async () => {
+  await open({ history: squats(12), training: { daysPerWeek: 4 } });
+  const said = () => host.querySelector('blockquote')!.textContent!;
+  expect(said()).toMatch(/^I’m you on December 31\. My back squat is probably [\d.]+ to [\d.]+ kg for 5 reps\. Yours is about [\d.]+ kg today\.$/);
+  await press('How sure are you?'); expect(said()).toContain('an estimate, not a promise'); expect(said()).toMatch(/of your last \d results/);
+  await press('Did we ever stop?'); expect(said()).toBe('Not so far. Your longest gap this past year was 7 days. If a longer one comes, just start again.');
+  await press('Did we ever stop?'); await press('Three weeks off'); expect(said()).toContain('I took three weeks off');
+});
+it('says plainly when a choice hardly matters, and what would', () => {
+  const at = (middle: number) => ({ low: middle - 10, middle, high: middle + 10 });
+  expect(gapText(at(100), at(101), 'kg', at(81))).toBe('About the same as if nothing changes. Stopping for good would probably cost you about 20 kg by then.');
+  expect(gapText(at(100), at(100), 'kg', at(100))).toBe('About the same as if nothing changes.'); expect(gapText(at(100), at(106), 'kg', at(81))).toContain('About 6 kg ahead by then.');
 });

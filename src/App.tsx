@@ -333,7 +333,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         onLift={openLift} onOpenDraft={openDraft} onSore={openSore} onDesk={() => navigate('desk')}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />}
       {view === 'future' && <AnalysisBoundary screen="Future you"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening future you…</p>}>
-        <FutureYou data={state.data} available={available} scope={restScope} onShape={() => navigate('shape')} onClose={() => navigate('home')} />
+        <FutureYou data={state.data} mitra={mitra} health={reading} available={available} scope={restScope} onShape={() => navigate('shape')} onClose={() => navigate('home')} />
         <ScreenReady onReady={() => screenAppeared('future')} />
       </Suspense></AnalysisBoundary>}
       {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings} memory={mitraMemory} scope={restScope}
