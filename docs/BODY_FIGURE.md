@@ -85,6 +85,11 @@ looked jagged. Drawing the chart takes about half a second on a cloud machine, i
 worker beside the page; until it is ready a lit muscle is plain red. Tendon ends sink
 back into the skin's own color.
 
+`src/body3d/muscleLook.ts` turns the chart into a shape for both: round bellies with
+grooves between them, made of bundles, made of fine fibers, under a wet film that
+catches the light. Flat red with lines on it looked like a picture stuck on the body.
+Shorts and the top show only a dark red tint.
+
 ## Someone's own shape
 
 `src/body3d/reshape/` turns height, weight and any tape measurements into a body.

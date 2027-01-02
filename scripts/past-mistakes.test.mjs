@@ -27,10 +27,10 @@ it('ships only body files that were checked and listed in docs/BODY_FIGURE.md', 
 });
 
 it('lights muscles red, not pale', () => {
-  const reds = files.filter(path => /^(src|site)\/.*\.ts$/.test(path)).flatMap(path =>
-    [...read(path).matchAll(/\bRED(?:: Vec3)? = \[([\d., ]+)\]/g)].map(match => ({ path, rgb: match[1].split(',').map(Number) })));
-  expect(reds.length).toBeGreaterThan(0);
-  for (const { path, rgb: [r, g, b] } of reds) expect(r, path).toBeGreaterThan(3 * Math.max(g, b));
+  // The app and the landing page draw lit muscles with this one program.
+  const reds = read('src/body3d/muscleLook.ts').match(/o\.red=mix\(vec3\(([\d.,]+)\),vec3\(([\d.,]+)\)/)?.slice(1).map(rgb => rgb.split(',').map(Number)) ?? [];
+  expect(reds).toHaveLength(2);
+  for (const [r, g, b] of reds) expect(r).toBeGreaterThan(3 * Math.max(g, b));
 });
 
 it('uses no dropped names', () => expect(findings(/\b(narova|genki|vega|gymbro ai(?! app))\b/i).filter(line => !/^src\/core\/names\.ts:/.test(line))).toEqual([]));

@@ -29,8 +29,9 @@ the rest needs your eyes.
 - Reshaping the body must not bend the fingers (test) or leave rings at the clothing edges.
 - No stiff, helmet-like hair; it sways a little when the head moves (test for the sway).
 - Chest, shoulders, arms and joints look natural, on the man and the woman.
-- Worked muscles are red with smooth visible fibers, never jagged, white or cream (tests
-  for the color and the fibers).
+- Worked muscles are red with smooth visible fibers, never jagged, white or cream, and
+  have real depth, never like a flat picture stuck on the body (tests for the color,
+  the fibers and the shared look).
 - Metal looks like a finished material, not glossy plastic.
 - A shadow fades out on the floor; it never ends in a hard edge.
 - Where text fills half a phone screen, show the face close up, not a tiny whole body.

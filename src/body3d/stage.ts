@@ -34,7 +34,7 @@ const FIELD_OF_VIEW = .42, SHADOW_SIZE = 1024;
 const WAKE = { light: [.22, 1.05], pose: [.42, 1.4], breath: [1.5, 5.2], joints: [.5, .95] } as const;
 /** Seconds the figure takes to wake up. */
 export const WAKE_LENGTH = WAKE.breath[1];
-const RED: Vec3 = [.80, .125, .058], DARK: Vec3 = [.0392, .0392, .0392];
+const DARK: Vec3 = [.0392, .0392, .0392];
 const HEART = { ca: [.40, .30, .20], cb: [1, .90, .74], cr: [1, .96, .88], ct: [1, .86, .62], fl: 0 }, BRAIN = { ...HEART, fl: 1 };
 const LIMBS: Array<[string, string]> = [['Spine_Upper', 'Neck'], ['Neck', 'Head'], ['Spine_Upper', 'Pelvis'],
   ...['L', 'R'].flatMap((s): Array<[string, string]> => [['Neck', `UpperArm_${s}`], [`UpperArm_${s}`, `ForeArm_${s}`],
@@ -322,7 +322,7 @@ export class BodyStage {
     const own = this.shown, head = b.names.indexOf('Head'), neck = this.joint('Neck'), skull = this.joint('Head'), k = clamp(pose * 1.25 - b.jw[head] * .25), left = own ? 0 : 1 - k * k * (3 - 2 * k);
     const waking = minus(b.j0[head], b.j1[head]), moved = minus(skull, b.j1[head]), tie = b.hair.o.map((v, i) => v + moved[i] + waking[i] * left) as Vec3;
     const values: Uniforms = {
-      lo: b.lo, size: minus(b.hi, b.lo), M, VP, LVP, pose: own ? easeOut(own.along) : pose, breath, eye, on, asp: aspect, glow: RED, nk: neck,
+      lo: b.lo, size: minus(b.hi, b.lo), M, VP, LVP, pose: own ? easeOut(own.along) : pose, breath, eye, on, asp: aspect, nk: neck,
       front: span(time, WAKE.light) * 1.32 - .03, settle: span(time, [1, 1.5]), ho: b.hair.o, hx: b.hair.x, turn: [0, 0, skull[1] - neck[1]],
       sway: this.hair.drift('standing', this.figure, tie, camera.angle, dt, still), move: [0, 0, 0],
       b0: DARK, b1: [.115, .110, .100], spot: [.5 + camera.x / 2, .5 + camera.y / 2 + .05, .25 + .75 * easeOut(span(time, [.2, 1.3]))],
@@ -372,7 +372,7 @@ export class BodyStage {
     const sway = (half ? this.otherHair : this.hair).drift('squat', this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
     if (this.figure === 'male') sway[1] *= 1.9;
     const values: Uniforms = {
-      lo: lift.lo, size: minus(lift.hi, lift.lo), slo: b.lo, ssize: minus(b.hi, b.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, glow: RED, nk: head, turn: [0, 0, 0], sway,
+      lo: lift.lo, size: minus(lift.hi, lift.lo), slo: b.lo, ssize: minus(b.hi, b.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, nk: head, turn: [0, 0, 0], sway,
       front: 2, settle: 1, ho: [0, -9, 0], hx: [0, 0, 0], move: [0, 0, 0], b0: DARK, b1: [.100, .096, .088], spot: [.5, .62, 1],
     };
     const bar = [0, mix(lift.bar[i][0], lift.bar[i + 1][0], pose), mix(lift.bar[i][1], lift.bar[i + 1][1], pose)];

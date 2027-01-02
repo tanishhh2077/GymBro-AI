@@ -10,17 +10,19 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-02 - Smooth muscle fibers, app and landing page
+### 2027-01-02 - Muscles with depth and smooth fibers, app and landing page
 
 Claude Code (Opus 5.6). The red fibers ran in zigzags, worst on the back. They are now
 looked up at every pixel from one chart that the app and the landing page share, the
-squat shows them too, and pale tendon patches are gone. How it works:
+squat shows them too, and pale tendon patches are gone. Lit muscles also have real
+depth now: bellies, grooves and bundles that catch the light. How it works:
 [BODY_FIGURE.md](BODY_FIGURE.md#the-fibers-on-lit-muscles).
 
-- Checks in a cloud session on Node 22: 4,094 unit tests, lint, both builds, and the 17
+- Checks in a cloud session on Node 22: 4,095 unit tests, lint, both builds, and the 17
   browser tests of the screens with a figure. Every muscle looked at up close, standing
   and in the squat, on the man and the woman.
-- Limits: speed and look not tried on a real phone or in Safari.
+- Limits: the lit muscles cost the graphics chip more than before, and speed and look
+  were not tried on a real phone or in Safari.
 
 ### 2027-01-02 - The landing page (D-102)
 

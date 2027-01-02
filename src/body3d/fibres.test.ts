@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { CHART, drawChart, layFibres } from './fibres';
 import { openFigure, type FigureHead } from './figureFile';
+import { MUSCLE } from './muscleLook';
 import { FS_SCULPT } from './shaders';
 import { SURFACE } from '../../site/figure/shaders';
 
@@ -39,4 +40,9 @@ it.each(['male', 'female'])('runs the fibers of every muscle smoothly over the %
 it('looks the fibers up at every pixel, in the app and on the landing page', () => {
   // Stored at the points of the skin instead, the fine lines broke at every triangle and looked jagged.
   for (const program of [FS_SCULPT, SURFACE]) expect(program).toContain('textureLod(chart,');
+});
+
+it('gives lit muscles one shared look, with depth', () => {
+  // A flat red with lines on it looked like a picture stuck on the body.
+  for (const program of [FS_SCULPT, SURFACE]) expect(program).toContain(MUSCLE);
 });
