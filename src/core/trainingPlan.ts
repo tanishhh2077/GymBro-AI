@@ -30,7 +30,7 @@ const LOADS: Record<CareArea, readonly string[]> = {
   Knees: ['Back squat', 'Front squat', 'Goblet squat', 'Hack squat', 'Bulgarian split squat', 'Lunge', 'Leg press', 'Leg extension'],
   Hips: ['Back squat', 'Front squat', 'Goblet squat', 'Hack squat', 'Bulgarian split squat', 'Lunge', 'Leg press', 'Deadlift', 'Romanian deadlift', 'Hip thrust', 'Leg raise', 'Hanging knee raise'],
   'Lower back': ['Back squat', 'Front squat', 'Deadlift', 'Romanian deadlift', 'Bent-over row', 'One-arm dumbbell row', 'Overhead press', 'Back extension', 'Russian twist', 'Leg raise'],
-  Shoulders: ['Bench press', 'Incline bench press', 'Incline dumbbell press', 'Decline bench press', 'Dumbbell fly', 'Overhead press', 'Dumbbell shoulder press', 'Upright row', 'Dip', 'Pull-up', 'Chin-up', 'Overhead triceps extension'],
+  Shoulders: ['Bench press', 'Incline bench press', 'Incline dumbbell press', 'Decline bench press', 'Dumbbell fly', 'Overhead press', 'Dumbbell shoulder press', 'Lateral raise', 'Cable lateral raise', 'Front raise', 'Upright row', 'Dip', 'Pull-up', 'Chin-up', 'Overhead triceps extension'],
   Elbows: ['Barbell curl', 'Preacher curl', 'Triceps pushdown', 'Overhead triceps extension', 'Skull crusher', 'Dip', 'Chin-up', 'Pull-up'],
   Wrists: ['Barbell curl', 'Bench press', 'Incline bench press', 'Overhead press', 'Push-up', 'Front squat', 'Upright row', 'Plank'],
 };

@@ -131,3 +131,9 @@ it('ends a superset when its partner is removed', () => {
   const pair = [{ id: 'a', name: 'Curl', superset: 'g' }, { id: 'b', name: 'Pushdown', superset: 'g' }, { id: 'c', name: 'Row' }];
   expect(withoutExercise(pair, 'b')).toEqual([{ id: 'a', name: 'Curl' }, { id: 'c', name: 'Row' }]);
 });
+
+it('starts a raise far lighter than other lifts', () => {
+  const raise = exercise('Lateral raise');
+  expect(suggestedSet(raise, [], 'lb').weight).toBe(5); expect(suggestedSet(exercise('Reverse dumbbell fly'), [], 'kg').weight).toBe(2.5);
+  expect(suggestedSet(raise, sets([12, 20]), 'lb').weight).toBe(20); expect(suggestedSet(exercise('Dumbbell bench press'), [], 'lb').weight).toBe(20);
+});

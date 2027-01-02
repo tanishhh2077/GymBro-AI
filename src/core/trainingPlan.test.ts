@@ -146,3 +146,11 @@ it('greets by first name, by the moment, and never the same way twice in a row',
   expect(greeting({ now: at(18), lastFinishedAt: at(12) - 9 * 86_400_000, random: () => 0 })).toBe('Welcome back');
   for (let i = 0; i < 10; i++) expect(greeting({ name: 'Asha', now: at(9), before: 'Good morning, Asha', random: () => i / 10 })).not.toBe('Good morning, Asha');
 });
+
+it('never answers a sore shoulder with another lift that raises the arm', () => {
+  for (const muscles of [['chest', 'back', 'shoulders', 'arms', 'legs', 'core'], ['chest', 'shoulders', 'arms'], ['shoulders']] as const) {
+    const names = draftForMuscles(muscles, 'lb', [], () => 'id', { areas: ['Shoulders'] }).exercises.map(item => item.name);
+    expect(names).not.toEqual(expect.arrayContaining([expect.stringMatching(/lateral raise|front raise|overhead|shoulder press/i)]));
+    expect(names.length).toBeGreaterThan(0);
+  }
+});
