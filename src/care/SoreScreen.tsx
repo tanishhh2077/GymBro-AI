@@ -58,7 +58,7 @@ export function SoreScreen({ data, mitra, start, busy, newId, onChange, onClose 
         <div className="care-levels" role="group" aria-label={`How bad your ${spot.name.toLowerCase()} is`}>{LEVELS.map(([level, note]) => <button key={level} type="button" className="lift-option" disabled={saving || busy} onClick={() => void save(level)}><span><b>{LEVEL_NAMES[level]}</b><small>{note}</small></span></button>)}</div>
         {open.includes(spot) && <button type="button" className="lift-go" disabled={saving || busy} onClick={() => void save(0)}>It’s better</button>}</>
       : <><h1 ref={heading} tabIndex={-1}>Where does it hurt?</h1>
-        <p className="care-note">Tap the body or a name. Workouts go around it, and it stays on this device.</p>
+        <p className="care-note">Tap the body or a name. Workouts go around it, and it isn’t uploaded.</p>
         <div className="lift-chips care-places" role="group" aria-label="Places">{places.map(place => <button key={place.id} type="button" aria-pressed={open.includes(place)} onClick={() => setSpot(place)}>{place.name}</button>)}</div></>}
     </div>
     {history && <SoreHistory records={records} now={now} onClose={() => setHistory(false)} />}

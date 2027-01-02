@@ -62,7 +62,7 @@ export function PastSelf({ scope, trace, filmedAt, load, figure = 'male' }: {
     {fresh && problem !== 'unreadable' && <div className="past-keep">
       <label><span>Filmed on</span><input type="date" required max={today} value={on} onChange={event => { const next = event.target.value; if (next && next <= today) setMine({ trace, on: next }); }} /></label>
       <button type="button" className="lift-go" onClick={keepIt}>Keep this squat</button>
-      <p className="lift-dim">It keeps how you moved, on this device only. Not the video.</p></div>}
+      <p className="lift-dim">It keeps how you moved, not the video, and isn’t uploaded.</p></div>}
     <p role="status" className="past-status">{kept && !problem ? 'Kept on this device.' : ''}</p>
     {problem && <p role="alert" className="past-problem">{PROBLEMS[problem]}</p>}
     {problem === 'unreadable' && <button type="button" className="lift-second" onClick={clear}>Delete them and start again</button>}

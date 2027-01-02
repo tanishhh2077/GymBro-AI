@@ -140,6 +140,8 @@ it('trains an area normally again only once nothing in it hurts', () => {
   const one = reply('my left knee is better', more)!;
   expect(one.change!.injuries).toEqual(['Knees']); expect(one.text).toContain('your right knee still hurts');
   expect(reply('my knees are better', more)!.change).toMatchObject({ injuries: [], memory: { sore: [...sore, { spot: 'left-knee', level: 0 }, { spot: 'right-knee', level: 0 }] } });
+  // No voice says the area is healed: Mitra only stops working around it.
+  for (const voice of ['calm', 'friend', 'tough', 'brief'] as const) expect(reply('my knees are better', { ...more, data: data({ about: { injuries: ['Knees'] }, training: { coachVoice: voice } }) })!.text).toMatch(/working around your knees/);
   // Set in setup, without a mark.
   expect(reply('my knee is better', { data: more.data })!.change).toEqual({ injuries: [] });
 });
@@ -153,6 +155,10 @@ it.each([
   ['I have finals this week and can’t train', { kind: 'exams', from: dateKey(now), until: dayAhead(now, 4), train: 'rest' }],
   ['exams start tomorrow for two weeks', { kind: 'exams', from: dayAhead(now, 1), until: dayAhead(now, 14), train: 'shorter' }],
 ])('plans around life: %s', (text, life) => { expect(reply(text)!.change!.memory!.life).toEqual(life); });
+it('says when fasting or a period needs a doctor', () => {
+  expect(reply('I’m fasting for Ramadan')!.note).toMatch(/take medicine, are pregnant.*eating disorder, ask your doctor/);
+  expect(reply('I got my period')!.note).toMatch(/unusual for you, see a doctor/);
+});
 it.each(['I finished my exams', 'I just finished finals', 'I’m done with exams', 'my exams are over'])('ends it: %s', text => {
   const life = { kind: 'exams', from: dateKey(now), until: friday, train: 'shorter' } as const;
   expect(reply(text)?.change?.memory?.life).toBeUndefined();

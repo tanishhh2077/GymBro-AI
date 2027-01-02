@@ -102,7 +102,7 @@ export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }
       {young ? <p>This is for people 18 and over.</p> : <>
         <p>The figure takes on your shape from your height, weight and any tape measurements. It’s an estimate, so parts of it won’t look like you.</p>
         <p>There’s no score and no ideal to match. If numbers about your body get you down, feel free to skip this. It isn’t medical advice.</p>
-        <p>Your measurements stay on this device.</p>
+        <p>Your measurements aren’t uploaded.</p>
         <button type="button" className="lift-go" onClick={() => choose({ ok: true, hidden: false })}>I’m 18 or over, start</button>
         <button type="button" className="lift-quiet shape-wide" onClick={onClose}>Not for me</button></>}
     </div>

@@ -10,6 +10,17 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-01 - Clearer health, privacy and estimate wording
+
+Claude Code (Opus 5.6). Help has a health and safety topic and every package
+notice. Mitra sends more warning signs to a doctor or emergency number, and no
+longer says a sore area works normally again. Screens say what isn't uploaded
+instead of that it stays on the device, because a phone's own backup can hold it.
+
+- Checks in a cloud session on Node 22: unit tests, lint, build and the browser
+  suite pass.
+- Limits: no doctor or lawyer has read the words, and nothing was run on a phone.
+
 ### 2027-01-01 - Sore spots, life, desk and past self (D-099)
 
 Claude Code (Opus 5.6). People can mark a sore spot and share its history, tell

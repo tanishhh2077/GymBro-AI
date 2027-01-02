@@ -79,6 +79,7 @@ const TOPICS = [
     paragraphs: [
       'The overlay shows estimated body landmarks at sampled video times. Main-joint traces and lowest/highest angles describe 2D image-space observations, not validated technique, per-rep range of motion or ground-truth 3D biomechanics.',
       'Available sample counts are not confidence scores. Missing observations are shown as unavailable; extreme values can include tracking errors. The app counts reps only for squats, as a test that can be wrong. It does not give a form score or diagnose injuries. A clear overlay does not establish correct form.',
+      'The app doesn’t keep your videos. If you choose Keep this squat, it saves how you moved and the day, so you can compare later. That isn’t uploaded, and you can delete it.',
       'Processing time describes this run on this device, not a performance benchmark. Real-exercise acceptance and physical-phone behavior remain unverified.',
     ],
   },
