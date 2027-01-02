@@ -11,7 +11,7 @@ const seek = vi.fn();
 const reps = Array.from({ length: 8 }, (_, i) => ({ start: i * 2, bottom: i * 2 + 1, end: i * 2 + 2 }));
 const counted = (over: Partial<Extract<RepFindings, { status: 'counted' }>> = {}): RepFindings =>
   ({ status: 'counted', version: 'squat-rep-findings-v5', side: 'left', reps, movementLeftOut: false, standouts: [], notCompared: [], ...over });
-function show(findings: RepFindings, over: { findingsOn?: boolean } = {}) { act(() => root.render(<FormCheck findings={findings} time={5} onSeek={seek} {...over} />)); }
+function show(findings: RepFindings) { act(() => root.render(<FormCheck findings={findings} time={5} onSeek={seek} />)); }
 beforeEach(() => { seek.mockClear(); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
@@ -58,8 +58,7 @@ it('marks the rep the video is at', () => {
   show(counted());
   expect([...container.querySelectorAll('button')].findIndex(b => b.hasAttribute('aria-current'))).toBe(2);
 });
-it('shows no count or takeaway where they are switched off', () => {
-  show(counted({ standouts: [{ rep: 6, direction: 'shallower' }] }), { findingsOn: false });
-  expect(container.querySelectorAll('button, h3')).toHaveLength(0);
-  expect(container.textContent).not.toMatch(/\d/);
+it('says without a tap that it is a test', () => {
+  show(counted());
+  expect([...container.querySelectorAll('p')].some(p => p.textContent?.includes('This is a test and can be wrong') && !p.closest('details'))).toBe(true);
 });

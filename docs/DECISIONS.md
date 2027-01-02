@@ -1544,8 +1544,11 @@ rules, the on-device video rule and existing tests still apply to the work.
 - **The takeaway.** A rep is named only when its depth clearly differs, by the
   limits tested on 2026-12-27: 12 of 12 takeaways were right, and 8 of 20 uneven
   reps were missed. A set that could not be compared is never called even.
-- The count and takeaway stay in development builds, as in D-081. Turning them on
-  in the phone app is the user's choice. Released builds show the replay alone.
+- **Shown in the phone app, marked as a test** (the user's choice, 2027-01-01).
+  Only the user has the app, and their gym videos are the real iPhone test that
+  is still missing. This replaces D-081's limit to development builds. Before
+  anyone else gets the app, the count and takeaway must be checked again. Not
+  chosen: hiding them until more videos are tested.
 - Nothing is saved. `squatTrace` holds only times and depths, so that a later
   feature can keep a squat without keeping a video or body positions.
 - Not chosen: copying the whole body onto the figure. One camera does not

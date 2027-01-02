@@ -13,8 +13,8 @@ usage, and these documents are the only handoff; see D-016 in
 ### 2027-01-01 - Squat replay on the 3D body (D-next, check your form)
 
 Claude Code (Opus 5.6). Analyze names a squat, deadlift or bench press, replays a
-counted squat set on the 3D figure beside the video, and in development builds
-says which rep was clearly higher or deeper. Independently reviewed; its five
+counted squat set on the 3D figure beside the video, and says which rep was
+clearly higher or deeper, marked as a test. Independently reviewed; its five
 findings (lunges named as squats, depth after the lifter moves nearer, reps not
 compared, the guess showing while labeling, triceps extensions) are fixed with tests.
 

@@ -24,10 +24,10 @@ function takeawayFor(reps: number, standouts: readonly RepStandout[] | null, uns
   return unsure ? `${reps} reps` : 'No rep clearly stood out';
 }
 
-interface FormCheckProps { findings: RepFindings; time: number; onSeek: (time: number) => void; /** Count and takeaway: off in released builds until they pass a test agreed with the user (D-081). */ findingsOn?: boolean }
+interface FormCheckProps { findings: RepFindings; time: number; onSeek: (time: number) => void }
 
 /** What stood out in a squat set, or why it could not be read. The video never depends on it. */
-export function FormCheck({ findings, time, onSeek, findingsOn = import.meta.env.DEV }: FormCheckProps) {
+export function FormCheck({ findings, time, onSeek }: FormCheckProps) {
   if (findings.status === 'not-counted') return <section aria-label="Your squat" className="border-t border-white/10 px-4 py-4">
     <h3 className="text-sm font-semibold text-white">Couldn&rsquo;t replay this one</h3>
     <p className="mt-1 text-sm text-slate-300">{REASONS[findings.reason]}</p>
@@ -35,12 +35,12 @@ export function FormCheck({ findings, time, onSeek, findingsOn = import.meta.env
   const { reps, standouts, notCompared, movementLeftOut } = findings;
   const now = reps.findIndex(rep => time >= rep.start && time < rep.end), marked = new Map(standouts?.map(s => [s.rep, s.direction]));
   return <section aria-label="Your squat" className="border-t border-white/10">
-    {findingsOn && <div className="px-4 pt-4">
+    <div className="px-4 pt-4">
       <h3 className="figure text-2xl text-white">{takeawayFor(reps.length, standouts, notCompared.length > 0)}</h3>
       {standouts && <p className="mt-1 text-sm text-slate-300">{standouts.length ? `Compared with your other reps in this set of ${reps.length}.` : notCompared.length ? 'No big difference in depth in the reps that could be compared.' : `${reps.length} reps, with no big difference in depth.`}
         {notCompared.length > 0 && ` ${list(notCompared)} couldn\u2019t be compared.`}</p>}
-    </div>}
-    {findingsOn && <div className="px-4 pb-4">
+    </div>
+    <div className="px-4 pb-4">
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
         {reps.map((rep, i) => <button key={rep.start} type="button" className={BUTTON} aria-current={i === now || undefined}
           aria-label={`${i + 1}, go to rep ${i + 1}${marked.has(i + 1) ? marked.get(i + 1) === 'deeper' ? ', deeper' : ', higher' : ''}`} onClick={() => onSeek(rep.bottom)}>
@@ -48,13 +48,13 @@ export function FormCheck({ findings, time, onSeek, findingsOn = import.meta.env
         </button>)}
       </div>
       {movementLeftOut && <p className="mt-3 text-sm text-slate-300">Some movement before the first rep or after the last one isn&rsquo;t counted. If it was a rep, the total is too low.</p>}
-      <details className="mt-2 text-sm text-slate-300">
+      {/* Shown before the app passes the accuracy test agreed with the user, so it says so without a tap. */}
+      <p className="mt-3 text-sm text-slate-400">This is a test and can be wrong. Check it against the video.</p>
+      <details className="mt-1 text-sm text-slate-300">
         <summary className="flex min-h-11 cursor-pointer items-center">How this works</summary>
         <p>The figure copies how deep your hips went and when. Its back, arms and feet are not copied from you.</p>
         <p className="mt-2">Only a large difference in depth is named, very roughly 10 cm, and some are missed. Higher or deeper is not a verdict on your form.</p>
-        <p className="mt-2">This is a test and can be wrong, so check it against the video.</p>
       </details>
-    </div>}
-    {!findingsOn && <p className="px-4 py-3 text-xs text-slate-400">The figure copies how deep your hips went and when. Its back, arms and feet are not copied from you.</p>}
+    </div>
   </section>;
 }

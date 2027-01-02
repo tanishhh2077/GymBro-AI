@@ -96,12 +96,12 @@ describe("VideoStage", () => {
     expect(findings()).toBeNull();
   });
 
-  it("keeps the count and takeaway out of released builds", () => {
+  it("shows the count in the installed app, which is not a development build", () => {
     squat.counted = true;
     vi.stubEnv("DEV", false);
     act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={retain} />));
     expect(container.querySelector('[aria-label="Your squat"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Go to a rep"], [aria-label="Your squat"] h3')).toBeNull();
+    expect(container.querySelector('[aria-label="Go to a rep"]')).not.toBeNull();
     squat.counted = false;
     vi.unstubAllEnvs();
   });
