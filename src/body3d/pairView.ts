@@ -1,3 +1,4 @@
+import { fibresOf } from './fibreMaker';
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { screenBeat } from './pace';
 import { BodyStage, type Camera } from './stage';
@@ -36,7 +37,9 @@ export class PairView {
     if (signal.aborted) throw new DOMException('Closed before it opened.', 'AbortError');
     const stage = new BodyStage(canvas, bones, figure, body, organs);
     stage.onLost = onLost; stage.pace.begin(beat);
-    return new PairView(canvas, stage);
+    const view = new PairView(canvas, stage);
+    void fibresOf(figure, body).then(fibres => { stage.setFibres(fibres); view.refresh(); });
+    return view;
   }
   dispose() { this.closed.abort(); cancelAnimationFrame(this.request); this.resized.disconnect(); this.stage.dispose(); }
 

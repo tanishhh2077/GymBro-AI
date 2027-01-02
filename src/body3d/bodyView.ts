@@ -1,3 +1,4 @@
+import { fibresOf } from './fibreMaker';
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
@@ -101,10 +102,13 @@ export class BodyView {
     const stage = new BodyStage(canvas, bones, figure, body, organs);
     stage.onLost = options.onLost;
     stage.pace.begin(beat);
-    return new BodyView(canvas, stage, options.still, options.wake, async () => {
+    const view = new BodyView(canvas, stage, options.still, options.wake, async () => {
       const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`)]);
       return reshaperFor(figure, body, shares);
     });
+    // The fibers only show on a lit muscle, so nobody waits for them.
+    void fibresOf(figure, body).then(fibres => { stage.setFibres(fibres); view.refresh(); });
+    return view;
   }
 
   // Low Power Mode may have been switched while the app was out of sight, so watch the screen again before drawing on.
@@ -188,7 +192,7 @@ export class BodyView {
   /** The ringed joint under a finger. */
   markAt(x: number, y: number) { return this.stage.markAt(this.standing?.marks ?? NO_MARKS, x, y); }
 
-  private refresh() { if (!this.request && !this.measuring) { this.last = 0; this.stage.pace.rest(); this.request = requestAnimationFrame(this.frame); } }
+  private refresh() { if (!this.request && !this.measuring && !this.closed.signal.aborted) { this.last = 0; this.stage.pace.rest(); this.request = requestAnimationFrame(this.frame); } }
 
   private frame = (now: number) => {
     const gap = this.last ? now - this.last : 0, dt = Math.min(.05, gap / 1000);
