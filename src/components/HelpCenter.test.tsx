@@ -93,7 +93,7 @@ it('covers CSV import from other apps and the restore refusals the screen shows'
   expect(csv).toContain('a bodyweight, assisted, timed or distance set stops the whole import');
   expect(csv).toContain('Export workout CSV');
   const restore = searchHelp('restore conflict');
-  expect(restore).toContain('restore stops and saves nothing');
+  expect(restore).toContain('yours is kept and the preview names that record');
   expect(restore).toContain('finish or discard the workout open here first');
   // The words of stalePreviewMessage('backup'): the screen asks for the file again, not for "a fresh preview".
   expect(restore).toContain('choose the backup file again');

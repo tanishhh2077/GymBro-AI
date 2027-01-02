@@ -72,24 +72,32 @@ it('skips identical records regardless of object property order and returns the 
   expect(result).toMatchObject({ addedWorkouts: 0, addedRoutines: 0, addedActive: false, duplicates: 3 });
   expect(result.data).toBe(current);
 });
-it('rejects different values with the same workout or routine ID atomically', () => {
+it('keeps the saved version of a record the backup holds differently, names it and adds the rest', () => {
   const current = library({ history: [workout('done')], routines: [routine('r')] });
   const changedWorkout = { ...workout('done'), name: 'Changed' };
-  expect(() => mergeWorkoutBackup(current, backup(library({ history: [workout('new'), changedWorkout] })))).toThrow(/conflict/i);
-  expect(() => mergeWorkoutBackup(current, backup(library({ routines: [{ ...routine('r'), unit: 'kg' }] })))).toThrow(/conflict/i);
-  expect(current.history).toHaveLength(1);
+  const result = mergeWorkoutBackup(current, backup(library({ history: [workout('new'), changedWorkout], routines: [{ ...routine('r'), unit: 'kg' }, routine('r2')] })));
+  expect(result).toMatchObject({ addedWorkouts: 1, addedRoutines: 1, duplicates: 0 });
+  expect(result.data.history).toEqual([workout('done'), workout('new')]);
+  expect(result.data.routines).toEqual([routine('r'), routine('r2')]);
+  expect(result.differing).toEqual(['workout "Upper 💪" dated 1970-01-01', 'routine "Upper"']);
+  // With nothing to add, the saved library is returned unchanged.
+  const nothing = mergeWorkoutBackup(current, backup(library({ history: [changedWorkout] })));
+  expect(nothing.data).toBe(current); expect(nothing.differing).toHaveLength(1);
 });
-it('treats changed exercise order as a record conflict', () => {
+it('treats changed exercise order as another version', () => {
   const source = { ...workout('done'), exercises: [workout('done').exercises[0],
     { id: 'row', name: 'Row', sets: [{ id: 'row-set', reps: 5, weight: 0 }] }] };
-  expect(() => mergeWorkoutBackup(library({ history: [source] }), backup(library({
+  expect(mergeWorkoutBackup(library({ history: [source] }), backup(library({
     history: [{ ...source, exercises: [...source.exercises].reverse() }],
-  })))).toThrow(/conflict/i);
+  }))).differing).toHaveLength(1);
 });
-it('rejects different active workouts and active/finished ID collisions', () => {
+it('rejects different active workouts, and keeps the saved one when a workout is open on one side and finished on the other', () => {
   expect(() => mergeWorkoutBackup(library({ active: workout('a', null) }), backup(library({ active: workout('b', null) })))).toThrow(/active workout/i);
-  expect(() => mergeWorkoutBackup(library({ active: workout('w', null) }), backup(library({ history: [workout('w')] })))).toThrow(/conflict/i);
-  expect(() => mergeWorkoutBackup(library({ history: [workout('w')] }), backup(library({ active: workout('w', null) })))).toThrow(/conflict/i);
+  for (const [mine, theirs] of [[library({ active: workout('w', null) }), library({ history: [workout('w')] })],
+    [library({ history: [workout('w')] }), library({ active: workout('w', null) })]]) {
+    const result = mergeWorkoutBackup(mine, backup(theirs));
+    expect(result.data).toBe(mine); expect(result.differing).toHaveLength(1);
+  }
 });
 it('keeps an identical active workout object while adding history', () => {
   const current = library({ active: workout('a', null) });
@@ -129,12 +137,11 @@ it('says a backup file itself is over a limit rather than that the log is full',
   expect(() => parseWorkoutBackup(wrap({ ...large, revision: 10 })))
     .toThrow("This file is larger than the workout log's storage limit. Nothing was changed.");
 });
-it('names the date of a conflicting workout, since repeated routine workouts share a name', () => {
+it('names the date of a differing workout, since repeated routine workouts share a name', () => {
   const startedAt = new Date(2025, 0, 2, 12).getTime();
   const saved = { ...workout('w'), name: 'Push', startedAt, finishedAt: startedAt + 3_600_000 };
   const changed = { ...saved, exercises: [{ ...saved.exercises[0], sets: [{ id: 'set', reps: 9, weight: 22.125 }] }] };
-  expect(() => mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] })))).toThrow(
-    'Backup conflict for workout "Push" dated 2025-01-02. Choose another backup. Saved records were kept.');
+  expect(mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] }))).differing).toEqual(['workout "Push" dated 2025-01-02']);
 });
 it('says where the app\'s other JSON files belong instead of calling them unsupported backups', () => {
   // Both are Sorma .json files a person can have beside their backups.
@@ -163,16 +170,14 @@ it('refuses a newer data format from a CSV, this device or the guest records wit
   expect(() => mergeWorkoutBackup(library(), guest, 'guest')).toThrow("The workouts saved here before you signed in did not pass the " +
     "workout log's checks, so they cannot be added. Nothing was changed.");
 });
-it('dates a conflicting overnight workout by its finish, the day History lists it under', () => {
+it('dates a differing overnight workout by its finish, the day History lists it under', () => {
   const startedAt = new Date(2025, 0, 2, 23, 30).getTime(), finishedAt = new Date(2025, 0, 3, 0, 40).getTime();
   const saved = { ...workout('w'), name: 'Late push', startedAt, finishedAt };
   const changed = { ...saved, exercises: [{ ...saved.exercises[0], sets: [{ id: 'set', reps: 9, weight: 22.125 }] }] };
-  expect(() => mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] })))).toThrow(
-    'Backup conflict for workout "Late push" dated 2025-01-03. Choose another backup. Saved records were kept.');
+  expect(mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [changed] }))).differing).toEqual(['workout "Late push" dated 2025-01-03']);
   // An active workout has no finish yet, so its start date names it.
   const active = { ...saved, finishedAt: null };
-  expect(() => mergeWorkoutBackup(library({ active }), backup(library({ active: { ...active, name: 'Late pull' } })))).toThrow(
-    'Backup conflict for workout "Late push" dated 2025-01-02 (named "Late pull" in the backup). Choose another backup. Saved records were kept.');
+  expect(mergeWorkoutBackup(library({ active }), backup(library({ active: { ...active, name: 'Late pull' } }))).differing).toEqual(['workout "Late push" dated 2025-01-02']);
 });
 it('blames this device\'s saved workouts, not a chosen file, when an export does not pass the backup checks', () => {
   // Saved workouts passed these checks when they were saved, so only a defect in the app reaches this.
@@ -183,76 +188,46 @@ it('blames this device\'s saved workouts, not a chosen file, when an export does
   // The same records still make a backup.
   expect(parseWorkoutBackup(createWorkoutBackup(library({ history: [workout('w')] }), 1000)).data.history).toHaveLength(1);
 });
-it('names the guest records or the safety copy, not a chosen backup, when a record conflicts', () => {
+it('stops and names the saved record when records moved into an account differ', () => {
   const startedAt = new Date(2025, 0, 2, 12).getTime();
   const saved = { ...workout('w'), name: 'Push', startedAt, finishedAt: startedAt + 3_600_000 };
   const changed = { ...saved, exercises: [{ ...saved.exercises[0], sets: [{ id: 'set', reps: 9, weight: 22.125 }] }] };
-  const current = library({ history: [saved] }), incoming = backup(library({ history: [changed] }));
-  expect(() => mergeWorkoutBackup(current, incoming, 'guest')).toThrow(
+  const merge = (current: WorkoutData, incoming: WorkoutData) => () => mergeWorkoutBackup(current, backup(incoming), 'guest');
+  expect(merge(library({ history: [saved] }), library({ history: [changed] }))).toThrow(
     'Your account already has a different version of workout "Push" dated 2025-01-02. Nothing was changed.');
-  expect(() => mergeWorkoutBackup(current, incoming, 'safety-copy')).toThrow('The safety copy holds a different version of ' +
-    'workout "Push" dated 2025-01-02 than the records open now, so it cannot be restored. Nothing was changed. ' +
-    'To restore the safety copy\'s version, first delete the version open now.');
-  // Routines, goals and body entries are merged by the same rule, so they name the same source.
-  expect(() => mergeWorkoutBackup(library({ routines: [routine('r')] }), backup(library({ routines: [{ ...routine('r'), unit: 'kg' as const }] })), 'guest'))
+  // The name saved here is the one the person can find.
+  expect(merge(library({ history: [{ ...saved, name: 'Push A' }] }), library({ history: [saved] }))).toThrow(
+    'Your account already has a different version of workout "Push A" dated 2025-01-02. Nothing was changed.');
+  expect(merge(library({ routines: [routine('r')] }), library({ routines: [{ ...routine('r'), name: 'Upper B' }] })))
     .toThrow('Your account already has a different version of routine "Upper".');
-  const entry = { id: 'b', date: startedAt, weight: 80, unit: 'kg' as const };
-  expect(() => mergeWorkoutBackup(library({ bodyLog: [entry] }), backup(library({ bodyLog: [{ ...entry, weight: 81 }] })), 'safety-copy'))
-    .toThrow('The safety copy holds a different version of a body log entry dated 2025-01-02 than the records open now');
   const goal = { id: 'g', name: 'Bench press', unit: 'kg' as const, weight: 100, reps: 5, createdAt: 1 };
-  const goals = [library({ goals: [goal] }), backup(library({ goals: [{ ...goal, weight: 110 }] }))] as const;
-  expect(() => mergeWorkoutBackup(...goals, 'guest')).toThrow('Your account already has a different version of goal "Bench press". Nothing was changed.');
-  expect(() => mergeWorkoutBackup(...goals, 'safety-copy')).toThrow('The safety copy holds a different version of goal "Bench press" than ' +
-    "the records open now, so it cannot be restored. Nothing was changed. To restore the safety copy's version, first delete the version open now.");
+  expect(merge(library({ goals: [goal] }), library({ goals: [{ ...goal, weight: 110 }] })))
+    .toThrow('Your account already has a different version of goal "Bench press". Nothing was changed.');
 });
-it('names the version saved here and, when it was renamed or redated, the other version where the person can find it', () => {
-  // Either side can be renamed after the records were copied, so one name alone may not be found on the other side.
+it('names both versions when a CSV session differs from one imported earlier', () => {
   const startedAt = new Date(2025, 0, 2, 12).getTime(), nextDay = new Date(2025, 0, 3, 12).getTime();
   const saved = { ...workout('w'), name: 'Push', startedAt, finishedAt: startedAt + 3_600_000 };
-  const renamed = { ...saved, name: 'Push A' }, redated = { ...saved, startedAt: nextDay, finishedAt: nextDay + 3_600_000 };
-  const merge = (current: WorkoutData, incoming: WorkoutData, source?: 'backup' | 'csv' | 'guest' | 'safety-copy') =>
-    () => mergeWorkoutBackup(current, backup(incoming), source);
-  expect(merge(library({ history: [saved] }), library({ history: [renamed] }))).toThrow(
-    'Backup conflict for workout "Push" dated 2025-01-02 (named "Push A" in the backup). Choose another backup. Saved records were kept.');
-  // Renamed on this side instead: the saved name comes first and the backup's name follows.
-  expect(merge(library({ history: [renamed] }), library({ history: [saved] }), 'guest')).toThrow(
-    'Your account already has a different version of workout "Push A" dated 2025-01-02. Nothing was changed.');
-  // The CSV and the safety copy name their own version first, so "imported earlier" and "open now" name the saved one.
-  expect(merge(library({ history: [saved] }), library({ history: [redated] }), 'csv')).toThrow('This CSV\'s workout "Push" dated ' +
+  const merge = (incoming: Workout) => () => mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [incoming] })), 'csv');
+  expect(merge({ ...saved, note: 'Edited' })).toThrow('This CSV has a different version of workout "Push" dated 2025-01-02, which was imported earlier.');
+  expect(merge({ ...saved, startedAt: nextDay, finishedAt: nextDay + 3_600_000 })).toThrow('This CSV\'s workout "Push" dated ' +
     '2025-01-03 is a different version of workout "Push" dated 2025-01-02, which was imported earlier. Nothing was saved.');
-  expect(merge(library({ history: [saved] }), library({ history: [{ ...redated, name: 'Push A' }] }), 'safety-copy')).toThrow(
-    'The safety copy\'s workout "Push A" dated 2025-01-03 is a different version of workout "Push" dated 2025-01-02 in the records ' +
-    'open now, so it cannot be restored.');
-  // An active workout is named by its start day and a finished one by its finish day, as History lists it.
-  const open = { ...saved, finishedAt: null }, overnight = { ...saved, finishedAt: new Date(2025, 0, 3, 0, 30).getTime() };
-  expect(merge(library({ active: open }), library({ history: [overnight] }), 'safety-copy')).toThrow('The safety copy\'s workout ' +
-    '"Push" dated 2025-01-03 is a different version of workout "Push" dated 2025-01-02 in the records open now, so it cannot be ' +
-    'restored. Nothing was changed. To restore the safety copy\'s version, first discard the active workout');
-  // A routine and a goal are named by the saved version too; a body entry by its saved date.
-  expect(merge(library({ routines: [routine('r')] }), library({ routines: [{ ...routine('r'), name: 'Upper B' }] }), 'guest'))
-    .toThrow('Your account already has a different version of routine "Upper".');
-  const goal = { id: 'g', name: 'Bench press', unit: 'kg' as const, weight: 100, reps: 5, createdAt: 1 };
-  expect(merge(library({ goals: [goal] }), library({ goals: [{ ...goal, name: 'Incline bench press' }] }))).toThrow(
-    'Backup conflict for goal "Bench press" (named "Incline bench press" in the backup). Choose another backup.');
-  const entry = { id: 'b', date: startedAt, weight: 80, unit: 'kg' as const };
-  expect(merge(library({ bodyLog: [entry] }), library({ bodyLog: [{ ...entry, date: nextDay }] }), 'safety-copy')).toThrow(
-    'The safety copy\'s body log entry dated 2025-01-03 is a different version of a body log entry dated 2025-01-02 in the ' +
-    'records open now, so it cannot be restored.');
-  // The same name and date are given once.
-  expect(merge(library({ routines: [routine('r')] }), library({ routines: [{ ...routine('r'), unit: 'kg' }] }))).toThrow(
-    /^Backup conflict for routine "Upper"\. Choose another backup\. Saved records were kept\.$/);
 });
-it('says to discard an active workout, not delete it, when one of the two versions is still active', () => {
-  // The active workout is not in History; only Discard workout, behind Resume workout on Home, removes it.
-  const startedAt = new Date(2025, 0, 2, 12).getTime();
-  const open = { ...workout('w', null), name: 'Push', startedAt };
-  const finished = { ...open, finishedAt: startedAt + 3_600_000 };
-  expect(() => mergeWorkoutBackup(library({ active: open }), backup(library({ history: [finished] })), 'safety-copy')).toThrow(
-    'The safety copy holds a different version of workout "Push" dated 2025-01-02 than the records open now, so it cannot be restored. ' +
-    'Nothing was changed. To restore the safety copy\'s version, first discard the active workout: on Home, select Resume workout, then Discard workout.');
-  // The open version is finished, so it is deleted in History as usual.
-  expect(() => mergeWorkoutBackup(library({ history: [finished] }), backup(library({ active: open })), 'safety-copy')).toThrow(
-    'first delete the version open now.');
+it('puts the sets only the safety copy has back into the saved workout', () => {
+  const set = (id: string, reps: number) => ({ id, reps, weight: 100 });
+  const saved = { ...workout('w'), name: 'Legs today', exercises: [{ id: 'e', name: 'Squat', sets: [set('a', 5), set('b', 6)] }] };
+  const copied = { ...saved, name: 'Legs', exercises: [{ id: 'e', name: 'Squat', sets: [set('a', 9), set('b', 6), set('c', 7)] }] };
+  const result = mergeWorkoutBackup(library({ history: [saved] }), backup(library({ history: [copied, workout('lost')] })), 'safety-copy');
+  expect(result.data.history.map(item => item.id).sort()).toEqual(['lost', 'w']);
+  const merged = result.data.history.find(item => item.id === 'w')!;
+  // Where both have a value, the one open now stands.
+  expect(merged.name).toBe('Legs today');
+  expect(merged.exercises[0].sets.map(item => [item.id, item.reps])).toEqual([['a', 5], ['b', 6], ['c', 7]]);
+  expect(result.differing).toHaveLength(1);
+});
+it('restores the sets of a workout that is still open from the safety copy', () => {
+  const open = workout('w', null), more = { ...open, exercises: [{ ...open.exercises[0], sets: [...open.exercises[0].sets, { id: 'late', reps: 8, weight: 25 }] }] };
+  const result = mergeWorkoutBackup(library({ active: open }), backup(library({ active: more })), 'safety-copy');
+  expect(result.data.active?.exercises[0].sets.map(item => item.id)).toEqual(['set', 'late']);
 });
 it('says what to do about a different active workout for each source', () => {
   const current = library({ active: workout('a', null) }), incoming = backup(library({ active: workout('b', null) }));

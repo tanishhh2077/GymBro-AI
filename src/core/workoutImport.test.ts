@@ -33,7 +33,7 @@ describe('clean-room workout exports', () => {
     const first = parseWorkoutImport(strong, options).backup;
     const saved = mergeWorkoutBackup(emptyWorkoutData(), first).data;
     expect(mergeWorkoutBackup(saved, parseWorkoutImport(strong, options).backup).addedWorkouts).toBe(0);
-    expect(() => mergeWorkoutBackup(saved, parseWorkoutImport(strong.replace(',60,8,', ',70,8,'), options).backup)).toThrow(/conflict/i);
+    expect(() => mergeWorkoutBackup(saved, parseWorkoutImport(strong.replace(',60,8,', ',70,8,'), options).backup, 'csv')).toThrow(/different version/);
   });
   it.each([
     ['broken quoting', strong + '"'], ['date rollover', strong.replace('2025-01-02', '2025-02-30')],

@@ -32,7 +32,7 @@ describe('BackupBodyNoteCounts', () => {
       addedExerciseNotes: 2,
       skippedExerciseNotes: 2,
       addedActive: false, addedDetails: false,
-      duplicates: 0,
+      duplicates: 0, differing: [],
     };
 
     await act(async () => {
@@ -58,7 +58,7 @@ describe('BackupBodyNoteCounts', () => {
       addedExerciseNotes: 1,
       skippedExerciseNotes: 1,
       addedActive: false, addedDetails: false,
-      duplicates: 0,
+      duplicates: 0, differing: [],
     };
 
     await act(async () => {
@@ -84,7 +84,7 @@ describe('BackupBodyNoteCounts', () => {
       addedExerciseNotes: 0,
       skippedExerciseNotes: 0,
       addedActive: false, addedDetails: false,
-      duplicates: 0,
+      duplicates: 0, differing: [],
     };
 
     await act(async () => {

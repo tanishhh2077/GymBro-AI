@@ -154,7 +154,7 @@ it('says what a restore adds, skips and stops on before a file is chosen', async
   const intro = container.querySelector('#backup-import-title')!.parentElement!.textContent;
   expect(intro).toContain('Restoring adds records from the backup and never changes or deletes what is already saved here.');
   expect(intro).toContain('If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.');
-  expect(intro).toContain('If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.');
+  expect(intro).toContain('If the backup holds another version of a workout, routine, goal or body entry saved here, yours is kept and the preview names it. A different active workout stops the restore, and nothing is saved.');
   expect(intro).not.toContain('import');
 });
 it('previews additions before confirmation and makes restored history/routines usable', async () => {
@@ -184,12 +184,13 @@ it('explains goals skipped because the library already has a goal for that exerc
   await choose(createWorkoutBackup({ ...data(), goals: [{ ...mine, id: 'theirs', weight: 120 }] }, 1000));
   expect(container.textContent).toContain('1 goal skipped: you already have a goal for that exercise.');
 });
-it('rejects malformed and conflicting files without changing the saved library', async () => {
+it('rejects malformed files, and keeps a saved workout that the backup holds differently', async () => {
   await repository.save(0, data()); await render(); await click('Backup and restore');
   const before = store.getState().data, save = vi.spyOn(repository, 'save');
   await choose('{'); expect(container.textContent).toContain('not valid JSON');
   await choose(createWorkoutBackup({ ...data(), history: [workout(99)] }, 1000));
-  expect(container.textContent).toMatch(/conflict/i);
+  expect(container.textContent).toMatch(/1 record is different in the backup\. Yours is kept:workout "/);
+  expect(container.textContent).toContain('Nothing in this backup can be added. Your saved records are kept.');
   expect(save).not.toHaveBeenCalled(); expect(store.getState().data).toBe(before);
 });
 it('treats an identical backup as a no-op and lets the user cancel a new preview', async () => {

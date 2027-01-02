@@ -3,6 +3,7 @@ import type { Workout, WorkoutData, WorkoutGoal, WorkoutRoutine } from '@/types/
 import { RESCUE_FORMAT } from './libraryRescue';
 import { APP_NAME } from './names';
 import { ROUTINE_SHARE_FORMAT } from './routineShare';
+import { combineWorkouts } from './workoutSync';
 import { BODY_MEASUREMENT_NAMES, MAX_AVOIDED_EXERCISES, requireMergeLimits, validateFileLibrary, validateMergedLibrary, validateWorkoutData, WorkoutError,
   type LibrarySource } from './workouts';
 
@@ -30,6 +31,11 @@ export interface BackupMerge {
   readonly addedDetails: boolean;
   /** Incoming records, goals, body entries and notes identical to saved ones. */
   readonly duplicates: number;
+  /**
+   * Saved records that the incoming library has another version of, named for the person. A backup leaves each as it is
+   * here; a safety copy also adds the sets only it has.
+   */
+  readonly differing: readonly string[];
 }
 function validateBackup(value: unknown, source: LibrarySource = 'backup'): WorkoutBackup {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -83,15 +89,10 @@ function localDay(date: number) {
 /** Where the incoming records came from, so a refusal names them and says what the person can do there. */
 export type MergeSource = Exclude<LibrarySource, 'device'>;
 // Only a backup can be swapped for another file; guest records and the safety copy are the only ones of their kind.
-// An active workout is not in History: only Discard workout, behind Resume workout on Home, removes it, so the advice says so.
-const discard = 'discard the active workout: on Home, select Resume workout, then Discard workout';
 /** The open version's name, the incoming version's name after a possessive, and what differs in the incoming one, if anything. */
 interface ConflictNames { open: string; incoming: string; differs?: string }
-const conflictMessages: Record<MergeSource, { record: (names: ConflictNames, active: { open: boolean; incoming: boolean }) => string;
-  active: string; stale: string }> = {
-  backup: { record: ({ open, differs }) => `Backup conflict for ${open}${differs ? ` (${differs} in the backup)` : ''}. ` +
-      'Choose another backup. Saved records were kept.',
-    active: 'The backup contains a different active workout. Finish or discard the current workout before restoring it.',
+const conflictMessages: Record<MergeSource, { record?: (names: ConflictNames) => string; active: string; stale: string }> = {
+  backup: { active: 'The backup contains a different active workout. Finish or discard the current workout before restoring it.',
     stale: 'The library changed after the preview. Choose the backup file again.' },
   // A CSV import holds only workouts, keyed by source date, title and unit: an edited set or another UTC offset differs.
   // A renamed or redated version is named as this CSV's own, so "imported earlier" can only mean the saved one.
@@ -106,12 +107,7 @@ const conflictMessages: Record<MergeSource, { record: (names: ConflictNames, act
   guest: { record: ({ open }) => `Your account already has a different version of ${open}. Nothing was changed.`,
     active: 'Your account already has a workout open. Finish it, then try again. Nothing was changed.',
     stale: 'Your workouts changed in the meantime. Try again.' },
-  // The offer calls the library "the workouts open now"; a conflict can also be a routine, goal or body entry.
-  // A renamed or redated version is named before the comparison, so nothing comes between it and "open now".
-  'safety-copy': { record: ({ open, incoming, differs }, active) => (differs
-      ? `The safety copy's ${incoming} is a different version of ${open} in the records open now`
-      : `The safety copy holds a different version of ${open} than the records open now`) + ', so it ' +
-      `cannot be restored. Nothing was changed. To restore the safety copy's version, first ${active.open ? discard : 'delete the version open now'}.`,
+  'safety-copy': {
     active: 'The safety copy holds a different active workout from the one open now, so it cannot be restored. ' +
       'Nothing was changed. Finish or discard the open workout, then restore the safety copy.',
     stale: 'The records open now changed while the safety copy was checked. Restore from the safety copy again.' },
@@ -133,18 +129,19 @@ function conflictNames(existing: MergeRecord, item: MergeRecord, label: string):
   return { open: (name === undefined ? 'a ' : '') + recordName(name, day, label), incoming: recordName(otherName, otherDay, label),
     ...(differences.length ? { differs: differences.join(' and ') } : {}) };
 }
-function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: readonly T[], label: string,
-  source: MergeSource): T[] {
-  const records = new Map(current.map(item => [item.id, item]));
+interface Merged<T> { readonly records: T[]; readonly same: number; /** Saved records with another version coming in, and those versions. */ readonly differing: readonly (readonly [T, T])[] }
+/** Adds what is new. A record both sides have in different versions stays as saved, unless `source` must stop there. */
+function mergeRecords<T extends MergeRecord>(current: readonly T[], incoming: readonly T[], label: string, source: MergeSource): Merged<T> {
+  const records = new Map(current.map(item => [item.id, item])), differing: [T, T][] = [], refuse = conflictMessages[source].record;
+  let same = 0;
   for (const item of incoming) {
     const existing = records.get(item.id);
-    if (existing && JSON.stringify(existing, recordFields) !== JSON.stringify(item, recordFields)) {
-      const active = { open: 'finishedAt' in existing && existing.finishedAt === null, incoming: 'finishedAt' in item && item.finishedAt === null };
-      throw new WorkoutError('validation', conflictMessages[source].record(conflictNames(existing, item, label), active));
-    }
     if (!existing) records.set(item.id, item);
+    else if (JSON.stringify(existing, recordFields) === JSON.stringify(item, recordFields)) same += 1;
+    else if (refuse) throw new WorkoutError('validation', refuse(conflictNames(existing, item, label)));
+    else differing.push([existing, item]);
   }
-  return [...records.values()];
+  return { records: [...records.values()], same, differing };
 }
 
 /** `mine` plus the answers only `theirs` has. A value and its unit move together, so neither is ever paired with the other's. */
@@ -160,17 +157,22 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   if (destination.active && incoming.active && destination.active.id !== incoming.active.id) {
     throw new WorkoutError('validation', conflictMessages[source].active);
   }
-  const workouts = mergeRecords(
-    [...destination.history, ...(destination.active ? [destination.active] : [])],
-    [...incoming.history, ...(incoming.active ? [incoming.active] : [])], 'workout', source);
-  const routines = mergeRecords(destination.routines ?? [], incoming.routines ?? [], 'routine', source);
+  const allOf = ({ history, active }: WorkoutData): readonly Workout[] => [...history, ...(active ? [active] : [])];
+  const merged = mergeRecords(allOf(destination), allOf(incoming), 'workout', source);
+  // The safety copy is this phone's own library at another moment, so a set only it has was logged here and then lost.
+  const combined = new Map(source === 'safety-copy' && merged.differing.length
+    ? combineWorkouts(allOf(destination), allOf(incoming)).map(item => [item.id, item]) : []);
+  const inPlace = merged.records.map(item => combined.get(item.id) ?? item), known = new Set(inPlace.map(item => item.id));
+  const workouts = [...inPlace, ...[...combined.values()].filter(item => !known.has(item.id))];
+  const addedSets = JSON.stringify(workouts, recordFields) !== JSON.stringify(merged.records, recordFields);
+  const mergedRoutines = mergeRecords(destination.routines ?? [], incoming.routines ?? [], 'routine', source), routines = mergedRoutines.records;
   // One goal per exercise: keep the destination's goal and report skipped incoming ones.
   const goalKey = (goal: WorkoutGoal) => JSON.stringify([goal.name, goal.unit, goal.bodyweight === true]);
   const ownKeys = new Map((destination.goals ?? []).map(goal => [goalKey(goal), goal.id]));
   const incomingGoals = (incoming.goals ?? []).filter(goal => (ownKeys.get(goalKey(goal)) ?? goal.id) === goal.id);
   const skippedGoals = (incoming.goals?.length ?? 0) - incomingGoals.length;
-  const goals = mergeRecords(destination.goals ?? [], incomingGoals, 'goal', source);
-  const bodyLog = mergeRecords(destination.bodyLog ?? [], incoming.bodyLog ?? [], 'body log entry', source);
+  const mergedGoals = mergeRecords(destination.goals ?? [], incomingGoals, 'goal', source), goals = mergedGoals.records;
+  const mergedBody = mergeRecords(destination.bodyLog ?? [], incoming.bodyLog ?? [], 'body log entry', source), bodyLog = mergedBody.records;
   // Exact-name notes: an identical note is a duplicate; a different one keeps the saved note and is reported.
   const ownNotes = destination.exerciseNotes ?? {}, has = (notes: object, name: string) => Object.prototype.hasOwnProperty.call(notes, name);
   const incomingNotes = Object.entries(incoming.exerciseNotes ?? {});
@@ -192,17 +194,19 @@ export function mergeWorkoutBackup(current: WorkoutData, backup: WorkoutBackup, 
   const addedRoutines = routines.length - (destination.routines?.length ?? 0);
   const addedGoals = goals.length - (destination.goals?.length ?? 0);
   const addedActive = destination.active === null && active !== null;
-  const duplicates = incoming.history.length + (incoming.routines?.length ?? 0) + incomingGoals.length +
-    Number(incoming.active !== null) - addedWorkouts - addedRoutines - addedGoals - Number(addedActive) +
-    (incoming.bodyLog?.length ?? 0) - addedBodyEntries + incomingNotes.length - addedExerciseNotes - skippedExerciseNotes;
+  const duplicates = merged.same + mergedRoutines.same + mergedGoals.same + mergedBody.same +
+    incomingNotes.length - addedExerciseNotes - skippedExerciseNotes;
+  const named = (label: string, list: readonly (readonly [MergeRecord, MergeRecord])[]) => list.map(([mine, theirs]) => conflictNames(mine, theirs, label).open);
+  const differing = [...named('workout', merged.differing), ...named('routine', mergedRoutines.differing),
+    ...named('goal', mergedGoals.differing), ...named('body log entry', mergedBody.differing)];
   requireMergeLimits(bodyLog.length, Object.keys(exerciseNotes).length);
   // An existing empty body log or notes field is kept so a restore never changes its saved shape.
-  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes || addedDetails ? validateMergedLibrary({
+  const data = addedWorkouts || addedRoutines || addedGoals || addedActive || addedBodyEntries || addedExerciseNotes || addedDetails || addedSets ? validateMergedLibrary({
     ...destination, active, history, ...(routines.length ? { routines } : {}), ...(goals.length ? { goals } : {}),
     ...(bodyLog.length || destination.bodyLog ? { bodyLog } : {}),
     ...(addedExerciseNotes || destination.exerciseNotes ? { exerciseNotes } : {}),
     ...(training ? { training } : {}), ...(about ? { about } : {}),
   }) : destination;
   return { data, addedWorkouts, addedRoutines, addedGoals, skippedGoals, addedBodyEntries, addedExerciseNotes, skippedExerciseNotes,
-    addedActive, addedDetails, duplicates };
+    addedActive, addedDetails, duplicates, differing };
 }

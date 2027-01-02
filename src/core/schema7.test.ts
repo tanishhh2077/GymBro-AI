@@ -56,11 +56,11 @@ describe('timed sets', () => {
     expect(parseRoutineShare(createRoutineShare({ id: 'r', name: 'Core', unit: 'kg', exercises })).exercises)
       .toEqual([{ name: 'Plank', timed: true, targetSets: 3, targetSeconds: 60 }]);
   });
-  it('treats a different time as a backup conflict, not a duplicate', () => {
+  it('treats a different time as another version, not a duplicate', () => {
     const backup = parseWorkoutBackup(createWorkoutBackup(library(), 1));
     const other = structuredClone(library()) as unknown as { history: { exercises: { sets: { seconds: number }[] }[] }[] };
     other.history[0].exercises[0].sets[0].seconds = 46;
-    expect(() => mergeWorkoutBackup(other as unknown as WorkoutData, backup)).toThrow(/conflict/i);
+    expect(mergeWorkoutBackup(other as unknown as WorkoutData, backup).differing).toHaveLength(1);
   });
 });
 

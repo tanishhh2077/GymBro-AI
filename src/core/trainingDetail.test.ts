@@ -114,7 +114,7 @@ it('reads strict schema4 by changing only its version digit, including at the ex
   // The measured byte limit is above the old character cap, so the record may still grow.
   expect(validateWorkoutData(full).history[0].name).toBe('Wx');
 });
-it('round-trips every schema5 field through backup and treats field-only differences as conflicts', () => {
+it('round-trips every schema5 field through backup and notices field-only differences', () => {
   const data = library({ history: [workout()], routines: [routine()], goals: [goal()] });
   const backup = parseWorkoutBackup(createWorkoutBackup(data, 1));
   expect(backup.data).toEqual(data);
@@ -130,7 +130,7 @@ it('round-trips every schema5 field through backup and treats field-only differe
   ];
   for (const change of changes) {
     const edited = clone(data) as unknown as Loose; change(edited);
-    expect(() => mergeWorkoutBackup(validateWorkoutData(JSON.parse(JSON.stringify(edited))), backup)).toThrow(/conflict/i);
+    expect(mergeWorkoutBackup(validateWorkoutData(JSON.parse(JSON.stringify(edited))), backup).differing).toHaveLength(1);
   }
   // A goal for the same exercise is skipped rather than refusing the whole restore.
   expect(mergeWorkoutBackup(library({ goals: [goal({ id: 'mine' })] }), backup)).toMatchObject({ skippedGoals: 1, addedGoals: 0 });

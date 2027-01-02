@@ -69,14 +69,14 @@ test('downloads saved records and restores the actual file into an empty library
   await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
 });
 
-test('malformed and conflicting backups preserve the existing library', async ({ page }) => {
+test('malformed and differing backups preserve the existing library', async ({ page }) => {
   await openBackup(page); await seed(page, data());
   await showBackup(page);
   await choose(page, Buffer.from('{'));
   await expect(page.getByRole('alert')).toContainText('not valid JSON');
   const changed = data();
   await choose(page, backup({ ...changed, history: [{ ...changed.history[0], name: 'Conflicting version' }] }));
-  await expect(page.getByRole('alert')).toContainText('conflict');
+  await expect(page.getByText('1 record is different in the backup. Yours is kept:')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Restore additions', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
   await goTo(page, 'History');
