@@ -14,7 +14,7 @@ import type { WorkoutData } from '@/types/workout';
 import { settleLoadingScreen } from '@/testNavigation';
 import { organPointers } from './organPointers';
 import { parseHealthReading } from '@/core/health';
-import { rangeText } from './healthText';
+import { metricText, rangeText, sessionText } from './healthText';
 
 // jsdom draws no 3D figure, so the heart and sleep are buttons here, as on a phone that cannot draw it.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -164,4 +164,10 @@ it('puts a number beside an organ only while it is recent', () => {
 
 it('gives a range of times to the quarter hour, without dates when it passes midnight', () => {
   expect(rangeText(day(0, 17.8), day(0, 20.2))).toMatch(/^5:45\D+8:15/); expect(rangeText(day(0, 23.3), day(-1, 1.7))).toMatch(/^11:15 PM – 1:45 AM$/);
+});
+
+it('gives a swim in yards or metres, like the goals', () => {
+  const swim = { id: 's', kind: 'swim', source: 'Watch', app: 'watch', start: 0, end: 1, seconds: 2400, metres: 1900 } as const;
+  expect(sessionText(swim, 'lb')).toBe('Swim, 2,080 yards'); expect(sessionText(swim, 'kg')).toBe('Swim, 1,900 m');
+  expect(metricText('swimDistance', 1900, 'lb')).toBe('2,080 yards'); expect(sessionText({ ...swim, kind: 'run' }, 'kg')).toBe('Run, 1.9 km');
 });

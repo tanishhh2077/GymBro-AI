@@ -10,9 +10,13 @@ const number = (value: number, decimals: number) => value.toLocaleString(undefin
 /** People who lift in pounds read distance in miles and temperature in Fahrenheit. */
 export const distanceText = (metres: number, unit: WeightUnit) => unit === 'lb' ? `${number(metres / MILE, 1)} mi` : `${number(metres / KM, 1)} km`;
 
+/** Pools are measured in yards or metres, and so are the swimming goals. */
+const swimText = (metres: number, unit: WeightUnit) => `${number(Math.round(metres / (unit === 'lb' ? .9144 : 1) / 10) * 10, 0)} ${unit === 'lb' ? 'yards' : 'm'}`;
+
 /** A day's number the way a person says it: "52 bpm", "9,214", "7.4 km". */
 export function metricText(name: HealthMetric, value: number, unit: WeightUnit): string {
   const metric = HEALTH_METRICS[name];
+  if (name === 'swimDistance') return swimText(value, unit);
   if (metric.unit === 'm') return distanceText(value, unit);
   if (name === 'weight') return `${number(unit === 'lb' ? value / POUND : value, 1)} ${unit}`;
   if (name === 'wristTemperature') return unit === 'lb' ? `${number(value * 1.8 + 32, 1)} °F` : `${number(value, 1)} °C`;
@@ -66,4 +70,4 @@ export const nightName = (night: Pick<Night, 'at'>, now: number) => daysBetween(
 
 /** "Run, 5.2 km", or its length when no distance was recorded. */
 export const sessionText = (session: CardioSession, unit: WeightUnit) =>
-  `${cardioName(session.kind)}, ${session.metres === undefined ? lengthText(session.seconds * 1000) : distanceText(session.metres, unit)}`;
+  `${cardioName(session.kind)}, ${session.metres === undefined ? lengthText(session.seconds * 1000) : session.kind === 'swim' ? swimText(session.metres, unit) : distanceText(session.metres, unit)}`;
