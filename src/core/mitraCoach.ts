@@ -163,8 +163,8 @@ function proteinAnswer(ask: MitraAsk): MitraReply {
   const near = (grams: number) => Math.round(grams / 5) * 5, range = kilos === undefined ? '1.4 to 2 g for each kilogram you weigh' : `about ${near(kilos * 1.4)} to ${near(kilos * 2)} g a day at ${plainNumber(weight!)} ${unit}`;
   const logged = ask.health?.daily.protein?.filter(point => daysBetween(point.at, ask.now) === 1 && point.at < ask.now).at(-1);
   const seen = logged ? ` Apple Health has ${Math.round(logged.value)} g for yesterday.` : '';
-  return { kind: 'answer', note: 'From the International Society of Sports Nutrition, 2017, for healthy adults who train. With a kidney problem, ask your doctor.',
-    text: say(ask, { calm: `People who lift do well on ${range}.${seen}`, friend: `For lifting, aim for ${range}.${seen}`, tough: `${capital(range)}. Every day.${seen}`, brief: `${capital(range)}.${seen}` }) };
+  return { kind: 'answer', note: 'From the International Society of Sports Nutrition, 2017, for healthy adults who train. If you’re under 18 or pregnant, or have a kidney problem, ask your doctor.',
+    text: say(ask, { calm: `A common range for people who lift is ${range}.${seen}`, friend: `For lifting, aim for ${range}.${seen}`, tough: `${capital(range)}. Every day.${seen}`, brief: `${capital(range)}.${seen}` }) };
 }
 function insteadOf(ask: MitraAsk, name: string): MitraReply | null {
   const draft = { name: '', unit: unitFor(ask.data), exercises: [{ ...plannedExercise(name, ask.data.history), id: 'one' } as DraftExercise] };
