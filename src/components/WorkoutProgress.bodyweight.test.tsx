@@ -32,8 +32,9 @@ it('lists bodyweight and loaded entries of one name as separate labelled groups'
   await render();
   expect([...container.querySelectorAll('[aria-label="Exercises"] button')].map(item => item.getAttribute('aria-label')))
     .toEqual(['Open details for Pull-up (lb)', 'Open details for Pull-up (lb, bodyweight)']);
-  expect([...container.querySelectorAll('#progress-exercise option')].map(item => item.textContent))
-    .toEqual(['Pull-up (lb)', 'Pull-up (lb, bodyweight)']);
+  // Every exercise is in pounds, so only the row that needs telling apart shows more than its name.
+  expect([...container.querySelectorAll('[aria-label="Exercises"] button > span:first-of-type')].map(item => item.textContent))
+    .toEqual(['Pull-up', 'Pull-up (lb, bodyweight)']);
 });
 
 it('shows added and assisted loads with formatted weights and only bodyweight history in its detail view', async () => {

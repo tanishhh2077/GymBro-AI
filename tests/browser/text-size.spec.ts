@@ -71,41 +71,37 @@ async function problems(page: Page): Promise<string[]> {
   });
 }
 
-for (const theme of ['light', 'dark'] as const) {
-  test.describe(`Larger text in ${theme} appearance on a 360 px phone`, () => {
-    test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+test.describe('Larger text on a 360 px phone', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
-    test('main screens fit the width and keep text and field outlines readable', async ({ page, context }) => {
-      await context.addInitScript(choice => {
-        window.localStorage.setItem('gymbro-ai:text-size-v1', 'larger');
-        window.localStorage.setItem('gymbro-ai:appearance', choice);
-      }, theme);
-      await seed(page);
-      await expect(page.locator('html')).toHaveAttribute('data-text-size', 'larger');
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      const found: Record<string, string[]> = {};
-      found.Home = await problems(page);
-      const settings = await openSettings(page);
-      found.Settings = await problems(page);
-      await page.keyboard.press('Escape');
-      await expect(settings).toHaveCount(0);
-      await goTo(page, 'Progress');
-      await expect(page.getByRole('combobox', { name: 'Exercise and unit' })).toBeVisible();
-      found.Progress = await problems(page);
-      await goTo(page, 'Home');
-      await goTo(page, 'Routines');
-      await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
-      found.Routines = await problems(page);
-      await goTo(page, 'Home');
-      await openFullForm(page);
-      await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
-      await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
-      await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Log set', exact: true })).toBeVisible();
-      found.Workout = await problems(page);
-      await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
-      found.ExerciseSettings = await problems(page);
-      expect(found).toEqual({ Home: [], Settings: [], Progress: [], Routines: [], Workout: [], ExerciseSettings: [] });
+  test('main screens fit the width and keep text and field outlines readable', async ({ page, context }) => {
+    await context.addInitScript(() => {
+      window.localStorage.setItem('gymbro-ai:text-size-v1', 'larger');
     });
+    await seed(page);
+    await expect(page.locator('html')).toHaveAttribute('data-text-size', 'larger');
+    const found: Record<string, string[]> = {};
+    found.Home = await problems(page);
+    const settings = await openSettings(page);
+    found.Settings = await problems(page);
+    await page.keyboard.press('Escape');
+    await expect(settings).toHaveCount(0);
+    await goTo(page, 'Progress');
+    await expect(page.getByRole('heading', { name: 'Your exercises', exact: true })).toBeVisible();
+    found.Progress = await problems(page);
+    await goTo(page, 'Home');
+    await goTo(page, 'Routines');
+    await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();
+    found.Routines = await problems(page);
+    await goTo(page, 'Home');
+    await openFullForm(page);
+    await page.getByRole('main').getByRole('button', { name: 'Start workout', exact: true }).click();
+    await page.getByLabel('Exercise name', { exact: true }).fill('Bench press');
+    await page.getByRole('button', { name: 'Add exercise', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Log set', exact: true })).toBeVisible();
+    found.Workout = await problems(page);
+    await page.getByRole('region', { name: 'Bench press', exact: true }).getByText('Exercise settings', { exact: true }).click();
+    found.ExerciseSettings = await problems(page);
+    expect(found).toEqual({ Home: [], Settings: [], Progress: [], Routines: [], Workout: [], ExerciseSettings: [] });
   });
-}
+});

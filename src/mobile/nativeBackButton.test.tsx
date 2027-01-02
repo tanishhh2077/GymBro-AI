@@ -3,7 +3,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { AppSettings } from "@/components/AppSettings";
-import { FirstRunIntro } from "@/components/FirstRunIntro";
 import { connectNativeBackButton } from "./nativeBackButton";
 
 // Android's back gesture reaches the page only through this listener; while the app has
@@ -26,7 +25,7 @@ function fakeApp() {
 }
 
 function settings(onOpenChange: (open: boolean) => void) {
-  return <AppSettings open onOpenChange={onOpenChange} appearance={null} onNavigate={() => false} hasAccount={false} introOpen={false} />;
+  return <AppSettings open onOpenChange={onOpenChange} textSize={null} onNavigate={() => false} hasAccount={false} />;
 }
 
 it("closes the open Settings sheet on Android back", async () => {
@@ -36,16 +35,6 @@ it("closes the open Settings sheet on Android back", async () => {
   await act(async () => root.render(settings(openChange)));
   await native.back();
   expect(openChange).toHaveBeenCalledWith(false);
-  disconnect();
-});
-
-it("closes the first-run intro on Android back", async () => {
-  const native = fakeApp();
-  const disconnect = connectNativeBackButton({ isNative: true, platform: "android", app: native.app, document });
-  const close = vi.fn();
-  await act(async () => root.render(<FirstRunIntro onClose={close} />));
-  await native.back();
-  expect(close).toHaveBeenCalledOnce();
   disconnect();
 });
 
@@ -95,7 +84,7 @@ it("uses the screen's own back button, but only once open sheets are closed", as
   const disconnect = connectNativeBackButton({ isNative: true, platform: "android", app: native.app, document });
   const historyBack = vi.spyOn(window.history, "back").mockImplementation(() => {});
   const back = vi.fn(), close = vi.fn();
-  await act(async () => root.render(<><button type="button" data-app-back onClick={back}>Back</button><FirstRunIntro onClose={close} /></>));
+  await act(async () => root.render(<><button type="button" data-app-back onClick={back}>Back</button>{settings(close)}</>));
   await native.back(true);
   expect(close).toHaveBeenCalledOnce(); expect(back).not.toHaveBeenCalled();
   await act(async () => root.render(<button type="button" data-app-back onClick={back}>Back</button>));

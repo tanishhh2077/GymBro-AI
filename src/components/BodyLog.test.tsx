@@ -8,6 +8,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { BodyEntry } from '@/types/body';
 import { BodyLog } from './BodyLog';
 import { createUnsavedChanges, DISCARD_MESSAGE, UnsavedChangesContext } from './unsavedChanges';
+import { fullDayText } from '@/core/dateText';
 
 vi.setConfig({ testTimeout: 30_000 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -181,8 +182,8 @@ describe('BodyLog', () => {
       '1 Body log',
       '2 Body weight trend',
       '2 Entries',
-      `3 ${new Date(2026, 10, 5).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`,
-      `3 ${new Date(2026, 10, 1).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`,
+      `3 ${fullDayText(new Date(2026, 10, 5).getTime())}`,
+      `3 ${fullDayText(new Date(2026, 10, 1).getTime())}`,
     ]);
 
     // Newest first: articles[0] corresponds to newer entry

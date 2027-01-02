@@ -72,7 +72,7 @@ export async function openFullForm(page: Page) {
       if (await button(name).isVisible()) await button(name).click({ timeout: 1_000 });
     }
     // On a busy computer a press can land after its own time is up, so the next round may find the form already open.
-    if (await page.locator('.app-toolbar').getByText('Training', { exact: true }).isVisible()) return;
+    if (await page.locator('main').locator('.workout-session, form[aria-label="Start a workout"]').isVisible()) return;
     await button('Full form').click({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
 }

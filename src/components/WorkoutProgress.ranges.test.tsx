@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Workout, WorkoutData } from '@/types/workout';
-import { localDateTime } from './trainingDetailText';
+import { dayTimeText } from '@/core/dateText';
 import { WorkoutProgress } from './WorkoutProgress';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,9 +35,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-async function render(onHistory = vi.fn(), source = data) {
+/** The records live in an exercise's own view. */
+async function render(onHistory = vi.fn(), source = data, exercise = 'Bench press (kg)') {
   await act(async () => root.render(<WorkoutProgress data={source} available onHome={() => {}}
     onWorkout={() => {}} onHistory={onHistory} />));
+  await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="Open details for ${exercise}"]`)!.click());
 }
 async function select(id: string, value: string) {
   const control = container.querySelector<HTMLSelectElement>(`#${id}`);
@@ -76,20 +78,17 @@ it('defaults to all time and filters cards, chart, both tables, counts and recor
   expect(JSON.stringify(data)).toBe(before);
 });
 
-it('keeps the exact exercise/unit selected when a period has no sets and restores its all-time records', async () => {
-  await render();
-  const key = JSON.stringify(['Row', 'lb']);
-  await select('progress-exercise', key);
+it('keeps the exercise open when a period has no sets and restores its all-time records', async () => {
+  await render(vi.fn(), data, 'Row (lb)');
   await select('progress-period', 'month');
-  expect(container.querySelector<HTMLSelectElement>('#progress-exercise')?.value).toBe(key);
+  expect(container.querySelector('h1')?.textContent).toBe('Row (lb)');
   expect(container.querySelector('[data-progress-status]')?.textContent)
-    .toBe('No regular sets in this periodEarlier records for Row (lb) are still saved.Show all time');
+    .toBe('No regular sets in this periodEarlier records for this exercise are still saved.Show all time');
   expect(container.querySelector('svg[role="img"]')).toBeNull();
   expect(container.querySelector('table[aria-label="Workout progress history"]')).toBeNull();
   expect(container.querySelector('table[aria-label="Rep records by weight"]')).toBeNull();
   expect(container.querySelector('[aria-label="Heaviest logged set"]')).toBeNull();
   await select('progress-period', 'all');
-  expect(container.querySelector<HTMLSelectElement>('#progress-exercise')?.value).toBe(key);
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('70\u00a0lb');
 });
 
@@ -102,15 +101,15 @@ it('resets both table pages when the period changes', async () => {
   expect(rows('Workout progress history')).toHaveLength(25);
   expect(rows('Rep records by weight')).toHaveLength(25);
   await select('progress-period', 'month');
-  expect(rows('Workout progress history')).toHaveLength(20);
-  expect(rows('Rep records by weight')).toHaveLength(20);
+  expect(rows('Workout progress history')).toHaveLength(6);
+  expect(rows('Rep records by weight')).toHaveLength(6);
 });
 
 it('keeps the period cutoff time with its AM or PM', async () => {
   await render();
   await select('progress-period', 'month');
   // A narrow phone could end a line with "12:00:00" and start the next with "PM.".
-  expect(container.querySelector('#progress-period + details p')?.textContent).toContain(` through ${localDateTime(now)}. Rolling`);
+  expect(container.querySelector('#progress-period + details p')?.textContent).toContain(` through ${dayTimeText(now)}. Rolling`);
 });
 
 it('moves focus to the first revealed row when the last Show more takes its button away', async () => {
@@ -120,26 +119,17 @@ it('moves focus to the first revealed row when the last Show more takes its butt
     button.focus();
     await act(async () => button.click());
     expect(button.isConnected).toBe(false);
-    // Row 21 is the first one the press revealed; its View button is the row's only control.
-    expect(document.activeElement).toBe(rows(table)[20].querySelector('button'));
+    // Row 7 is the first one the press revealed; its View button is the row's only control.
+    expect(document.activeElement).toBe(rows(table)[6].querySelector('button'));
   }
 });
 
 it('moves focus to the period control when Show all time replaces the empty period', async () => {
-  await render();
-  await select('progress-exercise', JSON.stringify(['Row', 'lb']));
+  await render(vi.fn(), data, 'Row (lb)');
   await select('progress-period', 'month');
   const button = [...container.querySelectorAll('button')].find(item => item.textContent === 'Show all time')!;
   button.focus();
   await act(async () => button.click());
   expect(container.querySelector<HTMLSelectElement>('#progress-period')?.value).toBe('all');
-  expect(document.activeElement).toBe(container.querySelector('#progress-period'));
-  // The exercise detail view has its own empty period.
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Open details for Row (lb)"]')!.click());
-  expect(container.querySelector('h1')?.textContent).toBe('Row (lb)');
-  await select('progress-period', 'month');
-  const inDetail = [...container.querySelectorAll('button')].find(item => item.textContent === 'Show all time')!;
-  inDetail.focus();
-  await act(async () => inDetail.click());
   expect(document.activeElement).toBe(container.querySelector('#progress-period'));
 });

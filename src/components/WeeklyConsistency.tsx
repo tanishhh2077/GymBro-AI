@@ -15,12 +15,12 @@ function dateFormats() {
 }
 const workouts = (count: number) => `${count} ${count === 1 ? 'workout' : 'workouts'}`;
 
-export function WeeklyConsistency({ history, now }: { history: readonly Workout[]; now: number }) {
+export function WeeklyConsistency({ history, now, planned }: { history: readonly Workout[]; now: number; /** Days a week in the person's plan, used until they choose a target here. */ planned?: number }) {
   const id = useId();
   const weeks = useMemo(() => weeklyWorkoutCounts(history, now, WEEKS), [history, now]);
   const [{ shortDate, longDate }] = useState(dateFormats);
   const [setting, setSetting] = useState(() => { const read = readWeeklyTarget(); return { target: read.target, notice: read.readable ? '' : WEEKLY_TARGET_NOTICE }; });
-  const { target } = setting;
+  const target = setting.target ?? planned ?? null;
   const chooseTarget = (value: string) => {
     const next = value === '' ? null : Number(value);
     setSetting({ target: next, notice: writeWeeklyTarget(next) ? '' : WEEKLY_TARGET_NOTICE });
@@ -47,10 +47,10 @@ export function WeeklyConsistency({ history, now }: { history: readonly Workout[
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><label htmlFor={`${id}-target`} className="text-sm font-semibold text-white">Weekly workout target</label>
         <p id={`${id}-target-help`} className="mt-1 text-xs text-slate-400">Optional. Stored on this device only.</p></div>
-      <select id={`${id}-target`} value={target ?? ''} aria-describedby={`${id}-target-help`}
+      <select id={`${id}-target`} value={setting.target ?? ''} aria-describedby={`${id}-target-help`}
         className="rounded-lg border border-white/15 bg-ink-900 px-3 py-2 text-base text-white"
         onChange={event => chooseTarget(event.target.value)}>
-        <option value="">No target</option>
+        <option value="">{planned ? `From your plan (${planned})` : 'No target'}</option>
         {Array.from({ length: MAX_WEEKLY_TARGET }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
       </select>
     </div>

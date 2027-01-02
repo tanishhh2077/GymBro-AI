@@ -63,6 +63,7 @@ test('downloads saved records and restores the actual file into an empty library
   await expect(page.getByRole('status').filter({ hasText: 'Backup additions saved' })).toBeVisible();
   await page.reload();
   await goTo(page, 'Progress');
+  await page.getByRole('button', { name: 'Open details for Bench press (kg)', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('22.125 kg × 5 reps');
   await goTo(page, 'Routines');
   await expect(page.getByRole('heading', { name: 'Synthetic plan', exact: true })).toBeVisible();

@@ -4,8 +4,9 @@ import type { WeightUnit } from '@/types/workout';
 import { AlternateWeight } from './AlternateWeight';
 import { weightParts } from './weightText';
 import { countOf, setAmount } from './trainingDetailText';
+import { dayTimeText, fullDayText } from '@/core/dateText';
 
-const PAGE_SIZE = 10;
+const FIRST = 3, PAGE_SIZE = 10;
 
 /** Actual logged sets, including warm-ups, from each completed workout with one exact name and unit. */
 export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHistory }: {
@@ -15,7 +16,7 @@ export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHi
   onHistory: (id: string) => void;
 }) {
   const titleId = useId();
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [visible, setVisible] = useState(FIRST);
   const prevVisible = useRef(visible);
   const counterRef = useRef<HTMLParagraphElement | null>(null);
   const shown = entries.slice(0, visible);
@@ -29,7 +30,7 @@ export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHi
 
   return <section aria-labelledby={titleId} className="space-y-3">
     <h2 id={titleId} className="text-xl font-semibold text-white">Completed workouts</h2>
-    <p className="text-sm text-slate-400">Actual sets, including warm-ups, from completed workouts with this exact name and {unit} unit. Newest first.</p>
+    <p className="text-sm text-slate-400">Every set, warm-ups included. Newest first.</p>
     <ul aria-label="Completed workouts for this exercise" role="list">
       {shown.map(entry => {
         const entryHeadingId = `${titleId}-entry-${entry.workoutId}`;
@@ -37,10 +38,10 @@ export function ExerciseWorkoutHistory({ entries, unit, bodyweight = false, onHi
           <div className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 id={entryHeadingId} className="break-words">{entry.workoutName}</h3>
-              <p className="mt-1 text-xs text-slate-400">{new Date(entry.finishedAt).toLocaleDateString()}</p>
+              <p className="mt-1 text-xs text-slate-400">{fullDayText(entry.finishedAt)}</p>
             </div>
             <button type="button" className="shrink-0 py-1 text-sm text-accent underline underline-offset-4"
-              aria-label={`View workout ${entry.workoutName} from ${new Date(entry.finishedAt).toLocaleString()}`}
+              aria-label={`View workout ${entry.workoutName} from ${dayTimeText(entry.finishedAt)}`}
               onClick={() => onHistory(entry.workoutId)}>View workout</button>
           </div>
           {entry.exercises.map((exercise, exerciseIndex) => <div key={exercise.id} className="mt-2">

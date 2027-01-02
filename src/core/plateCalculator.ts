@@ -35,7 +35,9 @@ export function calculatePlates(targetText: string, barText: string, inventory: 
   if (target < bar) return invalid('The target is below the bar weight. Increase the target or use a lighter bar.');
   const remaining = target - bar;
   if (!remaining) return { status: 'exact', total: bar / 1000, plates: [] };
-  entries.sort((a, b) => b.weight - a.weight);
+  // Lightest first, so the heaviest plate is settled last and, among loadings with equally few plates, as much of
+  // it as possible is used: 185 lb on a 45 lb bar is 45 + 25, not 35 + 35.
+  entries.sort((a, b) => a.weight - b.weight);
   const divisor = entries.reduce((value, entry) => gcd(value, entry.weight * 2), 0);
   if (!divisor || remaining % divisor !== 0) return unattainable;
   const goal = remaining / divisor;
@@ -58,7 +60,7 @@ export function calculatePlates(targetText: string, barText: string, inventory: 
         // This avoids trying every possible pair count at every weight.
         while (head < tail && queue[head] < k - entry.pairs) head++;
         const score = costs[amount] - k;
-        while (head < tail && costs[residue + queue[tail - 1] * step] - queue[tail - 1] >= score) tail--;
+        while (head < tail && costs[residue + queue[tail - 1] * step] - queue[tail - 1] > score) tail--;
         queue[tail++] = k;
         const previous = queue[head];
         next[amount] = costs[residue + previous * step] + k - previous;
@@ -76,6 +78,5 @@ export function calculatePlates(targetText: string, barText: string, inventory: 
     if (count) plates.push({ weight: entries[i].weight / 1000, count });
     amount -= count * entries[i].weight * 2 / divisor;
   }
-  plates.reverse();
   return { status: 'exact', total: target / 1000, plates };
 }

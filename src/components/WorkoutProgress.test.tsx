@@ -139,6 +139,7 @@ describe('WorkoutProgress empty and loading states', () => {
       );
     });
 
+    await act(async () => container.querySelector<HTMLButtonElement>('button[data-group-key]')!.click());
     // Switch to Last month (no workouts in last month since workout was in month 2)
     const select = container.querySelector<HTMLSelectElement>('#progress-period')!;
     await act(async () => {
@@ -148,10 +149,10 @@ describe('WorkoutProgress empty and loading states', () => {
 
     const status = container.querySelector('[data-progress-status]');
     expect(status).not.toBeNull();
-    expect(status?.querySelector('[role="status"]')?.textContent).toBe('No regular sets in this periodEarlier records for Bench press (kg) are still saved.');
+    expect(status?.querySelector('[role="status"]')?.textContent).toBe('No regular sets in this periodEarlier records for this exercise are still saved.');
     expect([...status!.querySelectorAll('p')].map(item => item.textContent)).toEqual([
       'No regular sets in this period',
-      'Earlier records for Bench press (kg) are still saved.',
+      'Earlier records for this exercise are still saved.',
     ]);
     expect(occurrences('No regular sets')).toBe(1);
     expect(container.textContent).not.toContain('selected time range');

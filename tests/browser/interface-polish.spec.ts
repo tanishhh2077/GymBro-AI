@@ -73,7 +73,7 @@ test('idle timer leaves room for the workout and keeps optional controls discove
   await options.click();
   await expect(timer.getByText('Auto-rest on', { exact: true })).toBeVisible();
   await expect(timer.getByLabel('Sound on completion', { exact: true })).toBeHidden();
-  await expect(timer.getByText(/Resets on reload or a new workout/)).toBeVisible();
+  await expect(timer.getByText(/Starts over when the app closes/)).toBeVisible();
   await options.click();
   await timer.getByLabel('Vibrate on completion', { exact: true }).click();
   await options.click();

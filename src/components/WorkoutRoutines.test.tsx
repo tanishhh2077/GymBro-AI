@@ -27,7 +27,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
 async function render() {
-  await act(async () => root.render(<WorkoutRoutines store={store} onStarted={() => {}} onResume={() => {}} />));
+  await act(async () => root.render(<WorkoutRoutines store={store} onHome={() => {}} onStarted={() => {}} onResume={() => {}} />));
 }
 function button(name: string) {
   const found = [...container.querySelectorAll('button')].find(el => (el.getAttribute('aria-label') ?? el.textContent?.trim()) === name);
@@ -146,15 +146,15 @@ it('shows a friendly empty state with a create routine action when no routines e
   const emptyRepository = createWorkoutRepository(new IDBFactory());
   const emptyStore = createWorkoutStore(emptyRepository, { id: () => 'id-1', now: () => 1000 });
   await emptyStore.getState().load();
-  await act(async () => root.render(<WorkoutRoutines store={emptyStore} onStarted={() => {}} onResume={() => {}} />));
+  await act(async () => root.render(<WorkoutRoutines store={emptyStore} onHome={() => {}} onStarted={() => {}} onResume={() => {}} />));
 
   expect(container.textContent).toContain('No routines yet');
-  expect(container.textContent).toContain('Save a routine to reuse your exercise plan');
-  const createBtn = button('Create routine');
+  expect(container.textContent).toContain('start them in one tap');
+  const createBtn = button('New routine');
   expect(createBtn).toBeDefined();
   expect(createBtn.disabled).toBe(false);
 
-  // DESIGN.md: plate yellow marks a screen's one primary action (New routine), and sections are not boxed.
+  // DESIGN.md: a screen has one primary action, and sections are not boxed.
   expect([...container.querySelectorAll('.btn-primary')].map(el => el.textContent)).toEqual(['New routine']);
   expect(createBtn.closest('.card')).toBeNull();
 
@@ -170,9 +170,9 @@ it.each([{ busy: true }, { needsReload: true }])('disables the empty-state creat
   const emptyStore = createWorkoutStore(emptyRepository, { id: () => 'id-1', now: () => 1000 });
   await emptyStore.getState().load();
   emptyStore.setState(unavailable);
-  await act(async () => root.render(<WorkoutRoutines store={emptyStore} onStarted={() => {}} onResume={() => {}} />));
+  await act(async () => root.render(<WorkoutRoutines store={emptyStore} onHome={() => {}} onStarted={() => {}} onResume={() => {}} />));
 
-  expect(button('Create routine').disabled).toBe(true);
+  expect(button('New routine').disabled).toBe(true);
 });
 
 it('transitions to empty state after deleting the only routine and clears notice on create action', async () => {
@@ -181,7 +181,7 @@ it('transitions to empty state after deleting the only routine and clears notice
   await click('Delete routine Upper day');
   expect(container.querySelector('[role="status"]')?.textContent).toContain('Routine deleted');
   expect(container.textContent).toContain('No routines yet');
-  const createBtn = button('Create routine');
+  const createBtn = button('New routine');
   expect(createBtn.disabled).toBe(false);
 
   await act(async () => { createBtn.click(); });
@@ -236,14 +236,14 @@ it('returns focus to New routine after a cancelled create and to the new routine
   expect(document.activeElement).toBe(button('Edit routine Leg day'));
 });
 
-it('returns focus to Create routine, or to the first routine once saved, from the empty state', async () => {
+it('returns focus to New routine, or to the first routine once saved, from the empty state', async () => {
   await act(async () => { await store.getState().deleteRoutine(store.getState().data.routines![0].id); });
   await render();
-  await press('Create routine');
+  await press('New routine');
   expect(focusedHeading()).toBe('New routine');
   await press('Cancel routine edit');
-  expect(document.activeElement).toBe(button('Create routine'));
-  await press('Create routine');
+  expect(document.activeElement).toBe(button('New routine'));
+  await press('New routine');
   await type('Routine name', 'Leg day'); await type('Exercise 1 name', 'Squat'); await save();
   expect(document.activeElement).toBe(button('Edit routine Leg day'));
 });

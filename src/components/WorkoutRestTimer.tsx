@@ -214,7 +214,6 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, {
         <p role="status" aria-live="polite" className={`mt-1 text-sm ${complete ? 'text-accent' : 'text-slate-400'}`}>
           {complete ? 'Rest complete.' : counting ? 'Resting…' : paused ? 'Paused.' : 'Not started.'}
         </p>
-        {docked && <p className="text-xs text-slate-500">Resets on reload</p>}
       </div>
       <output aria-label="Rest time remaining" aria-live="off" className="font-mono text-3xl font-semibold tabular-nums text-white">
         {rest.phase === 'idle' && custom && !usableCustom ? '--:--' : clock(Math.ceil(remainingMs / 1000))}
@@ -287,8 +286,8 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, {
         }} className="h-4 w-4 accent-accent" />Vibrate on completion</label>
       </div>
       <p className="my-3 text-xs text-slate-500">
-        Auto-rest starts after a new set saves. You can also start manually. Timer, auto-rest and alert choices reset on reload or a new workout.
-        Completion appears here. Optional sound and vibration depend on browser support and device settings, without a guaranteed background alert.
+        Auto-rest starts after a new set saves. You can also start manually. The timer, auto-rest and alert choices start over when the app closes or you start a new workout.
+        Sound and vibration are optional and depend on your phone's settings. Keep the app open to hear them.
       </p>
     </details>
     </div>
@@ -296,7 +295,7 @@ export const WorkoutRestTimer = forwardRef<WorkoutRestTimerHandle, {
     <LiveStatus message={soundStatus.text} repeat={soundStatus} className="mt-2 text-xs text-slate-400" />
     <LiveStatus message={vibrationStatus.text} repeat={vibrationStatus} className="mt-2 text-xs text-slate-400" />
     <p id={`${id}-limits`} className="mt-3 text-xs text-slate-500">
-      Resets on reload or a new workout. Completion appears in-app; background alerts aren't guaranteed.
+      Starts over when the app closes or you start a new workout. Keep the app open to see when rest is done.
     </p>
   </section>;
 });

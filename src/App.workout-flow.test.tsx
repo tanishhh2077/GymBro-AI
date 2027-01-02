@@ -60,9 +60,9 @@ it('opens a saved-workout summary only after a successful finish and reopens it 
   await enter('Reps', '8'); await enter('Weight (kg)', '60.5'); await click('Log set'); now = 181000;
   await click('Finish workout');
   expect(container.querySelector('h1')?.textContent).toBe('Workout complete');
-  expect(container.textContent).toContain('484\u00a0kg'); expect(container.textContent).toContain('3m\u00a00s');
+  expect(container.textContent).toContain('484\u00a0kg'); expect(container.textContent).toContain('3\u00a0min');
   await click('View saved workout'); expect(container.querySelector('h1')?.textContent).toBe('Upper');
-  await click('View summary'); expect(container.querySelector('h1')?.textContent).toBe('Workout complete');
+  await click('View summary'); expect(container.querySelector('h1')?.textContent).toBe('Workout summary');
 });
 it('keeps the active workout visible if finish fails', async () => {
   await click('Finish workout'); expect(container.querySelector('h1')?.textContent).toBe('Upper');
@@ -119,7 +119,7 @@ it('counts a single rep, set, exercise and workout in the singular from logging 
   expect(container.textContent).toContain('1. 1\u00a0rep × 100\u00a0kg');
   await click('View workout history');
   expect(container.textContent).toMatch(/· 1 exercise(?!s)/);
-  await click('View progress');
+  await click('View progress'); await click('Open details for Bench press (kg)');
   expect(container.textContent).toContain('1 completed workout with 1 regular set in kg.');
   expect(container.querySelector('[aria-label="Heaviest logged set"]')?.textContent).toContain('100\u00a0kg × 1\u00a0rep');
   expect(container.querySelector('[aria-label="Most reps in a set"]')?.textContent).toContain('1\u00a0rep at 100\u00a0kg');

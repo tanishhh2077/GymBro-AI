@@ -59,10 +59,8 @@ export default {
         danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
       },
       fontFamily: {
-        // The condensed face is for titles and numbers of record only.
-        display: ["Barlow Condensed", "Archivo", "ui-sans-serif", "sans-serif"],
         sans: [
-          "Archivo",
+          "Inter",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",

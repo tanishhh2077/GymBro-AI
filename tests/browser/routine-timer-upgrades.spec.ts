@@ -48,7 +48,7 @@ test('routine search and sorting preserve saved order and timer alerts are sessi
     await expect(timer.getByText('Sound is unavailable in this browser.', { exact: true })).toBeVisible();
     await expect(sound).not.toBeChecked();
   }
-  await expect(timer).toContainText('without a guaranteed background alert');
+  await expect(timer).toContainText('Keep the app open to hear them');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.reload();
   await openFullForm(page);

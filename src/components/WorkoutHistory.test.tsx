@@ -7,6 +7,7 @@ import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import type { Workout } from '@/types/workout';
 import { WorkoutHistory } from './WorkoutHistory';
+import { clockText, fullDayText } from '@/core/dateText';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -62,15 +63,15 @@ it('adds the finish time only to workouts that share a day, so same-named sessio
   await repository.save(0, { ...emptyWorkoutData(), history: [session('am', 14, 8), session('pm', 14, 19), session('other', 12, 8)] });
   await act(async () => { await store.getState().load(); }); await render();
   const details = [...container.querySelectorAll('li button span:last-child')].map(el => el.textContent);
-  const time = (day: number, hour: number) => new Date(at(day, hour)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/ /g, '\u00a0');
-  const date = (day: number) => new Date(at(day, 8)).toLocaleDateString();
-  expect(details).toEqual([`${date(14)} ${time(14, 19)} · 1 exercise · kg`, `${date(14)} ${time(14, 8)} · 1 exercise · kg`, `${date(12)} · 1 exercise · kg`]);
+  const time = (day: number, hour: number) => clockText(at(day, hour));
+  const date = (day: number) => fullDayText(at(day, 8));
+  expect(details).toEqual([`${date(14)}, ${time(14, 19)} · 1 exercise`, `${date(14)}, ${time(14, 8)} · 1 exercise`, `${date(12)} · 1 exercise`]);
 });
 
 it('names a one-exercise workout in the singular in the list', async () => {
   await seed(1);
   const row = container.querySelector('ul button')!;
-  expect(row.textContent).toContain('1 exercise · kg');
+  expect(row.textContent).toContain('1 exercise');
   expect(row.textContent).not.toContain('1 exercises');
 });
 it('moves keyboard focus with each History view instead of dropping it to the page', async () => {
@@ -103,14 +104,14 @@ it('keeps focus on the list when Clear search or the last Show more removes the 
   expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
 });
 
-it('stacks each set\'s analysis button in its set cell so the table needs no fifth column on a narrow phone', async () => {
+it('stacks each set\'s analysis button in its set cell so the table needs no extra column on a narrow phone', async () => {
   // A separate action column needs about 300 px at 320 px with Larger text, where the table has 280 px.
   await seed(1); await openFirst();
   const table = container.querySelector('table')!;
-  expect([...table.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['Set', 'Reps', 'Weight', 'RPE']);
+  expect([...table.querySelectorAll('thead th')].map(th => th.textContent)).toEqual(['Set', 'Reps', 'Weight']);
   const button = [...table.querySelectorAll('button')].find(el => el.getAttribute('aria-label') === 'Analyze video for set 1 of Squat')!;
   expect(button.closest('td')).toBe(button.closest('tr')!.querySelector('td'));
-  expect(button.closest('tr')!.children).toHaveLength(4);
+  expect(button.closest('tr')!.children).toHaveLength(3);
 });
 
 it('keeps a gap after every set table column but the last, so squeezed values never run together', async () => {
@@ -118,9 +119,29 @@ it('keeps a gap after every set table column but the last, so squeezed values ne
   await seed(1); await openFirst();
   for (const row of container.querySelectorAll('table tr')) {
     const cells = [...row.children];
-    expect(cells.slice(0, -1).map(cell => cell.classList.contains('pr-2'))).toEqual([true, true, true]);
+    expect(cells.slice(0, -1).map(cell => cell.classList.contains('pr-2'))).toEqual([true, true]);
     expect(cells.at(-1)!.classList.contains('pr-2')).toBe(false);
   }
+});
+
+it('shows an RPE column only for an exercise with a rated set', async () => {
+  const base = workout(1), exercise = base.exercises[0];
+  await repository.save(0, { ...emptyWorkoutData(), history: [{ ...base, exercises: [exercise,
+    { id: 'rated', name: 'Row', sets: [{ id: 'r1', reps: 8, weight: 40, rpe: 8.5 }, { id: 'r2', reps: 8, weight: 40 }] }] }] });
+  await act(async () => { await store.getState().load(); }); await render(base.id);
+  const headers = [...container.querySelectorAll('table')].map(table => [...table.querySelectorAll('th')].map(th => th.textContent));
+  expect(headers).toEqual([['Set', 'Reps', 'Weight'], ['Set', 'Reps', 'Weight', 'RPE']]);
+  expect([...container.querySelectorAll('table')[1].querySelectorAll('tbody td:last-child')].map(td => td.textContent)).toEqual(['8.5', '—None']);
+});
+
+it('offers Clear filters only while a filter is set, and moves focus to the search box', async () => {
+  await seed();
+  const clear = () => [...container.querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent === 'Clear filters');
+  expect(clear()).toBeUndefined();
+  await fill('From', '2026-11-03');
+  await act(async () => { clear()!.focus(); clear()!.click(); });
+  expect(clear()).toBeUndefined();
+  expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
 });
 
 it('leaves focus alone when History opens directly on a workout', async () => {
@@ -143,7 +164,7 @@ it('combines name and date filters, shows counts and clears without saving', asy
   expect(container.textContent).toContain('1 of 3 workouts match');
   await click('Clear filters');
   expect(rows()).toEqual(['Upper 2', 'Upper 1', 'Lower day']);
-  expect(container.textContent).toContain('3 of 3 workouts match');
+  expect(container.querySelector('p[role="status"]')?.textContent).toBe('3 workouts');
   expect(store.getState().data).toBe(before);
   expect(await repository.load()).toEqual(before);
 });
@@ -223,7 +244,7 @@ it('clears the search query when Escape is pressed in the search box', async () 
   });
   expect(searchInput.value).toBe('');
   expect(rows()).toEqual(['Upper 2', 'Upper 1', 'Lower day']);
-  expect(container.textContent).toContain('3 of 3 workouts match');
+  expect(container.querySelector('p[role="status"]')?.textContent).toBe('3 workouts');
 });
 
 it('shows an empty library one way to start instead of filters that have nothing to filter', async () => {
@@ -265,5 +286,5 @@ it('shows clear search button when search matches nothing and clears to restore 
   expect(container.textContent).toContain('0 of 3 workouts match');
   await click('Clear search');
   expect(rows()).toEqual(['Upper 2', 'Upper 1', 'Lower day']);
-  expect(container.textContent).toContain('3 of 3 workouts match');
+  expect(container.querySelector('p[role="status"]')?.textContent).toBe('3 workouts');
 });

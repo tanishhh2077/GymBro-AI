@@ -49,6 +49,7 @@ test('RPE, supersets, bodyweight loads and dual units work at phone width', asyn
   await curl.getByLabel('Weight (kg)', { exact: true }).fill('12');
   await curl.getByRole('button', { name: 'Log set', exact: true }).click();
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
+  await page.getByText('How these are counted', { exact: true }).click();
   await expect(page.getByText('Bodyweight exercises are left out of volume', { exact: false })).toBeVisible();
   await expect(page.getByText('RPE 8.5', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'View saved workout', exact: true }).click();

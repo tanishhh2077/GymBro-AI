@@ -1,16 +1,8 @@
 @font-face {
-  font-family: "Archivo";
-  src: url("./assets/archivo-latin-variable.woff2") format("woff2");
+  font-family: "Inter";
+  src: url("./assets/inter-latin-variable.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Barlow Condensed";
-  src: url("./assets/barlow-condensed-semibold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 600;
+  font-weight: 100 900;
   font-display: swap;
 }
 
@@ -19,80 +11,42 @@
 @tailwind utilities;
 
 @layer base {
-  /* Chalk and iron: blued-steel page, steel surfaces, chalk text and one
-     plate-yellow action. The page colours (ink-950) match the native window
-     and system-bar colours, so change them only together with those files. */
+  /* Black with ivory light (D-078), on every screen. */
   :root {
     color-scheme: dark;
-    --ink-950-rgb: 5 7 13;
-    --ink-900-rgb: 15 18 24;
-    --ink-850-rgb: 20 24 31;
-    --ink-800-rgb: 27 31 40;
-    --ink-700-rgb: 39 44 55;
-    --ink-600-rgb: 56 62 75;
-    --foreground-rgb: 240 241 236;
-    --body-rgb: 222 224 220;
-    --secondary-rgb: 196 199 198;
-    --muted-rgb: 158 162 166;
-    --subtle-rgb: 140 145 152;
-    /* Interactive text is pale straw: it reads as a control without
-       competing with the one saturated action. */
-    --accent-rgb: 233 214 150;
-    --action-rgb: 242 194 48;
-    --on-action-rgb: 12 10 4;
-    --accent-hover-rgb: 245 228 175;
-    --accent-soft-rgb: 250 240 205;
-    --on-accent-rgb: 12 10 4;
-    /* Plate yellow as decoration only (markers), never as text on light pages. */
-    --marker-rgb: 242 194 48;
+    --ink-950-rgb: 10 10 10;
+    --ink-900-rgb: 22 21 19;
+    --ink-850-rgb: 28 27 24;
+    --ink-800-rgb: 36 34 31;
+    --ink-700-rgb: 48 45 41;
+    --ink-600-rgb: 66 62 56;
+    --foreground-rgb: 241 236 226;
+    --body-rgb: 241 236 226;
+    --secondary-rgb: 208 202 191;
+    --muted-rgb: 163 158 149;
+    --subtle-rgb: 163 158 149;
+    --accent-rgb: 241 236 226;
+    --action-rgb: 241 236 226;
+    --on-action-rgb: 10 10 10;
+    --accent-hover-rgb: 255 255 255;
+    --accent-soft-rgb: 241 236 226;
+    --on-accent-rgb: 10 10 10;
+    --marker-rgb: 241 236 226;
     --electric-rgb: 120 170 255;
     --chart-right-rgb: 94 214 160;
-    --warn-rgb: 255 145 77;
-    --danger-rgb: 255 107 107;
+    --warn-rgb: 255 157 122;
+    --danger-rgb: 255 157 122;
     --pink-rgb: 120 170 255;
     --pink-text-rgb: 150 188 255;
     --gradient-middle-rgb: 94 214 160;
     /* Field outlines: 3:1 against every surface (WCAG 1.4.11). */
-    --field-border-rgb: 108 116 128;
+    --field-border-rgb: 114 109 100;
     --shadow-card: none;
     /* Capacitor supplies Android values; iOS/browser use the CSS environment. */
     --app-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
     --app-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
     --app-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
     --app-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
-  }
-
-  /* Light keeps the identity with an iron action: yellow text on white fails
-     contrast, so accent text becomes ochre and yellow stays a marker. */
-  :root[data-theme="light"] {
-    color-scheme: light;
-    --ink-950-rgb: 245 247 251;
-    --ink-900-rgb: 255 255 255;
-    --ink-850-rgb: 250 251 252;
-    --ink-800-rgb: 237 240 244;
-    --ink-700-rgb: 221 225 231;
-    --ink-600-rgb: 196 202 210;
-    --foreground-rgb: 16 18 23;
-    --body-rgb: 34 38 46;
-    --secondary-rgb: 58 63 73;
-    --muted-rgb: 84 90 101;
-    --subtle-rgb: 92 98 109;
-    --accent-rgb: 122 82 0;
-    --action-rgb: 16 18 23;
-    --on-action-rgb: 245 247 251;
-    --accent-hover-rgb: 98 66 0;
-    --accent-soft-rgb: 122 82 0;
-    --on-accent-rgb: 255 255 255;
-    --marker-rgb: 232 178 18;
-    --electric-rgb: 37 87 200;
-    --chart-right-rgb: 22 120 80;
-    --warn-rgb: 168 72 0;
-    --danger-rgb: 190 30 45;
-    --pink-rgb: 37 87 200;
-    --pink-text-rgb: 37 87 200;
-    --gradient-middle-rgb: 22 120 80;
-    --field-border-rgb: 120 128 140;
-    --shadow-card: none;
   }
 
   html,
@@ -106,9 +60,6 @@
     /* Inherited by every native radio, checkbox and slider, so a checked
        control uses the theme accent instead of the browser's blue. */
     accent-color: rgb(var(--accent-rgb));
-    font-feature-settings: "cv11", "ss01";
-    /* Barlow Condensed ships one weight; never let the browser fake bold. */
-    font-synthesis-weight: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -217,7 +168,7 @@
 }
 
 @layer components {
-  /* Flat steel panels: a hairline, no shadow. Hierarchy comes from type and
+  /* Flat panels: a hairline, no shadow. Hierarchy comes from type and
      rules, not from stacking boxes inside boxes. */
   .card {
     @apply bg-ink-900 border rounded-xl;
@@ -234,7 +185,7 @@
     color: rgb(var(--on-action-rgb));
   }
   .btn-primary:hover { filter: brightness(1.06); }
-  /* The figure's own room is black in both themes (D-078). Up and down still scrolls the page. */
+  /* Up and down still scrolls the page. */
   .body-stage {
     @apply relative overflow-hidden rounded-xl;
     height: clamp(18rem, 46vh, 40rem); background: #0a0a0a; touch-action: pan-y; cursor: grab;
@@ -258,12 +209,11 @@
     @apply inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium;
   }
 
-  /* Numbers of record (weights, reps, times, totals) in the condensed face. */
+  /* Numbers of record (weights, reps, times, totals) are large and thin. */
   .figure {
-    font-family: "Barlow Condensed", "Archivo", sans-serif;
-    font-weight: 600;
+    font-weight: 300;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0;
+    letter-spacing: -.03em;
   }
 }
 
@@ -315,38 +265,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 td, dd { font-variant-numeric: tabular-nums; }
 input, select, textarea { font-variant-numeric: tabular-nums; }
 
-/* Screen titles and large totals use the condensed face, like the stencilled
-   numbers on plates and racks. Body text stays in Archivo. */
-main h1, .session-title {
-  font-family: "Barlow Condensed", "Archivo", sans-serif;
-  font-weight: 600;
-  font-size: clamp(2.5rem, 10vw, 3.25rem);
-  line-height: 1;
-  letter-spacing: -.01em;
-  color: rgb(var(--foreground-rgb));
-}
-main dd:is(.text-2xl, .text-3xl, .text-4xl) {
-  font-family: "Barlow Condensed", "Archivo", sans-serif;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-main dd.text-2xl { font-size: 2rem; line-height: 1.05; }
-main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
+main h1 { font-size: 2.1875rem; font-weight: 300; line-height: 1.1; letter-spacing: -.032em; color: rgb(var(--foreground-rgb)); }
 
 .set-entry > div:first-child input {
   min-height: 3.5rem;
-  font-family: "Barlow Condensed", "Archivo", sans-serif;
-  font-size: 1.875rem;
-  font-weight: 600;
+  font-size: 1.625rem;
+  font-weight: 300;
   background: rgb(var(--ink-850-rgb));
 }
 .set-table th, .set-table td { padding: .625rem .5rem; vertical-align: top; }
 /* Reps and weight are what a lifter checks between sets. */
 .set-table td:nth-child(2), .set-table td:nth-child(3) {
-  font-family: "Barlow Condensed", "Archivo", sans-serif;
-  font-size: 1.375rem; font-weight: 600; line-height: 1.15; color: rgb(var(--foreground-rgb));
+  font-size: 1.125rem; font-weight: 500; line-height: 1.3; color: rgb(var(--foreground-rgb));
 }
-.set-table td:nth-child(3) :is(span, small) { font-family: "Archivo", sans-serif; font-weight: 400; }
+.set-table td:nth-child(3) :is(span, small) { font-weight: 400; }
 .set-table th { font-size: .75rem; font-weight: 600; color: rgb(var(--muted-rgb)); }
 .set-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .125rem; }
 
@@ -354,7 +286,7 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .app-toolbar { display: flex; align-items: center; justify-content: space-between; max-width: 52rem; margin: auto; padding: .375rem 1rem; color: rgb(var(--muted-rgb)); font-size: .8125rem; font-weight: 600; }
 
 /* A docked tab bar, as on iOS and Android: it owns the bottom edge instead of
-   floating over content. The current tab carries a plate-yellow marker. */
+   floating over content. The current tab carries an ivory marker. */
 .bottom-navigation {
   position: fixed; inset: auto 0 0; z-index: 40;
   display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .25rem;
@@ -391,7 +323,7 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .weekly-metrics { display: flex; flex-wrap: wrap; gap: 1rem; }
 .weekly-metrics > div { flex: 1 1 calc((100% - 2rem) / 3); max-width: 100%; }
 .weekly-metrics dt { font-size: .75rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
-.weekly-metrics dd { margin-top: .25rem; font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 2.25rem; line-height: 1; font-weight: 600; color: rgb(var(--foreground-rgb)); overflow-wrap: break-word; }
+.weekly-metrics dd { margin-top: .25rem; font-size: 1.9375rem; line-height: 1.1; font-weight: 200; letter-spacing: -.045em; color: rgb(var(--foreground-rgb)); overflow-wrap: break-word; }
 .weekly-metrics::before { content: ""; order: 1; flex-basis: 100%; border-top: 1px solid rgb(var(--foreground-rgb) / .08); }
 .weekly-metrics > div:nth-child(n+4) { order: 2; flex-basis: calc((100% - 1rem) / 2); }
 .weekly-metrics > div:nth-child(n+4) dd { font-size: 1.625rem; }
@@ -408,7 +340,7 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .finish-panel:has([role="alert"]) { flex: 1 1 100%; }
 .finish-workout-button { white-space: normal; }
 .exercise-workspace { padding-top: 1rem; border-top: 2px solid rgb(var(--foreground-rgb) / .22); }
-.exercise-workspace h2 { font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 1.875rem; font-weight: 600; line-height: 1.05; letter-spacing: 0; }
+.exercise-workspace h2 { font-size: 1.3125rem; font-weight: 500; line-height: 1.2; }
 .set-entry-actions > button[type="submit"] { flex: 1 1 6rem; }
 .set-save-feedback { min-height: 1.5rem; font-size: .8125rem; line-height: 1.5; color: rgb(var(--muted-rgb)); }
 .set-save-feedback--saved { color: rgb(var(--accent-rgb)); }
@@ -417,10 +349,10 @@ main dd.text-3xl { font-size: 2.5rem; line-height: 1; }
 .previous-values summary { font-size: .8125rem; color: rgb(var(--muted-rgb)); }
 .previous-values summary span { float: right; font-variant-numeric: tabular-nums; }
 
-/* Rest timer: a steel panel; the docked copy sits on the tab bar's edge. */
+/* Rest timer: a panel; the docked copy sits on the tab bar's edge. */
 .rest-panel { padding: 1rem; margin-bottom: 1.5rem; border: 1px solid rgb(var(--foreground-rgb) / .12); border-radius: .5rem; background: rgb(var(--ink-900-rgb)); }
 .rest-panel__status { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
-.rest-panel__status output { font-family: "Barlow Condensed", "Archivo", sans-serif; font-size: 2.5rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.rest-panel__status output { font-size: 2.5rem; font-weight: 200; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .timer-controls > summary { display: none; }
 .rest-panel--docked {
   position: fixed; z-index: 35; bottom: calc(3.5rem + 1px + var(--app-safe-bottom)); left: 0; right: 0; margin: 0;

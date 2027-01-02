@@ -144,7 +144,7 @@ it('withdraws a refused action\'s message when the person moves to another scree
   await click('Repeat workout');
   expect(banner()?.textContent).toContain('Finish or discard the active workout');
   await click('View summary');
-  expect(container.querySelector('h1')?.textContent).toBe('Workout complete');
+  expect(container.querySelector('h1')?.textContent).toBe('Workout summary');
   expect(banner()).toBeNull();
   expect(store.getState().error).toBeNull();
 });

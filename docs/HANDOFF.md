@@ -1,6 +1,6 @@
 # Sorma current handoff
 
-Updated 2027-01-01, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2027-01-02, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -75,9 +75,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   needs a signed device.
 - **Look and navigation:** the app is black with ivory light. The opening, Home
   and Lift show no tab bar; History, Progress and Analyze (D-089) keep the
-  four-tab bar. Screens not listed in [DESIGN.md](DESIGN.md) keep the
-  chalk-and-iron identity described there. UI work follows AGENTS "Visual design"
-  and is checked as rendered screenshots in Dark and Light.
+  four-tab bar, and so do the pages opened from Settings. There is no light
+  version (D-104). UI work follows AGENTS "Visual design" and
+  [DESIGN.md](DESIGN.md), and is checked as rendered screenshots.
 - **3D body:** Settings, 3D body shows the sculpted man or woman (turn, light a
   muscle group, watch a squat). `src/body3d/` draws it with WebGL 2 from packed
   files in `public/models/body/`; read [BODY_FIGURE.md](BODY_FIGURE.md) for
@@ -183,9 +183,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   Details: STATUS entries of 2026-11-17 to 2026-11-26.
 - **Native:** iOS declares camera/microphone use for "Take Video" (the picker
   offers it); Android shows only a file chooser. Android uses native inset
-  handling, system bars follow the app's appearance (emulator-measured), and
-  the appearance choice is committed to SharedPreferences before it is shown
-  (D-042 amendment). iOS background processing cancels on real backgrounding.
+  handling and light system bar icons on black. iOS background processing cancels on real backgrounding.
   The Recording ID's SHA-256 fallback runs in a Web Worker with an in-thread
   backup. Android smoke (`npm run test:android`) passed cases 1-4 and 6 on
   2026-12-12; it has not run since D-082 changed cases 3 and 5.
@@ -276,7 +274,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 15. From the second 2026-12-23 STATUS entry: RPE on its own line in the
    phone set table at 320 px with Larger text; the new Help wording and
    whether Help should cover rep labeling, routine sharing, body log
-   and goals, plates and warm-ups, appearance and the backup reminder;
+   and goals, plates and warm-ups, and the backup reminder;
    Backup's boxed sections (a restyle per DESIGN.md); Account's intro
    when accounts are not configured; a one-point Progress chart; the
    empty "Choose video" area beside an open clip.

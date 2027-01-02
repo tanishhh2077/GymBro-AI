@@ -9,6 +9,8 @@ import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { LiveStatus } from './LiveStatus';
 import { countOf } from './trainingDetailText';
 import { useDroppedInput } from './useDroppedInput';
+import { dayTimeText } from '@/core/dateText';
+import { PageBack } from './PageBack';
 
 // The offset is a whole number of minutes, often negative, so the weight fields' advice about a point would mislead.
 const OFFSET_DROPPED_TEXT = 'A typed character was not accepted, so this offset may be wrong. Delete it and type it again as a whole number of minutes.';
@@ -105,10 +107,8 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
     setFocusTo({ target: result.ok ? 'notice' : 'heading' });
   }
   return <section className="space-y-4" aria-labelledby="workout-import-title">
-    <button type="button" className="btn-ghost" onClick={onClose}>Back to backup and restore</button>
-    {/* The importer replaces the Backup screen, so its title is the screen's h1. font-sans and the tracking keep the
-      look it had as an h2, instead of the screen-title face index.css gives every h1 in main. */}
-    <h1 ref={heading} id="workout-import-title" tabIndex={-1} className="font-sans text-xl font-semibold tracking-[-0.02em] text-white outline-none">Import workout CSV</h1>
+    <PageBack onClick={onClose}>Back to backup and restore</PageBack>
+    <h1 ref={heading} id="workout-import-title" tabIndex={-1} className="outline-none">Import workout CSV</h1>
     <p className="text-sm text-slate-400">Local processing only. Supports English Strong legacy CSV, Hevy weight_lbs exports and FitNotes Android 25.1 CSV with Weight and Weight Unit columns. Metric Hevy, newer Strong and other FitNotes variants are unsupported.</p>
     <p className="text-sm text-slate-400">Only external-load weight-and-reps sets are supported. Bodyweight, assisted, timed and distance sets stop the entire import. No records are saved until you confirm the preview.</p>
     {/* On the screen while workouts are available too, so a reload becoming necessary is announced. */}
@@ -144,7 +144,7 @@ export function WorkoutImport({ store, onClose }: { store: WorkoutStore; onClose
       {/* The start in local time, the zone History uses; a UTC instant can fall on another day than the source recorded.
         History lists a workout by its finish, so the label says this is the start. */}
       <details><summary>Review all imported workouts and sets</summary>
-        {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — Started {new Date(workout.startedAt).toLocaleString()} ({workout.unit})</p>
+        {preview.result.backup.data.history.map(workout => <div key={workout.id} className="my-3 text-sm"><p className="font-semibold">{workout.name} — Started {dayTimeText(workout.startedAt)} ({workout.unit})</p>
           {workout.exercises.map(exercise => <p key={exercise.id}>{exercise.name}: {exercise.sets.map(set => `${formatWeight(set.weight, workout.unit)} × ${set.reps}${set.kind === 'warmup' ? ' (warm-up)' : ''}${set.rpe ? ` RPE ${set.rpe}` : ''}`).join('; ')}</p>)}
         </div>)}
       </details>

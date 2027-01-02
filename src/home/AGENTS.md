@@ -3,7 +3,7 @@
 Inherit [source guidance](../AGENTS.md). This is the phone Home of D-075 and D-086:
 the body, one line about what is next, Lift and a small Check form.
 
-- Black with ivory light in both appearances, like the lifting screens. Shared
+- Black with ivory light, like the lifting screens. Shared
   pieces come from `lift/lift.css`; `home.css` holds only what Home adds.
 - The body is the way to progress. Every muscle also has a button, because the
   figure is hidden from screen readers and may not be drawn at all.

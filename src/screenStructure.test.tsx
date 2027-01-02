@@ -153,16 +153,6 @@ it('says nothing while the library loads, before the person has done anything', 
   expect(spoken(watch.take())).toContain('Logged sets are saved on this device');
 });
 
-it('keeps one h1 on Home and a dialog title in the first-run intro', async () => {
-  await render(library());
-  await press('Show intro again');
-  expect(check('Intro', null).headings).toEqual(['[Welcome to Sorma] h2 Welcome to Sorma', '[Welcome to Sorma] h3 Log workouts and routines']);
-  await press('Next');
-  check('Intro step 2', null);
-  await press('Skip intro');
-  check('Home after the intro', 'Home');
-});
-
 it('names and describes the Settings sheet', async () => {
   await render(library());
   await press('Settings');
@@ -177,7 +167,7 @@ it('keeps History, its calendar, detail and correction in order and its match co
   check('History calendar', 'Workout history');
   await press('Previous month');
   check('History calendar, previous month', 'Workout history');
-  const count = [...container.querySelectorAll('[role="status"]')].find(region => region.textContent?.endsWith('workouts match'))!;
+  const count = [...container.querySelectorAll('[role="status"]')].find(region => region.textContent === '2 workouts')!;
   type(container.querySelector<HTMLInputElement>('input[type="search"]')!, 'lower'); await tick();
   expect(spoken(check('History search', 'Workout history').heard)).toEqual(['1 of 2 workouts match']);
   type(container.querySelector<HTMLInputElement>('input[type="search"]')!, ''); await tick();
@@ -192,7 +182,7 @@ it('keeps History, its calendar, detail and correction in order and its match co
   await press('Clear filters');
   // The count is said from the region that was already there, not from a status that replaced the alert.
   expect(count.isConnected && count.getAttribute('role')).toBe('status');
-  expect(spoken(check('History filters cleared', 'Workout history').heard)).toEqual(['2 of 2 workouts match']);
+  expect(spoken(check('History filters cleared', 'Workout history').heard)).toEqual(['2 workouts']);
   await press(/^Synthetic upper/);
   check('History detail', 'Synthetic upper');
   await press('Edit completed workout');
@@ -204,7 +194,7 @@ it('keeps the summary outline, opened from History and after finishing', async (
   await press('History');
   await press(/^Synthetic upper/);
   await press('View summary');
-  check('Summary', 'Workout complete');
+  check('Summary', 'Workout summary');
   await act(async () => root.unmount());
   container.replaceChildren(); root = createRoot(container);
   store = createWorkoutStore(repository = createWorkoutRepository(new IDBFactory()));
@@ -232,9 +222,6 @@ it('gives Progress records their own heading and says a period change briefly', 
   watch.take();
   await press('Add goal');
   check('Progress goal form', 'Bench press (kg)');
-  await press('Back to Progress');
-  choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'month'); await tick();
-  expect(spoken(check('Progress, period changed', 'Progress').heard)).toEqual(['Records for Last month']);
 });
 
 it('keeps each Progress empty state to its message, with its title and actions beside it', async () => {
@@ -248,12 +235,10 @@ it('keeps each Progress empty state to its message, with its title and actions b
   await setHistory([bench('w1', day(10), 'warmup')]);
   check('Progress, only warm-ups', 'Progress');
   expect(container.textContent).toContain('No regular sets logged yet');
-  // Records older than the shortest period leave that period empty, on the list and in the detail view.
+  // Records older than the shortest period leave that period empty.
   await setHistory([bench('w1', Date.UTC(2020, 0, 6, 18))]);
-  choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'month'); await tick();
-  check('Progress, empty period', 'Progress');
-  expect(container.textContent).toContain('No regular sets in this period');
   await press(/^Open details for Bench press/);
+  choose(container.querySelector<HTMLSelectElement>('#progress-period')!, 'month'); await tick();
   check('Progress detail, empty period', 'Bench press (kg)');
   expect(container.textContent).toContain('No regular sets in this period');
   await setHistory([bench('w1', day(10), 'warmup')]);

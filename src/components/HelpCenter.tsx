@@ -1,12 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import archivoLicense from '@/assets/archivo-OFL.txt?raw';
 import interLicense from '@/assets/inter-OFL.txt?raw';
-import barlowLicense from '@/assets/BARLOW-OFL.txt?raw';
 import { APP_NAME, COACH_NAME } from '@/core/names';
 import uiLicense from './shadcn-LICENSE.txt?raw';
 import { countOf } from './trainingDetailText';
 import dependencyLicenses from './ui-dependency-LICENSE.txt?raw';
 import packageNotices from './third-party-notices.txt?raw';
+import { PageBack } from './PageBack';
 
 const TOPICS = [
   {
@@ -102,11 +101,8 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
     return terms.every(term => text.includes(term));
   });
   return <section aria-label="Help center" className="mx-auto w-full max-w-3xl space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 ref={heading} tabIndex={-1} className="font-display text-2xl font-bold text-white outline-none">Help</h1>
-      <button type="button" className="btn-ghost" onClick={onClose}>Back to Home</button>
-    </div>
-    <p className="text-sm text-slate-400">Find guidance for logging, number entry, routines, backups, privacy and exercise video observations.</p>
+    <PageBack onClick={onClose} />
+    <h1 ref={heading} tabIndex={-1} className="outline-none">Help</h1>
     <div>
       <label htmlFor={searchId} className="text-sm text-slate-300">Search help</label>
       <input id={searchId} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)}
@@ -114,12 +110,13 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
         className="mt-1 w-full rounded-lg border border-white/15 bg-ink-950 px-3 py-2 text-base text-white" />
       {query && <button type="button" className="btn-ghost mt-2" onClick={() => setQuery('')}>Clear search</button>}
     </div>
-    <p role="status" className="text-sm text-slate-400">{matches.length ? countOf(matches.length, 'help topic') : 'No help topics match. Try fewer words or clear your search.'}</p>
-    {matches.map(topic => <article key={topic.title} className="space-y-3 rounded-xl border border-white/10 bg-ink-900 p-4">
-      <h2 className="text-lg font-semibold text-white">{topic.title}</h2>
-      {topic.paragraphs.map(paragraph => <p key={paragraph} className="text-sm leading-relaxed text-slate-300">{paragraph}</p>)}
-    </article>)}
-    <details className="border-t border-white/10 text-sm text-slate-400">
+    <p role="status" className={terms.length ? 'text-sm text-slate-400' : 'sr-only'}>{matches.length ? countOf(matches.length, 'help topic') : 'No help topics match. Try fewer words or clear your search.'}</p>
+    {/* Titles first and the text on a tap; a search opens what it found. */}
+    <div>{matches.map(topic => <article key={topic.title}><details key={String(!!terms.length)} open={!!terms.length} className="page-topic">
+      <summary><h2>{topic.title}</h2></summary>
+      {topic.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+    </details></article>)}</div>
+    <details className="page-topic text-slate-400">
       <summary>3D body credits</summary>
       <div className="space-y-2 text-xs leading-relaxed">
         <p>Bodies: Blender Studio Human Base Meshes v1.4.1, by Dan Ulrich and team. Public domain (CC0). Posed, clothed and given hair for this app.</p>
@@ -128,11 +125,11 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
         <p>Heart and brain: BodyParts3D, © The Database Center for Life Science, via open-anatomy-3d, under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Simplified for this app.</p>
       </div>
     </details>
-    <details className="border-t border-white/10 text-sm text-slate-400">
+    <details className="page-topic text-slate-400">
       <summary>Typeface license</summary>
-      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{archivoLicense}{'\n\n'}{barlowLicense}{'\n\n'}{interLicense}</pre>
+      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{interLicense}</pre>
     </details>
-    <details className="border-t border-white/10 text-sm text-slate-400">
+    <details className="page-topic text-slate-400">
       <summary>Software licenses</summary>
       <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed">{uiLicense}{'\n\n'}{dependencyLicenses}{'\n\n'}{packageNotices}</pre>
     </details>

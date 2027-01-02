@@ -199,9 +199,8 @@ task. They must not interfere with one another:
   all logged sets. Rest defaults are device-local and account scoped, with
   session-only fallback. Timer clocks and auto-start remain session-only.
 
-- D-042 adds System/Light/Dark appearance and a device-local preference in
-  `localStorage`, separate from workout records and backups. Follow the live
-  system setting in System mode and report session-only fallback on storage errors.
+- D-104 gives every screen one black and ivory look and removes D-042's Light/Dark
+  choice. Put explanations behind a tap (`ReadMore`), after the content they explain.
 
 - D-039/D-066 link a video analysis to any actual logged set for the session only.
   Match exact catalog names/ids or existing bench aliases; custom names require
@@ -268,7 +267,7 @@ Vite copies every file in `public/` into the built site unchanged, where anyone 
 
 The user rejects interfaces that look generically AI-generated and wants a
 premium, deliberate look. [DESIGN.md](docs/DESIGN.md) records this app's
-identity (chalk and iron), tokens, type and layout rules; follow it, and change
+identity (black with ivory light), tokens, type and layout rules; follow it, and change
 it only when the identity itself changes.
 
 - Start from the subject and the person using it (a lifter between sets), not a
@@ -285,8 +284,8 @@ it only when the identity itself changes.
   success. Keep 44 px touch targets, 4.5:1 text contrast, Larger text support,
   reduced motion and native iOS/Android conventions.
 - Motion answers an action; nothing animates on its own.
-- Before calling UI work done, render the changed screens at 390 × 844 in Dark
-  and Light with synthetic data, look at them, and fix what looks generic or
+- Before calling UI work done, render the changed screens at 390 × 844 with
+  synthetic data, look at them, and fix what looks generic or
   unfinished. A passing test is not a visual review.
 
 ## Coding practice

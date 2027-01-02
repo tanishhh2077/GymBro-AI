@@ -19,6 +19,11 @@ describe('calculatePlates', () => {
       status: 'exact', total: 32, plates: [{ weight: 3, count: 2 }],
     });
   });
+  it('reaches for the heaviest plates when two loadings need equally many', () => {
+    const gym = ['45', '35', '25', '10', '5', '2.5'].map(weight => plate(weight, '4'));
+    expect(calculatePlates('185', '45', gym)).toMatchObject({ plates: [{ weight: 45, count: 1 }, { weight: 25, count: 1 }] });
+    expect(calculatePlates('225', '45', gym)).toMatchObject({ plates: [{ weight: 45, count: 2 }] });
+  });
   it('respects pair inventory and explains an unattainable total', () => {
     expect(calculatePlates('100', '20', [plate('20', '1')])).toMatchObject({ status: 'unattainable' });
     expect(calculatePlates('25', '20', [plate('2', '10')])).toMatchObject({ status: 'unattainable' });

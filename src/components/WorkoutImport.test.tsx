@@ -7,6 +7,7 @@ import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
 import { restoreTimeZone, setTimeZone } from '@/testTimeZone';
 import { waitUntil } from '@/testWait';
 import { WorkoutImport } from './WorkoutImport';
+import { dayTimeText } from '@/core/dateText';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const text = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2025-01-02 18:00:00,Synthetic upper,45m,Bench Press,1,60,8';
 let root: Root, container: HTMLDivElement, store: WorkoutStore;
@@ -65,7 +66,7 @@ it('labels an imported start as the start, in the phone time zone, rather than a
     await choose();
     const start = Date.UTC(2025, 0, 3);
     // History lists a workout by its finish, so the label keeps this start from being read as History's date.
-    expect(container.textContent).toContain(`Synthetic upper — Started ${new Date(start).toLocaleString()} (kg)`);
+    expect(container.textContent).toContain(`Synthetic upper — Started ${dayTimeText(start)} (kg)`);
     // In Chicago that instant is 6 PM on 2 January, the date and time the source app recorded.
     expect([new Date(start).getDate(), new Date(start).getHours()]).toEqual([2, 18]);
     expect(container.textContent).not.toContain('2025-01-03T00:00:00.000Z');

@@ -25,13 +25,13 @@ test.use({ viewport: { width: 360, height: 740 } });
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
     window.localStorage.setItem('gymbro-ai:text-size-v1', 'larger');
-    window.localStorage.setItem('gymbro-ai:appearance', 'light');
   });
 });
 
 test('progress tables fit a 360 px phone at Larger text without sideways scrolling', async ({ page }) => {
   await seed(page);
   await goTo(page, 'Progress');
+  await page.getByRole('button', { name: /^Open details for/ }).first().click();
   const tables = page.locator('main table');
   await expect(tables.first()).toBeVisible();
   const overflow = await tables.evaluateAll(list => list.map(table => ({

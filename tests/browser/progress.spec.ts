@@ -2,6 +2,13 @@ import type { Page } from '@playwright/test';
 import type { WeightUnit, Workout, WorkoutData } from '../../src/types/workout';
 import { test, expect, openFullForm, goTo } from './app';
 
+/** Progress lists the exercises; the records are on each one's own page. */
+async function openRecords(page: Page, exercise: string) {
+  const back = page.getByRole('button', { name: 'Back to Progress', exact: true });
+  if (await back.isVisible()) await back.click();
+  await page.getByRole('button', { name: `Open details for ${exercise}`, exact: true }).click();
+}
+
 async function logWorkout(page: Page, name: string, unit: WeightUnit, reps: number, weight: number) {
   await openFullForm(page);
   // WebKit dropped text filled into the name field within milliseconds of the
@@ -40,13 +47,14 @@ test('completed workout records survive reload and follow their actual source th
   await logWorkout(page, 'Synthetic heavy day', 'kg', 5, 50);
   await logWorkout(page, 'Synthetic pound day', 'lb', 8, 100);
   await goTo(page, 'Progress');
+  await openRecords(page, 'Bench press (kg)');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('50 kg × 5 reps');
   await expect(page.getByRole('region', { name: 'Most reps in a set', exact: true })).toContainText('12 reps at 30 kg');
   await page.reload();
   await goTo(page, 'Progress');
-  await page.getByLabel('Exercise and unit', { exact: true }).selectOption({ label: 'Bench press (lb)' });
+  await openRecords(page, 'Bench press (lb)');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('100 lb × 8 reps');
-  await page.getByLabel('Exercise and unit', { exact: true }).selectOption({ label: 'Bench press (kg)' });
+  await openRecords(page, 'Bench press (kg)');
   await page.getByRole('button', { name: 'View workout for heaviest set', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic heavy day', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: /^50 kg/ })).toBeVisible();
@@ -55,6 +63,7 @@ test('completed workout records survive reload and follow their actual source th
   await expect(page.getByRole('heading', { name: 'Workout history', exact: true })).toBeVisible();
   await goTo(page, 'Home');
   await goTo(page, 'Progress');
+  await openRecords(page, 'Bench press (kg)');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('30 kg × 12 reps');
   await page.getByRole('button', { name: 'View record at 30 kg', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic rep day', exact: true })).toBeVisible();
@@ -82,18 +91,19 @@ test('long names, full chart history, paging and a zero-load point work at phone
   }, data);
   await page.reload();
   await goTo(page, 'Progress');
+  await openRecords(page, `${name} (kg)`);
   const historyRows = page.getByRole('table', { name: 'Workout progress history', exact: true }).locator('tbody tr');
-  await expect(historyRows).toHaveCount(20);
+  await expect(historyRows).toHaveCount(6);
   expect((await page.locator('polyline').getAttribute('points'))?.split(' ')).toHaveLength(25);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Show more workouts', exact: true }).click();
   await expect(historyRows).toHaveCount(25);
   await page.getByRole('button', { name: 'Show more weight records', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Rep records by weight', exact: true }).locator('tbody tr')).toHaveCount(25);
-  await page.getByLabel('Exercise and unit', { exact: true }).selectOption({ label: 'Row (lb)' });
+  await openRecords(page, 'Row (lb)');
   await expect(page.getByRole('region', { name: 'Heaviest logged set', exact: true })).toContainText('0 lb × 5 reps');
   await expect(page.getByRole('img', { name: 'Heaviest logged load per completed workout (lb)', exact: true })).toBeVisible();
   expect(await page.locator('svg[role="img"] path').getAttribute('d')).not.toMatch(/NaN|Infinity/);
-  await page.getByLabel('Exercise and unit', { exact: true }).selectOption({ label: `${name} (kg)` });
-  await expect(historyRows).toHaveCount(20);
+  await openRecords(page, `${name} (kg)`);
+  await expect(historyRows).toHaveCount(6);
 });
