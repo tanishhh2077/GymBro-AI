@@ -13,6 +13,12 @@ vec2 facing(float u,float s){float a=(u-.5)*${AROUND};return trunk(s)?vec2(u,0.)
 void lay(vec4 f){vec3 k=floor((f.xyz+4.)/8.);float side=k.y/100.-1.;f.xyz-=8.*k;B=vec4(facing(f.x,k.x),facing(f.z,k.z));C=vec4(k.x,k.z,side,abs(side));vec2 l=vec2(lit(k.x),lit(k.z));float most=max(max(l.x,l.y),.001);if(k.x>0.)U=max(mu.x*most,min(k.x,k.z)>4.5&&min(k.x,k.z)<6.5&&max(k.x,k.z)==9.?min(l.x,l.y):0.);D=vec4(f.yw,l/most*(k.x==k.z?vec2(1.):smoothstep(.25,.5,vec2(.5-side*.5,.5+side*.5))));}
 `;
 
+/** The fine lines of hair and muscle, for both surface programs. They expect vh(). */
+export const LINES = `
+// fine lines fade out with distance, and a size that has faded is not worked out at all
+float lines(vec2 p){float w=length(vec2(dFdx(p.x),dFdy(p.x))),a=1.-smoothstep(.35,.95,w),b=1.-smoothstep(.35,.95,w*2.3),c=1.-smoothstep(.35,.95,w*.33),s=.5;
+ if(c>0.)s+=(vh(p*vec2(.33,.6)+31.)-.5)*.55*c;if(a>0.)s+=(vh(p)-.5)*.75*a;if(b>0.)s+=(vh(p*vec2(2.3,1.6)+7.)-.5)*.5*b;return s;}`;
+
 /**
  * What a lit muscle looks like, for the app's and the landing page's surface programs. A flat red with lines on it looks
  * like a sticker, so the chart of fibers is read as a shape: round bellies with grooves between them, made of uneven
@@ -24,9 +30,13 @@ ${TRUNK}// what light needs to know: the leaned surface n, a smoother wet film o
 struct Meat{vec3 n,film,red;float m,open,shade;};
 // a muscle is packed strands of uneven width, soft and a little flat on top, never a row of cables. This is how deep their
 // surface lies at a spot of the row, counted in strand widths: the gaps open and close along the way, so strands merge and split
-float sunk(float q,float y){float id=floor(q),f=q-id,b=f<.5?id:id+1.,e=abs(q-b),gap=.08+.92*smoothstep(.18,.80,vh(vec2(b*7.3+.5,y/.10+b*3.1)));
- float own=mix(vh(vec2((b-1.)*3.7+.5,y/.16+b)),vh(vec2(b*3.7+.5,y/.16+b+1.)),smoothstep(-.16,.16,q-b));
- return .24*own+gap*(.24*exp(-e*e/.010)+.16*(1.-smoothstep(.0,.5,e)))+.05;}
+// How each strand runs depends only on which one it is, and the line of sight mostly stays on one or two, so the last is kept:
+// working it out again at every step was most of the cost of a lit muscle. y must not change within one spot.
+float kept=-1e9,wander,mine,next;
+float sunk(float q,float y){float id=floor(q),f=q-id,b=f<.5?id:id+1.,e=abs(q-b);
+ if(b!=kept){kept=b;wander=.08+.92*smoothstep(.18,.80,vh(vec2(b*7.3+.5,y/.10+b*3.1)));mine=vh(vec2((b-1.)*3.7+.5,y/.16+b));next=vh(vec2(b*3.7+.5,y/.16+b+1.));}
+ float own=mix(mine,next,smoothstep(-.16,.16,q-b));
+ return .24*own+wander*(.24*exp(-e*e/.010)+.16*(1.-smoothstep(.0,.5,e)))+.05;}
 vec3 lean(vec3 n,vec2 dh){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,n),s=cross(n,a);float d=dot(a,r);return normalize(abs(d)*n-sign(d)*(dh.x*r+dh.y*s));}
 // how high a spot of the chart stands, 0 in the groove between two muscles and 1 on the belly
 float rise(vec2 uv,float sheet){vec4 a=textureLod(chart,vec3(uv,sheet),0.);float r=clamp(a.y,0.,1.);return mix(.8,r*r*(3.-2.*r)*mix(1.,.72,clamp(a.z,0.,1.)),a.w);}
