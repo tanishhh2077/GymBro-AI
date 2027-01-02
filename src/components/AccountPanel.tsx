@@ -52,7 +52,7 @@ export function AccountPanel({ service, account, sync, onAddLeft, keepsLeft, onH
             onClick={() => { void sync.syncNow(); }}>Sync now</button>}
         </div>
         <p className="lift-dim">{status.phase === 'synced' || status.phase === 'syncing'
-          ? 'Videos and body measurements stay on this device.' : status.message || SAVED_HERE}</p>
+          ? 'Videos and body measurements aren’t uploaded.' : status.message || SAVED_HERE}</p>
         {status.phase === 'signed-out' && service && <SignInAgain service={service} email={account.email} />}
       </section>
       <ul role="list" className="account-rows">
