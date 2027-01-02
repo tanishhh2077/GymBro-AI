@@ -165,10 +165,10 @@ it('round-trips body entries and notes through backup and reports added and skip
   expect(merged).toMatchObject({ addedExerciseNotes: 1, skippedExerciseNotes: 1, addedBodyEntries: 1, duplicates: 0 });
   for (const change of [{ weight: 81 }, { unit: 'lb' }, { date: 5 }, { note: 'Evening.' }, { measurements: { waist: 83, leftArm: 35.5 } },
     { measurements: { waist: 82, rightArm: 35.5 } }, { lengthUnit: 'in' }] as Partial<BodyEntry>[]) {
-    expect(() => mergeWorkoutBackup(library({ bodyLog: [entry(change)] }), backup)).toThrow(/Backup conflict for a body log entry/);
+    expect(mergeWorkoutBackup(library({ bodyLog: [entry(change)] }), backup).differing).toEqual([expect.stringMatching(/^a body log entry dated/)]);
   }
   const strip = entry(); delete (strip as unknown as Loose).note;
-  expect(() => mergeWorkoutBackup(library({ bodyLog: [strip] }), backup)).toThrow(/conflict/);
+  expect(mergeWorkoutBackup(library({ bodyLog: [strip] }), backup).differing).toHaveLength(1);
 });
 it('restores schema5 backups into a schema6 library and keeps an empty body log field', () => {
   const legacy = { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 0, data: { version: 5, revision: 3, active: null, history: [],

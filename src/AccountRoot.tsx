@@ -9,7 +9,7 @@ import { createUnsavedChanges } from '@/components/unsavedChanges';
 import { syncHeadline, useSyncStatus } from '@/components/useSyncStatus';
 import { createAutoSync, createSyncSlot, type SyncView } from '@/store/autoSync';
 import { eraseAccountLibrary } from '@/store/deviceLibrary';
-import { accountLibrary, accountScope, GUEST_LIBRARY, onRememberedAccountChange, readRememberedAccount, writeRememberedAccount,
+import { accountLibrary, accountScope, earlierLibraries, GUEST_LIBRARY, onRememberedAccountChange, readRememberedAccount, writeRememberedAccount,
   type RememberedAccount } from '@/store/rememberedAccount';
 import { useSessionStore } from '@/store/useSessionStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
@@ -28,6 +28,8 @@ function loadConfiguredService() {
   }
   return configuredService;
 }
+/** How long signing out waits for a last sync. What is not sent by then stays on this device. */
+const LAST_SYNC_WAIT = 5_000;
 type Opening = { state: 'opening' | 'failed' } | { state: 'ready'; service: AccountService | null };
 
 /**
@@ -60,11 +62,12 @@ export function AccountRoot({ loadService = loadConfiguredService, factory = glo
         setSignIns(count => count + 1);
         return;
       }
+      // An installation from before the list of libraries was kept has only the account itself to go by.
+      if (known) writeRememberedAccount(known);
       // The same address with a new account means the old one was deleted elsewhere: its workouts here are still theirs.
       // Another person's library is never offered.
-      const own = known && known.email.toLowerCase() === next.email.toLowerCase() ? [accountLibrary(known)] : [];
       setArrived(true); setNotice('');
-      remember({ ...next, ask: [GUEST_LIBRARY, ...own], left: [] });
+      remember({ ...next, ask: [GUEST_LIBRARY, ...earlierLibraries(next)], left: [] });
     }
     void (async () => {
       try {
@@ -172,6 +175,8 @@ function SignedIn({ account, service, signIns, arrived, factory, store, remember
       onAddLeft={account.left.length ? () => { setArrival(undefined); remember({ ...account, ask: account.left, left: [] }); } : undefined}
       keepsLeft={account.left.includes(GUEST_LIBRARY)}
       onSignOut={async () => {
+        // The last sets of a workout may still wait for their turn, and nothing syncs once the sign-in is gone.
+        if (service) await Promise.race([sync.syncNow(), new Promise(resolve => setTimeout(resolve, LAST_SYNC_WAIT))]);
         if (service) await service.signOut(); else forgetStoredSignIn();
         onSignedOut();
       }}

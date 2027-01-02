@@ -39,8 +39,9 @@ no-op and offers no write action.
   Compare known fields independent of object-key order, preserving array order.
 - Identical records are skipped. New records are added with original IDs,
   timestamps, units, targets and actual sets. Existing records keep their values.
-- Different versions of the same ID reject the whole import. An imported active
-  workout and current finished workout with the same ID also conflict.
+- Different versions of the same ID keep the saved one; the rest is restored and the
+  preview names what differs. Until D-next (never-lose-a-workout, 2027-01-02) one
+  difference rejected the whole import.
 - Two different active workouts reject the whole import. An identical active
   workout remains mounted under its existing ID, retaining the rest timer.
 - Final aggregate count/size bounds are validated. The destination's revision

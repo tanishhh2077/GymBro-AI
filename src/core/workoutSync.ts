@@ -45,12 +45,21 @@ function canonical(value: unknown): string {
 const same = (a: unknown, b: unknown) => a === b || canonical(a ?? null) === canonical(b ?? null);
 
 /**
+ * A NUL or half an emoji is a valid string here, but Postgres refuses the whole library for one of them, which would
+ * stop every later workout from syncing. JSON.stringify writes both as escapes.
+ */
+const UNSTORABLE = /\\u(?:0000|d[89a-f])/;
+function storable(text: string): string {
+  return text.replace(/\\(?:u(?:0000|d[89a-f][0-9a-f]{2})|[^])/g, escape => escape.length > 2 ? '\uFFFD' : escape);
+}
+/**
  * The part of a library that may leave this device. The body log and personal details stay here, so they are removed
  * before anything is compared, stored as a baseline or sent.
  */
 export function syncSnapshot(data: WorkoutData): WorkoutData {
   // Stringifying drops undefined fields.
-  return validateWorkoutData(JSON.parse(JSON.stringify({ ...validateWorkoutData(data), bodyLog: undefined, about: undefined, revision: 0 })));
+  const text = JSON.stringify({ ...validateWorkoutData(data), bodyLog: undefined, about: undefined, revision: 0 });
+  return validateWorkoutData(JSON.parse(UNSTORABLE.test(text) ? storable(text) : text));
 }
 export function sameSyncData(a: WorkoutData, b: WorkoutData): boolean {
   return canonical(syncSnapshot(a)) === canonical(syncSnapshot(b));
@@ -155,17 +164,98 @@ function isValidWorkout(workout: Workout): boolean {
     return true;
   } catch { return false; }
 }
-/** The same workout edited on two devices keeps the sets logged on both. */
-const mergeWorkout: Combine<Workout> = (base, device, cloud) => {
+/** The sets only the cloud's version has, as a finished workout of their own. Null when it has none. */
+function onlyInCloud(base: Workout | undefined, device: Workout, cloud: Workout): Workout | null {
+  const setsIn = (workout: Workout | undefined) => byId(workout?.exercises.flatMap(exercise => exercise.sets));
+  const here = setsIn(device), before = setsIn(base);
+  // A set that is unchanged since the baseline and missing here was removed here.
+  return finishWorkout({ ...cloud, exercises: cloud.exercises.map(exercise => ({ ...exercise,
+    sets: exercise.sets.filter(set => !here.has(set.id) && !same(set, before.get(set.id))) })) }, cloud.finishedAt ?? cloud.startedAt);
+}
+/**
+ * The same workout edited on two devices keeps the sets logged on both. When they do not fit in one workout, such as
+ * more than 100 sets of one exercise, `spill` receives the sets this device's version lacks.
+ */
+const mergeWorkout = (spill: (workout: Workout) => void): Combine<Workout> => (base, device, cloud) => {
+  const apart = () => { const rest = onlyInCloud(base, device, cloud); if (rest) spill(rest); return device; };
   // Weights are entered in the workout's unit, so two units cannot share one list of sets.
-  if (device.unit !== cloud.unit) return device;
+  if (device.unit !== cloud.unit) return apart();
   const finishedAt = device.finishedAt === null ? cloud.finishedAt : cloud.finishedAt === null ? device.finishedAt
     : pick(base?.finishedAt ?? null, device.finishedAt, cloud.finishedAt);
   const exercises = repairSupersets(mergeOrdered(...splitTimed(base?.exercises ?? [], device.exercises, cloud.exercises), mergeExercise));
   const open = { ...mergeFields<Workout>(base, device, cloud), finishedAt: null, exercises };
   const merged = finishedAt === null ? open : finishWorkout(open, finishedAt);
-  return merged && isValidWorkout(merged) ? merged : device;
+  return merged && isValidWorkout(merged) ? merged : apart();
 };
+/** A workout of sets that did not fit in `id` is named after it. */
+const apartId = (id: string, n: number) => `${id.slice(0, 70)}-more${n}`;
+const APART = /^(.*)-more(\d+)$/s;
+function freeId(id: string, taken: Set<string>): string {
+  let n = 1;
+  while (taken.has(apartId(id, n))) n += 1;
+  taken.add(apartId(id, n)); return apartId(id, n);
+}
+/** The sets of `workout` that no other listed workout of the same origin holds. */
+function setsNotIn(others: readonly Workout[], workout: Workout): Workout | null {
+  const held = new Set(others.flatMap(other => other.exercises.flatMap(exercise => exercise.sets.map(set => set.id))));
+  if (!workout.exercises.some(exercise => exercise.sets.some(set => held.has(set.id)))) return workout;
+  return finishWorkout({ ...workout, exercises: workout.exercises.map(exercise => ({ ...exercise, sets: exercise.sets.filter(set => !held.has(set.id)) })) },
+    workout.finishedAt ?? workout.startedAt);
+}
+/** A set corrected on one device while another moved it into a workout of its own would otherwise count twice. */
+function countOnce(workouts: readonly Workout[]): Workout[] {
+  const result = new Map(workouts.map(workout => [workout.id, workout]));
+  const apart = workouts.flatMap(workout => { const match = APART.exec(workout.id); return match ? [{ workout, origin: match[1], n: Number(match[2]) }] : []; });
+  for (const { workout, origin, n } of apart.sort((a, b) => a.n - b.n)) {
+    // With a long ID the moved workout begins with the same 70 characters, so it must never be compared with itself.
+    const earlier = [...result.values()].filter(other => {
+      const moved = apart.find(item => item.workout.id === other.id && item.origin === origin);
+      return moved ? moved.n < n : other.id.slice(0, 70) === origin;
+    });
+    const rest = setsNotIn(earlier, workout);
+    if (rest) result.set(workout.id, rest); else result.delete(workout.id);
+  }
+  return [...result.values()];
+}
+/** Merges two libraries' workouts. Sets that do not fit beside the others become a workout with an ID nothing here uses. */
+function mergeWorkouts(base: readonly Workout[], device: readonly Workout[], cloud: readonly Workout[]): Workout[] {
+  const spilled: Workout[] = [];
+  const merged = mergeRecords(base, device, cloud, mergeWorkout(workout => { spilled.push(workout); }));
+  const taken = new Set([...base, ...device, ...cloud].map(workout => workout.id));
+  return countOnce([...merged, ...spilled.map(workout => ({ ...workout, id: freeId(workout.id, taken) }))]);
+}
+/** For workouts both sides have: the sets only `theirs` holds, as finished workouts of their own. */
+export function missingSets(mine: readonly Workout[], theirs: readonly Workout[]): Workout[] {
+  const taken = new Set([...mine, ...theirs].map(workout => workout.id));
+  return theirs.flatMap(workout => {
+    const family = mine.filter(other => other.id === workout.id || APART.exec(other.id)?.[1] === workout.id.slice(0, 70));
+    const rest = family.length ? setsNotIn(family, workout) : null;
+    const closed = rest && finishWorkout(rest, rest.finishedAt ?? rest.startedAt);
+    return closed ? [{ ...closed, id: freeId(workout.id, taken) }] : [];
+  });
+}
+/**
+ * `mine` with the sets that only `theirs`, an earlier copy of the same library, still has. Everything else about a
+ * workout stays as it is in `mine`: a copy cannot tell a setting that was turned off from one that was lost.
+ */
+export function withSetsOf(mine: readonly Workout[], theirs: readonly Workout[]): Workout[] {
+  const own = byId(mine);
+  return mergeWorkouts([], mine, theirs).map(workout => {
+    const saved = own.get(workout.id);
+    if (!saved) return workout;
+    const kept = saved.exercises.map(exercise => {
+      const sets = workout.exercises.find(other => other.id === exercise.id && other.timed === exercise.timed)?.sets ?? exercise.sets;
+      return { ...exercise, sets, ...(sets.some(set => set.weight < 0) ? { bodyweight: true as const } : {}) };
+    });
+    // What is left belongs to an exercise that is gone here, or that counted seconds on one side and reps on the other.
+    const known = byId(saved.exercises), held = new Set(kept.flatMap(exercise => exercise.sets.map(set => set.id)));
+    const added = workout.exercises.flatMap(exercise => {
+      const plain = { ...exercise, id: known.has(exercise.id) ? `${exercise.id.slice(0, 74)}-copy` : exercise.id, sets: exercise.sets.filter(set => !held.has(set.id)) };
+      delete plain.superset; return plain.sets.length ? [plain] : [];
+    });
+    return { ...saved, exercises: [...kept, ...added] };
+  });
+}
 /** Each device can create its own goal for one exercise, unit and bodyweight setting; the newer one is the current intention. */
 function onePerExercise(goals: readonly WorkoutGoal[]): WorkoutGoal[] {
   const kept = new Map<string, WorkoutGoal>();
@@ -187,7 +277,7 @@ export function mergeWorkoutSync(base: WorkoutData, device: WorkoutData, cloud: 
   base = syncSnapshot(base); device = syncSnapshot(device); cloud = syncSnapshot(cloud);
   // Active and finished workouts share one ID space, so finishing on another device is an edit, not a deletion.
   const workouts = (data: WorkoutData) => [...data.history, ...(data.active ? [data.active] : [])];
-  const merged = mergeRecords(workouts(base), workouts(device), workouts(cloud), mergeWorkout);
+  const merged = mergeWorkouts(workouts(base), workouts(device), workouts(cloud));
   const open = merged.filter(workout => workout.finishedAt === null)
     .sort((a, b) => b.startedAt - a.startedAt || (a.id < b.id ? 1 : -1));
   // The end of a workout left open elsewhere is unknown, so it closes at its start rather than with an invented length.

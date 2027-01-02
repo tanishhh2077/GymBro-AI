@@ -10,6 +10,25 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Trying to lose a workout, and fixing what worked (D-next, never-lose-a-workout)
+
+Claude Code (Opus 5.6). Closing the app, no connection, full storage, older data, damaged
+or old backups, three devices at once, signing in and out, and deleting were each tried.
+Fixed: a restore stopped by one edited record; sets dropped when two devices overfilled a
+workout; one unusual character that stopped all syncing; a safety copy that was not tried
+again; workouts stranded by a deleted account or hidden when unreadable; Mitra's memory
+overwritten when unreadable; choices lost on signing in or left behind by a deletion.
+
+- `src/store/neverLoseASet.test.ts` simulates three devices with lost answers, closed
+  apps and full storage. 1,500 seasons passed before the review fixes and 900 after them.
+- Chromium was killed 8 times right after a set and 5 times during a save: every set was
+  there. With storage full, the app says so and keeps what was typed.
+- A fresh review reported 7 findings. Six are fixed. Left: two names that differ only in
+  a character the server refuses can still stop syncing or merge two exercise notes.
+- Checks in a cloud session on Node 22: see the pull request.
+- Limits: made-up data and a mocked server only, nothing on a real phone. A set's numbers
+  that were typed but not saved are gone if the phone closes the app.
+
 ### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven

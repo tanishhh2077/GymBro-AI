@@ -22,12 +22,18 @@ export interface MitraActions {
   /** Asks the AI in use; null when there is none. */ readonly think: (ask: MitraAsk, signal?: AbortSignal) => Promise<{ reply: MitraReply; by?: Provider | 'phone' } | null>;
 }
 export type MitraStore = StoreApi<MitraState & MitraActions>;
+/** Where an unreadable memory is put aside, so the first new note does not write over it. */
+export const mitraAsideKey = (scope: string) => `gymbro-ai:mitra-unread:${scope}`;
 export const mitraKey = (scope: string) => `gymbro-ai:mitra:${scope}`;
 
 /** Mitra for one account on this device: what it was told, and the AI it may use. */
 export function createMitraStore(device: MitraDevice | null, scope: string, online: { check: typeof checkKey; mind: typeof onlineMind } = { check: checkKey, mind: onlineMind }): MitraStore {
-  let memory = NO_MEMORY, kept = true, key: string | null = null, turn = 0;
-  try { const raw = window.localStorage.getItem(mitraKey(scope)); if (raw !== null) memory = parseMitraMemory(raw); } catch { kept = false; }
+  let memory = NO_MEMORY, kept = true, unread: string | null = null, key: string | null = null, turn = 0;
+  try {
+    unread = window.localStorage.getItem(mitraKey(scope));
+    if (unread !== null) memory = parseMitraMemory(unread);
+    unread = null;
+  } catch { kept = false; }
   return createStore<MitraState & MitraActions>((set, get) => ({
     memory, kept, phone: 'none', online: null, keepsKey: !!device, connecting: false, problem: null,
     start: async () => {
@@ -40,7 +46,10 @@ export function createMitraStore(device: MitraDevice | null, scope: string, onli
     },
     remember: next => {
       let safe = true;
-      try { window.localStorage.setItem(mitraKey(scope), writeMitraMemory(next)); } catch { safe = false; }
+      try {
+        if (unread !== null) { window.localStorage.setItem(mitraAsideKey(scope), unread); unread = null; }
+        window.localStorage.setItem(mitraKey(scope), writeMitraMemory(next));
+      } catch { safe = false; }
       set({ memory: next, kept: safe });
     },
     connect: async typed => {

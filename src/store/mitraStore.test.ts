@@ -3,7 +3,7 @@ import { NO_MEMORY } from '@/core/mitraMemory';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { MitraDevice } from '@/mobile/mitraDevice';
 import { checkKey, onlineMind, OnlineError, providerOf } from '@/mitra/onlineMind';
-import { createMitraStore, mitraKey } from './mitraStore';
+import { createMitraStore, mitraAsideKey, mitraKey } from './mitraStore';
 
 const KEY = `sk-ant-${'a'.repeat(30)}`, OPENAI = `sk-proj-${'b'.repeat(30)}`;
 const good = { reply: 'Yes.', action: 'none', subject: '', day: '' }, ask = { text: 'Is creatine worth it?', data: emptyWorkoutData(), memory: NO_MEMORY, now: 1, newId: () => 'n' };
@@ -28,7 +28,12 @@ it('remembers for one account on this device, and says when it can’t', () => {
 });
 it('starts empty, and says so, when what was saved can’t be read', () => {
   localStorage.setItem(mitraKey('a'), '{"version":9}');
-  expect(createMitraStore(null, 'a').getState()).toMatchObject({ kept: false, memory: NO_MEMORY });
+  const store = createMitraStore(null, 'a');
+  expect(store.getState()).toMatchObject({ kept: false, memory: NO_MEMORY });
+  // The next note must not destroy what a newer version of the app may still read.
+  store.getState().remember({ ...NO_MEMORY, daysOff: [5] });
+  expect(localStorage.getItem(mitraAsideKey('a'))).toBe('{"version":9}');
+  expect(createMitraStore(null, 'a').getState().memory.daysOff).toEqual([5]);
 });
 it('checks a key, keeps it in the keychain only, and deletes it again', async () => {
   const phone = device(), net = online(), store = createMitraStore(phone, 'a', net);

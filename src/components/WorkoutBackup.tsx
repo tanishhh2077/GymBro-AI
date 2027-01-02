@@ -16,6 +16,8 @@ import { ReadMore } from './ReadMore';
 
 const WorkoutImport = lazy(() => import('./WorkoutImport').then(module => ({ default: module.WorkoutImport })));
 
+/** Names listed in the preview before the rest are only counted. */
+const DIFFERING_SHOWN = 5;
 interface Preview { backup: BackupFile; source: WorkoutData; merge: BackupMerge; filename: string }
 
 export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: () => void }) {
@@ -156,11 +158,11 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
     </section>
     <section aria-labelledby="backup-import-title" className="card min-w-0 space-y-3 p-4 sm:p-5">
       <h2 ref={restoreHeading} id="backup-import-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore from a file</h2>
-      {/* Matches mergeWorkoutBackup: additive only, per-exercise goal and note skips, and a stop on any record conflict. */}
+      {/* Matches mergeWorkoutBackup: additive only, saved records win, and a stop on a different active workout. */}
       <p className="text-sm text-slate-400">Restoring adds records from the backup and never changes or deletes what is already saved here. You review the additions before anything is saved.</p>
       <ReadMore title="When records are the same or differ">
         <p>Records that match what is already saved here are skipped. If you already have a goal for the same exercise, or a different note for the same exercise, the goal or note from the backup is skipped and yours is kept.
-          {' '}If the backup holds a different version of a workout, routine, goal or body entry saved here, or a different active workout, the restore stops and saves nothing.</p>
+          {' '}If the backup holds another version of a workout, routine, goal or body entry saved here, yours is kept and the preview names it. A different active workout stops the restore, and nothing is saved.</p>
       </ReadMore>
       <label htmlFor="workout-backup-file" className="block text-sm text-slate-300">Choose backup JSON file</label>
       {/* The whole input opens the picker, so it and its button keep 44 px. Same classes as the CSV import picker. */}
@@ -213,10 +215,16 @@ export function WorkoutBackup({ store, onHome }: { store: WorkoutStore; onHome: 
       <BackupBodyNoteCounts merge={preview.merge} />
       {preview.merge.skippedGoals > 0 && <p className="text-sm text-slate-300">{preview.merge.skippedGoals === 1 ? '1 goal' : `${preview.merge.skippedGoals} goals`} skipped:
         {' '}you already have a goal for that exercise. Your saved goal is kept.</p>}
+      {preview.merge.differing.length > 0 && <div className="text-sm text-slate-300">
+        <p>{preview.merge.differing.length === 1 ? '1 record is' : `${preview.merge.differing.length} records are`} different in the backup. {preview.merge.differing.length === 1 ? 'Yours is' : 'Yours are'} kept:</p>
+        <ul role="list" className="mt-1 list-disc break-words pl-5">{preview.merge.differing.slice(0, DIFFERING_SHOWN).map((name, index) => <li key={index} className="first-letter:uppercase">{name}</li>)}
+          {preview.merge.differing.length > DIFFERING_SHOWN && <li>{preview.merge.differing.length - DIFFERING_SHOWN} more</li>}</ul>
+        <p className="mt-1 text-slate-400">To use the backup’s version of one instead, delete yours first, then choose the backup again.</p>
+      </div>}
       {/* A skipped goal or note differs from the saved one, so it is not "already on this device"; with nothing added,
         skipped or identical, the backup holds no records. */}
       {preview.merge.data === preview.source && <p className="text-sm text-slate-400">
-        {preview.merge.skippedGoals + preview.merge.skippedExerciseNotes > 0 ? 'Nothing in this backup can be added. Your saved records are kept.'
+        {preview.merge.skippedGoals + preview.merge.skippedExerciseNotes + preview.merge.differing.length > 0 ? 'Nothing in this backup can be added. Your saved records are kept.'
           : preview.merge.duplicates === 0 ? 'This backup has no records to add.' : 'These records are already on this device.'}</p>}
       {/* A gap, not a margin on the second button, so a button that wraps onto its own line starts at the edge. */}
       <div className="flex flex-wrap gap-2">

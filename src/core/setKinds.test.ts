@@ -38,11 +38,11 @@ it('suggests previous values from the selected set type', () => {
   expect(findPreviousExercise([workout()], current, 'Bench press')?.sets.map(s => s.id)).toEqual(['work']);
   expect(findPreviousExercise([workout()], current, 'Bench press', 'warmup')?.sets.map(s => s.id)).toEqual(['warm']);
 });
-it('preserves set kinds through backup and detects a label-only restore conflict', () => {
+it('preserves set kinds through backup and notices a label-only difference', () => {
   const backup = parseWorkoutBackup(createWorkoutBackup(data(), 100));
   expect(mergeWorkoutBackup(emptyWorkoutData(), backup).data.history[0].exercises[0].sets[0].kind).toBe('warmup');
   const source = workout(); const changed = { ...source, exercises: [{ ...source.exercises[0], sets: source.exercises[0].sets.map(s => ({ id: s.id, reps: s.reps!, weight: s.weight })) }] };
-  expect(() => mergeWorkoutBackup({ ...data(), history: [changed] }, backup)).toThrow(/conflict/i);
+  expect(mergeWorkoutBackup({ ...data(), history: [changed] }, backup).differing).toHaveLength(1);
 });
 it('carries set kinds through sync and keeps one whole set when its type and weight changed on two devices', () => {
   const source = workout(); const base = { ...source, exercises: [{ ...source.exercises[0], sets: [{ id: 's', reps: 8, weight: 60 }] }] };

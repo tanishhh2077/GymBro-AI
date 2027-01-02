@@ -266,8 +266,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
    note); whether closing Workout warns about edited warm-up rows left
    in a closed panel (no warning now); whether the Analyze overlay fade,
    processing layer fade and progress ring motion stay.
-13. From the 2026-12-17 STATUS entry: the safety-copy conflict
-   wording (delete or discard one version); "Analyze video" under each set in History
+13. From the 2026-12-17 STATUS entry: "Analyze video" under each set in History
    detail (taller rows) or an icon-only button; History calendar days
    are 31-40 px at 320-360 px (below 44 px).
 14. From the 2026-12-23 STATUS entry: whether the labeling step buttons

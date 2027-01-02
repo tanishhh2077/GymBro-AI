@@ -77,18 +77,18 @@ it('keeps target weights out of actual-set progress', () => {
   const group = buildWorkoutProgress([workout()])[0];
   expect(group.heaviestSet.weight).toBe(60);
 });
-it('round-trips notes and target weights through backup and treats note/target-only differences as conflicts', () => {
+it('round-trips notes and target weights through backup and notices note/target-only differences', () => {
   const data = library({ history: [workout({ note: 'Original' })], routines: [routine()] });
   const backup = parseWorkoutBackup(createWorkoutBackup(data, 1));
   expect(backup.data).toEqual(data);
   expect(mergeWorkoutBackup(emptyWorkoutData(), backup).data).toEqual({ ...data, revision: 0 });
   expect(mergeWorkoutBackup(data, backup)).toMatchObject({ data, duplicates: 2, addedWorkouts: 0 });
-  expect(() => mergeWorkoutBackup(library({ history: [workout({ note: 'Edited' })], routines: [routine()] }), backup)).toThrow(/conflict/i);
-  expect(() => mergeWorkoutBackup(library({ history: [workout()], routines: [routine()] }), backup)).toThrow(/conflict/i);
+  expect(mergeWorkoutBackup(library({ history: [workout({ note: 'Edited' })], routines: [routine()] }), backup).differing).toHaveLength(1);
+  expect(mergeWorkoutBackup(library({ history: [workout()], routines: [routine()] }), backup).differing).toHaveLength(1);
   const changedTarget = clone(data); (changedTarget.history[0].exercises[0] as { targetWeight: number }).targetWeight = 100;
-  expect(() => mergeWorkoutBackup(changedTarget, backup)).toThrow(/conflict/i);
+  expect(mergeWorkoutBackup(changedTarget, backup).differing).toHaveLength(1);
   const changedRoutine = library({ history: data.history, routines: [{ ...routine(), exercises: [{ id: 're', name: 'Row', targetWeight: 5 }] }] });
-  expect(() => mergeWorkoutBackup(changedRoutine, backup)).toThrow(/conflict/i);
+  expect(mergeWorkoutBackup(changedRoutine, backup).differing).toHaveLength(1);
 });
 it('still restores schema3 backups into a schema4 library', () => {
   const legacy = { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: 0, data: { version: 3, revision: 3, active: null,

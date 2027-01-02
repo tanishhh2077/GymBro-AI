@@ -212,3 +212,57 @@ describe('two unfinished workouts', () => {
     expect(result.movedToHistory).toBeNull();
   });
 });
+describe('sets that do not fit in one workout', () => {
+  const many = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => set(`${prefix}${index}`));
+  const allSets = (data: WorkoutData) => data.history.flatMap(item => setIds(item).flat()).sort();
+  it('keeps them in a workout of their own, and every device ends with the same library', () => {
+    const base = library(withExercises([exercise('e', 'Bench press', many('s', 60))]));
+    const one = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('one', 30)])]));
+    const two = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('two', 30)])]));
+    const everything = [...many('s', 60), ...many('one', 30), ...many('two', 30)].map(item => item.id).sort();
+    // The first device has synced. The second merges, and the first then takes the result.
+    const merged = syncSnapshot(mergeWorkoutSync(base, two, one).data);
+    expect(merged.history.map(item => item.id)).toEqual(['w', 'w-more1']);
+    expect(allSets(merged)).toEqual(everything);
+    expect(sameSyncData(mergeWorkoutSync(one, one, merged).data, merged)).toBe(true);
+  });
+  it.each([36, 69, 70, 71, 80])('keeps every set of a workout whose ID has %i characters', length => {
+    const version = (sets: WorkoutSet[]) => library({ ...withExercises([exercise('e', 'Bench press', sets)]), id: 'w'.repeat(length) });
+    const merged = mergeWorkoutSync(version(many('s', 80)), version([...many('s', 80), ...many('one', 15)]), version([...many('s', 80), ...many('two', 15)])).data;
+    expect(new Set(allSets(merged)).size).toBe(110); expect(allSets(merged)).toHaveLength(110);
+  });
+  it('counts a set once when one device corrects it while another moves it to its own workout', () => {
+    const base = library(withExercises([exercise('e', 'Bench press', many('s', 60))]));
+    const one = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('one', 30)])]));
+    const two = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('two', 30)])]));
+    const moved = syncSnapshot(mergeWorkoutSync(base, two, one).data);
+    const corrected = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), set('one0', 12), ...many('one', 30).slice(1), ...many('late', 10)])]));
+    const merged = syncSnapshot(mergeWorkoutSync(one, corrected, moved).data), ids = allSets(merged);
+    expect(ids).toHaveLength(130); expect(new Set(ids).size).toBe(130);
+    expect(merged.history.flatMap(item => item.exercises[0].sets).find(item => item.id === 'one0')!.reps).toBe(12);
+    expect(sameSyncData(mergeWorkoutSync(moved, moved, merged).data, merged)).toBe(true);
+  });
+  it('does not bring back a set that was removed here', () => {
+    const base = library(withExercises([exercise('e', 'Bench press', many('s', 60))]));
+    const here = library(withExercises([exercise('e', 'Bench press', [...many('s', 60).slice(1), ...many('one', 41)])]));
+    const cloud = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('two', 30)])]));
+    const merged = mergeWorkoutSync(base, here, cloud).data;
+    expect(allSets(merged)).not.toContain('s0');
+    expect(allSets(merged)).toHaveLength(130);
+  });
+  it('keeps sets logged in another unit in a workout with that unit', () => {
+    const base = library(workout()), here = library(workout('w', 55));
+    const cloud = library({ ...withExercises([exercise('e', 'Bench press', [set('s'), set('late', 5, 120)])]), unit: 'lb' });
+    const { history } = mergeWorkoutSync(base, here, cloud).data;
+    expect(history).toEqual([...here.history, expect.objectContaining({ id: 'w-more1', unit: 'lb' })]);
+    expect(setIds(history[1])).toEqual([['late']]);
+  });
+});
+describe('text the server cannot store', () => {
+  it('replaces a NUL and half an emoji, which would stop every workout from syncing, and nothing else', () => {
+    const sent = (name: string) => syncSnapshot(library({ ...workout(), name })).history[0].name;
+    expect(sent('Push\u0000day')).toBe('Push\uFFFDday');
+    expect(sent('Legs \ud83d')).toBe('Legs \uFFFD');
+    for (const name of ['Legs 💪', 'C:\\u0000', 'a \\ud83d b', 'Tab\tand "quotes"', 'Übung 日本']) expect(sent(name)).toBe(name);
+  });
+});

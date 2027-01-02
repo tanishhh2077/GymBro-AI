@@ -1830,3 +1830,24 @@ rules, the on-device video rule and existing tests still apply to the work.
   weight for anyone not known to be an adult.
 - "Meet the future you" now opens on a main lift. Where two futures hardly differ, it
   says so, and what stopping would probably cost.
+
+### D-next (never-lose-a-workout) Nothing one record does may cost the others
+
+- On 2027-01-02 the user asked for an overnight job that tries to lose a person's data
+  and fixes every way that works. The points below are Claude's choices. The user has
+  not been asked about them.
+- **A backup restores around a record that differs.** The saved version stays, the rest
+  is added and the preview names what differs. This changes D-038, which stopped the
+  whole restore, so one edited workout could block a year of history. The phone's safety
+  copy also gives back sets that only it has. A CSV import still stops, because there a
+  difference usually means a wrong UTC offset.
+- **Sets that don't fit in one workout get a workout of their own.** More than 100 sets
+  of one exercise, or two units, used to keep one device's sets only.
+- **Workouts of an earlier account are offered to the same address only.** The device
+  keeps a hash of the address after a sign-out, not the address. Accounts that share an
+  address share a person; anyone else is never asked.
+- **Signing out tries one last sync**, for at most five seconds. What is not sent stays
+  on the device.
+- Turned down: replacing a saved record with the backup's, because a restore never
+  changes what is saved; and asking which version to keep for each record, because the
+  preview already says how to get the other one.

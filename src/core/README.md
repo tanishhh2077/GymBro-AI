@@ -24,8 +24,9 @@ configuration exists. Backend setup is in [supabase](../../supabase/README.md).
 `setLinks.ts` (Task 19) owns the flat-barbell bench-name rule and
 `resolveSetLink`, which matches workout, exercise and set IDs together.
 
-`workoutBackup.ts` owns the versioned manual-record JSON format and additive,
-conflict-rejecting merges. `workoutBackupFile.ts` owns bounded strict UTF-8 reads,
+`workoutBackup.ts` owns the versioned manual-record JSON format and additive
+merges. Where a record differs, a backup or safety copy keeps the saved one and names it;
+a CSV or a move into an account stops. `workoutBackupFile.ts` owns bounded strict UTF-8 reads,
 abort/timeout cleanup and the 4 MiB file limit. Both reuse workout validation.
 
 `workouts.ts` separately validates Task 14's manual workout schema, units, bounds,

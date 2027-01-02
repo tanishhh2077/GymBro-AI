@@ -126,9 +126,10 @@ export function SafetyCopyOffer({ store, libraryName, isNative = Capacitor.isNat
     <h2 ref={title} id="safety-copy-title" tabIndex={-1} className="text-lg font-semibold text-white outline-none">Restore from this phone’s safety copy?</h2>
     <p className="text-slate-300">This phone keeps a safety copy of your workouts from {saved} with {workouts} completed {workouts === 1 ? 'workout' : 'workouts'}. The workouts open now look empty or older, which can happen if the phone cleared the app’s storage.</p>
     {preview && adds && <p className="text-slate-300">Restoring adds {preview.addedWorkouts} {preview.addedWorkouts === 1 ? 'workout' : 'workouts'}, {preview.addedRoutines} {preview.addedRoutines === 1 ? 'routine' : 'routines'} and other missing records. Nothing on this phone is removed.</p>}
+    {preview && adds && preview.differing.length > 0 && <p className="text-slate-300">{preview.differing.length === 1 ? '1 record is' : `${preview.differing.length} records are`} different in the copy. Yours {preview.differing.length === 1 ? 'is' : 'are'} kept, and sets that only the copy has are added to {preview.differing.length === 1 ? 'it' : 'them'}.</p>}
     {held.unreadable && <p className="text-warn">Another safety copy file could not be read. Restoring or replacing overwrites it.</p>}
     {preview && !adds && <p className="text-slate-400">
-      {preview.skippedGoals + preview.skippedExerciseNotes > 0 ? 'Nothing in the safety copy can be added. Your saved records are kept.'
+      {preview.skippedGoals + preview.skippedExerciseNotes + preview.differing.length > 0 ? 'Nothing in the safety copy can be added. Your saved records are kept.'
         : preview.duplicates === 0 ? 'The safety copy has no records to add.' : 'These records are already on this device.'}</p>}
     {conflict && <p className="text-warn">{conflict}</p>}
     <p className="text-slate-400">Until you choose, the safety copy is not changed.</p>

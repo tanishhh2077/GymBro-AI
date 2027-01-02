@@ -89,7 +89,7 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
   async function write() {
     const data = pending;
     pending = null;
-    if (!data || !allowed || data.revision === lastRevision) return;
+    if (!data || !allowed || (data.revision === lastRevision && !supersede)) return;
     const index: 0 | 1 = lastSlot === 0 ? 1 : 0;
     try {
       const text = createSafetyCopy(data, now());
@@ -98,6 +98,8 @@ export function createSafetyCopyKeeper({ fs, libraryName, now = Date.now, delayM
       if (supersede) { await put(paths[index === 0 ? 1 : 0], text); supersede = false; }
       if (failing) { failing = false; onProblem?.(null); }
     } catch {
+      // Tried again at the next save or when the app is hidden; a newer change that arrived meanwhile stands.
+      pending ??= data;
       if (!failing) { failing = true; onProblem?.('The safety copy on this phone could not be updated. Your workouts are still saved; keep a backup file.'); }
     }
   }
