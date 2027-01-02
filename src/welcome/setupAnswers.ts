@@ -3,16 +3,16 @@ import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { WorkoutData } from '@/types/workout';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 
-export type Topic = 'goal' | 'days' | 'split' | 'care' | 'about';
+export type Topic = 'goal' | 'days' | 'split' | 'care' | 'voice' | 'about';
 /** Only what was answered this time. A key holding undefined clears the saved answer. */
 export interface Answers { readonly training: Partial<TrainingSetup>; readonly about: Partial<PersonalDetails> }
 
-const TRAINING: readonly Topic[] = ['goal', 'days', 'split'], PERSONAL: readonly Topic[] = ['care', 'about'];
+const TOPICS: readonly Topic[] = ['goal', 'days', 'split', 'care', 'voice', 'about'], PERSONAL: readonly Topic[] = ['care', 'about'];
 /** What to ask in this library. Training answers sync and personal ones do not, so a second phone asks only the second half. */
 export function topicsFor(data: WorkoutData): readonly Topic[] {
   // Marking an exercise "Don't suggest this" answers none of these questions.
   const answered = data.training && Object.keys(data.training).join() !== 'avoid';
-  return [...(answered ? [] : TRAINING), ...(data.about ? [] : PERSONAL)];
+  return TOPICS.filter(topic => PERSONAL.includes(topic) ? !data.about : !answered);
 }
 
 /** Adds the answers to what is saved now, which sync may have changed since the first question. */

@@ -34,6 +34,8 @@ import { HealthPage } from '@/health/HealthPage';
 import { useHealth, useHealthReading } from '@/health/useHealth';
 import { unitFor } from '@/core/nextUp';
 import { withUsualSets } from '@/store/usualSets';
+import { applyMitraChange } from '@/mitra/applyMitraChange';
+import { useMitra } from '@/mitra/useMitra';
 import { Details } from '@/welcome/Details';
 import { Welcome } from '@/welcome/Welcome';
 import { hasOpened, rememberOpened, rememberSetup, setupDone } from '@/welcome/welcomeMemory';
@@ -103,13 +105,14 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   const restSettings = useExerciseRest(restScope);
   const intro = useIntro();
   const health = useHealth(restScope), reading = useHealthReading(health), hasHealth = useStore(health, state => !!state.available), sleepNeed = useStore(health, state => state.sleepNeed);
+  const mitra = useMitra(restScope), mitraMemory = useStore(mitra, state => state.memory);
   useEffect(() => connectNativeLifecycle({
     isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), app: NativeApp, session, document,
   }), [session]);
   useEffect(() => { void ensureSharedFolderNote({ isNative: Capacitor.isNativePlatform(), platform: Capacitor.getPlatform(), fs: Filesystem }); }, []);
   useEffect(() => { void workouts.getState().load(); }, [workouts]);
   const state = useStore(workouts);
-  // A lighter day counts at its usual sets for what Home plans next.
+  // A lighter or shorter day counts as it usually is for what Home plans next.
   const planned = useMemo(() => withUsualSets(state.data, restScope), [state.data, restScope]);
   const main = useRef<HTMLElement>(null);
   const reloadButton = useRef<HTMLButtonElement>(null);
@@ -317,13 +320,13 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {/* Keyed by screen, so the wrapper remounts and its fade replays on every change. */}
       <div key={view} className="screen-fade">
       {view === 'welcome' && state.loaded && <Welcome store={workouts} scope={restScope} sync={sync} onFigure={setTryFigure} onDone={() => { rememberSetup(restScope); navigate('home', true); }} />}
-      {view === 'details' && <Details store={workouts} onFigure={setTryFigure} onClose={() => navigate('home')} />}
+      {view === 'details' && <Details store={workouts} mitra={mitra} onFigure={setTryFigure} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
-      {view === 'home' && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId}
+      {view === 'home' && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)}
         onLift={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }}
         onOpenDraft={draft => { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} />}
-      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings} scope={restScope}
+      {view === 'lift' && <LiftFlow store={workouts} place={liftPlace} onPlace={setLiftPlace} rest={restTimer} restEndsAt={restEndsAt} restSettings={restSettings} memory={mitraMemory} scope={restScope}
         onHome={() => navigate('home')} onRoutines={() => navigate('routines')}
         onFullForm={() => navigate('workout')} onCheckForm={link => (analysis.openLink && sameSetLink(analysis.openLink, link) ? analysis.onView() : analysis.onAnalyze(link))}
         onFinished={() => { setLiftPlace(LIFT_START); setView('home'); setNotice({ text: 'Workout saved.' }); }} />}

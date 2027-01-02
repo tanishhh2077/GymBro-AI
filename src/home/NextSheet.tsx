@@ -1,6 +1,7 @@
 import { GROUP_NAMES } from '@/core/liftPlan';
 import { lastTrained } from '@/core/muscleProgress';
-import type { NextUp } from '@/core/nextUp';
+import type { MitraNext } from '@/core/mitraPlan';
+import { COACH_NAME } from '@/core/names';
 import { weeklyMuscleTraining } from '@/core/weeklyMuscleTraining';
 import type { Stretch } from '@/core/sleepEnergy';
 import { PHASE_NAMES, rangeText } from '@/health/healthText';
@@ -9,9 +10,9 @@ import type { WorkoutData } from '@/types/workout';
 import { sheetGroups, sinceText, whyText } from './homeText';
 
 /** Why this workout is suggested, in facts from the log, and the way into it. */
-export function NextSheet({ data, next, title, now, size, best, disabled, onOpen, onLighter, onClose }: {
-  data: WorkoutData; next: NextUp; title: string; now: number; /** The class for its height. */ size: string; /** The peak to train in, when sleep tells one. */ best?: Stretch; disabled: boolean;
-  onOpen: () => void; /** After short sleep: the same workout with fewer sets. */ onLighter?: () => void; onClose: () => void;
+export function NextSheet({ data, next, title, now, size, best, disabled, onOpen, onLighter, onAsk, onClose }: {
+  data: WorkoutData; next: MitraNext; title: string; now: number; /** The class for its height. */ size: string; /** The peak to train in, when sleep tells one. */ best?: Stretch; disabled: boolean;
+  onOpen: () => void; /** After short sleep: the same workout with fewer sets. */ onLighter?: () => void; onAsk: () => void; onClose: () => void;
 }) {
   const latest = lastTrained(data.history), days = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained, goal = data.training?.daysPerWeek;
   return <LiftSheet title={title} note={whyText(next)} className={`home-sheet ${size}`} clear onClose={onClose}>
@@ -23,6 +24,7 @@ export function NextSheet({ data, next, title, now, size, best, disabled, onOpen
     <div className="lift-pair-buttons home-open">
       <button type="button" className="lift-go" disabled={disabled} onClick={onLighter ?? onOpen}>{onLighter ? 'Lighter' : 'Open'} {next.name}</button>
       {onLighter && <button type="button" className="lift-second" disabled={disabled} onClick={onOpen}>As planned</button>}
+      <button type="button" className="lift-second" disabled={disabled} onClick={onAsk}>Ask {COACH_NAME}</button>
     </div>
   </LiftSheet>;
 }

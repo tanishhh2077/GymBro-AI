@@ -5,7 +5,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import App from '@/App';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { HealthSource } from '@/mobile/healthSource';
+import { dateKey, NO_MEMORY, withToday, writeMitraMemory } from '@/core/mitraMemory';
 import { healthKey, sleepNeedKey } from '@/store/healthStore';
+import { mitraKey } from '@/store/mitraStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore } from '@/store/useWorkoutStore';
 import type { WorkoutData } from '@/types/workout';
@@ -95,6 +97,21 @@ it('keeps the planned workout after enough sleep, and says nothing of training o
   await open({ read: async () => records(fortnight(8)) }, true, { history: [legDay(4)] });
   await press('Sleep');
   expect(text()).toContain('No sleep debt'); expect(named('Open Leg Day')).toHaveLength(1); expect(named('As planned')).toHaveLength(0);
+});
+it('takes nothing more off a workout Mitra already made lighter', async () => {
+  localStorage.setItem(mitraKey('guest'), writeMitraMemory(withToday(NO_MEMORY, Date.now(), 'easier', 'you asked for it')));
+  await open({ read: async () => records(fortnight(5)) }, true, { history: [legDay(4)] });
+  expect(text()).toContain('Lighter today, because you asked for it');
+  await press('Sleep');
+  expect(named('Lighter Leg Day')).toHaveLength(0);
+  await press('Open Leg Day');
+  expect(text()).toContain('2 × 5');
+});
+it('offers no workout on a day the person keeps free', async () => {
+  localStorage.setItem(mitraKey('guest'), writeMitraMemory({ ...NO_MEMORY, datesOff: [dateKey(Date.now())] }));
+  await open({ read: async () => records(fortnight(5)) }, true, { history: [legDay(4)] });
+  expect(text()).toContain('Rest day'); await press('Sleep');
+  expect(text()).toContain('3 h of sleep debt'); expect(named('Lighter Leg Day')).toHaveLength(0);
 });
 it('offers no workout while one is under way', async () => {
   await open({ read: async () => records(fortnight(5)) }, true, { active: legDay(0, false) });
