@@ -1646,7 +1646,7 @@ rules, the on-device video rule and existing tests still apply to the work.
 - **A week's line is plain facts** from the log, not signed as Mitra's.
 - **The slider covers** the time since the first workout, from 12 weeks to a year.
 - Ask Mitra (D-093) and the future you (D-095) open from it, as on the phone.
-- Lift, Check form, History and Progress are at the top. D-102 gives the last three a
+- Lift, Check form, History and Progress are at the top. D-103 gives the last three a
   laptop layout.
 
 ### D-097 A squat replayed on the 3D body
@@ -1779,7 +1779,7 @@ rules, the on-device video rule and existing tests still apply to the work.
   starting from the mockup's figure files, which have the fingers from before the
   repair.
 
-### D-102 Laptop pages for History, Progress and Check form
+### D-103 Laptop pages for History, Progress and Check form
 
 - The user's role for the website is analysis on a big screen (2026-12-23), and asked
   for the laptop version to be polished (2027-01-02). The points below are Claude's choices.

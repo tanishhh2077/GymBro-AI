@@ -96,7 +96,7 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   a slider through the weeks. Code and rules: [src/desk/AGENTS.md](../src/desk/AGENTS.md)
   and `src/core/trainingYear.ts`. Browser specs run at 1000 px wide, so they get the
   phone's Home; `desk.spec.ts` sets its own size. The same window gives the pages a top line and
-  History, Progress and Check form a layout of their own (`src/desk/pages.css`, D-102).
+  History, Progress and Check form a layout of their own (`src/desk/pages.css`, D-103).
 - **Sleep debt and energy (D-094):** the Sleep sheet opens on Today, with
   sleep debt, the day's energy line and the best time to lift; the body's light follows
   it. After short sleep the next workout is offered with fewer sets. Code:

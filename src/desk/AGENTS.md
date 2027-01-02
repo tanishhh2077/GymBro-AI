@@ -14,7 +14,7 @@ the weeks that moves both (D-075). It loads only there.
 
 ## The laptop pages
 
-- `pages.css` lays out the pages that have a tab bar on a phone (D-102). App adds `app-desk-page` only in a laptop
+- `pages.css` lays out the pages that have a tab bar on a phone (D-103). App adds `app-desk-page` only in a laptop
   window, so a rule there never reaches a phone. `DeskBar` takes the place of the tab bar.
 - History passes `wide` to the phone's component; Progress has `DeskProgress.tsx`, which shows the phone's `ExerciseDetail`.
 - Choosing a row keeps focus on it. The list has the page's `h1`, so what shows beside it starts at `h2`.

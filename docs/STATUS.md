@@ -95,7 +95,7 @@ compared, the guess showing while labeling, triceps extensions) are fixed with t
 - Limits: naming deadlifts and bench presses has only synthetic tests. No iPhone
   video or phone was tested.
 
-### 2027-01-02 - Laptop pages, and a first look in WebKit (D-102)
+### 2027-01-02 - Laptop pages, and a first look in WebKit (D-103)
 
 Claude Code (Opus 5.6). History, Progress and Check form have a laptop layout, with the
 same top line as Home.
