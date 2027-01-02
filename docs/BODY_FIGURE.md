@@ -7,8 +7,8 @@ another site.
 
 | File | Holds | SHA-256 |
 |------|-------|---------|
-| `male.body` | the man, his waking pose and six squat poses | `93f16051b49e4520ac360c8469ad2e3d280b765ce7602653d639b178d2296697` |
-| `female.body` | the same for the woman | `4ae9c3a3be8a35c389f37343c8eb049cc2621be294cfffe6cde1527a791cb873` |
+| `male.body` | the man, his waking pose and six squat poses | `82bff0627c81135fdb5a1570eeb2c4d5a2f2515c8b638badcde0ebe80c83331b` |
+| `female.body` | the same for the woman | `a89ad3d478b7913ef7ef93c15ae751caf41695c54831b5362369f48e5c8baedc` |
 | `organs.body` | the heart and the brain | `8c1a3f9ac5471431eecc7774d0f8cfc1aff3ed50331155ebc362f9f6604084b6` |
 
 ## Sources and licences
