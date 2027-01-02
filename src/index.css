@@ -240,6 +240,7 @@
     height: clamp(18rem, 46vh, 40rem); background: #0a0a0a; touch-action: pan-y; cursor: grab;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
+  .replay-body { border-radius: 0; height: clamp(14rem, 34vh, 30rem); }
   .body-stage:active { cursor: grabbing; }
   .body-stage canvas { @apply absolute inset-0 h-full w-full; pointer-events: none; opacity: 0; transition: opacity .2s; }
   .body-stage canvas[data-ready="true"], .body-stage canvas[data-ready="true"] + canvas { opacity: 1; }

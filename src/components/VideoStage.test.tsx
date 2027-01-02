@@ -75,23 +75,34 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The rule has its own tests; one test here needs a counted set.
+const squat = vi.hoisted(() => ({ counted: false }));
+vi.mock("@/core/repFindings", async original => {
+  const real = await original<typeof import("@/core/repFindings")>();
+  return { ...real, findSquatReps: (pose: Parameters<typeof real.findSquatReps>[0]) => squat.counted
+    ? { status: "counted", version: real.REP_FINDINGS_VERSION, side: "left", reps: [{ start: 0, bottom: 1, end: 2 }], movementLeftOut: false, standouts: null, notCompared: [] } : real.findSquatReps(pose) };
+});
+
 describe("VideoStage", () => {
   it("shows squat findings beside the replay, for squats only, and hides them while labeling", async () => {
-    const findings = () => container.querySelector('[aria-label="Squat reps"]');
+    const findings = () => container.querySelector('[aria-label="Your squat"]');
     render();
     expect(findings()).toBeNull();
     act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={retain} />));
     // This clip has no tracked legs, so it is refused while the replay stays usable.
-    expect(findings()?.textContent).toContain("Couldn\u2019t count this one");
+    expect(findings()?.textContent).toContain("Couldn\u2019t replay this one");
     expect(play().disabled).toBe(false);
     await click([...container.querySelectorAll("button")].find(b => b.textContent === "Label reps")!);
     expect(findings()).toBeNull();
   });
 
-  it("keeps squat findings out of released builds", () => {
+  it("shows the count in the installed app, which is not a development build", () => {
+    squat.counted = true;
     vi.stubEnv("DEV", false);
     act(() => root.render(<VideoStage exercise={analysisExercise("back-squat")} clip={clip()} retainMedia={retain} />));
-    expect(container.querySelector('[aria-label="Squat reps"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Your squat"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Go to a rep"]')).not.toBeNull();
+    squat.counted = false;
     vi.unstubAllEnvs();
   });
 

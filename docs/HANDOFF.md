@@ -19,7 +19,9 @@ workout sync through Supabase) plus on-device video analysis: the user picks one
 the fixed 31-entry catalog (`ml/gymbro_ml/exercises.py`, mirrored in the app)
 and one local video; MediaPipe pose estimation (body landmark positions per
 frame) runs on the phone and the app draws a skeleton overlay and the main
-joint's 2D angle chart. Development builds also count back squats (D-081).
+joint's 2D angle chart. It names a squat, deadlift or bench press by itself and
+replays a squat on the 3D body (D-097). It also
+counts squats and names a clearly higher or deeper rep, marked as a test.
 There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## How to start

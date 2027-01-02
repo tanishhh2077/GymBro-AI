@@ -8,11 +8,11 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-096. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-097. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
-first version of Mitra (D-093) and the laptop Home (D-096), the code still has the earlier screens and behavior.
+first version of Mitra (D-093), the laptop Home (D-096) and the squat replay (D-097), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1647,3 +1647,31 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Ask Mitra (D-093) and the future you (D-095) open from it, as on the phone.
 - Lift, Check form, History and Progress are at the top. Those screens keep the
   phone's layout for now.
+
+### D-097 A squat replayed on the 3D body
+
+- The first version of D-077's form check and the last step of D-082's build
+  order. The user chose a replay with a takeaway such as "Rep 6 was higher" over
+  a replay alone, and expects the app to know the exercise (2026-12-25).
+- The points below are Claude's choices.
+- **Naming the lift.** When nobody has chosen an exercise, the app names a squat,
+  a deadlift or a bench press from where the torso, hips and hands go, and stays
+  silent otherwise. These are families: a front squat reads as a squat. A choice
+  by the person always wins, and a video linked to a logged set is never renamed.
+- **The replay.** A counted squat set plays on the 3D figure in step with the
+  video. The figure copies only hip depth and timing, on a fixed scale (the hips'
+  drop as a share of their own standing height), and the screen says so.
+  Deadlifts and bench presses have no replay yet, because the app does not hold
+  those figure files.
+- **The takeaway.** A rep is named only when its depth clearly differs, by the
+  limits tested on 2026-12-27: 12 of 12 takeaways were right, and 8 of 20 uneven
+  reps were missed. A set that could not be compared is never called even.
+- **Shown in the phone app, marked as a test** (the user's choice, 2027-01-01).
+  Only the user has the app, and their gym videos are the real iPhone test that
+  is still missing. This replaces D-081's limit to development builds. Before
+  anyone else gets the app, the count and takeaway must be checked again. Not
+  chosen: hiding them until more videos are tested.
+- Nothing is saved. `squatTrace` holds only times and depths, so that a later
+  feature can keep a squat without keeping a video or body positions.
+- Not chosen: copying the whole body onto the figure. One camera does not
+  measure depth toward it, so the back and knees would be invented.

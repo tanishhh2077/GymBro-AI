@@ -10,6 +10,20 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-01 - Squat replay on the 3D body (D-097)
+
+Claude Code (Opus 5.6). Analyze names a squat, deadlift or bench press, replays a
+counted squat set on the 3D figure beside the video, and says which rep was
+clearly higher or deeper, marked as a test. Independently reviewed; its five
+findings (lunges named as squats, depth after the lifter moves nearer, reps not
+compared, the guess showing while labeling, triceps extensions) are fixed with tests.
+
+- Real footage: one whole-body barbell squat clip was named right. Its first 14
+  seconds were counted and replayed in step; the whole 20 seconds were refused.
+  Eight clips without whole legs in view were left unnamed.
+- Limits: naming deadlifts and bench presses has only synthetic tests. No iPhone
+  video or phone was tested.
+
 ### 2027-01-01 - The laptop Home (D-096)
 
 Claude Code (Opus 5.6). In a wide window, Home shows the body beside each muscle's
