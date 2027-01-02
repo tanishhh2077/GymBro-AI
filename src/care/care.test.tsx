@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import App from '@/App';
 import { emptyWorkoutData } from '@/core/workouts';
-import { parseMitraMemory } from '@/core/mitraMemory';
+import { dayAhead, NO_MEMORY, parseMitraMemory, writeMitraMemory } from '@/core/mitraMemory';
 import { mitraKey } from '@/store/mitraStore';
 import { createWorkoutRepository } from '@/store/workoutRepository';
 import { createWorkoutStore, type WorkoutStore } from '@/store/useWorkoutStore';
@@ -52,6 +52,13 @@ it('bends the plan for exams and gives it back with Undo', async () => {
   await open(); await press(/Leg Day$/, 'Ask Mitra', 'Life happens', 'Exams', 'Adjust the plan');
   expect(memory().life).toMatchObject({ kind: 'exams', train: 'shorter' });
   await press('Undo'); expect(memory().life).toBeUndefined();
+});
+it('never ends something before it begins when it is chosen again', async () => {
+  const from = dayAhead(Date.now(), 20), until = dayAhead(Date.now(), 30);
+  localStorage.setItem(mitraKey('guest'), writeMitraMemory({ ...NO_MEMORY, life: { kind: 'exams', from, until, train: 'shorter' } }));
+  await open(); await press(/Leg Day$/, 'Ask Mitra', 'Life happens', 'Exams', 'Change the plan');
+  // Two weeks is what exams usually take, counted from their first day.
+  expect(memory().life).toMatchObject({ kind: 'exams', from, until: dayAhead(Date.now(), 33) });
 });
 it('runs four moves of 30 seconds, and only when started', async () => {
   vi.useFakeTimers({ now: Date.now() });

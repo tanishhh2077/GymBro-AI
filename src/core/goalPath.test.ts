@@ -112,3 +112,9 @@ it('keeps every goal inside its limits', () => {
   expect(JSON.stringify(plan('trainer', { about: { injuries: ['Shoulders'] } }).stages)).not.toMatch(/push-up|pull-up/i);
   expect(JSON.stringify(plan('yoga', { training: { avoid: ['Handstand'] } }).stages)).not.toContain('handstand');
 });
+it('shows no count beside a goal that is already done', () => {
+  // A first pull-up finishes the practice goal after one workout, so "1 so far" would contradict Done.
+  const made = plan('athlete', { history: [workout(2, [['Pull-up', 1]])] }), practice = at(made, 'soon').find(goal => goal.id === 'pull')!;
+  expect(practice).toMatchObject({ text: 'Practise pull-ups in 4 workouts', done: true });
+  for (const { goals } of made.stages) for (const goal of goals) if (goal.done) expect(goal.soFar, goal.text).toBeUndefined();
+});

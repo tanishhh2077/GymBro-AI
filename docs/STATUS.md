@@ -10,6 +10,19 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Bug, privacy and security pass over the whole app
+
+Claude Code (Opus 5.6), with a fresh review of the fixes. Mitra now hears more plain
+words for a crisis or an emergency, a deleted AI key can't come back from a slow start,
+a break planned for later no longer ends before it begins, and a finished pull-up goal
+no longer shows a count. Build tools with known problems were updated.
+
+- Checks in a cloud session on Node 22: see the pull request. The database rules passed
+  on a local PostgreSQL 16; the live project was only read. About 4,000 random taps on
+  four screen sizes in Chromium gave no error, broken text or sideways scrolling.
+- Limits: nothing was tried on a real phone or with a real AI key. What is left is in
+  the handoff backlog.
+
 ### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven

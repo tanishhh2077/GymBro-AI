@@ -20,10 +20,10 @@ export function LifeSheet({ data, memory, now, disabled, newId, onReply, onClose
   const going = memory.life && memory.life.until >= dateKey(now) ? memory.life : undefined;
   const [kind, setKind] = useState<LifeKind | undefined>(going?.kind), [train, setTrain] = useState<LifeTraining>(going?.train ?? 'shorter');
   const [days, setDays] = useState(() => going ? daysBetween(now, dateOf(going.until)) + 1 : 7);
-  // Something that hasn't begun can't end before it does.
-  const starts = going?.kind === kind && going && going.from > dateKey(now) ? going.from : dateKey(now), first = daysBetween(now, dateOf(starts)) + 1;
+  // Something that hasn't begun can't end before it does, and its usual length counts from there.
+  const firstDay = (next: LifeKind | undefined) => going && going.kind === next && going.from > dateKey(now) ? daysBetween(now, dateOf(going.from)) + 1 : 1, first = firstDay(kind);
   const until = dayAhead(now, days - 1), ask = { text: '', data, memory, now, newId };
-  const choose = (next: LifeKind) => { setKind(next); setTrain(LIFE_USUAL[next].train); setDays(LIFE_USUAL[next].days); };
+  const choose = (next: LifeKind) => { setKind(next); setTrain(LIFE_USUAL[next].train); setDays(firstDay(next) - 1 + LIFE_USUAL[next].days); };
   const save = () => { if (kind) onReply(LIFE_NAMES[kind], planLife(ask, { kind, from: going?.kind === kind ? going.from : dateKey(now), until, train })); };
   return <LiftSheet title="Life happens" note={going ? lifeText(going, now) : 'What’s going on? The plan bends, and nothing counts as missed.'} className="home-sheet care-life" clear onClose={onClose} onClosed={onClosed}>
     <div className="lift-chips" role="group" aria-label="What is going on">{LIFE_KINDS.map(item => <button key={item} type="button" aria-pressed={kind === item} onClick={() => choose(item)}>{item === 'other' ? 'Busy' : LIFE_NAMES[item]}</button>)}</div>
