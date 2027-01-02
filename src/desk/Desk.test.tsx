@@ -75,10 +75,16 @@ it('opens the next workout without starting it, and reaches the other screens fr
   }
 });
 
+it('opens the future you, and comes back to the laptop Home', async () => {
+  await open({ history }); await press('Meet the future you');
+  await vi.waitFor(() => expect(title()).toBe('Meet the future you'));
+  await press('Back to Home'); expect(host.querySelector('.desk')).not.toBeNull();
+});
+
 it('says what will be here before the first workout, with no slider over nothing', async () => {
   await open();
   expect(host.querySelector('.desk-empty')!.textContent).toBe('Your progress shows up here after your first workout.');
-  expect(slider()).toBeNull(); expect(host.querySelector('.desk-under p')!.textContent).toBe('');
+  expect(host.textContent).not.toContain('future you'); expect(slider()).toBeNull(); expect(host.querySelector('.desk-under p')!.textContent).toBe('');
 });
 
 it('asks Mitra beside the body, and what Mitra moves changes what is next', async () => {

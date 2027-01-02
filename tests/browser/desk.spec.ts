@@ -28,6 +28,14 @@ for (const [width, height, figure] of [[1440, 900, 'man'], [1024, 600, 'woman']]
     await expect(page.getByRole('img', { name: /^Back squat, from / })).toBeVisible();
     await page.keyboard.press('Escape');
 
+    // A past week is for looking back, so what is next shows only on this week.
+    await expect(page.getByRole('button', { name: 'Meet the future you', exact: true })).toHaveCount(0);
+    await slider.press('End');
+    await page.getByRole('button', { name: 'Meet the future you', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Meet the future you', exact: true })).toBeFocused();
+    await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
+    await expect(page.locator('.desk')).toBeVisible();
+
     // Settle first: the figure glides back from the close view of the legs.
     const slot = (await page.locator('.desk-body .lift-slot').boundingBox())!;
     await expect(async () => {

@@ -43,6 +43,8 @@
 .desk-line svg { color: var(--lift-dim); transition: transform .15s; }
 .desk-line:hover svg { transform: translateX(.1875rem); }
 .desk-now-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+/* Side by side where there is room, stacked where the line about what is next needs it. */
+.desk-links { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .desk-link { flex: none; min-height: 2.75rem; padding-inline: 1.125rem; border: 1px solid var(--lift-line); border-radius: 1.375rem; font-size: .9375rem; transition: border-color .15s; }
 .desk-link:hover { border-color: var(--lift-ink); }
 /* Ask Mitra opens over the progress, so the body stays in view beside it. */

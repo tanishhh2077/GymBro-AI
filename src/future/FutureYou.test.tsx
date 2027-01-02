@@ -1,0 +1,41 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { emptyWorkoutData } from '@/core/workouts';
+import type { Workout, WorkoutData } from '@/types/workout';
+import { FutureYou } from './FutureYou';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root, host: HTMLDivElement;
+const WEEK = 7 * 86_400_000, NOW = new Date(2027, 0, 1, 18).getTime();
+const squats = (weeks: number, reps = 5): Workout[] => Array.from({ length: weeks }, (_, i) => { const at = NOW - (weeks - 1 - i) * WEEK - 3_600_000; return { id: `w${i}`, name: 'Leg Day', unit: 'kg', startedAt: at - 1000, finishedAt: at,
+  exercises: [{ id: `e${i}`, name: 'Back squat', sets: [{ id: `s${i}`, reps, weight: 100 + i }] }] }; });
+beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(NOW); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); });
+const open = (data: Partial<WorkoutData>) => act(async () => root.render(<FutureYou data={{ ...emptyWorkoutData(), ...data }} available onClose={() => {}} />));
+const press = (name: string) => act(async () => [...document.querySelectorAll('button')].find(item => item.textContent === name)!.click());
+const titles = () => [...host.querySelectorAll('.future-pair h2')].map(item => item.textContent);
+const ranges = () => [...host.querySelectorAll('.future-pair .sr-only')].map(item => item.textContent!);
+
+it('says what to log when there is too little', async () => {
+  await open({ history: squats(2) });
+  expect(host.textContent).toContain('three workouts over two weeks'); expect(host.querySelector('.future-pair')).toBeNull();
+});
+it('sets today’s habit beside the plan, and always gives ranges', async () => {
+  await open({ history: squats(12), training: { daysPerWeek: 4 } });
+  expect(titles()).toEqual(['If nothing changes', 'If you follow your plan']);
+  for (const range of ranges()) expect(range).toMatch(/^[\d.]+ to [\d.]+ kg$/);
+  expect(host.textContent).toContain('An estimate from your own log'); expect(host.textContent).toMatch(/About \d+ kg ahead by then/);
+  const before = ranges(); await press('Jan 31'); expect(ranges()).not.toEqual(before);
+});
+it('offers a day more when the plan is already kept, and a break leaves the person behind', async () => {
+  await open({ history: squats(12), training: { daysPerWeek: 1 } });
+  expect(titles()[1]).toBe('With one more day'); expect(host.textContent).toContain('about as often as you planned');
+  await press('Three weeks off'); expect(host.textContent).toMatch(/behind by then|About the same/);
+});
+it('shows what earlier estimates would have been, and says when there are none yet', async () => {
+  await open({ history: squats(12) });
+  expect(host.textContent).toMatch(/\d of your last \d results landed inside the range/);
+  await open({ history: squats(4) });
+  expect(host.textContent).toContain('logged this lift for about six weeks');
+});

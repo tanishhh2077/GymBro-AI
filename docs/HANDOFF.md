@@ -93,6 +93,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
   GitHub's Mac and has never run on an iPhone.
+- **Meet the future you (D-095):** Home opens two likely versions of the
+  person, with ranges for a lift, goals and past checks. Code and rules:
+  [src/future/AGENTS.md](../src/future/AGENTS.md), `src/core/forecast.ts` and
+  [FORECAST.md](FORECAST.md). Tested on made-up logs only.
 - **Mitra (D-093):** "Ask Mitra" on Home's next workout answers, moves workouts,
   eases a day and remembers. Settings, You and your plan has how it talks, what it
   remembers and its AI. Code and rules: [src/mitra/AGENTS.md](../src/mitra/AGENTS.md).

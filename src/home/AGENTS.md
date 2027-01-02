@@ -13,4 +13,6 @@ the body, one line about what is next, Lift and a small Check form.
 - A wide window shows [desk](../desk/AGENTS.md) instead.
 - Nothing shows for the heart or the brain until there is real data for them. Their
   sheets are in [health](../health/AGENTS.md).
+- "Meet the future you" opens [the two futures](../future/AGENTS.md) once a workout is
+  logged, and steps aside during a workout.
 - `HomeStat` sits in the app's top bar, beside Settings.

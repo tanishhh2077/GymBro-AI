@@ -10,17 +10,28 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
-### 2027-01-01 - The laptop Home
+### 2027-01-01 - The laptop Home (D-096)
 
 Claude Code (Opus 5.6). In a wide window, Home shows the body beside each muscle's
 main lift, and a slider through up to a year of weeks moves both.
 
 - Checks in a cloud session on Node 22.24.0: `npm test`
-  3836 passed, 2 skipped; lint; build; 113 browser tests. Self-reviewed.
+  3933 passed, 2 skipped; lint; build; 119 browser tests. Self-reviewed.
 - Looked at in Chromium with a software renderer and made-up workouts, on the man and
   the woman, at 1440 x 900, 1280 x 720, 1024 x 768 and 1920 x 1000.
 - Limits: not run in Safari or Firefox or on a real laptop, and never with a real
   account's synced workouts. History, Progress and Analyze keep the phone's layout.
+
+### 2027-01-01 - Meet the future you (D-095)
+
+Claude Code (Opus 5.6). Home opens two likely versions of the person side by side,
+with a range for a lift under each, choices to try, goals and a look back at what
+earlier estimates would have said. Rules in [FORECAST.md](FORECAST.md).
+
+- Checks in a cloud session on Node 22.24.0: see the pull request. Looked at in
+  Chromium at 390 x 844, 320 x 568 with larger text, and landscape. One fresh
+  review by a separate Claude session; its findings are fixed.
+- Limits: tried on made-up logs only, never on a real person's or on a phone.
 
 ### 2027-01-01 - Sleep debt and the day's energy (D-094)
 
