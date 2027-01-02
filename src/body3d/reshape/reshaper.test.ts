@@ -55,4 +55,12 @@ describe.each(['male', 'female'] as Figure[])('reshaping the %s figure', figure 
     expect(low.held).toBe(true); expect(low.places).toEqual(reshaper.fit({ height: 175, weight: 30 }).places);
     expect(reshaper.fit({ height: 175, weight: 70 }).held).toBe(false);
   });
+  it.each([['the sculpted figure', null], ['someone’s own body', bodies[1][1]]] as Array<[string, Measures | null]>)('grows %s only where it is told to', (_, measures) => {
+    const now = reshaper.fit(measures), later = reshaper.fit(measures, { chest: 1.03, thigh: 1.03, arm: 1.05 });
+    expect(later.tapes.chest).toBeCloseTo(now.tapes.chest * 1.03); expect(later.tapes.waist).toBe(now.tapes.waist); expect(later.tall).toBe(now.tall);
+    expect(reshaper.fit(measures).places).toEqual(now.places);
+    const wide = (places: Float32Array, low: number, high: number) => { let out = 0; for (let i = 0; i < places.length; i += 3) if (places[i + 1] > low && places[i + 1] < high) out = Math.max(out, places[i]); return out; };
+    expect(wide(later.places, .68, .74)).toBeGreaterThan(wide(now.places, .68, .74));
+    if (!measures) { let most = 0; for (let i = 0; i < now.places.length; i++) most = Math.max(most, Math.abs(now.places[i] - rest[i])); expect(most).toBeLessThan(.0001); }
+  });
 });

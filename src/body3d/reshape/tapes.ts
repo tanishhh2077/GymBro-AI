@@ -10,6 +10,8 @@ import type { Figure } from '../figureFile';
 export const TAPES = ['neck', 'shoulders', 'chest', 'arm', 'forearm', 'waist', 'hips', 'thigh', 'calf'] as const;
 export type Tape = typeof TAPES[number];
 export type TapeValues = Record<Tape, number>;
+/** What a tape reads later against now, as a factor; tapes left out stay as they are. */
+export type Growth = Readonly<Partial<TapeValues>>;
 export type Measures = { height: number; weight: number } & Partial<TapeValues>;
 
 /** Average, how it grows with weight and with height (as powers), and how far people of one height and weight differ (as a share). */

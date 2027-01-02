@@ -42,3 +42,5 @@
 .future-more summary:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
 .future-more[open] summary svg { transform: rotate(180deg); }
 .future-more p { padding-bottom: .875rem; color: var(--lift-dim); font-size: .9375rem; }
+.future-shape { width: 100%; margin-top: .5rem; }
+.future-body { margin-bottom: .375rem; }

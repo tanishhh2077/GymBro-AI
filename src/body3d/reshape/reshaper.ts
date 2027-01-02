@@ -1,7 +1,7 @@
 import type { Figure, FigureArray, FigureHead, Opened, Vec3 } from '../figureFile';
 import { facing, heatSpread, unit, type Spread } from './heat';
 import { softCurve, tapeLength } from './tapeLine';
-import { bodyFat, expectTapes, notThinner, TAPES, type Measures, type Tape, type TapeValues } from './tapes';
+import { bodyFat, expectTapes, notThinner, TAPES, type Growth, type Measures, type Tape, type TapeValues } from './tapes';
 
 const smooth = (a: number, b: number, x: number) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const bump = (x: number, centre: number, width: number) => Math.exp(-(((x - centre) / width) ** 2));
@@ -23,6 +23,7 @@ interface Settings extends Frame {
   amounts: Amounts; soft: number; keep: number; turn: number; shift: number; stride: number; hand: number;
   trunk: (y: number) => number; leg: (y: number) => number; limb: (y: number) => number;
 }
+interface Solved { want: TapeValues; settings: Settings; height: number; held: boolean }
 /** Points to move: where they are, what fat hides, and how much they belong to an arm, a hand and the head. */
 interface Points { n: number; X: Float32Array; D: Float32Array; arm: Float32Array; head: Float32Array; hand?: Float32Array; skin?: Uint8Array; out: Float32Array }
 interface Ring extends Points { slope: readonly [number, number] }
@@ -77,6 +78,7 @@ export class Reshaper {
   private wrist!: Vec3;
   private nearArm: Points | null = null;
   private restGaps: number[] | null = null;
+  private solved: { key: string; body: Solved } | null = null;
 
   constructor(private readonly figure: Figure, head: FigureParts, private readonly arrays: Record<'p1' | 'n1' | 'skin' | 'index', FigureArray>, shares: ArrayLike<number>) {
     const { p1, index } = arrays, n = this.n = head.points, K = this.K = PLACES[figure];
@@ -306,37 +308,63 @@ export class Reshaper {
     return sum / 6 * 1000;
   }
 
-  /** The body for these measurements, in centimetres and kilograms. Tapes left out are estimated. The same numbers always give the same body. */
-  fit(given: Measures): BodyShape {
-    const { K, figure, n, all } = this, { measures: { height, weight, ...tapes }, held } = notThinner(figure, given), metres = height / 100;
+  /** Moves the tapes until they read `want`. Starts from `a` and changes it. */
+  private reach(a: Amounts, want: TapeValues, soft: number, keep: number, frame: Frame): Settings {
+    for (let round = 0; round < 14; round++) {
+      let off = 0;
+      for (const name of ['chest', 'neck', 'waist', 'hips', 'thigh', 'calf', 'arm', 'forearm', 'shoulders'] as const) {
+        const reads = this.read(name, this.settings(a, soft, keep, frame)), miss = want[name] / reads - 1;
+        off = Math.max(off, Math.abs(miss));
+        if (name === 'shoulders') a.broad = between(-.045, .06, a.broad + miss * .9 * reads / 100 / 4 / frame.scale);
+        else a[name] = between(-.6, 1.6, a[name] + miss * (1 + a[name]));
+      }
+      if (off < .0012) break;
+    }
+    return this.settings(a, soft, keep, frame);
+  }
+
+  /** The settings for these measurements. */
+  private solve(given: Measures): Solved {
+    const { K, figure, all } = this, { measures: { height, weight, ...tapes }, held } = notThinner(figure, given), metres = height / 100;
     // Taller people's heads are not taller by as much.
     let scale = metres / K.top, crown = 1;
     for (let i = 0; i < 6; i++) { crown = scale ** -.5 * (1 + .035 * between(0, 1, (weight / (metres * metres) - 27) / 14)); scale = metres / (this.neckY + (K.top - this.neckY) * crown); }
-    const a = this.none(), order = ['chest', 'neck', 'waist', 'hips', 'thigh', 'calf', 'arm', 'forearm', 'shoulders'] as const;
+    const a = this.none();
     const solve = (lean: number) => {
       const want = expectTapes(figure, { height, weight: weight * Math.exp(lean), ...tapes }).all, fat = bodyFat(figure, height, want, figure === 'male' ? want.waist : want.waist * .95);
       const soft = between(-.6, 1.9, (fat - K.lean) / 14), keep = between(0, 1.25, 1 - (fat - K.lean) / 12.5), frame = { scale, crown, face: between(-.25, 1.3, soft) * .11 };
-      for (let round = 0; round < 14; round++) {
-        let off = 0;
-        for (const name of order) {
-          const reads = this.read(name, this.settings(a, soft, keep, frame)), miss = want[name] / reads - 1;
-          off = Math.max(off, Math.abs(miss));
-          if (name === 'shoulders') a.broad = between(-.045, .06, a.broad + miss * .9 * reads / 100 / 4 / scale);
-          else a[name] = between(-.6, 1.6, a[name] + miss * (1 + a[name]));
-        }
-        if (off < .0012) break;
-      }
-      const settings = this.settings(a, soft, keep, frame);
+      const settings = this.reach(a, want, soft, keep, frame);
       return { want, fat, settings, litres: this.volume(this.move(all, settings)) };
     };
     let found = solve(0);
     // The guess for the missing tapes leans towards what fits the weight, but doesn't follow it all the way. A litre of
     // person weighs about a kilogram, a little less with more fat.
     if (TAPES.some(t => !tapes[t])) { const lean = between(-.22, .22, Math.log(weight / (found.litres * (1.035 - .0013 * found.fat))) * .62); if (Math.abs(lean) > .01) found = solve(lean); }
-    const { settings, want } = found;
-    settings.turn = this.clearTurn(settings);
+    return { want: found.want, settings: found.settings, height, held };
+  }
+
+  /** The figure as it was sculpted, with what its tapes read. */
+  private sculpted(): Solved {
+    const settings = this.settings(this.none(), 0, 1, { scale: 1, crown: 1, face: 0 });
+    return { want: Object.fromEntries(TAPES.map(name => [name, this.read(name, settings)])) as TapeValues, settings, height: this.K.top * 100, held: false };
+  }
+
+  /**
+   * The body for these measurements, in centimetres and kilograms, or the sculpted figure without them. Tapes left out are
+   * estimated. `growth` then makes some tapes read more or less, with everything else about the body unchanged. The same
+   * numbers always give the same body.
+   */
+  fit(given: Measures | null, growth: Growth = {}): BodyShape {
+    const { figure, n, all } = this, key = JSON.stringify(given);
+    // Two futures of one person start from the same body.
+    if (this.solved?.key !== key) this.solved = { key, body: given ? this.solve(given) : this.sculpted() };
+    const { want: today, settings: base, height, held } = this.solved.body, grows = Object.keys(growth).length > 0;
+    const want = grows ? Object.fromEntries(TAPES.map(t => [t, today[t] * (growth[t] ?? 1)])) as TapeValues : today;
+    const settings = grows ? this.reach({ ...base.amounts }, want, base.soft, base.keep, base) : { ...base };
+    // The sculpted figure's arms hang where the sculptor put them, and turn out only by what growing needs.
+    settings.turn = given ? this.clearTurn(settings) : grows ? Math.max(0, this.clearTurn(settings) - this.clearTurn(base)) : 0;
     const places = this.move(all, settings, new Float32Array(n * 3)), P = this.move(this.bones, settings);
-    return { places, ...this.surface(places, settings), held, tall: (this.neckY + .15 * crown) * scale, tapes: want, fat: bodyFat(figure, height, want, figure === 'male' ? want.waist : this.read('narrow', settings)),
+    return { places, ...this.surface(places, settings), held, tall: (this.neckY + .15 * base.crown) * base.scale, tapes: want, fat: bodyFat(figure, height, want, figure === 'male' ? want.waist : this.read('narrow', settings)),
       joints: Array.from({ length: this.bones.n }, (_, i): Vec3 => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]) };
   }
 

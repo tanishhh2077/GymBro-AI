@@ -18,7 +18,7 @@ async function seed(page: Page) {
     const history = bumps.flatMap((bump, i) => [day(`legs${i}`, 'Leg Day', (15 - i) * 7 + 2, 'Back squat', 90 + Math.round(i / 2) * 2.5 + bump, i % 4 === 3 ? 6 : 5),
       ...(i % 2 ? [day(`push${i}`, 'Push Day', (15 - i) * 7 + 4, 'Bench press', 65 + Math.round(i / 4) * 2.5, 5)] : [])]).reverse();
     const repository = createWorkoutRepository(indexedDB), current = await repository.load();
-    await repository.save(current.revision, { ...emptyWorkoutData(), revision: current.revision, history, training: { daysPerWeek: 4 },
+    await repository.save(current.revision, { ...emptyWorkoutData(), revision: current.revision, history, training: { daysPerWeek: 4 }, about: { birthYear: 1995, figure: 'woman', height: 165, lengthUnit: 'cm' },
       bodyLog: [0, 1, 2, 3].map(i => ({ id: `b${i}`, date: Date.now() - (22 - i * 7) * 86_400_000, weight: 80 - i * .3, unit: 'kg' as const })) });
   });
   await page.reload();
@@ -37,7 +37,9 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     // The fade behind the text is meant to reach past the sides; nothing a person reads may.
     expect(await page.locator('.future-screen').evaluate(screen => [...screen.querySelectorAll('h1, h2, p, button, li, svg')]
       .filter(item => !item.classList.contains('sr-only') && (item.getBoundingClientRect().right > innerWidth || item.scrollWidth > item.clientWidth + 1)).map(item => item.outerHTML.slice(0, 80)))).toEqual([]);
+    await expect(page.getByText(/^Round the thigh, your body is likely up to [\d.]+\scm larger/)).toBeVisible({ timeout: 30_000 });
     await button(page, 'Three weeks off').click();
+    await expect(page.getByText('Your body would look almost the same either way.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: 'After three weeks off', exact: true })).toBeVisible();
     await expect(page.getByText(/behind by then/)).toBeVisible();
     await expect(page.getByText(/of your last 6 results landed inside the range\.$/)).toBeVisible();
@@ -46,5 +48,8 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     await expect(button(page, 'Bench press, 5 reps')).toBeFocused();
     await button(page, 'Back to Home').click();
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeFocused();
+    await button(page, 'Meet the future you').click();
+    await button(page, 'Use your own shape').click();
+    await expect(page.getByRole('heading', { name: /^Build your body/ })).toBeFocused();
   });
 }

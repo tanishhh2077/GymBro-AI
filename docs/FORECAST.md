@@ -27,3 +27,21 @@ Rules:
   and is not shown to anyone 18 or younger, or where those weeks reach underweight.
 - Sleep, food and heart data do not change the numbers. Adding one needs evidence
   for its size, not only its direction.
+
+## The two bodies
+
+`src/core/futureBody.ts` says how much more a tape round each trained part would
+read, and the 3D figure is moved until it does. It is true to scale, so a year of
+one or two more days a week is a centimetre or two and hard to see.
+
+| Assumption | Value | Where it comes from |
+| --- | --- | --- |
+| Ten weeks at three days, for a beginner | Chest and thigh 2%, upper arm 3.5%, less elsewhere | [Ten weeks at two days](https://pmc.ncbi.nlm.nih.gov/articles/PMC7662789/) in beginners: chest +2.0 cm, thigh +1.1 cm, relaxed arm +1.2 cm. Parts it did not tape are our judgment |
+| Women grow as much as men, as a share | Same numbers | [16 weeks](https://www.researchgate.net/publication/19983337_Muscle_hypertrophy_in_men_and_women): upper arms +7.9% in both |
+| Gains slow down | Logarithmic, counting at least 16 weeks behind everyone | Our judgment; same idea as for strength |
+| More days help, each less than the last | Square root of days a week | Size follows weekly sets with [diminishing returns](https://sportrxiv.org/index.php/server/preprint/view/460). Days alone hardly matter, so this assumes each day brings its own sets |
+| Time off | Holds for 4 weeks, then goes at a quarter of the pace it came | Ten weeks off [shrinks muscle and it returns fast](https://pubmed.ncbi.nlm.nih.gov/39364857/); the numbers are our judgment |
+| How far people differ | 0.3 to 2 times the average | The lowest and highest tenth of study averages were under 0.44 and over 3 kg of lean mass against a mean of 1.5 kg ([review](https://waltersport.com/wp-content/uploads/2026/07/Fat-Free-Mass-Accretion-Limits-Targets-and-Best-Practices-Trexler-et-al.-2026.pdf)) |
+
+- Only muscles trained in the last six weeks of the log change. Waist and body fat stay.
+- People 18 and over only. Their own shape is used if they use it in Build your body.

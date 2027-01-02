@@ -1621,8 +1621,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 - "How close it would have been" reruns the estimate with only what was logged
   four weeks before recent workouts, and shows the misses too.
 - Goals start with this week's training days and end at the top of the range.
-- Both bodies have the same shape. The brighter muscles mark the larger gain. A
-  changed shape waits for an honest way to estimate it.
+- The brighter muscles mark the larger gain. The bodies had one shape at first; see
+  the next entry on them.
 - Body weight goes twelve weeks ahead at most. It needs a birth year and a height,
   and is not shown to anyone 18 or younger or where those weeks reach underweight.
 - Not included: sleep in the numbers, the single change that matters most
@@ -1650,3 +1650,18 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Not chosen: saving the estimates, because a guess would read as a measurement
   later; a forearm field, which the body log does not have; and side-by-side
   bodies, which do not fit a phone.
+
+### D-next (future bodies) The two futures have their own shapes
+
+- This follows a suggestion in "Meet the future you" (D-095). The user has not been
+  asked about the points below.
+- The two bodies differ by the muscle size that training is likely to add, from
+  measured averages in [FORECAST.md](FORECAST.md). A line says the difference as a range.
+- It is drawn to scale. Between two and four days a week, a year makes one or two
+  centimetres, which is hard to see, and the screen says so.
+- For people 18 and over, by birth year or by their own word in Build your body.
+  Everyone else sees two equal bodies. Someone who uses their own shape there sees it
+  here as well, since this screen is about them and is opened on purpose.
+- Not chosen: drawing the change larger than it is, because it would promise a body
+  training rarely gives; and a change in fat or body weight, because the log cannot
+  tell it and nobody should be shown a thinner self to aim for.

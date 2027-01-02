@@ -26,6 +26,8 @@ interface Mesh { array: WebGLVertexArrayObject; count: number }
 /** What `reshape` draws: a surface in metres, its joints and its height. */
 export type StageShape = Pick<BodyShape, 'places' | 'facing' | 'shade' | 'joints' | 'tall'>;
 
+interface Own { mesh: Mesh; buffers: Record<'places' | 'facing' | 'shade', [WebGLBuffer, WebGLBuffer]>; from: StageShape; to: StageShape; along: number; plain: boolean }
+
 const FIELD_OF_VIEW = .42, SHADOW_SIZE = 1024;
 const WAKE = { light: [.22, 1.05], pose: [.42, 1.4], breath: [1.5, 5.2], joints: [.5, .95] } as const;
 /** Seconds the figure takes to wake up. */
@@ -67,8 +69,11 @@ export class BodyStage {
   // Kept for finding what is under a finger.
   private skin: { places: FigureArray; muscle: FigureArray };
   private sculpted: () => StageShape;
-  private own: { mesh: Mesh; buffers: Record<'places' | 'facing' | 'shade', [WebGLBuffer, WebGLBuffer]>; from: StageShape; to: StageShape; along: number; plain: boolean } | null = null;
-  private ownMesh: () => NonNullable<BodyStage['own']>;
+/** Someone's own shape on the one figure or the left of two, and on the right one. */
+  private owns: [Own | null, Own | null] = [null, null];
+  /** Which of the two is being drawn. */
+  private side: 0 | 1 = 0;
+  private ownMesh: () => Own;
 
   constructor(private canvas: HTMLCanvasElement, private bones: HTMLCanvasElement, private figure: Figure, body: Opened<FigureHead>, organs: Opened<OrganHead>) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -154,14 +159,14 @@ export class BodyStage {
   }
 
   /** Someone's own shape, while the standing figure has one. */
-  private get shown() { return this.own && !(this.own.plain && this.own.along >= 1) ? this.own : null; }
-  /** Whether the standing figure still has to glide into its latest shape. */
-  get reshaping() { return !!this.own && this.own.along < 1; }
+  private get shown() { const own = this.owns[this.side]; return own && !(own.plain && own.along >= 1) ? own : null; }
+  /** Whether a standing figure still has to glide into its latest shape. */
+  get reshaping() { return this.owns.some(own => own && own.along < 1); }
 
   /** Starts the standing figure towards this shape, or back to the sculpted one, from whatever it looks like now. Squats and waking keep the sculpted figure. */
-  reshape(shape: StageShape | null) {
-    if (this.lost || (!shape && !this.own)) return;
-    const gl = this.gl, own = this.own ??= this.ownMesh(), to = shape ?? this.sculpted(), k = easeOut(own.along), a = own.from, b = own.to;
+  reshape(shape: StageShape | null, side: 0 | 1 = 0) {
+    if (this.lost || (!shape && !this.owns[side])) return;
+    const gl = this.gl, own = this.owns[side] ??= this.ownMesh(), to = shape ?? this.sculpted(), k = easeOut(own.along), a = own.from, b = own.to;
     const from = k >= 1 ? b : k <= 0 ? a : { places: a.places.map((v, i) => mix(v, b.places[i], k)), facing: a.facing.map((v, i) => mix(v, b.facing[i], k)),
       shade: a.shade.map((v, i) => mix(v, b.shade[i], k)), joints: a.joints.map((v, i) => between(v, b.joints[i], k)), tall: mix(a.tall, b.tall, k) };
     Object.assign(own, { from, to, along: 0, plain: !shape });
@@ -176,7 +181,7 @@ export class BodyStage {
     gl.bindVertexArray(null);
   }
   /** Moves the glide on by this share of the way. */
-  glideShape(share: number) { if (this.own) this.own.along = Math.min(1, this.own.along + share); }
+  glideShape(share: number) { for (const own of this.owns) if (own) own.along = Math.min(1, own.along + share); }
 
   private program(vertex: string, fragment: string): Program {
     const gl = this.gl, program = gl.createProgram();
@@ -261,16 +266,17 @@ export class BodyStage {
     this.standingAt(size, time, camera, on, beat, organs, dt, still);
   }
 
-  /** The same figure twice, each in its own side of the picture, split at `middle` (a share of the width). Hair hangs still. */
+  /** Two figures, each in its own shape and its own side of the picture, split at `middle` (a share of the width). Hair hangs still. */
   drawPair(cameras: readonly [Camera, Camera], lights: readonly [MuscleLight, MuscleLight], middle: number) {
     const size = this.fit();
     if (!size) return;
     const gl = this.gl, split = Math.round(size.w * middle);
     cameras.forEach((camera, side) => {
+      this.side = side ? 1 : 0;
       this.clip = side ? [split, 0, size.w - split, size.h] : [0, 0, split, size.h];
       this.standingAt(size, WAKE_LENGTH, camera, lights[side], 0, { heart: 0, brain: 0 }, 0, true);
     });
-    this.clip = null; gl.disable(gl.SCISSOR_TEST);
+    this.side = 0; this.clip = null; gl.disable(gl.SCISSOR_TEST);
   }
 
   private standingAt(size: { w: number; h: number }, time: number, camera: Camera, on: MuscleLight, beat: number, organs: Readonly<Record<Organ, number>>, dt: number, still: boolean) {

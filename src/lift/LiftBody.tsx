@@ -3,12 +3,14 @@ import type { BodyView, Place } from '@/body3d/bodyView';
 import type { Organ, Spot } from '@/body3d/stage';
 import type { Figure } from '@/body3d/figureFile';
 import type { BodyShape } from '@/body3d/reshape/reshaper';
-import type { Measures } from '@/body3d/reshape/tapes';
+import type { Growth, Measures } from '@/body3d/reshape/tapes';
 import type { MuscleGroup } from '@/types/training';
 import { WHOLE_BODY, type BodyScene } from './bodyScene';
 
 const TAP = 8;
 
+/** What the figure wears: a body, or with `growth` two that start from it. Without measurements they start from the sculpted figure. */
+interface Worn { readonly measures: Measures | null; readonly growth?: readonly [Growth, Growth] }
 type Spots = Readonly<Record<Spot, readonly [x: number, y: number]>>;
 
 /** Keeps the figure standing in whichever slot is on screen, whatever changes first: the screen, the layout or the scene. */
@@ -32,28 +34,33 @@ class Room {
     this.place();
     void this.fit();
   }
-  private measures: Measures | null = null;
-  private told: ((shape: BodyShape | null) => void) | null = null;
+  private worn: Worn | null = null;
+  private told: ((left: BodyShape | null, right: BodyShape | null) => void) | null = null;
   private seconds: number | undefined;
   private fitting = false;
-  /** Gives the figure someone's own shape, or the sculpted one back. `told` hears the body once it is on its way, or null when it could not be made. */
-  wear(measures: Measures | null, told: ((shape: BodyShape | null) => void) | null = null, seconds?: number) { this.measures = measures; this.told = told; this.seconds = seconds; void this.fit(); }
+  /** Gives the figure someone's own shape, two figures one each, or the sculpted one back with null. `told` hears the bodies once they are on their way, or null when they could not be made. */
+  wear(worn: Worn | null, told: ((left: BodyShape | null, right: BodyShape | null) => void) | null = null, seconds?: number) { this.worn = worn; this.told = told; this.seconds = seconds; void this.fit(); }
   /** Always works on the newest numbers and skips the ones in between. */
   private async fit() {
     if (this.fitting) return;
     this.fitting = true;
+    // Lets the screen draw between two bodies.
+    const breathe = () => new Promise(next => window.setTimeout(next));
     try {
-      for (let done: Measures | null | undefined; this.view && done !== this.measures;) {
-        const view: BodyView = this.view, measures: Measures | null = this.measures, shape: BodyShape | null = measures && await view.shapeFor(measures);
-        // Let the screen draw between two bodies.
-        await new Promise(next => window.setTimeout(next));
-        done = measures;
+      for (let done: Worn | null | undefined; this.view && done !== this.worn;) {
+        const view: BodyView = this.view, worn: Worn | null = this.worn;
+        const left: BodyShape | null = worn && await view.shapeFor(worn.measures, worn.growth?.[0]);
+        await breathe();
+        let right: BodyShape | null = null;
+        if (worn?.growth && worn === this.worn && view === this.view) { right = await view.shapeFor(worn.measures, worn.growth[1]); await breathe(); }
+        done = worn;
         if (view !== this.view) { done = undefined; continue; }
-        if (measures !== this.measures && !measures !== !this.measures) continue;
-        view.reshape(shape, this.seconds);
-        if (measures === this.measures) this.told?.(shape);
+        // Half a pair, or one body where two are wanted, is never shown.
+        if (worn !== this.worn && (worn?.growth || this.worn?.growth || !worn !== !this.worn)) continue;
+        view.reshape(left, this.seconds, right);
+        if (worn === this.worn) this.told?.(left, right);
       }
-    } catch (error) { console.warn('Body shape', error); this.told?.(null); } finally { this.fitting = false; }
+    } catch (error) { console.warn('Body shape', error); this.told?.(null, null); } finally { this.fitting = false; }
   }
   show(scene: BodyScene) { this.scene = scene; this.place(); }
   enter(slot: HTMLElement) { this.slots.push(slot); this.place(); }
@@ -147,7 +154,14 @@ export function useBodyScene(scene: BodyScene) {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useBodyShape(measures: Measures | null, told: (shape: BodyShape | null) => void, seconds?: number) {
   const room = useContext(RoomContext);
-  useEffect(() => { room?.wear(measures, told, seconds); }, [room, measures, told, seconds]);
+  useEffect(() => { room?.wear(measures && { measures }, told, seconds); }, [room, measures, told, seconds]);
+  useEffect(() => () => room?.wear(null), [room]);
+}
+/** Gives two figures a shape each while the screen is open: this body, or the standard one, with a different growth. Null keeps both as sculpted. All of it must stay the same between renders until it changes. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useBodyPair(measures: Measures | null, growth: readonly [Growth, Growth] | null, told: (left: BodyShape | null, right: BodyShape | null) => void) {
+  const room = useContext(RoomContext);
+  useEffect(() => { room?.wear(growth && { measures, growth }, told, 1.2); }, [room, measures, growth, told]);
   useEffect(() => () => room?.wear(null), [room]);
 }
 /** Follows where the pointers to the figure end. The callback must stay the same between renders. */
