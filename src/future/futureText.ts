@@ -1,4 +1,4 @@
-import type { Range } from '@/core/forecast';
+import { plateStep, type Range } from '@/core/forecast';
 import { plainNumber } from '@/core/weightDisplay';
 import { shownNumber } from '@/core/bodyNumbers';
 import { BODY_FORECAST } from '@/core/futureBody';
@@ -15,10 +15,10 @@ export function daysText(days: number): string {
   const near = Math.max(.5, Math.round(days * 2) / 2);
   return near === 1 ? '1 day a week' : `${plainNumber(near)} days a week`;
 }
-/** How one future compares with the other, in whole kilos or pounds. */
-export function gapText(now: Range, other: Range, unit: WeightUnit): string {
-  const gap = Math.round(Math.abs(other.middle - now.middle));
-  if (!gap) return 'About the same as if nothing changes.';
+/** How one future compares with the other, in whole kilos or pounds. Where a choice hardly matters, it says what does. */
+export function gapText(now: Range, other: Range, unit: WeightUnit, /** The same date after stopping today. */ stopped: Range): string {
+  const gap = Math.round(Math.abs(other.middle - now.middle)), step = plateStep(now.middle, unit), kept = Math.round((now.middle - stopped.middle) / step) * step;
+  if (gap < step) return `About the same as if nothing changes.${kept > 0 ? ` Stopping for good would probably cost you about ${number(kept)} ${unit} by then.` : ''}`;
   return `About ${gap} ${unit} ${other.middle > now.middle ? 'ahead' : 'behind'} by then. ${other.low < now.high && now.low < other.high ? 'The ranges overlap, so it could still go either way.' : 'The ranges don’t overlap, so the gap is likely to show.'}`;
 }
 const ROUND = { arm: 'upper arm', forearm: 'forearm', chest: 'chest', shoulders: 'shoulders', neck: 'neck', thigh: 'thigh', hips: 'hips', calf: 'calf' } as const;

@@ -85,3 +85,12 @@ it('shows what it remembers on You and your plan, and forgets it there', async (
   await press(/^How Mitra talks/, /^Tough coach/); await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); }); await settle(); expect(store.getState().data.training).toEqual({ coachVoice: 'tough' });
   await press(/^Mitra’s AI/); await write('#mitra-key', 'hello'); expect(sheet().querySelector('[role="alert"]')!.textContent).toContain('doesn’t look like a key');
 });
+it('asks what someone trains for, keeps it, and shows goals up to December', async () => {
+  await open(); await ask(); await press(/^Goals that change with your body/);
+  expect(document.activeElement!.textContent).toBe('Goals that change with your body'); await press(/^Running/, '5K');
+  expect(JSON.parse(localStorage.getItem(mitraKey('guest'))!).path).toEqual({ id: 'run', from: 5000 });
+  expect([...sheet().querySelectorAll('h3')].map(item => item.textContent)).toEqual([expect.stringContaining('This week'), expect.stringContaining('By '), expect.stringContaining('By '), expect.stringContaining('A stretch')]);
+  expect(sheet().textContent).toContain('For running, from 5K now'); expect(sheet().textContent).toContain('Run a half marathon');
+  await press('Change', /^Swimming/); expect(sheet().textContent).toContain('How far can you swim now?'); await press('More questions'); expect(sheet().querySelector('h2')!.textContent).toBe('Ask Mitra');
+  await say('I’m a yoga instructor'); await press('See your goals'); expect(sheet().textContent).toContain('handstand');
+});

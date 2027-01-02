@@ -33,3 +33,33 @@
 .mitra-sent p { margin-bottom: .625rem; color: var(--lift-dim); font-size: .9375rem; line-height: 1.45; text-wrap: pretty; }
 .mitra-ways { grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr)); margin-bottom: .5rem; }
 .mitra-ways button { padding-inline: .25rem; }
+
+/* Goals, shared with Meet the future you. The type grows with the goals, and a line runs down to the last one. */
+.mitra-goals, .mitra-offers .lift-row { width: 100%; text-align: left; }
+.mitra-goals { min-height: 3.75rem; margin-bottom: .875rem; border-block: 1px solid var(--lift-rule); font-weight: 500; }
+.mitra-goals small, .mitra-offers small { display: block; color: var(--lift-dim); font-size: .875rem; font-weight: 400; }
+/* Room for more of the way ahead; the figure moves up with the sheet. */
+body:has(.mitra-sheet--goals) :is(.app-home, .home-sheet) { --home-sheet: 68dvh; }
+.goal-path { margin-bottom: .25rem; }
+.goal-far { margin-bottom: 1rem; padding-block: .875rem; border-block: 1px solid var(--lift-rule); }
+.goal-far button::first-letter { text-transform: uppercase; }
+.goal-health { margin-top: .5rem; }
+.goal-far > p:first-child { margin-bottom: .625rem; font-weight: 500; }
+.goal-far .lift-chips { margin-bottom: 0; }
+.goal-far .lift-chips button { padding-inline: .25rem; line-height: 1.2; }
+.goal-waits { margin-block: .5rem; text-wrap: pretty; }
+.goal-stages { position: relative; margin-block: .5rem .875rem; }
+.goal-stages > li { position: relative; padding: 0 0 1.5rem 1.5rem; }
+.goal-stages > li::before { content: ""; position: absolute; top: .4rem; left: 0; width: .5625rem; height: .5625rem; border: 1.5px solid var(--lift-dim); border-radius: 50%; }
+.goal-stages > li:not(:last-child)::after { content: ""; position: absolute; top: 1.25rem; bottom: -.15rem; left: .25rem; width: 1px; background: var(--lift-line); }
+.goal-stages > [data-stage="year"] { padding-bottom: .25rem; }
+.goal-stages > [data-stage="year"]::before { border-color: var(--lift-ink); background: var(--lift-ink); }
+.goal-stages h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin: 0 0 .375rem; color: var(--lift-dim); font: inherit; font-size: .9375rem; line-height: 1.4; letter-spacing: 0; }
+.goal-stages > [data-stage="year"] h3 { color: var(--lift-ink); }
+.goal-stages ul > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-block: .25rem; line-height: 1.35; text-wrap: pretty; }
+.goal-stages ul > li > span { min-width: 0; overflow-wrap: anywhere; }
+.goal-stages [data-stage="season"] ul { font-size: 1.125rem; }
+.goal-stages [data-stage="year"] ul { font-size: 1.4375rem; font-weight: 300; letter-spacing: -.02em; }
+.goal-stages ul small { display: block; color: var(--lift-dim); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
+.goal-stages ul b { display: flex; flex-shrink: 0; align-items: center; gap: .25rem; font-size: .9375rem; font-weight: 500; letter-spacing: 0; line-height: 1.5rem; }
+.goal-stages [data-done] > span { color: var(--lift-dim); }

@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-100. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-105. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
@@ -1809,3 +1809,24 @@ rules, the on-device video rule and existing tests still apply to the work.
   or bench press by itself (D-097).
 - Turned down: a light version of the new look, because no design for one was ever
   approved; and hiding the converted weight (≈ kg or lb), because Q40 chose to show it.
+
+### D-105 Goals by what you train for, and the future you speaks
+
+- On 2027-01-01 the user asked for "goals that change with your body": very easy on
+  January 1 and something amazing by December 31, different for a swimmer, a runner,
+  a yoga instructor, a trainer or an engineer, and by fitness and body. They also
+  liked Mitra speaking as the future you. Both were left out of D-095.
+- The points below are Claude's choices. The user has not been asked about them.
+- Ask Mitra opens the goals, and "Meet the future you" shows the same ones. Saying
+  "I'm a swimmer" sets them too. [FORECAST.md](FORECAST.md) says how they are set.
+- Goals hold still for about a month. Moving them with every workout would mean that
+  nobody ever reaches one.
+- Only the choice and a distance the person gave are saved, in Mitra's memory on the
+  device, where they can be taken out. No connected AI account gets them.
+- The future you says "probably" and a range, and recalls only what the log holds,
+  such as the longest break. Fixed sentences write it, not an AI.
+- Not chosen: "March was the month we almost quit", because the app cannot know it;
+  goals ticked off by hand, because the log already tells; and a weight goal from body
+  weight for anyone not known to be an adult.
+- "Meet the future you" now opens on a main lift. Where two futures hardly differ, it
+  says so, and what stopping would probably cost.

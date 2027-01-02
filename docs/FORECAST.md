@@ -48,3 +48,29 @@ words uses the person's own tape, or an average man's or woman's.
   larger, fewer when a tape would then differ by more than 15%. The picture says so and the numbers stay.
 - Only muscles trained in the last six weeks of the log change. Waist and body fat stay.
 - People 18 and over only. Their own shape is used if they use it in Build your body.
+
+## Goals up to the end of the year
+
+`src/core/goalPath.ts` sets goals for what someone trains for: strength, all-round
+athlete, running, swimming, yoga, training others or a desk job. There is one easy
+step this week, then the month's end, the season's and the year's. They are worked
+out from the log as it was two weeks before a month's end and stay for a month, so a
+goal that is reached shows as done instead of moving away. Someone with a newer log
+gets lift goals at the first workout that says enough, and those stay as well.
+
+| Goal | How it is set | Where it comes from |
+| --- | --- | --- |
+| A lift in the log | The middle of the forecast, then the top of it for the year; this week 85% of a recent best | The forecast above |
+| How far a lift goal goes | At most 40% above a recent best, 20% under 18 | Our judgment, within the first-year gains above |
+| A lift that is new | Four workouts, then a share of body weight for five reps, for adults who gave a birth year and a weight | Our judgment. Weight counts only up to a BMI of 25, so the target follows height |
+| A run | Half the longest run this week, then steps; from nothing to 5 km in a season | [NHS Couch to 5K](https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/) takes nine weeks. A run over 10% longer than any in 30 days went with more injuries in [5,205 runners](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110), so the first step stays small; the tables are our judgment |
+| A swim, pull-ups, push-ups, plank, handstand | The tables in the code | Our judgment |
+
+- Runs and swims are read from Apple Health when it is on, and never saved. Until
+  something is recorded, the person can say how far they go now.
+- People under 18 by birth year get no run goal past 10 km and no weight from body weight.
+- Exercises that load a sore area, or that someone does not want, are left out, and the
+  screen says so for sore ones. While life is in the way, this week has no goal.
+- Nobody has tested whether people reach these goals.
+
+`src/core/futureVoice.ts` puts the same numbers into words, as the person on that date.

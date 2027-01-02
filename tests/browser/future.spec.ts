@@ -38,13 +38,15 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     expect(await page.locator('.future-screen').evaluate(screen => [...screen.querySelectorAll('h1, h2, p, button, li, svg')]
       .filter(item => !item.classList.contains('sr-only') && (item.getBoundingClientRect().right > innerWidth || item.scrollWidth > item.clientWidth + 1)).map(item => item.outerHTML.slice(0, 80)))).toEqual([]);
     await expect(page.getByText(/^Round the thigh, your body is likely up to [\d.]+\scm larger/)).toBeVisible({ timeout: 30_000 });
+    const said = page.locator('.future-voice blockquote');
+    await expect(said).toContainText('My back squat is probably'); await button(page, 'How sure are you?').click(); await expect(said).toContainText('an estimate, not a promise'); await button(page, 'How sure are you?').click();
     const larger = page.getByRole('switch', { name: /^Draw the difference \d times larger$/ }), note = page.getByText(/^Difference drawn \d times larger than the estimate$/);
     if (height > 480) { await expect(larger).not.toBeChecked(); await expect(note).toBeHidden(); await larger.click(); await expect(note).toBeVisible(); await larger.click(); }
     else await expect(larger).toBeHidden();
     await button(page, 'Three weeks off').click();
     await expect(page.getByText('Your body would look almost the same either way.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: 'After three weeks off', exact: true })).toBeVisible();
-    await expect(page.getByText(/behind by then/)).toBeVisible();
+    await expect(page.getByText(/^About the same as if nothing changes\. Stopping for good would probably cost you about [\d.]+ kg by then\.$/)).toBeVisible();
     await expect(page.getByText(/of your last 6 results landed inside the range\.$/)).toBeVisible();
     await button(page, 'Back squat, 5 reps').click();
     await page.getByRole('dialog').getByRole('button', { name: /^Bench press/ }).click();

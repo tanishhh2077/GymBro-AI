@@ -12,5 +12,7 @@ in [FORECAST.md](../../docs/FORECAST.md); change both together.
   many times under the bodies, and changes no number. Never draw a change in fat or an ideal. Without proof
   that someone is 18 or over, both keep the sculpted shape. Their own shape shows
   only if they use it in Build your body.
-- Do not sign it as Mitra's, and do not add sleep or food to the numbers without
+- Mitra may speak as the future you (D-105), only through `core/futureVoice.ts`: numbers from the
+  forecast with "probably", and memories only from the log. No AI writes these lines.
+- Do not add sleep or food to the numbers without
   evidence for the size of their effect.

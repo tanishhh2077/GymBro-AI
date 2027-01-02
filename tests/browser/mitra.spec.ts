@@ -45,6 +45,9 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     await button(page, 'Ask Mitra').click();
     const sheet = page.getByRole('dialog'), field = sheet.getByRole('textbox', { name: 'Ask or tell Mitra anything' });
     await expect(sheet.getByRole('heading', { name: 'Ask Mitra' })).toBeVisible(); await fits(page, 'the questions');
+    await button(page, /^Goals that change with your body/).click(); await expect(sheet.getByRole('heading', { name: 'Goals that change with your body' })).toBeFocused(); await fits(page, 'what someone trains for');
+    await button(page, /^Running/).click(); await fits(page, 'how far someone runs'); await button(page, '5K').click();
+    await expect(sheet.getByText('Run a half marathon')).toBeAttached(); await fits(page, 'the goals'); await button(page, 'More questions').click();
     await button(page, 'Is my back squat improving?').click();
     await expect(sheet.getByRole('status')).toContainText('from 90 kg to 100 kg in 2 weeks'); await fits(page, 'an answer');
     await field.fill('Move leg day to tomorrow'); await field.press('Enter');
@@ -57,7 +60,7 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     await page.reload(); await expect(button(page, 'Leg Day is tomorrow Push Day is next')).toBeVisible();
     await button(page, 'Settings').click(); await button(page, 'You and your plan').click();
     await button(page, /^What Mitra remembers/).click(); await fits(page, 'what it remembers');
-    await button(page, 'Forget: Leg Day is tomorrow').click(); await expect(sheet).toContainText('Nothing yet'); await button(page, 'Close').click();
+    await button(page, 'Forget: Leg Day is tomorrow').click(); await button(page, 'Forget: Goals follow: Running').click(); await expect(sheet).toContainText('Nothing yet'); await button(page, 'Close').click();
     await button(page, /^Mitra’s AI/).click(); await sheet.getByText('What a connected account gets').click(); await fits(page, 'the AI');
   });
 }

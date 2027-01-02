@@ -47,3 +47,8 @@
 .future-larger { margin-bottom: .5rem; font-size: .875rem; font-weight: 500; text-align: center; }
 /* A low screen has no room for the bodies, so there is nothing to enlarge. */
 @media (max-height: 480px) { .future-larger, .future-enlarge { display: none; } }
+.future-screen .future-voice { margin-block: 1.25rem 1.5rem; padding-block: 0 1.25rem; border-top: 0; border-bottom: 1px solid var(--lift-rule); }
+.future-voice blockquote { margin: 0; }
+.future-screen .future-voice blockquote p { min-height: 7.4rem; font-size: 1.3125rem; font-weight: 300; line-height: 1.4; letter-spacing: -.015em; }
+.future-screen .future-asks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); margin-block: .875rem .75rem; }
+.future-asks button { padding: .5rem .5rem; line-height: 1.2; text-wrap: balance; }
