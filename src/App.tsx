@@ -39,6 +39,8 @@ import { unitFor } from '@/core/nextUp';
 import type { WorkoutDraft } from '@/core/liftPlan';
 import { withUsualSets } from '@/store/usualSets';
 import { applyMitraChange } from '@/mitra/applyMitraChange';
+import { DeskScreen } from '@/care/DeskScreen';
+import { SoreScreen } from '@/care/SoreScreen';
 import { useMitra } from '@/mitra/useMitra';
 import { Details } from '@/welcome/Details';
 import { Welcome } from '@/welcome/Welcome';
@@ -98,7 +100,7 @@ function ScreenReady({ onReady }: { onReady: () => void }) {
 /** The account page belongs to AccountRoot; only the way back is this App's. */
 function AccountPage({ panel, onHome }: { panel: (onHome: () => void) => ReactNode; onHome: () => void }) { return <>{panel(onHome)}</>; }
 
-type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'shape' | 'health' | 'future' | 'help';
+type View = 'welcome' | 'home' | 'details' | 'lift' | 'workout' | 'analysis' | 'history' | 'routines' | 'progress' | 'backup' | 'account' | 'summary' | 'body' | 'figure' | 'shape' | 'health' | 'future' | 'sore' | 'desk' | 'help';
 export default function App({ workouts = workoutStore, session = useSessionStore, accountPanel, accountLabel, restScope = 'guest', safetyCopy, arrival, message, unsavedChanges, sync }:
   { workouts?: WorkoutStore; session?: SessionStore; /** The account page, given the way back Home. */ accountPanel?: (onHome: () => void) => ReactNode; accountLabel?: ReactNode; restScope?: string;
     /** The phone's safety copy keeper and restore offer (D-070). */ safetyCopy?: ReactNode;
@@ -139,12 +141,13 @@ export default function App({ workouts = workoutStore, session = useSessionStore
   // Reloading the page is not opening the app again.
   useEffect(rememberOpened, []);
   // These screens are black in both appearances (D-078), so the system bars follow them. They share one 3D figure.
-  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account' || view === 'health' || view === 'future' || view === 'shape';
+  const black = view === 'home' || view === 'lift' || view === 'welcome' || view === 'details' || view === 'account' || view === 'health' || view === 'future' || view === 'sore' || view === 'desk' || view === 'shape';
   // Scrolling pages in the same black and ivory (components/pages.css), with the tab bar and no figure.
   const page = view === 'history' || view === 'progress' || view === 'analysis' || view === 'summary';
   // The man or woman being looked at in setup, before it is saved.
   const [tryFigure, setTryFigure] = useState<'man' | 'woman' | null>(null);
   useNativeAppearance(black || page ? 'dark' : appearance.resolved);
+  const [soreSpot, setSoreSpot] = useState<string>();
   const [liftPlace, setLiftPlace] = useState<LiftPlace>(LIFT_START);
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   // Which of the two ways of logging is in use, so leaving to a set's video comes back to the same one.
@@ -262,6 +265,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
    */
   function openStartedWorkout() { flushSync(() => { const { active } = workouts.getState().data; if (active) setLiftPlace(resumePlace(active)); navigate('lift'); }); }
   function openLift() { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }
+  function openSore(spot?: string) { setSoreSpot(spot); navigate('sore'); }
   function openDraft(draft: WorkoutDraft) { setLiftPlace({ screen: 'list', draft, from: 'choose' }); navigate('lift'); }
   function openHistory(id?: string) {
     // A new selection closes an open correction even when History is already showing.
@@ -334,12 +338,14 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'details' && <Details store={workouts} mitra={mitra} onFigure={setTryFigure} onClose={() => navigate('home')} />}
       {view === 'shape' && <BuildBody store={workouts} scope={restScope} figure={tryFigure ?? state.data.about?.figure ?? 'man'} onFigure={setTryFigure} onBodyLog={() => navigate('body')} onClose={() => navigate('home')} />}
       {view === 'health' && <HealthPage store={health} unit={unitFor(state.data)} onClose={() => navigate('home')} />}
+      {view === 'sore' && <SoreScreen data={state.data} mitra={mitra} start={soreSpot} busy={state.busy} newId={state.newId} onChange={change => applyMitraChange(workouts, mitra, change)} onClose={() => navigate('home')} />}
+      {view === 'desk' && <DeskScreen data={state.data} onClose={() => navigate('home')} />}
       {view === 'home' && wide && <AnalysisBoundary screen="Home"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening Home…</p>}>
-        <Desk data={planned} available={available} busy={state.busy} synced={!!accountPanel} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)} onLift={openLift} onOpenDraft={openDraft} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />
+        <Desk data={planned} available={available} busy={state.busy} synced={!!accountPanel} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)} onLift={openLift} onOpenDraft={openDraft} onSore={openSore} onDesk={() => navigate('desk')} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />
         <ScreenReady onReady={() => screenAppeared('home')} />
       </Suspense></AnalysisBoundary>}
       {view === 'home' && !wide && <Home data={planned} health={reading} sleepNeed={sleepNeed} onSleepNeed={health.getState().setSleepNeed} available={available} busy={state.busy} newId={state.newId} mitra={mitra} onMitraChange={change => applyMitraChange(workouts, mitra, change)}
-        onLift={openLift} onOpenDraft={openDraft}
+        onLift={openLift} onOpenDraft={openDraft} onSore={openSore} onDesk={() => navigate('desk')}
         onCheckForm={() => navigate('analysis')} onProgress={() => navigate('progress')} onBackup={() => navigate('backup')} onFuture={() => navigate('future')} />}
       {view === 'future' && <AnalysisBoundary screen="Future you"><Suspense fallback={<p role="status" data-screen-loading className="sr-only">Opening future you…</p>}>
         <FutureYou data={state.data} available={available} onClose={() => navigate('home')} />
@@ -365,7 +371,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
       {view === 'summary' && <WorkoutSummary data={state.data} id={selected} available={available}
         onHome={() => navigate('home')} onHistory={openHistory} />}
       {view === 'analysis' && <AnalysisBoundary><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening video analysis…</p>}>
-        <AnalysisWorkspace session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
+        <AnalysisWorkspace scope={restScope} session={session} data={state.data} available={available} pendingAnalysis={pendingAnalysis}
           onClearPending={() => setPendingAnalysis(undefined)} onBackToSet={backToSet} />
         <ScreenReady onReady={() => screenAppeared('analysis')} />
       </Suspense></AnalysisBoundary>}

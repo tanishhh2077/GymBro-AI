@@ -128,3 +128,80 @@ it('reads back what it saved and refuses anything else', () => {
   expect(parseMitraMemory(writeMitraMemory(memory))).toEqual(memory);
   for (const raw of ['', 'null', '{}', '{"version":2}', JSON.stringify({ version: 1, ...memory, daysOff: [9] }), JSON.stringify({ version: 1, ...memory, datesOff: ['2027-02-31'] })]) expect(() => parseMitraMemory(raw)).toThrow('could not be read');
 });
+
+it('marks where it hurts, on the side that was named, and goes around it', () => {
+  const said = reply('My left knee hurts')!;
+  expect(said.change).toMatchObject({ injuries: ['Knees'], memory: { sore: [{ spot: 'left-knee', at: now }] } });
+  expect(reply('my knees are sore')!.change!.memory!.sore).toEqual([{ spot: 'knee', at: now }]);
+  expect(parseMitraMemory(writeMitraMemory(said.change!.memory!))).toEqual(said.change!.memory);
+});
+it('trains an area normally again only once nothing in it hurts', () => {
+  const sore = [{ spot: 'left-knee', at: now - DAY }, { spot: 'right-knee', at: now - DAY }], more = { memory: { ...NO_MEMORY, sore }, data: data({ about: { injuries: ['Knees'] } }) };
+  const one = reply('my left knee is better', more)!;
+  expect(one.change!.injuries).toEqual(['Knees']); expect(one.text).toContain('your right knee still hurts');
+  expect(reply('my knees are better', more)!.change).toMatchObject({ injuries: [], memory: { sore: [...sore, { spot: 'left-knee', level: 0 }, { spot: 'right-knee', level: 0 }] } });
+  // Set in setup, without a mark.
+  expect(reply('my knee is better', { data: more.data })!.change).toEqual({ injuries: [] });
+});
+
+it.each([
+  ['I have exams until Friday', { kind: 'exams', from: dateKey(now), until: friday, train: 'shorter' }],
+  ['travelling for 5 days', { kind: 'travel', from: dateKey(now), until: dayAhead(now, 4), train: 'anywhere' }],
+  ['I’m on vacation next week', { kind: 'travel', from: dayAhead(now, 5), until: dayAhead(now, 11), train: 'anywhere' }],
+  ['I’m fasting for Ramadan', { kind: 'fasting', from: dateKey(now), until: dayAhead(now, 29), train: 'lighter' }],
+  ['I got my period', { kind: 'period', from: dateKey(now), until: dayAhead(now, 4), train: 'lighter' }],
+  ['I have finals this week and can’t train', { kind: 'exams', from: dateKey(now), until: dayAhead(now, 4), train: 'rest' }],
+  ['exams start tomorrow for two weeks', { kind: 'exams', from: dayAhead(now, 1), until: dayAhead(now, 14), train: 'shorter' }],
+])('plans around life: %s', (text, life) => { expect(reply(text)!.change!.memory!.life).toEqual(life); });
+it.each(['I finished my exams', 'I just finished finals', 'I’m done with exams', 'my exams are over'])('ends it: %s', text => {
+  const life = { kind: 'exams', from: dateKey(now), until: friday, train: 'shorter' } as const;
+  expect(reply(text)?.change?.memory?.life).toBeUndefined();
+  const over = reply(text, { memory: { ...NO_MEMORY, life } })!; expect(over.change!.memory).toBeDefined(); expect(over.change!.memory!.life).toBeUndefined();
+});
+it.each([['Travelling to Texas until Friday', dateKey(now), friday], ['exams until January 20', dateKey(now), '2027-01-20'], ['exams from January 20 to January 30', '2027-01-20', '2027-01-30'],
+  ['on vacation to see family until the 10th of January', dateKey(now), '2027-01-10'], ['I’m travelling, back on Monday', dateKey(now), dayAhead(now, 4)], ['I have exams until Feb 31', dateKey(now), dayAhead(now, 13)]])('reads the dates in: %s', (text, from, until) => {
+  expect(reply(text)!.change!.memory!.life).toMatchObject({ from, until });
+});
+it('tells apart what is better and what hurts in one message', () => {
+  const sore = [{ spot: 'left-knee', at: now - DAY }], more = { memory: { ...NO_MEMORY, sore }, data: data({ about: { injuries: ['Knees'] } }) };
+  const knees = reply('My left knee is better but my right knee still hurts', more)!;
+  expect(knees.change).toMatchObject({ injuries: ['Knees'], memory: { sore: [...sore, { spot: 'left-knee', level: 0 }, { spot: 'right-knee', at: now }] } });
+  const both = reply('My knee is better but my shoulder hurts', more)!;
+  expect(both.change!.injuries).toEqual(['Shoulders']); expect(both.change!.memory!.sore!.at(-1)).toEqual({ spot: 'shoulder', at: now });
+  expect(both.text).toContain('stop working around your knees'); expect(both.text).toContain('go easy on your shoulders');
+  const worse = reply('My left knee is not better', more)!; expect(worse.change!.injuries).toEqual(['Knees']); expect(worse.change!.memory!.sore!.at(-1)).toEqual({ spot: 'left-knee', at: now });
+  expect(reply('My knees and my hips hurt')!.change!.injuries).toEqual(['Knees', 'Hips']);
+  expect(reply('My knee hurts, what should I do?')!.change!.injuries).toEqual(['Knees']);
+});
+it.each(['Is squatting bad for my knees?', 'How can I avoid wrist pain?', 'I have no pain in my knee', 'My knee doesn’t hurt'])('marks nothing sore: %s', text => { expect(reply(text)?.change).toBeUndefined(); });
+it.each(['my exams are over', 'Can I train while fasting?', 'I don’t have exams', 'I want to lift for a longer period', 'Travel is fun'])('leaves the plan alone: %s', text => { expect(reply(text)?.change?.memory?.life).toBeUndefined(); });
+
+it('bends the plan while life happens, and gives it back after', () => {
+  const during = (train: 'shorter' | 'lighter' | 'anywhere' | 'rest'): MitraMemory => ({ ...NO_MEMORY, life: { kind: 'exams', from: dateKey(now), until: friday, train } });
+  const long = data({ history: [done('Leg Day', 8, [['Back squat', 100], ['Leg press', 150], ['Seated leg curl', 40], ['Standing calf raise', 60]]), ...data().history.slice(1)] });
+  const sets = (memory: MitraMemory, at = now) => { let n = 0; return mitraNext(long, memory, at).draft('kg', () => `l${n++}`).exercises; };
+  const usual = sets(NO_MEMORY);
+  expect(mitraNext(data(), during('shorter'), now)).toMatchObject({ name: 'Leg Day', reasons: ['Exams until Friday, so it’s shorter'] });
+  expect(sets(during('shorter'))).toHaveLength(3);
+  expect(sets(during('lighter')).map(item => item.targetSets)).toEqual(usual.map(item => item.targetSets! - 1));
+  expect(mitraNext(data(), during('rest'), now).dayOff).toBe('Exams until Friday');
+  expect(mitraNext(data(), during('shorter'), now + 2 * DAY).reasons).toEqual(['Exams, last day today, so it’s shorter']);
+  expect(mitraNext(data(), during('shorter'), now + 3 * DAY)).toMatchObject({ reasons: [] }); expect(sets(during('shorter'), now + 3 * DAY)).toHaveLength(usual.length);
+  expect(reply('I’m back', { memory: during('rest') })!.change!.memory!.life).toBeUndefined();
+  expect(parseMitraMemory(writeMitraMemory(during('rest')))).toEqual(during('rest'));
+});
+it('needs no gym when travelling, leaves out what hurts, and keeps the usual days in their order', () => {
+  const memory: MitraMemory = { ...NO_MEMORY, life: { kind: 'travel', from: dateKey(now), until: friday, train: 'anywhere' } };
+  const away = mitraNext(data({ about: { injuries: ['Knees'] } }), memory, now), { name, exercises } = away.draft('kg', () => 'x');
+  expect(name).toBe('Anywhere workout'); expect(exercises.every(item => item.bodyweight)).toBe(true);
+  expect(exercises.map(item => item.name)).toEqual(['Push-up', 'Glute bridge', 'Plank', 'Leg raise', 'Side plank']);
+  // Also for someone who repeats one workout, or has done none yet.
+  for (const history of [[], [done('Leg Day', 1, [['Back squat', 100]])]]) expect(mitraNext(data({ training: undefined, history }), memory, now)).toMatchObject({ why: 'turn', name: 'Anywhere workout' });
+  // Without a plan, the one done on the road is never what comes round next.
+  const free = { ...data({ training: undefined }), history: [...data().history, done(name, 1, [['Push-up', 0]])] };
+  expect(mitraNext(free, NO_MEMORY, now).name).toBe('Leg Day');
+});
+it('offers two minutes after sitting, but not for pain', () => {
+  expect(reply('I’ve been sitting all day')).toMatchObject({ kind: 'answer', desk: true });
+  expect(reply('my hips hurt, been sitting all day')!.change!.injuries).toEqual(['Hips']);
+});

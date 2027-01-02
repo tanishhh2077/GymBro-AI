@@ -21,8 +21,8 @@ function question({ data }: WorkoutBackup): string {
  * Asked once after a sign-in on a device that already holds workouts, because they could be someone else's. Nothing is
  * removed until the account library has it.
  */
-export function KeepWorkouts({ store, libraryName, factory, onDone }: {
-  store: WorkoutStore; libraryName: string; factory: IDBFactory; onDone: (outcome: KeepOutcome) => void;
+export function KeepWorkouts({ store, libraryName, scope, factory, onDone }: {
+  store: WorkoutStore; libraryName: string; /** The account they go to, for what is kept beside its library. */ scope: string; factory: IDBFactory; onDone: (outcome: KeepOutcome) => void;
 }) {
   const { loaded, loadFailed, busy, data } = useStore(store);
   const [found, setFound] = useState<WorkoutBackup | null>(null);
@@ -50,7 +50,7 @@ export function KeepWorkouts({ store, libraryName, factory, onDone }: {
   } catch { /* moveLibrary reports it. */ }
   async function keep() {
     setWorking(true); setError('');
-    try { await moveLibrary(factory, libraryName, store); done.current('added'); }
+    try { await moveLibrary(factory, libraryName, store, scope); done.current('added'); }
     catch (failure) {
       setError(failure instanceof Error ? failure.message : 'They could not be added. Try again.');
       setWorking(false);
