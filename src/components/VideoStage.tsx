@@ -5,9 +5,11 @@ import type { AnalysisExercise } from "@/core/analysisExercises";
 import { SkeletonOverlay } from "./SkeletonOverlay";
 import { JointTimeline } from "./JointTimeline";
 import { FormCheck } from "./FormCheck";
-import { ReplayBody } from "./ReplayBody";
+import { LiftCheck } from "./LiftCheck";
+import { ReplayBody, type Replay } from "./ReplayBody";
 import { findSquatReps, supportsRepFindings } from "@/core/repFindings";
 import { squatTrace } from "@/core/formCheck";
+import { findLift, liftFor } from "@/core/liftFindings";
 import type { Figure } from "@/body3d/figureFile";
 import { AnnotationPanel } from "./AnnotationPanel";
 import {
@@ -22,7 +24,7 @@ interface VideoStageProps {
   clip: Clip;
   accent?: string;
   exercise?: AnalysisExercise | null;
-  /** The 3D figure that replays a squat. */
+  /** The 3D figure that replays a lift. */
   figure?: Figure;
   /** Shown under the replay, and hidden with the model's output while labeling. */
   after?: ReactNode;
@@ -79,8 +81,14 @@ function VideoStagePlayer({
   useEffect(() => { onBlind?.(!showModel); return () => onBlind?.(false); }, [onBlind, showModel]);
   const pose = clip.pose, isSquat = exercise !== null && supportsRepFindings(exercise);
   const squat = useMemo(() => pose && isSquat ? findSquatReps(pose) : null, [pose, isSquat]);
-  const trace = useMemo(() => pose && squat?.status === "counted" ? squatTrace(pose, squat.reps) : null, [pose, squat]);
-  const replay = playable && showModel && trace;
+  const lift = exercise && liftFor(exercise);
+  const lifted = useMemo(() => pose && lift ? findLift(pose, lift) : null, [pose, lift]);
+  const replayed = useMemo((): Replay | null => {
+    if (lifted?.status === "counted") return { lift: lifted.lift === "deadlift" ? "deadlift" : "bench", trace: lifted.trace };
+    const trace = pose && squat?.status === "counted" ? squatTrace(pose, squat.reps) : null;
+    return trace && { lift: "squat", trace };
+  }, [pose, squat, lifted]);
+  const replay = playable && showModel && replayed;
 
   // The source is set here rather than as a JSX prop so a StrictMode remount
   // re-attaches it after cleanup detached it.
@@ -213,7 +221,7 @@ function VideoStagePlayer({
       </div>
 
       {/* Right under the video, so both are on a phone's screen at once. */}
-      {replay && <ReplayBody trace={replay} figure={figure} playing={playing} time={time} getTime={getLabelTime} />}
+      {replay && <ReplayBody replay={replay} figure={figure} playing={playing} time={time} getTime={getLabelTime} />}
 
       {/* "No pose detected" is the model's result too, so blind labeling hides it. */}
       <NoPoseNotice visible={clip.status === "no-pose" && showModel} />
@@ -338,6 +346,7 @@ function VideoStagePlayer({
         </div>
       </div>
       {playable && squat && showModel && <FormCheck findings={squat} time={time} onSeek={scrub} />}
+      {playable && lifted && showModel && <LiftCheck findings={lifted} time={time} onSeek={scrub} />}
       {playable && showModel && after}
       {clip.pose && showModel && <CoverageSummary clip={clip} />}
       {playable && clip.pose && showModel && (exercise

@@ -331,7 +331,8 @@ function Hero() {
       </h1>
       <p className="mt-3 max-w-xl text-sm text-slate-400 sm:text-base">
         Film one set. {APP_NAME} follows your joints over the video, and replays a
-        squat on the 3D body. It doesn’t track the bar or judge your technique.
+        squat, deadlift or bench press on the 3D body. It doesn’t track the bar or
+        judge your technique.
       </p>
     </div>
   );

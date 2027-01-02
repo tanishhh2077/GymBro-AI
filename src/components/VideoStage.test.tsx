@@ -83,7 +83,35 @@ vi.mock("@/core/repFindings", async original => {
     ? { status: "counted", version: real.REP_FINDINGS_VERSION, side: "left", reps: [{ start: 0, bottom: 1, end: 2 }], movementLeftOut: false, standouts: null, notCompared: [] } : real.findSquatReps(pose) };
 });
 
+const lifted = vi.hoisted(() => ({ counted: false }));
+vi.mock("@/core/liftFindings", async original => {
+  const real = await original<typeof import("@/core/liftFindings")>();
+  return { ...real, findLift: (...[pose, lift]: Parameters<typeof real.findLift>) => lifted.counted
+    ? { status: "counted", version: real.LIFT_FINDINGS_VERSION, lift, side: "left", reps: [{ start: 0, bottom: 1, end: 2 }], movementLeftOut: false, stoodUpAgain: false, takeaways: [], trace: { seconds: [0, 1, 2], depth: [0, 1, 0], rest: 0 } } : real.findLift(pose, lift) };
+});
+
 describe("VideoStage", () => {
+  it.each([["deadlift", "deadlift", "deadlifting"], ["bench-press", "bench press", "bench pressing"]] as const)("replays a counted %s, and only that lift", (id, name, doing) => {
+    lifted.counted = true;
+    vi.stubGlobal("WebGL2RenderingContext", function () {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    act(() => root.render(<VideoStage exercise={analysisExercise(id)} clip={clip()} retainMedia={retain} />));
+    expect(container.querySelector(`[aria-label="Your ${name}"] h3`)?.textContent).toBe("1 rep");
+    expect(container.querySelector(`[aria-label="A 3D figure ${doing} in step with your video"]`)).not.toBeNull();
+    expect(container.querySelector('[aria-label="Your squat"]')).toBeNull();
+    act(() => root.render(<VideoStage exercise={analysisExercise("biceps-curl")} clip={clip()} retainMedia={retain} />));
+    expect(container.querySelector(".replay-body")).toBeNull();
+    expect(container.querySelector('[aria-label="Go to a rep"]')).toBeNull();
+    lifted.counted = false;
+    vi.unstubAllGlobals();
+  });
+
+  it("says why a bench press could not be read, without a figure", () => {
+    render();
+    expect(container.querySelector('[aria-label="Your bench press"]')?.textContent).toContain("Couldn\u2019t replay this one");
+    expect(container.querySelector(".replay-body")).toBeNull();
+  });
+
   it("shows squat findings beside the replay, for squats only, and hides them while labeling", async () => {
     const findings = () => container.querySelector('[aria-label="Your squat"]');
     render();
