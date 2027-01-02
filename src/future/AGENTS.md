@@ -8,7 +8,8 @@ in [FORECAST.md](../../docs/FORECAST.md); change both together.
 - Nothing is stored or sent. Past checks are rerun from the log, never remembered.
 - The brighter body is the one whose lift gains more.
 - The bodies differ only by the muscle size in `src/core/futureBody.ts`, to scale.
-  Never exaggerate it, and never draw a change in fat or an ideal. Without proof
+  The switch that enlarges the difference is off each time the screen opens, says how
+  many times under the bodies, and changes no number. Never draw a change in fat or an ideal. Without proof
   that someone is 18 or over, both keep the sculpted shape. Their own shape shows
   only if they use it in Build your body.
 - Do not sign it as Mitra's, and do not add sleep or food to the numbers without

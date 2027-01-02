@@ -1662,6 +1662,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 - For people 18 and over, by birth year or by their own word in Build your body.
   Everyone else sees two equal bodies. Someone who uses their own shape there sees it
   here as well, since this screen is about them and is opened on purpose.
-- Not chosen: drawing the change larger than it is, because it would promise a body
+- A switch draws the difference up to five times larger. It is off each time the
+  screen opens, and a line under the bodies says how much larger.
+- Not chosen: drawing it larger without being asked, because it would promise a body
   training rarely gives; and a change in fat or body weight, because the log cannot
   tell it and nobody should be shown a thinner self to aim for.

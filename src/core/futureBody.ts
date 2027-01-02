@@ -40,6 +40,19 @@ export function bodyGrowth(history: readonly Workout[], habit: Habit, now: numbe
   return Object.fromEntries(TAPES.filter(tape => MUSCLES[tape].some(muscle => muscles.has(muscle))).map(tape => [tape, 1 + BODY_FORECAST.tenWeeks[tape] * change]));
 }
 
+const MOST_TIMES = 5, MOST_DRAWN = .15;
+/**
+ * How many times larger the difference between two bodies can be drawn to make it visible: a whole number up to five, and
+ * never so many that a tape would differ by more than a seventh or so. 1 when there is nothing to enlarge or it shows by itself.
+ */
+export function timesLarger(from: Growth, to: Growth): number {
+  const most = Math.max(0, ...TAPES.map(tape => Math.abs((to[tape] ?? 1) - (from[tape] ?? 1))));
+  return most < .002 ? 1 : Math.max(1, Math.min(MOST_TIMES, Math.floor(MOST_DRAWN / most)));
+}
+/** `to` with its difference from `from` enlarged. For a picture that says so, never for a number. */
+export const enlarged = (from: Growth, to: Growth, times: number): Growth =>
+  Object.fromEntries(TAPES.filter(tape => to[tape] !== undefined).map(tape => [tape, (from[tape] ?? 1) + ((to[tape] ?? 1) - (from[tape] ?? 1)) * times]));
+
 /** The tape that says most about a lift, by the first muscle it trains. */
 const TELLS: Partial<Record<number, Grown>> = { 1: 'thigh', 2: 'hips', 3: 'thigh', 4: 'calf', 5: 'chest', 6: 'chest', 7: 'shoulders', 8: 'arm' };
 export const tapeFor = (lift: string): Grown | undefined => TELLS[lightsFor(lift)[0]];

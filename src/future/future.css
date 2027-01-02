@@ -44,3 +44,6 @@
 .future-more p { padding-bottom: .875rem; color: var(--lift-dim); font-size: .9375rem; }
 .future-shape { width: 100%; margin-top: .5rem; }
 .future-body { margin-bottom: .375rem; }
+.future-larger { margin-bottom: .5rem; font-size: .875rem; font-weight: 500; text-align: center; }
+/* A low screen has no room for the bodies, so there is nothing to enlarge. */
+@media (max-height: 480px) { .future-larger, .future-enlarge { display: none; } }

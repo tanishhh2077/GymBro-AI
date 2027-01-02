@@ -38,6 +38,9 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     expect(await page.locator('.future-screen').evaluate(screen => [...screen.querySelectorAll('h1, h2, p, button, li, svg')]
       .filter(item => !item.classList.contains('sr-only') && (item.getBoundingClientRect().right > innerWidth || item.scrollWidth > item.clientWidth + 1)).map(item => item.outerHTML.slice(0, 80)))).toEqual([]);
     await expect(page.getByText(/^Round the thigh, your body is likely up to [\d.]+\scm larger/)).toBeVisible({ timeout: 30_000 });
+    const larger = page.getByRole('switch', { name: /^Draw the difference \d times larger$/ }), note = page.getByText(/^Difference drawn \d times larger than the estimate$/);
+    if (height > 480) { await expect(larger).not.toBeChecked(); await expect(note).toBeHidden(); await larger.click(); await expect(note).toBeVisible(); await larger.click(); }
+    else await expect(larger).toBeHidden();
     await button(page, 'Three weeks off').click();
     await expect(page.getByText('Your body would look almost the same either way.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: 'After three weeks off', exact: true })).toBeVisible();

@@ -44,5 +44,7 @@ words uses the person's own tape, or an average man's or woman's.
 | Time off | Holds for 4 weeks, then goes at a quarter of the pace it came | Ten weeks off [shrinks muscle and it returns fast](https://pubmed.ncbi.nlm.nih.gov/39364857/); the numbers are our judgment |
 | How far people differ | 0.3 to 1.5 times the average | Our judgment, a little inside how far short studies spread: the lowest and highest tenth of study averages were under 0.44 and over 3 kg of lean mass against a mean of 1.5 kg ([review](https://waltersport.com/wp-content/uploads/2026/07/Fat-Free-Mass-Accretion-Limits-Targets-and-Best-Practices-Trexler-et-al.-2026.pdf)) |
 
+- A switch, off at first, draws the difference between the bodies up to five times
+  larger, fewer when a tape would then differ by more than 15%. The picture says so and the numbers stay.
 - Only muscles trained in the last six weeks of the log change. Waist and body fat stay.
 - People 18 and over only. Their own shape is used if they use it in Build your body.
