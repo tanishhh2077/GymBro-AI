@@ -49,6 +49,17 @@ it('does not keep a refused key, or one that was taken back while it was checked
   const connecting = slow.getState().connect(KEY); await slow.getState().disconnect(); pass();
   expect(await connecting).toBe(false); expect(slow.getState().online).toBeNull(); expect(phone.keys.size).toBe(0);
 });
+it('does not bring a key back that was read while it was being deleted', async () => {
+  const phone = device(), store = createMitraStore(phone, 'a', online()), remove = phone.removeKey.bind(phone), read = phone.readKey.bind(phone);
+  await store.getState().connect(KEY);
+  let deleted = () => {}, answer = () => {};
+  phone.removeKey = async of => { await new Promise<void>(resolve => { deleted = resolve; }); return remove(of); };
+  // The app comes back to the front: the saved key is read before it is gone, and the answer arrives after.
+  phone.readKey = async of => { const saved = await read(of); await new Promise<void>(resolve => { answer = resolve; }); return saved; };
+  const leaving = store.getState().disconnect(), starting = store.getState().start(); await Promise.resolve();
+  deleted(); await leaving; answer(); await starting;
+  expect(store.getState().online).toBeNull(); expect(await store.getState().think(ask)).toBeNull();
+});
 it('asks the connected account first, then the iPhone, then nobody', async () => {
   const phone = device({ state: async () => ({ ai: 'ready' }) }), net = online(), store = createMitraStore(phone, 'a', net);
   expect(await store.getState().think(ask)).toBeNull();

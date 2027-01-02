@@ -26,13 +26,14 @@ export const mitraKey = (scope: string) => `gymbro-ai:mitra:${scope}`;
 
 /** Mitra for one account on this device: what it was told, and the AI it may use. */
 export function createMitraStore(device: MitraDevice | null, scope: string, online: { check: typeof checkKey; mind: typeof onlineMind } = { check: checkKey, mind: onlineMind }): MitraStore {
-  let memory = NO_MEMORY, kept = true, key: string | null = null, turn = 0;
+  let memory = NO_MEMORY, kept = true, key: string | null = null, turn = 0, leaving = false;
   try { const raw = window.localStorage.getItem(mitraKey(scope)); if (raw !== null) memory = parseMitraMemory(raw); } catch { kept = false; }
   return createStore<MitraState & MitraActions>((set, get) => ({
     memory, kept, phone: 'none', online: null, keepsKey: !!device, connecting: false, problem: null,
     start: async () => {
       if (!device) return;
-      const mine = turn;
+      // A key read while it is being deleted must not come back.
+      const mine = leaving ? NaN : turn;
       const [state, saved] = await Promise.all([device.state().catch(() => null), device.readKey({ scope }).catch(() => null)]);
       if (state) set({ phone: state.ai });
       const provider = saved?.key ? providerOf(saved.key) : null;
@@ -61,9 +62,9 @@ export function createMitraStore(device: MitraDevice | null, scope: string, onli
       finally { if (mine === turn) set({ connecting: false }); }
     },
     disconnect: async () => {
-      turn++; set({ connecting: false, problem: null });
+      turn++; leaving = !!device; set({ connecting: false, problem: null });
       // A key that could not be taken out would come back when the app opens again, so it is not called gone.
-      if (device) try { await device.removeKey({ scope }); } catch { set({ problem: 'stuck' }); return; }
+      if (device) try { await device.removeKey({ scope }); } catch { set({ problem: 'stuck' }); return; } finally { leaving = false; }
       key = null; set({ online: null });
     },
     think: async (ask, signal) => {
