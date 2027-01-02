@@ -10,6 +10,27 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Deadlift and bench press in Check your form (D-106)
+
+Claude Code (Opus 5.6). A deadlift or bench press is counted, played on the 3D body and
+gets a plain takeaway, or is refused with a reason.
+
+- **Evidence, from 78 internet clips with reps marked by eye by Claude.** The rule was
+  set on 22 of them. Of 12 deadlift clips, 4 got the right total, 4 got one fewer with a
+  note that one more stand may be a rep, and 4 were refused. Of 10 bench clips, 6 were
+  right and 4 were refused. On the other 56 clips two deadlifts got an answer, both right,
+  and nothing else was counted as either lift.
+- **Limits.** No bench press outside the 22 got an answer, so the bench count has no fair
+  test yet. The bench rule was loosened once more afterwards, for a camera at an angle;
+  that changed no answer on the 78 clips. No real video had a slower or shorter rep that
+  was named: of 36 reps slowed down in the data, 16 were named and none wrongly. No
+  iPhone video was tried. One clip filmed from the feet is still named a squat.
+- From straight beside the bench, big plates hide the near arm and the app refuses.
+- Nobody but the author has reviewed the counting rule, so the fresh review that
+  AGENTS.md asks for is still open.
+- Checks in a cloud session on Node 22: see the pull request. Screens looked at at
+  390 x 844 and 1280 x 800, with a made-up video.
+
 ### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven

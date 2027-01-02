@@ -12,7 +12,7 @@ in D-080 and the first code changes in D-081 to D-105. Where an older entry or a
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
-first version of Mitra (D-093), the laptop Home (D-096), the squat replay (D-097), Build your body (D-098) and the
+first version of Mitra (D-093), the laptop Home (D-096), the squat, deadlift and bench press replays (D-097, D-106), Build your body (D-098) and the
 basic sore spots, life, desk and past self (D-099), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
@@ -1663,8 +1663,7 @@ rules, the on-device video rule and existing tests still apply to the work.
 - **The replay.** A counted squat set plays on the 3D figure in step with the
   video. The figure copies only hip depth and timing, on a fixed scale (the hips'
   drop as a share of their own standing height), and the screen says so.
-  Deadlifts and bench presses have no replay yet, because the app does not hold
-  those figure files.
+  Deadlifts and bench presses had no replay until D-106.
 - **The takeaway.** A rep is named only when its depth clearly differs, by the
   limits tested on 2026-12-27: 12 of 12 takeaways were right, and 8 of 20 uneven
   reps were missed. A set that could not be compared is never called even.
@@ -1830,3 +1829,27 @@ rules, the on-device video rule and existing tests still apply to the work.
   weight for anyone not known to be an adult.
 - "Meet the future you" now opens on a main lift. Where two futures hardly differ, it
   says so, and what stopping would probably cost.
+
+### D-106 Deadlift and bench press in Check your form
+
+- On 2026-12-26 the user asked for the squat's animation "for bench press and
+  deadlifts" too. On 2027-01-02 both were built for the app the way D-097 does the
+  squat. The points below are Claude's choices. They count once the user approves
+  the merge. This replaces D-097's "no replay yet".
+- **What counts as a rep.** A deadlift counts when the lifter stands up and the
+  weight goes back down. A bench press counts when the hands come down and go back up.
+  Three signals must tell the same story, or the app refuses and says how to film.
+- **What one camera can't settle is said on the screen.** Standing up with and without
+  the bar looks the same, so a last stand with no lowering is mentioned, not counted.
+  Someone standing over the bench is easier to follow than the lifter, so that video
+  is refused, and the text says to keep the spotter. Nothing is said about the grip,
+  the shape of the back or the bar touching the chest.
+- **Takeaways.** A rep is named when it took at least 1.6 times as long as the others
+  and half a second more, or clearly stopped lower. Neither is called a mistake.
+- **The figure copies only how high the hands are, and when**, and the screen says so.
+- **Marked as a test.** Both lifts need the same new check as the squat before anyone
+  but the user gets the app. Evidence and its limits are in [STATUS.md](STATUS.md).
+- Turned down: leaving the bench press out, because a video without a spotter in view
+  reads well; counting a last stand as a rep, because it would sometimes count someone
+  walking away; and following a second person, which the pose model is not set up for.
+- "Train beside your past self" (D-099) stays with squats.
