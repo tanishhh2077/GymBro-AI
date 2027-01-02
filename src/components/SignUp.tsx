@@ -16,7 +16,7 @@ export function SignUp({ service, notice }: { service: Pick<AccountService, 'sen
   const problem = <p role="alert" className="lift-problem">{error}</p>;
 
   if (step === 'join') return <EntryScreen title={returning ? 'Sign in' : 'Sign up'} notice={notice}
-    note="Your workouts sync to your account. Videos and body measurements stay on this device.">
+    note="Your workouts sync to your account. Videos and body measurements aren’t uploaded.">
     <button type="button" className="lift-go entry-go" onClick={() => setStep('email')}>Continue with email</button>
     <button type="button" className="lift-quiet entry-link" onClick={() => setReturning(!returning)}>{returning ? 'Create an account' : 'I have an account'}</button>
   </EntryScreen>;

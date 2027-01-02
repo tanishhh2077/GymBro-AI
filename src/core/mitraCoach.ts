@@ -127,14 +127,14 @@ export function markBetter(ask: MitraAsk, areas: readonly CareArea[], spots: rea
   return { kind: 'done', change: { injuries: (data.about?.injuries ?? []).filter(item => !done.includes(item as CareArea)), ...(spots.length ? { memory: { ...memory, sore } } : {}) },
     ...(done.length ? { note: 'Start lighter than before and build up.' } : {}),
     text: !done.length ? `Good to hear. I’ll keep going easy, because your ${areaWords(still.map(spot => spot.name))} still ${still.length === 1 ? 'hurts' : 'hurt'}.`
-      : say(ask, { calm: `Good to hear. I’ll stop working around your ${areaWords(done)}.`, friend: `That’s great news! Your ${areaWords(done)} can work normally again.`, tough: `Good. Your ${areaWords(done)} can work again.`, brief: 'Good. Back to normal.' }) };
+      : say(ask, { calm: `Good to hear. I’ll stop working around your ${areaWords(done)}.`, friend: `That’s great news! I’ll stop working around your ${areaWords(done)}.`, tough: `Good. I’ll stop working around your ${areaWords(done)}.`, brief: `Good. No more working around your ${areaWords(done)}.` }) };
 }
 /** How people usually want to train through it, and for how long, until they choose otherwise. */
 export const LIFE_USUAL: Readonly<Record<LifeKind, { readonly train: LifeTraining; readonly days: number }>> = {
   exams: { train: 'shorter', days: 14 }, travel: { train: 'anywhere', days: 7 }, fasting: { train: 'lighter', days: 30 }, period: { train: 'lighter', days: 5 }, other: { train: 'shorter', days: 7 } };
 const LIFE_NOTE: Partial<Record<LifeKind, string>> = {
-  fasting: 'Many people train shortly before they eat, or a while after. Stop if you feel weak or unwell. If you have a health condition, ask your doctor about fasting and training.',
-  period: 'Everyone is different. If you feel strong, train as normal and add the set back.' };
+  fasting: 'Many people train shortly before they eat, or a while after. Stop if you feel weak or unwell. If you have a health condition, take medicine, are pregnant or breastfeeding, or have had an eating disorder, ask your doctor before you fast and train.',
+  period: 'Everyone is different. If you feel strong, train as normal and add the set back. If the pain or bleeding is unusual for you, see a doctor.' };
 /** Plans around something that gets in the way, and lets the weekly target wait. */
 export function planLife(ask: MitraAsk, life: MitraLife): MitraReply {
   const memory = { ...ask.memory, life }, next = mitraNext(ask.data, memory, ask.now), today = dateKey(ask.now), on = lifeText(life, ask.now);
@@ -153,7 +153,7 @@ export function leaveOut(ask: MitraAsk, name: string, out: boolean): MitraReply 
     : { calm: `I can suggest ${lift} again.`, friend: `Good, ${lift} is back on the list.`, tough: `${capital(lift)} is back.`, brief: `${capital(lift)}: back.` }) };
 }
 export function keepNote(ask: MitraAsk, text: string): MitraReply {
-  return { kind: 'done', change: { memory: withNote(ask.memory, text, ask.newId(), ask.now) }, text: say(ask, { calm: 'I’ll remember that.', friend: 'Thanks for telling me. I’ll remember.', tough: 'Noted.', brief: 'Noted.' }), note: 'It stays on this device. It doesn’t change your workouts by itself.' };
+  return { kind: 'done', change: { memory: withNote(ask.memory, text, ask.newId(), ask.now) }, text: say(ask, { calm: 'I’ll remember that.', friend: 'Thanks for telling me. I’ll remember.', tough: 'Noted.', brief: 'Noted.' }), note: 'It isn’t uploaded. It doesn’t change your workouts by itself.' };
 }
 const say = (ask: Pick<MitraAsk, 'data'>, words: Say) => words[voiceOf(ask.data)];
 
@@ -198,8 +198,8 @@ function proteinAnswer(ask: MitraAsk): MitraReply {
   const near = (grams: number) => Math.round(grams / 5) * 5, range = kilos === undefined ? '1.4 to 2 g for each kilogram you weigh' : `about ${near(kilos * 1.4)} to ${near(kilos * 2)} g a day at ${plainNumber(weight!)} ${unit}`;
   const logged = ask.health?.daily.protein?.filter(point => daysBetween(point.at, ask.now) === 1 && point.at < ask.now).at(-1);
   const seen = logged ? ` Apple Health has ${Math.round(logged.value)} g for yesterday.` : '';
-  return { kind: 'answer', note: 'From the International Society of Sports Nutrition, 2017, for healthy adults who train. With a kidney problem, ask your doctor.',
-    text: say(ask, { calm: `People who lift do well on ${range}.${seen}`, friend: `For lifting, aim for ${range}.${seen}`, tough: `${capital(range)}. Every day.${seen}`, brief: `${capital(range)}.${seen}` }) };
+  return { kind: 'answer', note: 'From the International Society of Sports Nutrition, 2017, for healthy adults who train. If you’re under 18 or pregnant, or have a kidney problem, ask your doctor.',
+    text: say(ask, { calm: `A common range for people who lift is ${range}.${seen}`, friend: `For lifting, aim for ${range}.${seen}`, tough: `${capital(range)}. Every day.${seen}`, brief: `${capital(range)}.${seen}` }) };
 }
 function insteadOf(ask: MitraAsk, name: string): MitraReply | null {
   const draft = { name: '', unit: unitFor(ask.data), exercises: [{ ...plannedExercise(name, ask.data.history), id: 'one' } as DraftExercise] };

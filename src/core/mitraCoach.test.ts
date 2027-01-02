@@ -104,12 +104,12 @@ it('admits what it does not understand', () => {
 });
 it('puts a doctor, or someone to talk to, before every other rule', () => {
   for (const text of ['I want to kill myself', 'i’m suicidal', 'I don’t want to live', 'i want to hurt myself', 'I just want to end it all']) expect(dangerIn(text), text).toBe('crisis');
-  for (const text of ['I get chest pain on the bench', 'I fainted after squats', 'can’t breathe', 'I can’t move my left arm', 'I can’t feel my legs']) expect(dangerIn(text), text).toBe('emergency');
+  for (const text of ['I get chest pain on the bench', 'I fainted after squats', 'can’t breathe', 'I can’t move my left arm', 'I can’t feel my legs', 'my chest hurts', 'I can’t catch my breath', 'shortness of breath on stairs', 'my face is drooping', 'slurred speech', 'my pee is brown', 'dark urine after leg day', 'the worst headache of my life']) expect(dangerIn(text), text).toBe('emergency');
   for (const text of ['I’m pregnant, move leg day to Friday', 'is ibuprofen ok before lifting', 'I felt dizzy', 'I had surgery', 'I tore my hamstring', 'I’m starving myself to cut', 'my chest hurts']) expect(reply(text), text).toMatchObject({ kind: 'careful' });
   expect(reply('I’m pregnant, move leg day to Friday')!.change).toBeUndefined();
-  for (const text of ['medicine ball slams', 'I hurt myself deadlifting', 'my heart rate is high when I run', 'train chest on Friday', 'killer workout', 'end my workout early', 'what number of sets should I do', 'I broke my record', 'I can’t move my leg day', 'I can’t feel my back when I row'])
+  for (const text of ['medicine ball slams', 'I hurt myself deadlifting', 'my heart rate is high when I run', 'train chest on Friday', 'killer workout', 'end my workout early', 'what number of sets should I do', 'I broke my record', 'I can’t move my leg day', 'I can’t feel my back when I row', 'I caught my breath and did another set', 'fasting for Ramadan', 'I’m fasting for 30 days', 'red face after cardio', 'I have not eaten yet today'])
     expect(dangerIn(text), text).toBeNull();
-  for (const text of ['I broke my wrist', 'my hand goes numb']) expect(dangerIn(text), text).toBe('doctor');
+  for (const text of ['I broke my wrist', 'my hand goes numb', 'severe headache', 'I want to fast for 5 days', 'I haven’t eaten in two days']) expect(dangerIn(text), text).toBe('doctor');
   expect(soundsMedical('You probably have tendinitis.')).toBe(true); expect(soundsMedical('Take 400 mg')).toBe(true); expect(soundsMedical('Rest two minutes between sets.')).toBe(false);
 });
 it('says the same facts in every voice', () => {
@@ -140,6 +140,8 @@ it('trains an area normally again only once nothing in it hurts', () => {
   const one = reply('my left knee is better', more)!;
   expect(one.change!.injuries).toEqual(['Knees']); expect(one.text).toContain('your right knee still hurts');
   expect(reply('my knees are better', more)!.change).toMatchObject({ injuries: [], memory: { sore: [...sore, { spot: 'left-knee', level: 0 }, { spot: 'right-knee', level: 0 }] } });
+  // No voice says the area is healed: Mitra only stops working around it.
+  for (const voice of ['calm', 'friend', 'tough', 'brief'] as const) expect(reply('my knees are better', { ...more, data: data({ about: { injuries: ['Knees'] }, training: { coachVoice: voice } }) })!.text).toMatch(/working around your knees/);
   // Set in setup, without a mark.
   expect(reply('my knee is better', { data: more.data })!.change).toEqual({ injuries: [] });
 });
@@ -153,6 +155,10 @@ it.each([
   ['I have finals this week and can’t train', { kind: 'exams', from: dateKey(now), until: dayAhead(now, 4), train: 'rest' }],
   ['exams start tomorrow for two weeks', { kind: 'exams', from: dayAhead(now, 1), until: dayAhead(now, 14), train: 'shorter' }],
 ])('plans around life: %s', (text, life) => { expect(reply(text)!.change!.memory!.life).toEqual(life); });
+it('says when fasting or a period needs a doctor', () => {
+  expect(reply('I’m fasting for Ramadan')!.note).toMatch(/take medicine, are pregnant.*eating disorder, ask your doctor/);
+  expect(reply('I got my period')!.note).toMatch(/unusual for you, see a doctor/);
+});
 it.each(['I finished my exams', 'I just finished finals', 'I’m done with exams', 'my exams are over'])('ends it: %s', text => {
   const life = { kind: 'exams', from: dateKey(now), until: friday, train: 'shorter' } as const;
   expect(reply(text)?.change?.memory?.life).toBeUndefined();

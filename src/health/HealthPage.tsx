@@ -64,6 +64,7 @@ export function HealthPage({ store, unit, onClose }: { store: HealthStore; unit:
           <ul role="list">{READS.map(([name, what]) => <li key={name}><b>{name}</b>{what}</li>)}</ul></details>
         <p className="lift-dim">Your records stay on this iPhone. {APP_NAME} reads them while it is open, and never saves, uploads or changes them.</p>
       </>}
+      {on && groups.length > 0 && <p className="lift-dim">These are your devices’ and apps’ own numbers, not a medical check. If one worries you, ask a doctor.</p>}
       <LiveStatus message={problem ? PROBLEMS[problem] : busy && on ? 'Reading Apple Health…' : reading?.failed.length ? 'Some records could not be read just now. Try again in a moment.' : empty ? `Nothing to show yet. ${WHERE}` : ''} className={problem ? 'lift-problem' : 'lift-dim'} />
       {!on && <button type="button" className="lift-go" disabled={busy} onClick={() => void connect()}>{busy ? 'Connecting…' : 'Connect Apple Health'}</button>}
       {on && (problem || !!reading?.failed.length) && <button type="button" className="lift-go" disabled={busy} onClick={() => void refresh()}>Try again</button>}

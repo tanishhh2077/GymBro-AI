@@ -4,7 +4,7 @@ import { useStore } from 'zustand';
 import { weekdayName, whenText, withDateOff, withDayOff, withoutMove, withoutNote, type MitraMemory } from '@/core/mitraMemory';
 import { lifeText } from '@/core/mitraPlan';
 import { soreRecords, type SoreSpot } from '@/core/soreSpots';
-import { COACH_NAME } from '@/core/names';
+import { APP_NAME, COACH_NAME } from '@/core/names';
 import { useNow } from '@/home/useNow';
 import { LiftSheet } from '@/lift/LiftSheet';
 import type { PhoneAI } from '@/mobile/mitraDevice';
@@ -23,7 +23,7 @@ export function MemorySheet({ store, onForgotten, onClose }: { store: MitraStore
       event.currentTarget.closest('.lift-sheet')?.querySelector<HTMLElement>('h2')?.focus(); remember(next); if (spot) onForgotten(spot);
     }}>Forget</button></li>;
   const { today, ...withoutToday } = memory, { life, ...withoutLife } = memory;
-  return <LiftSheet title={`What ${COACH_NAME} remembers`} onClose={onClose} note={thingsKept(memory) ? 'It stays on this device, and isn’t in your account or your backups.' : `Nothing yet. Tell ${COACH_NAME} something, such as “I can’t train on Fridays”, and it shows here.`}>
+  return <LiftSheet title={`What ${COACH_NAME} remembers`} onClose={onClose} note={thingsKept(memory) ? `It isn’t uploaded to your account, and isn’t in the backup files ${APP_NAME} makes.` : `Nothing yet. Tell ${COACH_NAME} something, such as “I can’t train on Fridays”, and it shows here.`}>
     {!kept && <p role="alert" className="lift-problem">This device can’t keep what you tell {COACH_NAME}. It lasts until you close the app.</p>}
     <ul role="list" className="lift-options">
       {memory.daysOff.map(day => row(`day-${day}`, `${weekdayName(day)}s are free`, withDayOff(memory, day, false)))}
@@ -55,8 +55,8 @@ export function AISheet({ store, onClose }: { store: MitraStore; onClose: () => 
   };
   return <LiftSheet title={`${COACH_NAME}’s AI`} onClose={onClose} note={online ? `When the built-in answers don’t cover a question, ${PROVIDER_NAMES[online]} answers through your ${COMPANIES[online]} account.` : PHONE[phone]}>
     <div className="mitra-ai">
-      <details className="mitra-sent"><summary>What {online ? COMPANIES[online] : 'a connected account'} gets<ChevronDownIcon aria-hidden="true" width="20" height="20" /></summary>
-        <p>Your question, your goal, the workouts in your plan, and how your main exercises are going.</p>
+      <details className="mitra-sent" open={!online}><summary>What {online ? COMPANIES[online] : 'a connected account'} gets<ChevronDownIcon aria-hidden="true" width="20" height="20" /></summary>
+        <p>Your question, your goal, how often you train, the workouts in your plan, and how your main exercises are going.</p>
         <p>Never your name, sore spots, what {COACH_NAME} remembers, Apple Health or your videos. Anything you type in a question does go along with it.</p></details>
       {problem && <p role="alert" className="lift-problem">{PROBLEMS[problem]}</p>}
       {online ? <>
@@ -65,7 +65,7 @@ export function AISheet({ store, onClose }: { store: MitraStore; onClose: () => 
       </> : <form onSubmit={event => void submit(event)}>
         <label htmlFor="mitra-key">Use your own AI account</label>
         <input id="mitra-key" className="lift-field" type="password" placeholder="Paste an OpenAI or Anthropic key" value={key} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="mitra-key-note" onChange={event => setKey(event.target.value)} />
-        <p id="mitra-key-note" className="lift-dim">They charge your account for each answer. {keepsKey ? `The key stays in this iPhone’s keychain, and goes only to them.` : 'The key is forgotten when you close the app.'}</p>
+        <p id="mitra-key-note" className="lift-dim">When you connect, {APP_NAME} may send them what is listed above. Their own terms and privacy policy apply, and they charge your account for each answer. {keepsKey ? `The key stays in this iPhone’s keychain, and goes only to them.` : 'The key is forgotten when you close the app.'}</p>
         <button type="submit" className="lift-go" disabled={connecting || !key.trim()}>{connecting ? 'Checking the key…' : 'Connect'}</button>
       </form>}
     </div>

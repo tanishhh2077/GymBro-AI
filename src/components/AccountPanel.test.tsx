@@ -39,7 +39,7 @@ it('says whose account it is and follows the sync without a confirmation step', 
   const fake = fakeSync(); await render({ sync: fake.sync });
   expect(container.textContent).toContain(account.email);
   expect(container.textContent).toContain('Synced at');
-  expect(container.textContent).toContain('Videos and body measurements stay on this device.');
+  expect(container.textContent).toContain('Videos and body measurements aren’t uploaded.');
   await press('Sync now');
   expect(fake.sync.syncNow).toHaveBeenCalledOnce();
   await act(async () => fake.set({ phase: 'syncing' }));

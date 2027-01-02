@@ -99,7 +99,7 @@ export function Setup({ data, topics, first, figure, onFigure, onBack, onFinish 
       return <><BodySlot scene={{ frame: 'all', lights: [], marks: CARE_AREAS.map(area => ({ key: area, joints: JOINTS[area], on: areas.includes(area) })) }} onMark={key => flip(key as CareArea)} />
         <div className="lift-foot">
           <h1 ref={heading} tabIndex={-1}>Anything we should work around?</h1>
-          <p className="welcome-note">New workouts go easy on it, and this stays on this device. If something hurts now, see a doctor or physio first.</p>
+          <p className="welcome-note">New workouts go easy on it, and this isn’t uploaded. If something hurts now, see a doctor or physio first.</p>
           <div className="lift-chips welcome-areas" role="group" aria-label="Areas">{CARE_AREAS.map(area => <button key={area} type="button" aria-pressed={areas.includes(area)} onClick={() => flip(area)}>{area}</button>)}</div>
           <button type="button" className="lift-go" disabled={saving === 'yes'} onClick={() => next({ ...answers, about: { ...answers.about, injuries: withAreas(data.about?.injuries, areas) } })}>{!first ? 'Save' : areas.length ? 'Continue' : 'Nothing right now'}</button>
         </div></>;
