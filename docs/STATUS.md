@@ -26,8 +26,12 @@ gets a plain takeaway, or is refused with a reason.
   was named: of 36 reps slowed down in the data, 16 were named and none wrongly. No
   iPhone video was tried. One clip filmed from the feet is still named a squat.
 - From straight beside the bench, big plates hide the near arm and the app refuses.
-- Nobody but the author has reviewed the counting rule, so the fresh review that
-  AGENTS.md asks for is still open.
+- **Wrong totals without a note can happen**, though no clip showed one. Standing up
+  without the bar before the last deadlift adds a rep. A bench rep about a quarter as
+  deep as the others is missed; a half-deep one makes the app refuse. "How this works"
+  says both.
+- A fresh Claude session reviewed the pull request on 2027-01-02 and found those two
+  limits. Both are now written down and held in tests, not fixed.
 - Checks in a cloud session on Node 22: see the pull request. Screens looked at at
   390 x 844 and 1280 x 800, with a made-up video.
 

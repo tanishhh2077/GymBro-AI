@@ -55,6 +55,12 @@ it.each(['deadlift', 'bench-press'] as const)('says without a tap that a %s is a
   expect([...container.querySelectorAll('p')].some(p => p.textContent?.includes('This is a test and can be wrong') && !p.closest('details'))).toBe(true);
   expect(container.querySelector('details')?.textContent).toContain('One camera can\u2019t see');
 });
+it('says which counting mistakes the camera can make', () => {
+  show(counted('deadlift'));
+  expect(container.querySelector('details')?.textContent).toContain('Standing up without the weight between reps counts too');
+  show(counted('bench-press'));
+  expect(container.querySelector('details')?.textContent).toContain('One that barely comes down can be missed.');
+});
 it.each(['deadlift', 'bench-press'] as const)('gives no number for a %s it refuses, and always says why', lift => {
   const reasons: LiftNotCountedReason[] = ['body-hidden', 'not-lying', 'not-standing', 'tracking-gap', 'no-full-reps', 'bar-unknown', 'unclear-reps', 'signals-disagree', 'invalid-pose'];
   for (const reason of reasons) {

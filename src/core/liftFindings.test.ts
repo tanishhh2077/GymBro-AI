@@ -59,6 +59,11 @@ describe('counting deadlifts', () => {
     expect(counted(check('deadlift', 16, walkOff))).toMatchObject({ reps: { length: 3 }, stoodUpAgain: true });
     expect(refused(check('deadlift', 4, path([0, 1], [1, 1], [2, 0], [4, 0])))).toBe('bar-unknown');
   });
+  it('cannot tell a stand without the weight before the last rep from a rep', () => {
+    // A known limit of one camera, said under How this works: down to the bar, up without it, then three pulls.
+    const standFirst: Path = t => t < 3 ? path([0, 0], [1, 0], [2.5, 1])(t) : pulls(4)(t - 3);
+    expect(counted(check('deadlift', 20, standFirst)).reps).toHaveLength(4);
+  });
   it('refuses a squat, rows and someone who never bends', () => {
     expect(refused(findLift(video(13, t => deadlift(pulls(3)(t), 'chest')), 'deadlift'))).toBe('not-standing');
     expect(refused(check('deadlift', 13, t => .45 + .55 * pulls(3)(t)))).toBe('not-standing');
@@ -78,6 +83,12 @@ describe('counting bench presses', () => {
   it('leaves out lifting the bar off the rack, and the one sitting up at the end', () => {
     const body = (t: number) => t < 2 ? bench(path([0, 1], [.5, 1], [1.5, 0])(t)) : t < 12 ? bench(presses(3)(t - 2)) : standing();
     expect(counted(findLift(video(13, body), 'bench-press')).reps).toHaveLength(3);
+  });
+  it.each([[.25, 'counted 4'], [.5, 'unclear-reps']] as const)('with one rep only %s as deep as the others answers %s', (deep, answer) => {
+    // A known limit: the shallowest rep is lost among small movements, without a note.
+    const found = check('bench-press', 16, t => t > 7 && t < 10 ? deep * presses(5)(t) : presses(5)(t));
+    expect(refused(found)).toBe(answer);
+    if (found.status === 'counted') expect(found.movementLeftOut).toBe(false);
   });
   it('refuses when it follows a spotter, or hands that stay below the shoulders', () => {
     expect(refused(findLift(video(13, standing), 'bench-press'))).toBe('not-lying');

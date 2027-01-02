@@ -25,9 +25,9 @@ const REASONS: Record<LiftNotCountedReason, string | Record<Lift, string>> = {
 };
 const reasonFor = (lift: Lift, reason: LiftNotCountedReason) => { const text = REASONS[reason]; return typeof text === 'string' ? text : text[lift]; };
 const WORDS: Record<Lift, { label: string; climb: string; how: string; unseen: string }> = {
-  deadlift: { label: 'Your deadlift', climb: 'pull', how: 'The figure copies how high your hands are and when. Its back, hips and feet are not copied from you. A rep counts when you stand up and the weight goes back down.',
+  deadlift: { label: 'Your deadlift', climb: 'pull', how: 'The figure copies how high your hands are and when. Its back, hips and feet are not copied from you. A rep counts when you stand up and the weight goes back down. Standing up without the weight between reps counts too, because it looks the same.',
     unseen: 'One camera can\u2019t see the weight, your grip or the shape of your back, so the app says nothing about them.' },
-  'bench-press': { label: 'Your bench press', climb: 'press', how: 'The figure copies how high your hands are and when. Its elbows, back and feet are not copied from you. A rep counts when your hands come down and go back up.',
+  'bench-press': { label: 'Your bench press', climb: 'press', how: 'The figure copies how high your hands are and when. Its elbows, back and feet are not copied from you. A rep counts when your hands come down and go back up. One that barely comes down can be missed.',
     unseen: 'One camera can\u2019t see if the bar touched your chest, or what the arm behind it does, so the app says nothing about them.' },
 };
 const seconds = (value: number) => `${value.toFixed(1)} s`;

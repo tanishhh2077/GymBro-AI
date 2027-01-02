@@ -1839,8 +1839,9 @@ rules, the on-device video rule and existing tests still apply to the work.
 - **What counts as a rep.** A deadlift counts when the lifter stands up and the
   weight goes back down. A bench press counts when the hands come down and go back up.
   Three signals must tell the same story, or the app refuses and says how to film.
-- **What one camera can't settle is said on the screen.** Standing up with and without
-  the bar looks the same, so a last stand with no lowering is mentioned, not counted.
+- **What one camera can't settle.** Standing up with and without the bar looks the
+  same. A last stand with no lowering is mentioned on the screen, not counted. A stand
+  without the bar before the last rep is counted, and only "How this works" says so.
   Someone standing over the bench is easier to follow than the lifter, so that video
   is refused, and the text says to keep the spotter. Nothing is said about the grip,
   the shape of the back or the bar touching the chest.
