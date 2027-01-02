@@ -83,7 +83,7 @@ it('shows sleep debt and offers a lighter workout after a short night, or the on
   await open({ read: async () => records(fortnight(5)) }, true, { history: [legDay(4)] });
   expect(text()).toContain('Slept 5 h, so go lighter if you like');
   await press('Sleep');
-  expect(text()).toContain('3 h of sleep debt'); expect(text()).toContain('You slept 5 h. Many people lift a little less');
+  expect(text()).toContain('3 h of sleep debt'); expect(text()).toContain('You slept 5 h. After a night that short, people lift a little less');
   expect(named('As planned')).toHaveLength(1);
   await press('Lighter Leg Day');
   expect(text()).toContain('One set fewer of each after a short night'); expect(text()).toContain('2 × 5');
@@ -116,7 +116,7 @@ it('offers no workout on a day the person keeps free', async () => {
 it('offers no workout while one is under way', async () => {
   await open({ read: async () => records(fortnight(5)) }, true, { active: legDay(0, false) });
   await press('Back to Home', 'Sleep');
-  expect([...document.querySelectorAll('dt')].some(item => item.textContent!.startsWith('Best time'))).toBe(false); expect(named('Lighter Leg Day')).toHaveLength(0);
+  expect([...document.querySelectorAll('dt')].some(item => item.textContent!.startsWith('Good time'))).toBe(false); expect(named('Lighter Leg Day')).toHaveLength(0);
 });
 
 it('remembers the sleep someone needs, and nothing of their records', async () => {

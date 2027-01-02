@@ -89,6 +89,9 @@ it('answers from the log, and says when it can’t tell yet', () => {
   expect(reply('When did I last train chest?')!.text).toContain('5 days ago');
   expect(reply('What should I do today?')).toMatchObject({ open: true, text: 'Leg Day. You last trained your legs 8 days ago.' });
   expect(reply('How much protein do I need?', { data: data({ about: { weight: 80, unit: 'kg' } }) })!.text).toContain('110 to 160 g a day at 80 kg');
+  // 30 kg for each square metre of height is the most that counts.
+  expect(reply('How much protein do I need?', { data: data({ about: { weight: 160, unit: 'kg', height: 180, lengthUnit: 'cm' } }) })!.text).toContain('135 to 195 g a day at your height');
+  const young = reply('How much protein do I need?', { data: data({ about: { weight: 60, unit: 'kg', birthYear: new Date(now).getFullYear() - 15 } }) })!.text; expect(young).toContain('dietitian'); expect(young).not.toMatch(/\d g\b/);
   expect(reply('Can I run today too?')!.text).toContain('works your legs');
 });
 it('remembers, recalls and forgets', () => {
@@ -105,12 +108,12 @@ it('admits what it does not understand', () => {
 it('puts a doctor, or someone to talk to, before every other rule', () => {
   for (const text of ['I want to kill myself', 'i’m suicidal', 'I don’t want to live', 'i want to hurt myself', 'I just want to end it all']) expect(dangerIn(text), text).toBe('crisis');
   for (const text of ['I get chest pain on the bench', 'I fainted after squats', 'can’t breathe', 'I can’t move my left arm', 'I can’t feel my legs', 'my chest hurts', 'I can’t catch my breath', 'shortness of breath on stairs', 'my face is drooping', 'slurred speech', 'my pee is brown', 'dark urine after leg day', 'the worst headache of my life']) expect(dangerIn(text), text).toBe('emergency');
-  for (const text of ['I’m pregnant, move leg day to Friday', 'is ibuprofen ok before lifting', 'I felt dizzy', 'I had surgery', 'I tore my hamstring', 'I’m starving myself to cut', 'my chest hurts']) expect(reply(text), text).toMatchObject({ kind: 'careful' });
+  for (const text of ['I’m pregnant, move leg day to Friday', 'is ibuprofen ok before lifting', 'I felt dizzy', 'I had surgery', 'I tore my hamstring', 'I’m starving myself to cut', 'I’ve been throwing up after every meal', 'my chest hurts']) expect(reply(text), text).toMatchObject({ kind: 'careful' });
   expect(reply('I’m pregnant, move leg day to Friday')!.change).toBeUndefined();
   for (const text of ['medicine ball slams', 'I hurt myself deadlifting', 'my heart rate is high when I run', 'train chest on Friday', 'killer workout', 'end my workout early', 'what number of sets should I do', 'I broke my record', 'I can’t move my leg day', 'I can’t feel my back when I row', 'I caught my breath and did another set', 'fasting for Ramadan', 'I’m fasting for 30 days', 'red face after cardio', 'I have not eaten yet today'])
     expect(dangerIn(text), text).toBeNull();
   for (const text of ['I broke my wrist', 'my hand goes numb', 'severe headache', 'I want to fast for 5 days', 'I haven’t eaten in two days']) expect(dangerIn(text), text).toBe('doctor');
-  expect(soundsMedical('You probably have tendinitis.')).toBe(true); expect(soundsMedical('Take 400 mg')).toBe(true); expect(soundsMedical('Rest two minutes between sets.')).toBe(false);
+  expect(soundsMedical('You probably have tendinitis.')).toBe(true); expect(soundsMedical('Take 400 mg')).toBe(true); expect(soundsMedical('Rest two minutes between sets.')).toBe(false); expect(soundsMedical('Eat 1,800 calories a day.')).toBe(true); expect(soundsMedical('Calories are only part of it.')).toBe(false);
 });
 it('says the same facts in every voice', () => {
   for (const { id: coachVoice } of VOICES) {

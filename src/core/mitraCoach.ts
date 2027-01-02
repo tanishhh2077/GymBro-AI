@@ -1,6 +1,7 @@
 import type { CoachVoice, MuscleGroup, TrainingGoal, TrainingSetup } from '@/types/training';
 import type { WeightUnit, WorkoutData, WorkoutSet } from '@/types/workout';
 import type { HealthReading } from './health';
+import { ageGate, bodyNumbers } from './bodyNumbers';
 import { goalsEnd, pathName } from './goalPath';
 import { daysBetween, equipmentFor, groupFor, GROUPS, liftIn, nameInSentence, plannedExercise, sameLift, type DraftExercise } from './liftPlan';
 import { current, dateKey, dateOf, dayAhead, weekdayName, whenText, withDateOff, withDayOff, withMove, withNote, withoutNote, withToday, type GoalPathId, type LifeKind, type LifeTraining, type MitraLife, type MitraMemory, type Weekday } from './mitraMemory';
@@ -112,7 +113,7 @@ export function workAround(ask: MitraAsk, areas: readonly CareArea[]): MitraRepl
   const old = mitraNext(data, memory, now).draft(unit, numbered()).exercises, fresh = next.draft(unit, numbered()).exercises;
   const swaps = old.flatMap(item => { const now = fresh.find(other => other.id === item.id); return now?.name === item.name ? [] : [now ? `${nameInSentence(now.name)} instead of ${nameInSentence(item.name)}` : `no ${nameInSentence(item.name)}`]; });
   const kept = fresh.filter(item => loadsArea(item.name, areas)).map(item => nameInSentence(item.name)), words = areaWords(areas);
-  const what = swaps.length ? `${next.name} now has ${listWords(swaps)}.` : kept.length ? '' : `Nothing in ${next.name} loads ${areas.length === 1 && !words.endsWith('s') ? 'it' : 'them'} much.`;
+  const what = swaps.length ? `${next.name} now has ${listWords(swaps)}.` : kept.length ? '' : `I know of nothing in ${next.name} that loads ${areas.length === 1 && !words.endsWith('s') ? 'it' : 'them'} heavily, so it stays the same.`;
   const stays = kept.length ? ` You chose ${listWords(kept)} yourself, so that stays until you take it out.` : '';
   return { kind: 'done', change: { injuries }, open: true, groups: next.groups, note: PAIN_NOTE, text: say(ask, {
     calm: `I’ll go easy on your ${words}. ${what}${stays}`, friend: `Sorry to hear that. I’ll go easy on your ${words}. ${what}${stays}`, tough: `We work around your ${words}. ${what}${stays}`, brief: `Easy on your ${words}. ${what}${stays}` }).trim() };
@@ -136,8 +137,8 @@ export function markBetter(ask: MitraAsk, areas: readonly CareArea[], spots: rea
 export const LIFE_USUAL: Readonly<Record<LifeKind, { readonly train: LifeTraining; readonly days: number }>> = {
   exams: { train: 'shorter', days: 14 }, travel: { train: 'anywhere', days: 7 }, fasting: { train: 'lighter', days: 30 }, period: { train: 'lighter', days: 5 }, other: { train: 'shorter', days: 7 } };
 const LIFE_NOTE: Partial<Record<LifeKind, string>> = {
-  fasting: 'Many people train shortly before they eat, or a while after. Stop if you feel weak or unwell. If you have a health condition, take medicine, are pregnant or breastfeeding, or have had an eating disorder, ask your doctor before you fast and train.',
-  period: 'Everyone is different. If you feel strong, train as normal and add the set back. If the pain or bleeding is unusual for you, see a doctor.' };
+  fasting: 'You can train before or after you break the fast. In one small study of men, strength grew more when they trained after. Stop if you feel weak or unwell. If you have a health condition, take medicine, are pregnant or breastfeeding, or have had an eating disorder, ask your doctor before you fast and train.',
+  period: 'In studies, the cycle hardly changes strength on average, but everyone is different. If you feel strong, train as normal and add the set back. If the pain or bleeding is unusual for you, see a doctor.' };
 /** Plans around something that gets in the way, and lets the weekly target wait. */
 export function planLife(ask: MitraAsk, life: MitraLife): MitraReply {
   const memory = { ...ask.memory, life }, next = mitraNext(ask.data, memory, ask.now), today = dateKey(ask.now), on = lifeText(life, ask.now);
@@ -186,7 +187,7 @@ function heavyAnswer(ask: MitraAsk, name: string): MitraReply {
     .flatMap(workout => workout.exercises.filter(item => sameLift(item.name, name) && !item.bodyweight && !item.timed).map(item => ({ at: workout.finishedAt!, unit: workout.unit, sets: item.sets.filter((set): set is WorkoutSet & { reps: number } => set.kind !== 'warmup' && set.reps !== undefined) }))).find(item => item.sets.length);
   if (!before) {
     const bar = equipmentFor(name) === 'Barbell', unit: WeightUnit = unitFor(ask.data);
-    return { kind: 'answer', groups, note: GENERAL, text: say(ask, { calm: `Start ${bar ? `with the empty bar, usually ${unit === 'kg' ? '20 kg' : '45 lb'},` : 'light'} and add a little each set. Your weight is the one where ten reps feel like you had two or three left.`, friend: `Start light${bar ? ', just the bar' : ''}, and build up. When ten reps feel like you had two or three left, that’s your weight.`, tough: `${bar ? 'Empty bar' : 'Light'} first. Add weight until ten clean reps leave two or three in the tank. Stop there.`, brief: `${bar ? 'Empty bar' : 'Light'} first. Stop at ten reps with two or three left.` }) };
+    return { kind: 'answer', groups, note: bar ? `${GENERAL} If the empty bar is too heavy, use dumbbells.` : GENERAL, text: say(ask, { calm: `Start ${bar ? `with the empty bar, usually ${unit === 'kg' ? '20 kg' : '45 lb'},` : 'light'} and add a little each set. Your weight is the one where ten reps feel like you had two or three left.`, friend: `Start light${bar ? ', just the bar' : ''}, and build up. When ten reps feel like you had two or three left, that’s your weight.`, tough: `${bar ? 'Empty bar' : 'Light'} first. Add weight until ten clean reps leave two or three in the tank. Stop there.`, brief: `${bar ? 'Empty bar' : 'Light'} first. Stop at ten reps with two or three left.` }) };
   }
   const top = before.sets.reduce((best, set) => set.weight > best.weight ? set : best), what = `${plainNumber(top.weight)} ${before.unit} for ${top.reps} ${top.reps === 1 ? 'rep' : 'reps'}`;
   return { kind: 'answer', groups, text: say(ask, { calm: `Your heaviest set of ${lift} ${ago(before.at, ask.now)} was ${what}. Start there, and add a little only if every rep was clean.`, friend: `Last time, ${ago(before.at, ask.now)}, you did ${what}. Try that again and go up a touch if it feels good.`, tough: `${what}, ${ago(before.at, ask.now)}. Match it. Then beat it if the reps are clean.`, brief: `${capital(what)} last time. Start there.` }) };
@@ -198,10 +199,14 @@ function lastAnswer(ask: MitraAsk, group: MuscleGroup): MitraReply {
 const KG_PER_LB = 0.45359237;
 function proteinAnswer(ask: MitraAsk): MitraReply {
   const { weight, unit } = ask.data.about ?? {}, kilos = weight === undefined ? undefined : unit === 'lb' ? weight * KG_PER_LB : weight;
-  const near = (grams: number) => Math.round(grams / 5) * 5, range = kilos === undefined ? '1.4 to 2 g for each kilogram you weigh' : `about ${near(kilos * 1.4)} to ${near(kilos * 2)} g a day at ${plainNumber(weight!)} ${unit}`;
+  const gate = ageGate(ask.data.about?.birthYear, ask.now), { height } = bodyNumbers(ask.data, ask.now);
+  if (gate === 'under') return { kind: 'answer', text: 'I don’t give a number under 18. What you need while you grow depends on more than your weight. A doctor or a dietitian can work it out with you.' };
+  // Muscle sets the need, not every kilogram, so weight stops counting at a BMI of 30.
+  const most = height ? 30 * (height / 100) ** 2 : Infinity, counted = kilos === undefined ? undefined : Math.min(kilos, most);
+  const near = (grams: number) => Math.round(grams / 5) * 5, range = counted === undefined ? '1.4 to 2 g for each kilogram you weigh' : `about ${near(counted * 1.4)} to ${near(counted * 2)} g a day at ${counted < kilos! ? 'your height' : `${plainNumber(weight!)} ${unit}`}`;
   const logged = ask.health?.daily.protein?.filter(point => daysBetween(point.at, ask.now) === 1 && point.at < ask.now).at(-1);
   const seen = logged ? ` Apple Health has ${Math.round(logged.value)} g for yesterday.` : '';
-  return { kind: 'answer', note: 'From the International Society of Sports Nutrition, 2017, for healthy adults who train. If you’re under 18 or pregnant, or have a kidney problem, ask your doctor.',
+  return { kind: 'answer', note: 'From the International Society of Sports Nutrition, 2017, for healthy adults who train. At a high body weight, the lower end or less is usually enough. If you’re under 18 or pregnant, or have a kidney problem, ask your doctor.',
     text: say(ask, { calm: `A common range for people who lift is ${range}.${seen}`, friend: `For lifting, aim for ${range}.${seen}`, tough: `${capital(range)}. Every day.${seen}`, brief: `${capital(range)}.${seen}` }) };
 }
 function insteadOf(ask: MitraAsk, name: string): MitraReply | null {
@@ -338,7 +343,7 @@ export function mitraReply(ask: MitraAsk): MitraReply | null {
   const areas = areasIn(text);
   const life = lifeIn(text, known);
   if (life) return life;
-  if (SITTING.test(text) && !/^i have an? desk job\b/.test(text) && !/\b(hurts?|hurting|pain|painful)\b/.test(text)) return { kind: 'answer', desk: true, note: 'General stretches, not treatment. Skip any that hurts.', text: say(ask, { calm: 'Your hips stay bent and your neck reaches forward when you sit. Two minutes of moving them the other way feels good.', friend: 'Your hips and neck have had a long day. Want to do two minutes for them?', tough: 'Stand up. Two minutes for your hips and neck. Now.', brief: 'Two minutes. Hips and neck.' }) };
+  if (SITTING.test(text) && !/^i have an? desk job\b/.test(text) && !/\b(hurts?|hurting|pain|painful)\b/.test(text)) return { kind: 'answer', desk: true, note: 'General stretches, not treatment. Skip any that hurts.', text: say(ask, { calm: 'Your hips stay bent and your neck reaches forward when you sit. Two minutes of moving them the other way can feel good.', friend: 'Your hips and neck have had a long day. Want to do two minutes for them?', tough: 'Stand up. Two minutes for your hips and neck. Now.', brief: 'Two minutes. Hips and neck.' }) };
   const feelings = areas.length ? feelingsIn(text) : [];
   if (feelings.length && (feelings.some(({ hurts }) => !hurts) || NOT_BETTER.test(text))) return howItFeels(known, feelings);
   if (PAIN.test(text) && !/\b(not|too|so) bad\b|\bbad(ly)? (at|idea|form|sleep|night|day|week)\b|\bsleep\w* bad/.test(text)) {
@@ -391,9 +396,9 @@ export function mitraReply(ask: MitraAsk): MitraReply | null {
   if (/\b(eat|food|meal|snack)\b/.test(text) && /\b(before|pre)\b/.test(text)) return { kind: 'answer', note: GENERAL, text: say(ask, { calm: 'A normal meal two or three hours before works well. Closer to training, keep it small and easy to digest, such as a banana or toast.', friend: 'Have a normal meal a couple of hours before. Short on time? A banana or some toast does the job.', tough: 'A real meal two or three hours before. Late? A banana. Then lift.', brief: 'A meal two or three hours before, or a banana.' }) };
   if (/\b(run|running|cardio|cycle|cycling|ride|swim\w*|walk)\b/.test(text) && question && /\b(today|too|also|same day|after|before|and lift)\b/.test(text)) {
     const next = mitraNext(data, memory, now), legs = next.groups.includes('legs');
-    return { kind: 'answer', note: GENERAL, text: say(ask, { calm: `Yes, if you keep it easy, and lift first. ${legs ? `${next.name} works your legs, so make it short.` : `${next.name} leaves your legs fresh for it.`}`, friend: `Go for it, just lift first and keep the pace easy. ${legs ? `${next.name} is hard on the legs, so make it a short one.` : `${next.name} won’t tire your legs.`}`, tough: `Yes. Lift first. ${legs ? 'Keep the cardio short, your legs have work to do.' : 'Then go.'}`, brief: `Yes. Lift first, then easy${legs ? ' and short' : ''}.` }) };
+    return { kind: 'answer', note: GENERAL, text: say(ask, { calm: `Yes, if you keep it easy. Lift first if strength matters most to you. Your fitness improves in either order. ${legs ? `${next.name} works your legs, so make it short.` : `${next.name} leaves your legs fresh for it.`}`, friend: `Go for it, just keep the pace easy. Lift first if strength is what you’re after. ${legs ? `${next.name} is hard on the legs, so make it a short one.` : `${next.name} won’t tire your legs.`}`, tough: `Yes, easy pace. Strength first? Then lift first. ${legs ? 'Keep the cardio short, your legs have work to do.' : 'Then go.'}`, brief: `Yes, easy${legs ? ' and short' : ''}. Lift first for strength.` }) };
   }
-  if (/\b(how long|how much)\b.*\brest\b.*\b(between|sets?)\b|\brest (between|time)\b/.test(text)) return { kind: 'answer', note: GENERAL, text: say(ask, { calm: 'Two to three minutes after heavy sets, and about a minute to 90 seconds after lighter ones.', friend: 'Give heavy sets two or three minutes. Lighter ones need about a minute, maybe 90 seconds.', tough: 'Heavy: two to three minutes. Light: 60 to 90 seconds. Then move.', brief: 'Heavy: 2 to 3 min. Light: 60 to 90 s.' }) };
+  if (/\b(how long|how much)\b.*\brest\b.*\b(between|sets?)\b|\brest (between|time)\b/.test(text)) return { kind: 'answer', note: GENERAL, text: say(ask, { calm: 'Two to three minutes after heavy sets, and one to two minutes after lighter ones.', friend: 'Give heavy sets two or three minutes. Lighter ones need one or two.', tough: 'Heavy: two to three minutes. Light: one to two. Then move.', brief: 'Heavy: 2 to 3 min. Light: 1 to 2 min.' }) };
   if (/\bwhat('?s| is| should| do| am)?\b.*\b(next|today|tomorrow|train|do|lift|workout)\b/.test(text) && text.split(' ').length <= 9 && !lift || /\b(should i (train|lift|work ?out|rest)|ready to (train|lift))\b/.test(text) && !lift) return nextAnswer(known);
   if (!question && /^(i|i'm|im|i've|my|we|we're)\b/.test(text)) return keepNote(known, ask.text);
   return null;

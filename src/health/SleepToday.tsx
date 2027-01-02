@@ -17,7 +17,7 @@ export function SleepToday({ sleep, workout, onPick, onNeed }: { sleep: SleepDay
     {sleep.leftOut !== undefined && <p className="lift-dim health-means">Only {lengthText(sleep.leftOut)} of sleep is recorded for today, so last night is left out.</p>}
     {day ? <EnergyChart day={day} now={now} onPick={onPick} /> : <p className="lift-dim health-means">You have slept at very different hours lately, so there is no daily pattern to show yet.</p>}
     <dl className="home-facts">
-      {workout && best && <div><dt>Best time to lift<small>{PHASE_NAMES[best.phase]}</small></dt><dd className="health-when">{rangeText(Math.max(best.start, now), best.end)}</dd></div>}
+      {workout && best && <div><dt>Good time to lift<small>{PHASE_NAMES[best.phase]}</small></dt><dd className="health-when">{rangeText(Math.max(best.start, now), best.end)}</dd></div>}
       {day && now < day.bed && <div><dt>Be asleep by<small>{lengthText(need)} before {aboutText(day.wake)}</small></dt><dd>{aboutText(day.bed)}</dd></div>}
     </dl>
     {workout && <div className="health-next">
@@ -29,9 +29,9 @@ export function SleepToday({ sleep, workout, onPick, onNeed }: { sleep: SleepDay
     </div>}
     <Stepper label="Sleep you need" what="sleep" text={lengthText(need, true)} atLeast={need <= SLEEP_NEED.least} atMost={need >= SLEEP_NEED.most} onStep={by => onNeed(Math.max(SLEEP_NEED.least, Math.min(SLEEP_NEED.most, need + by * SLEEP_NEED.step)))} />
     <details className="health-reads health-how"><summary>How this is worked out<ChevronDownIcon aria-hidden="true" width="20" height="20" /></summary>
-      <p><b>Sleep debt</b>What you missed against the sleep you need. Recent nights count most. Longer nights and naps bring it down. Most adults need 7 to 9 hours, and teenagers 8 to 10.</p>
+      <p><b>Sleep debt</b>What you missed against the sleep you need. Recent nights count most. Longer nights and naps bring it down. Most adults need 7 to 9 hours and teenagers 8 to 10. From 65 on, 7 to 8 is usual.</p>
       <p><b>Energy</b>An estimate of how alert you are likely to be, from when and how long you slept. It follows a published fatigue model of an average person, so your own day can differ. Don’t use it to decide whether you are awake enough to drive or work safely.</p>
-      <p><b>Best time to lift</b>Many people are a little stronger later in the day. After a short night, strength holds up better soon after waking. The difference is small, so a time you can keep matters more.</p>
+      <p><b>Good time to lift</b>Some people are a little stronger later in the day, though studies don’t agree. After a short night, strength dropped less in the morning. Both differences are small, so pick a time you can keep.</p>
       <p><b>Not a medical test</b>This can’t find a sleep problem. If you are often tired or sleep badly, talk to a doctor.</p>
     </details>
   </>;

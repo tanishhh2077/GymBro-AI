@@ -48,7 +48,7 @@ export function DeskScreen({ data, onClose }: { data: WorkoutData; onClose: () =
         <div className="lift-pair-buttons"><button type="button" className="lift-go" onClick={() => setRunning(!running)}>{running ? 'Pause' : 'Carry on'}</button><button type="button" className="lift-second" onClick={() => go(at + 1)}>{at + 1 < MOVES.length ? 'Next' : 'Finish'}</button></div>
       </> : done ? <>
         <h1 ref={heading} tabIndex={-1}>That’s the two minutes</h1>
-        <p className="care-note">Standing up now and then through the day helps as well.</p>
+        <p className="care-note">Getting up now and then through the day is worth doing too.</p>
         <button type="button" className="lift-go" onClick={onClose}>Done</button>
       </> : <>
         <h1 ref={heading} tabIndex={-1}>Two minutes after sitting</h1>

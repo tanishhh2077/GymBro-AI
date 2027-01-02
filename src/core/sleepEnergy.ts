@@ -28,9 +28,10 @@ const isShort = (asleep: number | undefined, need: number) => asleep !== undefin
 
 /** What a person can set as the sleep they need, in milliseconds. */
 export const SLEEP_NEED = { least: 5 * HOUR, most: 11 * HOUR, step: 15 * MINUTE } as const;
-/** The middle of the National Sleep Foundation's range: 8 to 10 hours for teenagers, 7 to 9 for adults. */
+/** The middle of the National Sleep Foundation's range: 8 to 10 hours for teenagers, 7 to 9 for adults, 7 to 8 from 65 on. */
 export function usualNeed(birthYear: number | undefined, now: number): number {
-  return birthYear !== undefined && new Date(now).getFullYear() - birthYear < 18 ? 9 * HOUR : 8 * HOUR;
+  const years = birthYear === undefined ? 30 : new Date(now).getFullYear() - birthYear;
+  return years < 18 ? 9 * HOUR : years > 65 ? 7.5 * HOUR : 8 * HOUR;
 }
 export const isSleepNeed = (value: unknown): value is number => typeof value === 'number' && value >= SLEEP_NEED.least && value <= SLEEP_NEED.most;
 
@@ -156,7 +157,7 @@ export function runningShort(day: EnergyDay | undefined, debt: SleepDebt | undef
   return day?.short ? 'night' : debt && debt.owed >= need ? 'debt' : undefined;
 }
 /**
- * The peak to train in: the second, when most people lift a little more; after a short night the first, because the
+ * The peak to train in: the second, when some people lift a little more; after a short night the first, because the
  * strength lost to sleep shows mostly later in the day. Once that one is over, the next. Absent when both are.
  */
 export function bestStretch(day: EnergyDay, now: number): Stretch | undefined {

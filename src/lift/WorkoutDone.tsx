@@ -29,7 +29,7 @@ export function WorkoutDone({ store, workout, disabled, heading, onFinished }: {
     <BodySlot />
     <div className="lift-foot">
       <dl className="lift-totals">{stats.map(([value, unit, label]) => <div key={label}><dd>{value}{unit && <> <small>{unit}</small></>}</dd><dt>{label}</dt></div>)}</dl>
-      {next && <p className="lift-word"><span>Next time</span><b>{next.more ? `Try ${plainNumber(next.weight)} ${workout.unit} on ${nameInSentence(next.exercise)}` : `Stay at ${plainNumber(next.weight)} ${workout.unit} on ${nameInSentence(next.exercise)}`}</b></p>}
+      {next && <p className="lift-word"><span>Next time</span><b>{next.more ? `Try ${plainNumber(next.weight)} ${workout.unit} on ${nameInSentence(next.exercise)}` : next.reps ? `Try ${next.reps} reps at ${plainNumber(next.weight)} ${workout.unit} on ${nameInSentence(next.exercise)}` : `Stay at ${plainNumber(next.weight)} ${workout.unit} on ${nameInSentence(next.exercise)}`}</b></p>}
       {left > 0 && <p className="lift-dim">{left === 1 ? 'The exercise' : `The ${left} exercises`} you didn’t start won’t be saved.</p>}
       {(saved || !known) && (saved ? <p role="status" className="lift-kept"><CheckIcon aria-hidden="true" width="20" height="20" />In My workouts</p>
         : <button type="button" className="lift-row lift-keep" disabled={disabled} onClick={() => {

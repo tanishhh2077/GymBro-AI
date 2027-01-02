@@ -134,7 +134,7 @@ function Futures({ data, mitra, health, lifts, lift, now, scope, onShape, onLift
         <p>{rangeText(weight.range, weight.unit)} by {shortDate(weight.date)}, if your recent trend goes on.</p></section>}
 
       <details className="future-more"><summary>How this is worked out<ChevronDownIcon aria-hidden="true" width="20" height="20" /></summary>
-        <p>It follows the trend in your best set of each workout, turned into the weight you could lift for {repsText(reps)}. Gains slow down as months go by, more training days help a little less each time, and strength holds for about four weeks without training. The range widens further ahead.</p>
+        <p>It follows the trend in your best set of each workout, turned into the weight you could lift for {repsText(reps)}. Gains slow down as months go by, more training days help a little less each time, and strength mostly holds for about four weeks without training, less when you are older. The range widens further ahead.</p>
         {drawn && may && <p>The bodies show only the size that training is likely to add to the muscles you train, at today’s body fat. They are drawn to scale, unless you turn on the larger difference. Nobody should expect that larger body: it only shows where the change would be. The same training can give one person several times what it gives another.</p>}
         <p>Sleep, food and injuries are not counted. It has not been tested on a large group of people, so trust your own results above it.</p></details>
       {drawn && !own && ageGate(data.about?.birthYear, now) !== 'under' && <button type="button" className="lift-quiet future-shape" onClick={onShape}>{may ? 'Use your own shape' : 'See how the bodies could differ'}</button>}

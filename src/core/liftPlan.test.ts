@@ -110,13 +110,15 @@ it('fills in the set from today, then last time, then the plan', () => {
   expect(suggestedSet(exercise('Back squat'), [], 'kg')).toEqual({ weight: 20, amount: 10 });
   expect(suggestedSet(exercise('Pull-up', { bodyweight: true }), [], 'lb').weight).toBe(0);
   expect(warmupWeight(102.5, 'kg')).toBe(52.5);
-  expect(usualRest(item)).toBe(120); expect(usualRest(exercise('Curl', { targetReps: 12 }))).toBe(60);
+  expect(usualRest(item)).toBe(120); expect(usualRest(exercise('Curl', { targetReps: 12 }))).toBe(90);
 });
 
 it('suggests more weight only when every planned rep was done at one weight', () => {
   const squat = (...done: [number, number][]) => workout('Legs', [exercise('Back squat', { targetSets: 2, targetReps: 5, sets: sets(...done) })]);
   expect(nextTime(squat([5, 100], [5, 100]))).toEqual({ exercise: 'Back squat', weight: 102.5, more: true });
-  expect(nextTime(squat([5, 100], [4, 100]))).toMatchObject({ weight: 100, more: false });
+  expect(nextTime(squat([5, 100], [4, 100]))).toEqual({ exercise: 'Back squat', weight: 100, more: false });
+  // 2.5 kg more is over 10% of 20 kg, so two more reps come first.
+  expect(nextTime(squat([5, 20], [5, 20]))).toMatchObject({ weight: 20, more: false, reps: 6 }); expect(nextTime(squat([7, 20], [7, 20]))).toMatchObject({ weight: 22.5, more: true });
   expect(nextTime(squat([5, 90], [5, 100]))).toMatchObject({ weight: 100, more: false });
   expect(nextTime(workout('Legs', [exercise('Back squat', { sets: sets([5, 100]) })]))).toBeNull();
   expect(nameInSentence('Back squat')).toBe('back squat'); expect(nameInSentence('Romanian deadlift')).toBe('Romanian deadlift'); expect(nameInSentence('Squat PR')).toBe('Squat PR');

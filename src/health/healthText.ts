@@ -56,7 +56,7 @@ export function nowText({ day, now }: SleepDay): string {
   return next ? `${PHASE_NAMES[next.phase]} from ${aboutText(next.start)}` : 'Today';
 }
 /** Why a lighter workout is offered. */
-export const shortSleepText = ({ short, day }: SleepDay) => `${short === 'night' ? `You slept ${lengthText(day!.slept!)}.` : 'You are more than a night’s sleep behind.'} Many people lift a little less on short sleep and tire sooner.`;
+export const shortSleepText = ({ short, day }: SleepDay) => short === 'night' ? `You slept ${lengthText(day!.slept!)}. After a night that short, people lift a little less on average.` : 'You are more than a night’s sleep behind, and training can feel harder than usual.';
 /** The same on Home's one line. */
 export const shortSleepNote = ({ short, day }: SleepDay) => `${short === 'night' ? `Slept ${lengthText(day!.slept!)}` : 'Behind on sleep'}, so go lighter if you like`;
 export const LIGHTER_NOTE = { night: 'One set fewer of each after a short night', debt: 'One set fewer of each while you catch up on sleep' } as const;

@@ -17,7 +17,7 @@ export const SPLITS: Readonly<Record<number, readonly Split[]>> = {
   4: [{ name: 'Upper, lower', note: 'Each one twice', days: repeat(4, [UPPER, LOWER]) }, { name: 'Push, pull', note: 'Each one twice, legs with pull', days: repeat(4, [PUSH, { muscles: ['back', 'legs'] }]) }],
   5: [{ name: 'Upper, lower, push, pull, legs', note: 'One day each', days: [UPPER, LOWER, PUSH, PULL, LEGS] }, { name: 'One muscle a day', note: 'Chest, back, legs, shoulders, arms', days: ONE_EACH }],
   6: [{ name: 'Push, pull, legs', note: 'Each one twice', days: repeat(6, [PUSH, PULL, LEGS]) }, { name: 'Arnold split', note: 'Chest and back, shoulders and arms, legs', days: repeat(6, [{ muscles: ['chest', 'back'] }, { muscles: ['shoulders', 'arms'] }, LEGS]) }],
-  7: [{ name: 'Push, pull, legs', note: 'On repeat', days: repeat(7, [PUSH, PULL, LEGS]) }, { name: 'One muscle a day', note: 'On repeat', days: repeat(7, ONE_EACH) }],
+  7: [{ name: 'Push, pull, legs', note: 'On repeat, with no rest day', days: repeat(7, [PUSH, PULL, LEGS]) }, { name: 'One muscle a day', note: 'On repeat, with no rest day', days: repeat(7, ONE_EACH) }],
 };
 export const OWN_PLAN = 'My own';
 export const GOAL_NAMES: Readonly<Record<TrainingGoal, string>> = { strength: 'Get stronger', muscle: 'Build muscle', fitness: 'Stay fit', event: 'Train for an event' };
