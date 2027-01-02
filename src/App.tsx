@@ -56,6 +56,7 @@ const AnalysisWorkspace = lazy(() => import('@/components/AnalysisWorkspace').th
 const WorkoutProgress = lazy(() => import('@/components/WorkoutProgress').then(module => ({ default: module.WorkoutProgress })));
 // Only a wide window opens the laptop Home, so phones never load it.
 const Desk = lazy(() => import('@/desk/Desk').then(module => ({ default: module.Desk })));
+const DeskProgress = lazy(() => import('@/desk/DeskProgress').then(module => ({ default: module.DeskProgress })));
 const BodyLog = lazy(() => import('@/components/BodyLog'));
 const BodyFigure = lazy(() => import('@/components/BodyFigure').then(module => ({ default: module.BodyFigure })));
 // History (with its calendar and correction editor) and Routines (with the routine editor) are
@@ -296,8 +297,8 @@ export default function App({ workouts = workoutStore, session = useSessionStore
     },
     onView: () => navigate('analysis'),
   };
-  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${black ? ' app-lifting' : ''}${page ? ' app-page' : ''}${view === 'home' ? wide ? ' app-desk' : ' app-home' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
-    <header className="app-header app-safe-top"><div className="app-toolbar">{view === 'home' && wide ? <DeskBar active={!!state.data.active} ready={available && !state.busy} onLift={openLift} onHistory={() => openHistory()} onProgress={() => navigate('progress')} onCheckForm={() => navigate('analysis')} />
+  return <UnsavedChangesContext.Provider value={unsaved}><div className={`app-safe-sides min-h-full${view === 'workout' && state.data.active ? ' app-has-docked-timer' : ''}${black ? ' app-lifting' : ''}${page ? ` app-page${wide ? ' app-desk-page' : ''}` : ''}${view === 'home' ? wide ? ' app-desk' : ' app-home' : ''}${keyboardVisible ? ' app-keyboard-open' : ''}`} aria-hidden={intro.open || undefined}>
+    <header className="app-header app-safe-top"><div className="app-toolbar">{wide && (view === 'home' || page) ? <DeskBar at={view} onHome={() => navigate('home')} active={!!state.data.active} ready={available && !state.busy} onLift={openLift} onHistory={() => openHistory()} onProgress={() => navigate('progress')} onCheckForm={() => navigate('analysis')} />
       : view === 'home' && available ? <HomeStat history={state.data.history} onHistory={() => openHistory()} />
       : <span>{view === 'home' || page ? '' : view === 'workout' ? 'Training' : view === 'help' ? 'Support' : 'Library'}</span>}
       <AppSettings open={settingsOpen} onOpenChange={setSettingsOpen} triggerRef={settingsButton}
@@ -310,11 +311,11 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         }}
         onNavigated={() => screenAppeared(previousView.current)} />
     </div></header>
-    <nav aria-label="Main navigation" className="bottom-navigation">
+    {!(wide && page) && <nav aria-label="Main navigation" className="bottom-navigation">
       {([['home', 'Home', HomeIcon], ['history', 'History', CalendarIcon], ['progress', 'Progress', BarChartIcon], ['analysis', 'Analyze', VideoIcon]] as const).map(([target, label, Icon]) =>
         <button key={target} type="button" aria-current={(view === target || (target === 'home' && ['lift', 'workout', 'routines', 'summary'].includes(view))) ? 'page' : undefined}
           onClick={() => target === 'history' ? openHistory() : navigate(target)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
-    </nav>
+    </nav>}
     <main ref={main} tabIndex={-1} className="app-safe-bottom mx-auto w-full max-w-5xl px-4 pt-6 outline-none sm:px-6">
       <div className="storage-status" role="status" aria-live={storageSpeaks ? 'polite' : 'off'}>{state.busy ? 'Saving or opening workouts…' : state.needsReload ? 'Workout storage needs a reload.' : state.loaded ? 'Logged sets are saved on this device' : ''}</div>
       {/* Only the message is the alert: a screen reader says an alert's whole text, so Reload and the rescue offer
@@ -364,7 +365,7 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         if (workouts.getState().data.active?.id === workoutId) restTimer.current?.afterSetLogged(seconds, name);
       }} onFinished={id => { setSelected(id); setView('summary'); setNotice({ text: 'Workout saved.' }); }} />}
       {view === 'history' && <AnalysisBoundary screen="History"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening history…</p>}>
-        <WorkoutHistory store={workouts} initialId={selected} analysis={analysis}
+        <WorkoutHistory wide={wide} store={workouts} initialId={selected} analysis={analysis}
           onSummary={id => { setSelected(id); navigate('summary'); }} onWorkout={openStartedWorkout} />
         <ScreenReady onReady={() => screenAppeared('history')} />
       </Suspense></AnalysisBoundary>}
@@ -380,10 +381,12 @@ export default function App({ workouts = workoutStore, session = useSessionStore
         <ScreenReady onReady={() => screenAppeared('routines')} />
       </Suspense></AnalysisBoundary>}
       {view === 'progress' && <AnalysisBoundary screen="Progress"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening progress…</p>}>
+        {wide ? <DeskProgress data={state.data} available={available} store={workouts}
+          onWorkout={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }} onHistory={openHistory} /> : <>
         <WorkoutProgress data={state.data} available={available} store={workouts} onHome={() => navigate('home')}
           onWorkout={() => { if (!state.data.active) setLiftPlace(LIFT_START); navigate('lift'); }} onHistory={openHistory} />
         {/* With no workouts, seven-day totals would only repeat the Progress empty state as zeros. */}
-        {state.data.history.length > 0 && <WeeklyTrainingSummary data={state.data} />}
+        {state.data.history.length > 0 && <WeeklyTrainingSummary data={state.data} />}</>}
         <ScreenReady onReady={() => screenAppeared('progress')} />
       </Suspense></AnalysisBoundary>}
       {view === 'backup' && <AnalysisBoundary screen="Backup and restore"><Suspense fallback={<p role="status" data-screen-loading className="text-sm text-slate-400">Opening backup…</p>}>
