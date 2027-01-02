@@ -12,4 +12,6 @@ the body, one line about what is next, Lift and a small Check form.
   `core/mitraPlan.ts`. Only the [Ask Mitra](../mitra/AGENTS.md) sheet speaks as Mitra.
 - Nothing shows for the heart or the brain until there is real data for them. Their
   sheets are in [health](../health/AGENTS.md).
+- "Meet the future you" opens [the two futures](../future/AGENTS.md) once a workout is
+  logged, and steps aside during a workout.
 - `HomeStat` sits in the app's top bar, beside Settings.

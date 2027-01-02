@@ -33,11 +33,11 @@ import './home.css';
 
 type Open = Part | 'next' | 'mitra';
 /** Home (D-075): the body, one line about what is next, Lift and a small Check form. Details open on a tap. */
-export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () => {}, available, busy, newId, mitra, onMitraChange, onLift, onOpenDraft, onCheckForm, onProgress, onBackup }: {
+export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () => {}, available, busy, newId, mitra, onMitraChange, onLift, onOpenDraft, onCheckForm, onProgress, onBackup, onFuture }: {
   data: WorkoutData; /** Apple Health, while it is on. */ health?: HealthReading | null; /** The sleep the person set as their need, in milliseconds. */ sleepNeed?: number | null; onSleepNeed?: (need: number) => void;
   /** False until the library is open and while it needs a reload. */ available: boolean; busy: boolean; newId: () => string;
   mitra: MitraStore; /** Saves what Mitra changed; gives back a way to undo it, or null when it could not be saved. */ onMitraChange: (change: MitraChange) => Promise<(() => Promise<boolean>) | null>;
-  onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onCheckForm: () => void; onProgress: () => void; onBackup: () => void;
+  onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onCheckForm: () => void; onProgress: () => void; onBackup: () => void; onFuture: () => void;
 }) {
   const now = useNow(), heading = useRef<HTMLHeadingElement>(null);
   const [open, setOpen] = useState<Open | null>(null), [answered, setAnswered] = useState<readonly MuscleGroup[]>([]);
@@ -75,6 +75,8 @@ export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () =
     <BodySlot {...(shown ? {} : { scene })} onTap={openPart} onOrgan={openPart} />
     {available && <BodyPointers hidden={!!shown} organs={pointers} onOpen={openPart} onOrgan={openPart} />}
     <div className="lift-foot home-foot">
+      {/* With nothing logged there is no future to work out yet. */}
+      {available && !active && data.history.length > 0 && <button type="button" className="home-future" onClick={onFuture}>Meet the future you<ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>}
       {available && (active ? <p className="lift-option home-line"><span><small>{active.name}</small> <b>{progressText(active)}</b></span></p>
         : <button type="button" className="lift-option home-line" onClick={() => setOpen('next')}>
           <span><small>{line.note}</small> <b>{line.title}</b></span><ChevronRightIcon aria-hidden="true" width="24" height="24" /></button>)}

@@ -43,7 +43,7 @@ class Room {
     const { light } = this.scene;
     this.canvas.style.filter = light === undefined ? '' : `brightness(${(.4 + .8 * light).toFixed(3)})`;
     const place: Place = { left: box.left - whole.left, top: box.top - whole.top, width: box.width, height: box.height };
-    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks, this.scene.organs);
+    this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks, this.scene.organs, this.scene.pair);
   }
   drag(dx: number, seconds: number) { this.view?.drag(dx, seconds); }
   release(spin: boolean) { this.view?.release(spin); }

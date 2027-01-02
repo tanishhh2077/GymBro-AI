@@ -34,7 +34,7 @@ it('hides Home icons and keeps every Home button named', async () => {
   const workout = { id: 'w', name: 'Synthetic upper day', unit: 'kg' as const, startedAt: 1, finishedAt: Date.UTC(2026, 10, 3),
     exercises: [{ id: 'e', name: 'Bench press', sets: [{ id: 's', reps: 8, weight: 60 }] }] };
   await act(async () => root.render(<Home mitra={createMitraStore(null, 'guest')} onMitraChange={async () => null} data={{ ...emptyWorkoutData(), history: [workout] }} available busy={false} newId={() => 'x'} onLift={noop}
-    onOpenDraft={noop} onCheckForm={noop} onProgress={noop} onBackup={noop} />));
+    onOpenDraft={noop} onCheckForm={noop} onProgress={noop} onFuture={noop} onBackup={noop} />));
   expect(host.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2);
   expect(exposedIcons(host)).toEqual([]);
   const names = buttonNames(host);
