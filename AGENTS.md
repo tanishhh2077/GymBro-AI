@@ -7,7 +7,7 @@ Before any product, design or feature work, read
 in the decision record. The user changed the product in December 2026, including
 its platforms, accounts, coach, Home, look and names. Where a product rule below
 is older and disagrees, the later decision wins. Apart from the names, a first
-clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the app opening and setup (D-085) and the phone Home (D-086), those changes are not built, so the
+clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092) and the first version of Mitra (D-093), those changes are not built, so the
 rest of the code still shows the earlier design. Add each new decision
 there, with its reason, what was turned down and the date.
 
@@ -16,7 +16,8 @@ there, with its reason, what was turned down and the date.
 The user has already corrected each of these at least once. Read the list before
 starting, and go through it again before showing any work. When the user corrects
 something new, add a line here in the same change, and a test where one can catch it.
-"(test)" marks what `scripts/past-mistakes.test.mjs` or `src/body3d/sameBody.test.ts` checks;
+"(test)" marks what `scripts/past-mistakes.test.mjs`, `src/body3d/sameBody.test.ts` or
+`src/body3d/reshape/reshaper.test.ts` checks;
 the rest needs your eyes.
 
 3D body, in the app, the website, mockups and videos:
@@ -25,7 +26,7 @@ the rest needs your eyes.
   of the body. Start from `public/models/body/`, never from a mockup's file, and
   look at both hands up close, standing and in every lift, on the man and the woman.
   Shipped figure files must be listed in [BODY_FIGURE.md](docs/BODY_FIGURE.md) (test).
-- Reshaping the body must not bend the fingers or leave rings at the clothing edges.
+- Reshaping the body must not bend the fingers (test) or leave rings at the clothing edges.
 - No stiff, helmet-like hair; it sways a little when the head moves (test for the sway).
 - Chest, shoulders, arms and joints look natural, on the man and the woman.
 - Worked muscles are red with visible fibers, never white or cream (test for the color).
@@ -171,9 +172,12 @@ task. They must not interfere with one another:
   model-assisted and blind answers honestly, save only on explicit taps through
   the local export path, and never persist, upload or score these files.
 
-- D-081 adds a back squat count to development builds only. It refuses when
-  tracking is unclear and notes movement it left out. Naming uneven reps, other
-  exercises and release need their own decision.
+- D-081 added a back squat count that refuses when tracking is unclear and notes
+  movement it left out. D-097 adds clear depth differences, a
+  squat replay on the 3D body and the naming of a squat, deadlift or bench press,
+  and shows all of it in the installed app, marked as a test. Check the count and
+  takeaway again before anyone but the user gets the app. Other findings need
+  their own decision.
 
 - D-082 removed the Endurance screen and the coach demo. `vega/` stays as a
   separate app until Mitra replaces it: do not connect to it, and never send it

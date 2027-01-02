@@ -1,7 +1,9 @@
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
-import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup } from './stage';
+import type { BodyShape, Reshaper } from './reshape/reshaper';
+import type { Growth, Measures } from './reshape/tapes';
+import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
@@ -12,12 +14,15 @@ const FRAMES = {
   head: [.795, 1.015, .175, -.42],
 } satisfies Record<MuscleGroup | 'all' | 'allBack' | 'legsBack' | 'head', Framing>;
 export type FrameName = keyof typeof FRAMES;
+/** How strongly the muscles light on each of two figures, 0 to 1. */
+export type PairLight = readonly [left: number, right: number];
+const PAIR_TURN = .55, PAIR_SECONDS = 1.5;
 /** Where on the canvas the figure stands, in CSS pixels. */
 export interface Place { left: number; top: number; width: number; height: number }
 /** The front of the thighs and the glutes, which do most of a squat's work. */
 const SQUAT_MUSCLES: readonly number[] = [1, 2];
 const REP = { down: 1.3, hold: .15, up: 1.15, rest: .3 }, REP_LENGTH = REP.down + REP.hold + REP.up + REP.rest;
-const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9, NO_MARKS: readonly BodyMark[] = [];
+const TURN_PER_PIXEL = .012, CAMERA_SECONDS = .9, NO_MARKS: readonly BodyMark[] = [], NO_ORGANS: readonly Organ[] = [];
 
 /** How deep the squat is at a moment: down, a short hold, up, and a breath at the top. */
 export function squatDepth(time: number): number {
@@ -51,27 +56,37 @@ const pulse = (t: number) => [0, .28].reduce((sum, b, i) => sum + (i ? .6 : 1) *
 export class BodyView {
   private stage: BodyStage;
   private lights = new Float32Array(10);
+  private organs: Record<Organ, number> = { heart: 0, brain: 0 };
   private request = 0;
   private last = 0;
   private wake: number;
   private lift = 0;
+  /** Where a squat's depth comes from when something else, such as a video, sets the pace. */
+  private paced: { depth: () => number; moving: boolean } | null = null;
   private turn = 0;
   private spin = 0;
   private held = false;
+  /** Seconds a change of shape takes. */
+  private shaping = 0;
   private from: Camera | null = null;
   private moved = 1;
   private camera: Camera | null = null;
   private mode: BodyMode = 'standing';
   private muscle: MuscleGroup | null = null;
   /** Set by `stand`, for a figure that shares its canvas with a screen's text. */
-  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[] } | null = null;
+  private standing: { frame: FrameName; lights: readonly number[]; place: Place; marks: readonly BodyMark[]; organs: readonly Organ[]; pair?: PairLight } | null = null;
+  /** How far one figure has parted into two, 0 to 1. */
+  private parted = 1;
+  private pairLights = [new Float32Array(10), new Float32Array(10)] as const;
   private resized: ResizeObserver;
   /** Called after each picture; `front` is true once the figure has settled facing the viewer. */
   onDrawn?: (front: boolean) => void;
   private closed = new AbortController();
   private measuring = false;
 
-  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true) {
+  private shaper: Promise<Reshaper> | null = null;
+
+  constructor(private canvas: HTMLCanvasElement, stage: BodyStage, private still: boolean, wake = true, private openShaper?: () => Promise<Reshaper>) {
     this.stage = stage;
     this.wake = wake && !still ? 0 : WAKE_LENGTH;
     this.resized = new ResizeObserver(() => this.refresh());
@@ -86,7 +101,10 @@ export class BodyView {
     const stage = new BodyStage(canvas, bones, figure, body, organs);
     stage.onLost = options.onLost;
     stage.pace.begin(beat);
-    return new BodyView(canvas, stage, options.still, options.wake);
+    return new BodyView(canvas, stage, options.still, options.wake, async () => {
+      const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`)]);
+      return reshaperFor(figure, body, shares);
+    });
   }
 
   // Low Power Mode may have been switched while the app was out of sight, so watch the screen again before drawing on.
@@ -118,16 +136,35 @@ export class BodyView {
     this.refresh();
   }
 
-  /** Stands the figure in one part of the canvas with these muscle numbers lit and these joints ringed. */
-  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS) {
+  /** Shows the squat at the depth this returns, asked before each picture while `moving`, and once when it stops. */
+  follow(depth: () => number, moving: boolean) { this.paced = { depth, moving }; this.refresh(); }
+
+  /** Stands the figure in one part of the canvas with these muscle numbers lit, these joints ringed and these organs showing. */
+  stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS, organs: readonly Organ[] = NO_ORGANS, pair?: PairLight) {
     const old = this.standing;
-    if (old && old.frame === frame && String(old.lights) === String(lights) && JSON.stringify(old.marks) === JSON.stringify(marks) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    if (old && old.frame === frame && String(old.lights) === String(lights) && String(old.organs) === String(organs) && JSON.stringify(old.marks) === JSON.stringify(marks) && String(old.pair) === String(pair) && (['left', 'top', 'width', 'height'] as const).every(k => old.place[k] === place[k])) return;
+    if (!old?.pair !== !pair) { this.from = null; this.moved = 1; this.turn = this.spin = 0; this.parted = this.still ? 1 : 0; this.pairLights.forEach(lights => lights.fill(0)); }
     // A new view glides there; a resize during a glide keeps gliding.
-    if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
+    else if (old && !this.still && this.camera && old.frame !== frame) { this.from = { ...this.camera }; this.moved = 0; this.turn = this.spin = 0; }
     else if (old && !this.still && this.camera && this.moved >= 1 && Math.abs(old.place.height - place.height) + Math.abs(old.place.top - place.top) > 2) {
       this.from = { ...this.camera, angle: this.camera.angle - this.turn }; this.moved = 0;
     }
-    this.standing = { frame, lights, place, marks };
+    this.standing = { frame, lights, place, marks, organs, ...(pair ? { pair } : {}) };
+    this.refresh();
+  }
+
+  /** The body for these measurements, or the sculpted one without them, for `reshape`. The first one takes longer, because the figure is studied first. */
+  async shapeFor(measures: Measures | null, growth?: Growth): Promise<BodyShape> {
+    if (!this.openShaper) throw new Error('This figure cannot be reshaped.');
+    // A failed download may work the next time.
+    this.shaper ??= this.openShaper().catch((error: unknown) => { this.shaper = null; throw error; });
+    return (await this.shaper).fit(measures, growth);
+  }
+
+  /** Glides the standing figure, or the left of two, into someone's own shape, or back to the sculpted one with null. `right` is the other of two. */
+  reshape(shape: StageShape | null, seconds = .65, right: StageShape | null = null) {
+    this.stage.reshape(shape); this.stage.reshape(right, 1); this.shaping = this.still ? 0 : seconds;
+    if (this.still) this.stage.glideShape(1);
     this.refresh();
   }
 
@@ -143,7 +180,10 @@ export class BodyView {
 
   muscleAt(x: number, y: number) { return this.mode === 'standing' ? this.stage.muscleAt(x, y) : null; }
 
-  spot(muscle: 'chest' | 'legs') { return this.stage.spot(muscle); }
+  /** The organ under a finger, among those showing. */
+  organAt(x: number, y: number): Organ | null { const organ = this.stage.organAt(x, y); return organ && this.standing?.organs.includes(organ) ? organ : null; }
+
+  spot(part: Spot) { return this.stage.spot(part); }
 
   /** The ringed joint under a finger. */
   markAt(x: number, y: number) { return this.stage.markAt(this.standing?.marks ?? NO_MARKS, x, y); }
@@ -164,15 +204,41 @@ export class BodyView {
       if (this.still || Math.abs(left) < .004) this.lights[g] = goal;
       else { this.lights[g] += left * Math.min(1, dt * 9); busy = true; }
     }
+    for (const organ of ['heart', 'brain'] as const) {
+      const goal = this.standing?.organs.includes(organ) ? 1 : 0, left = goal - this.organs[organ];
+      if (this.still || Math.abs(left) < .004) this.organs[organ] = goal;
+      else { this.organs[organ] += left * Math.min(1, dt * 6); busy = true; }
+    }
     if (!this.held && this.spin) {
       this.turn += this.spin * dt; this.spin *= Math.exp(-dt * 3.2);
       if (Math.abs(this.spin) < .02) this.spin = 0; else busy = true;
     }
-    if (this.mode === 'squat') {
+    if (this.mode === 'standing' && this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
+    const pair = this.standing?.pair;
+    if (pair && this.standing) {
+      const { place, frame } = this.standing, half = place.width / 2;
+      this.wake = WAKE_LENGTH; this.camera = null;
+      this.parted = Math.min(1, this.parted + dt / PAIR_SECONDS);
+      if (this.parted < 1) busy = true;
+      // Both start in the middle, where the split picture shows one whole body, and step apart.
+      const apart = inOut(this.parted);
+      const cameras = ([0, 1] as const).map(side => {
+        const camera = frameInside(FRAMES[frame], this.stage.tall, { ...place, left: place.left + half / 2 + (side - .5) * half * apart, width: half }, width, height);
+        // Each turned a little toward the other, as two people talking stand.
+        return { ...camera, angle: (side ? -PAIR_TURN : PAIR_TURN) * apart + this.turn };
+      }) as [Camera, Camera];
+      this.pairLights.forEach((lights, side) => lights.forEach((was, g) => {
+        const goal = lit.includes(g) ? pair[side] * apart : 0, left = goal - was;
+        if (this.still || Math.abs(left) < .004) lights[g] = goal; else { lights[g] += left * Math.min(1, dt * 5); busy = true; }
+      }));
+      this.stage.drawPair(cameras, this.pairLights, (place.left + half) / width);
+      this.onDrawn?.(false);
+    } else if (this.mode === 'squat') {
       const camera = gymFrame(width, height);
       camera.angle += this.turn; this.camera = camera;
-      if (!this.still) { this.lift += dt; busy = true; }
-      this.stage.drawSquat(this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
+      if (this.paced) busy ||= this.paced.moving;
+      else if (!this.still) { this.lift += dt; busy = true; }
+      this.stage.drawSquat(this.paced ? this.paced.depth() : this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
     } else {
       let camera = this.standing ? frameInside(FRAMES[this.standing.frame], this.stage.tall, this.standing.place, width, height)
         : frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);
@@ -184,7 +250,7 @@ export class BodyView {
       camera.angle += this.turn; this.camera = camera;
       if (this.wake < WAKE_LENGTH) { this.wake = Math.min(WAKE_LENGTH, this.wake + dt); busy = true; }
       const waking = this.wake < WAKE_LENGTH, glow = this.muscle || this.standing ? 0 : easeOut(span(this.wake, [1.35, 1.9]));
-      this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, glow, dt, this.still);
+      this.stage.drawStanding(this.wake, camera, this.lights, waking && this.wake > 1.6 ? pulse(this.wake) : 0, { heart: Math.max(glow, this.organs.heart), brain: Math.max(glow, this.organs.brain) }, dt, this.still);
       if (this.standing?.marks.length && !waking) this.stage.drawMarks(this.standing.marks);
       this.onDrawn?.(!waking && this.moved >= 1 && Math.cos(camera.angle) > .45);
     }

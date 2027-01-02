@@ -5,6 +5,8 @@
 .home-next-2 { --home-sheet: min(19.5rem, 60dvh); }
 .home-next-3 { --home-sheet: min(22.5rem, 60dvh); }
 .home-next-4 { --home-sheet: min(25.5rem, 60dvh); }
+.home-next-5 { --home-sheet: min(28rem, 60dvh); }
+.home-next-6 { --home-sheet: min(31rem, 60dvh); }
 /* The clip is for the fade behind the buttons, which reaches past both sides. */
 .app-home { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
 .app-home main { display: flex; flex: 1; flex-direction: column; width: 100%; padding: 0 var(--home-side) calc(var(--app-safe-bottom) + 1.25rem); }
@@ -38,12 +40,21 @@
 .home-round { display: grid; flex-shrink: 0; justify-items: center; gap: .375rem; min-width: 3.75rem; font-size: .8125rem; line-height: 1.2; }
 .home-round i { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border: 1px solid var(--lift-line); border-radius: 50%; background: rgb(22 21 19 / .8); }
 
+/* Quieter than the line under it, which is about today. */
+.home-screen .home-future { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 2.875rem; padding-right: .125rem; font-size: .9375rem; font-weight: 500; text-align: left; }
+.home-future svg { color: var(--lift-dim); }
+
 /* A thin line from the muscle to its name. The positions come from the figure. */
 .home-pointers { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
 .home-pointers[data-shown] { opacity: 1; visibility: visible; transition: opacity .25s; }
 .home-pointers i { position: absolute; height: 1px; background: rgb(241 236 226 / .5); }
 .home-pointers i::before { content: ""; position: absolute; left: -.1875rem; top: -.15625rem; width: .375rem; height: .375rem; border-radius: 50%; background: var(--lift-ink); }
 .home-pointers button { position: absolute; right: var(--home-side); min-width: 3.25rem; min-height: 2.75rem; padding-left: .5rem; transform: translateY(-50%); font-size: .9375rem; text-align: left; pointer-events: auto; }
+.home-pointers button[data-left] { right: auto; left: var(--home-side); padding-inline: 0; }
+.home-pointers b { display: block; font-size: 1.0625rem; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.home-pointers[data-tight] button[data-left] { min-height: 44px; }
+.home-pointers[data-tight] b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.home-pointers [data-left] > i::before { left: auto; right: -.1875rem; }
 .home-pointers[hidden] { display: none; }
 .home-muscles { position: absolute; inset: auto 0; top: 30%; }
 

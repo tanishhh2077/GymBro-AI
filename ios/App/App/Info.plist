@@ -30,6 +30,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Sorma opens the camera only when you choose Take Video to record a set for on-device analysis. Videos are not uploaded.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Sorma reads your sleep, heart, activity, workouts, food and body records to show them beside your training. They stay on this iPhone: Sorma does not save, upload or change them.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Recording a set with Take Video also records sound. Sorma does not analyze it, and videos are not uploaded.</string>
 	<key>UIApplicationSceneManifest</key>

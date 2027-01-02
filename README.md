@@ -64,7 +64,7 @@ npm run mobile:sync   # build, copy the app and the pose model into both native 
 
 This copies and checks files; it does not compile or sign an app. Compiling
 needs Android Studio with Java 21 for Android, and a Mac with Xcode for iOS.
-GitHub Actions builds both when a push to `master` changes the app
+GitHub Actions builds either one when someone starts a run
 ([workflows](.github/workflows/README.md)). See the [iOS](ios/README.md) and
 [Android](android/README.md) guides.
 
@@ -79,7 +79,7 @@ follow [supabase/README.md](supabase/README.md) and copy `.env.example` to
 
 | Path | What it holds |
 |---|---|
-| `src/core/` | Logic without React: video loading, the pose engine, joint-angle geometry, workout records and storage, backup, sync, and the evidence checks the coming coach, Mitra, will use |
+| `src/core/` | Logic without React: video loading, the pose engine, joint-angle geometry, workout records and storage, backup, sync, the coach Mitra's rules, and evidence checks for its later versions |
 | `src/components/` | The React screens and components |
 | `src/store/` | App state (Zustand) |
 | `src/mobile/` | Native bridges: file sharing, app lifecycle, the safety copy |

@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-31 (America/Chicago).
+Updated: 2027-01-01 (America/Chicago).
 
 For a new session in either Claude Code or Codex, start with [HANDOFF.md](HANDOFF.md).
 This file retains detailed evidence/history; the compact handoff avoids loading
@@ -9,6 +9,138 @@ usage, and these documents are the only handoff; see D-016 in
 [accepted decisions](DECISIONS.md).
 
 ## Current stage
+
+### 2027-01-02 - Muscle areas drawn for Sorma (D-101)
+
+Claude Code (Opus 5.6). `male.body` and `female.body` hold new muscle areas and swells.
+
+- Checks in a cloud session on Node 22: 4,049 unit tests, lint, build and the browser
+  tests of every screen with a figure, then the figure tests again with D-100. Both
+  hands were looked at up close in every lift, on the man and the woman.
+- Limits: not seen on a phone. The baked shading was worked out on the earlier,
+  almost equal shape.
+
+### 2027-01-02 - The two futures have their own shapes (D-100)
+
+Claude Code (Opus 5.6). On "Meet the future you" each body now has the size its
+training is likely to give, drawn to scale, on the standard figure or the person's
+own shape. `Reshaper.fit` takes a growth, and the stage can hold two shapes.
+
+- Checks in a cloud session on Node 22: see the pull request.
+- Limits: averages from studies of mostly young beginners, never checked against a
+  real person's tapes, and not tried on a phone.
+
+### 2027-01-01 - Sore spots, life, desk and past self (D-099)
+
+Claude Code (Opus 5.6). People can mark a sore spot and share its history, tell
+Sorma about exams, travel, fasting or a period, follow a two-minute routine after
+sitting, and play a filmed squat beside one they kept earlier.
+
+- Checks in a cloud session on Node 22.24.0: unit tests, lint, build and the
+  browser suite pass. A fresh independent review found nine problems; all are
+  fixed, with tests for the rules and the stored data.
+- The screens were looked at in Chromium in Dark and Light, on small, normal and
+  sideways phones.
+- Limits: the squat pair was only tried with made-up joint positions, not a real
+  video, and nothing was run on a phone. Nothing measures sitting. Squats deeper
+  than the figure's lowest pose look alike.
+
+### 2027-01-01 - Build your body (D-098)
+
+Claude Code (Opus 5.6). The 3D figure takes on someone's own height, weight and
+tape measurements, for people 18 and over. Nothing new is stored or sent.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3986 passed, 2 skipped;
+  lint; build, after merging D-093 to D-097; GitHub's browser and mobile checks on the
+  branch. Self-reviewed.
+- Both hands were looked at up close on the man and the woman, from very slim to
+  very heavy, and the screens at 390 x 844 and 320 x 568 with larger text.
+- Limits: on very heavy or unusual bodies the shoulders can miss their number by 1 to
+  4%. One change takes 0.06 to 0.2 seconds on the cloud machine; nothing was run on a
+  phone. In landscape the figure is hidden, as on the lifting screens.
+
+### 2027-01-01 - Squat replay on the 3D body (D-097)
+
+Claude Code (Opus 5.6). Analyze names a squat, deadlift or bench press, replays a
+counted squat set on the 3D figure beside the video, and says which rep was
+clearly higher or deeper, marked as a test. Independently reviewed; its five
+findings (lunges named as squats, depth after the lifter moves nearer, reps not
+compared, the guess showing while labeling, triceps extensions) are fixed with tests.
+
+- Real footage: one whole-body barbell squat clip was named right. Its first 14
+  seconds were counted and replayed in step; the whole 20 seconds were refused.
+  Eight clips without whole legs in view were left unnamed.
+- Limits: naming deadlifts and bench presses has only synthetic tests. No iPhone
+  video or phone was tested.
+
+### 2027-01-01 - The laptop Home (D-096)
+
+Claude Code (Opus 5.6). In a wide window, Home shows the body beside each muscle's
+main lift, and a slider through up to a year of weeks moves both.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`
+  3933 passed, 2 skipped; lint; build; 119 browser tests. Self-reviewed.
+- Looked at in Chromium with a software renderer and made-up workouts, on the man and
+  the woman, at 1440 x 900, 1280 x 720, 1024 x 768 and 1920 x 1000.
+- Limits: not run in Safari or Firefox or on a real laptop, and never with a real
+  account's synced workouts. History, Progress and Analyze keep the phone's layout.
+
+### 2027-01-01 - Meet the future you (D-095)
+
+Claude Code (Opus 5.6). Home opens two likely versions of the person side by side,
+with a range for a lift under each, choices to try, goals and a look back at what
+earlier estimates would have said. Rules in [FORECAST.md](FORECAST.md).
+
+- Checks in a cloud session on Node 22.24.0: see the pull request. Looked at in
+  Chromium at 390 x 844, 320 x 568 with larger text, and landscape. One fresh
+  review by a separate Claude session; its findings are fixed.
+- Limits: tried on made-up logs only, never on a real person's or on a phone.
+
+### 2027-01-01 - Sleep debt and the day's energy (D-094)
+
+Claude Code (Opus 5.6). The Sleep sheet on Home opens on Today: sleep debt, the
+day's energy line, the best time to lift and when to be asleep. The light on the
+body follows the line. After short sleep the next workout is offered with fewer sets.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3896 passed,
+  2 skipped; lint; build; the health, Home and Mitra browser tests, all after
+  combining it with Mitra.
+- One fresh read-only review. Fixed: a lighter day became the next plan, the line
+  jumped at midnight, nights in two parts and long naps set the wrong waking time, an
+  early morning read as past bedtime, and six hours counted as short for someone who
+  needs little. Left: a check at 3 AM takes the sleep so far for the whole night.
+- The screens were looked at in Chromium with made-up nights at 390 x 844 and
+  320 x 568 with larger text.
+- Limits: the energy line is a published model of an average person, not checked
+  against anyone's real alertness. Nothing was run on a phone or on real Health records.
+### 2027-01-01 - Mitra, the first version (D-093)
+
+Claude Code (Opus 5.6). Ask Mitra answers from plain rules, moves and eases
+workouts, works around sore areas and remembers, with an undo. The iPhone's AI or a
+pasted OpenAI or Anthropic key covers the rest. Setup asks how Mitra should talk.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3866 passed, 2 skipped;
+  lint; build; 108 browser tests. After that browser run, the safety wording and
+  key removal changed; the Mitra browser test was run again at 320 x 568 with
+  larger text. Self-reviewed.
+- The screens were looked at in Chromium in Dark and Light at 390 x 844.
+- Limits: no real AI has answered yet. The cloud blocks OpenAI and Anthropic, and
+  Apple's AI needs an iPhone 15 Pro or newer. Nothing was run on a phone.
+
+### 2026-12-31 - Apple Health on the phone (D-092)
+
+Claude Code (Opus 5.6). A small native reader brings sleep, heart, movement, food
+and body records into memory. Home names sleep and the heart beside the figure and
+opens a sheet for each; Settings has a page with the latest of everything.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`
+  3825 passed, 2 skipped; lint; build; 110 browser tests, after merging D-088 to D-091.
+  Self-reviewed.
+- The screens were looked at in Chromium with made-up records at 390 x 844,
+  320 x 568 with larger text, and landscape.
+- Limits: the Swift compiles on GitHub's Mac but has never read a real Health
+  library. Whether a free Apple ID and a sideloading tool give the app the Health
+  permission is unknown. Nothing was run on a phone.
 
 ### 2027-01-01 - Corrected mistakes stay corrected (D-091)
 

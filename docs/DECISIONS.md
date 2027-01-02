@@ -1,6 +1,6 @@
 # Product and development decisions
 
-Updated: 2026-12-31 (America/Chicago).
+Updated: 2027-01-01 (America/Chicago).
 
 The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions below capture explicit conversation clarifications; they are not inferred from the existing prototype. The user confirmed the revised direction with "clear" on 2026-11-02.
 
@@ -8,11 +8,12 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-090. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-100. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
-app opening and setup (D-085) and the phone Home (D-086), the code still has the
-earlier screens and behavior.
+app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
+first version of Mitra (D-093), the laptop Home (D-096), the squat replay (D-097), Build your body (D-098) and the
+basic sore spots, life, desk and past self (D-099), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -31,7 +32,7 @@ earlier screens and behavior.
 | D-032 (2026-11-04) and the body log's sync: body entries sync with workouts | D-083 (2026-12-27): body data stays on the device |
 | D-071 (2026-12-11): separate Vega account and data, no gym records sent | D-074 (2026-12-23): one account, one set of data |
 | D-071: optional, endurance only, no chat or weekly plans | D-073 (2026-12-25 and 26): the main coach, for everything |
-| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25) and D-086: new phone Home; laptop Home is not built |
+| Q4 (2026-11-04): equal Start and Analyze buttons on Home | D-075 (2026-12-25) and D-086: new phone Home; D-096: the laptop Home |
 | D-058 and Q39 (2026-11-07): three-screen intro | D-075 and D-078: first-time setup and a landing page |
 | D-058 and Q38: test rep counting on the user's own videos | D-077 (2026-12-26): internet videos are fine |
 | DESIGN.md (2026-12-12): chalk and iron | D-078 (2026-12-26): black with ivory light |
@@ -1496,3 +1497,266 @@ rules, the on-device video rule and existing tests still apply to the work.
 - A body file cannot ship until it is checked and listed in
   [BODY_FIGURE.md](BODY_FIGURE.md#changing-or-copying-a-figure).
 - Not chosen: a separate page for the list, because a tool has to remember to open it.
+
+### D-092 Apple Health, read on the phone
+
+- On 2026-12-25 the user said other apps' data should arrive through Apple Health,
+  on 2026-12-27 they approved it as the step after Home, and on 2026-12-31 they
+  asked that no other important Apple Health metric be missed.
+- The points below are Claude's choices. The user has not been asked about them
+  one by one.
+- Read: sleep and its stages, breathing rate, wrist temperature, mindful minutes,
+  daylight; resting, walking and workout heart rate, variability, recovery, cardio
+  fitness, blood oxygen; workouts, steps, distance, exercise minutes, active
+  energy; energy eaten, protein, carbs, fat, water; weight and body fat.
+- Left out: reproductive health, ECG, blood pressure, glucose, symptoms, medicines
+  and clinical records. They are medical or intimate and no screen needs them.
+- **Nothing read is ever saved, backed up, synced or sent.** The app reads again
+  each time it opens and remembers only that Health is on. Apple's review rule
+  5.1.3 bans Health data in iCloud, and files saved on an iPhone go into its
+  iCloud backup. Giving any of it to Mitra's online model needs a new decision.
+- Read only. Writing finished workouts to Health is a separate step.
+- Nothing is judged. A number stands beside the person's own usual, the middle of
+  their last 28 days, once there are seven. iOS never tells an app that reading
+  was refused, so the page says so without guessing.
+- One sleep source is used for each night, and a workout recorded by two apps
+  counts once. Daily totals come from Health itself, which already removes repeats.
+- Apple's list of capabilities gives HealthKit to free developer accounts. Whether
+  a sideloading tool passes the permission on is untested, so the Mac build now
+  makes two iPhone packages: a plain one, and one that carries the permission.
+- Not chosen: saving a copy for quicker starts or longer history, because of the
+  iCloud rule; and a daily readiness score, because nothing supports one.
+
+### D-093 Mitra, the first version
+
+- On 2026-12-27 the user approved a first version that remembers, adjusts the plan
+  and says why, does things when told, and knows its limits. Connecting sleep, food
+  and training, and speaking up first, come later. People choose how it talks.
+- On its AI the user said "for now yes" to the free iPhone AI by default, with the
+  option to connect one's own ChatGPT or paste a key, and expects problems to solve
+  later. This is the decision D-073 asked for before any real model.
+- The points below are Claude's choices. The user has not been asked about them
+  one by one.
+- **Rules first, AI second.** Plain rules in `core/mitraCoach.ts` answer what they
+  understand, on every phone and offline. Only the rest goes to an AI, if there is
+  one. Without one, Mitra says it isn't sure.
+- **An AI never changes anything itself.** It words an answer or names one of a few
+  actions, and the app carries that out with its own checks and words. An answer
+  with a weight that was not in the facts, or that sounds medical, is not shown.
+- **Danger comes before everything.** Self-harm, emergencies and medical questions
+  get fixed words, and those messages are not sent to any AI.
+- **What a connected account gets:** the question, goal, workouts in the plan and
+  how the main exercises are going. Never the name, body details, sore areas, what
+  Mitra remembers, Apple Health or videos. The settings say so. This settles the
+  open question in D-080 for this version only.
+- **Memory stays on the device**, outside the account, sync and backups, with each
+  item listed and removable. The catch: it does not move to a new phone. Sore areas
+  and exercises to avoid go in the records that already hold them.
+- **A lighter or shorter day never becomes the plan.** The next workout is copied from
+  the last one, so the usual sets and the exercises left out are kept on the device
+  (`store/usualSets.ts`) and counted when the next one is planned.
+- **A pasted key** lives in the iPhone's keychain for that device only, is never in
+  the workout records, and is deleted with the account. Capacitor's debug log is off,
+  because it would print the key and Health records.
+- **ChatGPT sign-in is not in it.** OpenAI's sign-in for phone apps needs their
+  approval, so for now it is a key from OpenAI or Anthropic, which costs its owner
+  money for each answer.
+- Not chosen: a chat history, because one question and answer at a time keeps the
+  screen quiet and saves nothing private; Vega's code, because its team has not
+  agreed to reuse; and the mockup's "What should I know about you?" step in setup,
+  because Ask Mitra does that job and setup stays short.
+
+### D-094 Sleep debt and the day's energy
+
+- On 2027-01-01 the user asked for what the Rise sleep app does inside Sorma:
+  "basically kind of like that rise app right? lets make that app inside as well".
+  The future body of "What if I slept 8 hours for a month?" is a separate idea and
+  is not built.
+- The points below are Claude's choices. The user has not been asked about them
+  one by one.
+- **Sleep opens on Today:** the sleep debt, a line of the day's energy with its two
+  peaks and the dip between them, the best time to lift and when to be asleep. The
+  nights are one tap away. The light on the body follows the line, also while a
+  finger moves along it.
+- **Sleep debt** adds each night's shortfall against the sleep the person needs over
+  14 nights, keeps 87% of it from day to day, and takes off what longer nights and
+  naps pay back. So one short night never counts as more than was missed. The need
+  starts at 8 hours, or 9 under 18, and the person can change it. A night without a
+  record changes nothing, and neither does one under 3 hours, which is more often a
+  watch taken off; the screen says when last night was left out. Fewer than seven
+  nights show nothing.
+- **Energy** uses the SAFTE fatigue model (Hursh and others, 2004) with its published
+  constants, its clock set by the middle of the person's own sleep. It describes an
+  average person, so it is called an estimate and has no number. With very mixed
+  bedtimes it is left out. The three-process model was tried first and gives a flat
+  midday, not the dip that studies find in some people.
+- **Training:** the second peak is suggested, or the first after a short night,
+  because a 2022 review (Craven and others) found that strength falls about 3% after
+  six hours of sleep or less, mostly later in the day. After such a night, or with a
+  whole night owed, a version with one set fewer of each exercise is offered beside
+  the planned one. Nothing changes until the person picks it, and the weights stay.
+  The next workout is copied from the last, so the usual number of sets is remembered
+  on the device and comes back the time after. Another device, or Repeat in History,
+  still copies the lighter one.
+- This adds an estimate next to D-092's rule that nothing is judged. There is still
+  no readiness score and no health advice. Nothing read from Health is saved; only
+  the sleep need the person set and those set counts are remembered, on the device.
+- Not chosen: working out the need from past nights, because how long someone sleeps
+  is not how long they need; and changing the workout without asking.
+- Not included: reminders at bedtime, the lighter offer under Lift.
+- When Mitra has already made today lighter, a short night takes nothing more off.
+
+### D-095 Meet the future you
+
+- On 2027-01-01 the user said yes to a twin that lives ahead of the person: two
+  futures side by side, trying a choice on it first, and predictions checked
+  against what happened. They chose the line "meet the future you", and asked for
+  goals that start easy and end with something amazing.
+- The points below are Claude's choices. The user has not been asked about them.
+- Home opens it. One body parts into two: the person if nothing changes, and with
+  their plan, one more training day, or three weeks off. Under each is a range for
+  a lift at the end of the month, of the season and of the year.
+- The ranges come from the person's own log by the rules in
+  [FORECAST.md](FORECAST.md). They are always called estimates. Nothing is stored,
+  so this needs no change to saved data.
+- "How close it would have been" reruns the estimate with only what was logged
+  four weeks before recent workouts, and shows the misses too.
+- Goals start with this week's training days and end at the top of the range.
+- The brighter muscles mark the larger gain. The bodies had one shape at first; see
+  D-100.
+- Body weight goes twelve weeks ahead at most. It needs a birth year and a height,
+  and is not shown to anyone 18 or younger or where those weeks reach underweight.
+- Not included: sleep in the numbers, the single change that matters most
+  tomorrow, Mitra speaking as future you, and goals by sport.
+- Not chosen: one exact number, because it would look surer than it is; and
+  storing each prediction, because the log can give the same check at once.
+
+### D-096 The laptop Home
+
+- The user asked for the body on the left and progress on the right, agreed to a
+  slider through time (2026-12-27: "ok") and called the mockup a "good start".
+- **When it shows.** A window of at least 1024 by 560 gets it in place of the phone's
+  Home, in the same app and the same library. Nothing is published by this.
+- The points below are Claude's choices, where the app has less than the mockup.
+- **Muscles in place of Heart, Mind and Shape.** Apple Health and body measurements
+  stay on the phone (D-083, D-092), so the laptop has no such numbers. It shows a row
+  for each muscle with its main lift instead of made-up or empty rows.
+- **The body keeps its shape** and "Compare with January" is left out until Build your
+  body exists.
+- **A week's line is plain facts** from the log, not signed as Mitra's.
+- **The slider covers** the time since the first workout, from 12 weeks to a year.
+- Ask Mitra (D-093) and the future you (D-095) open from it, as on the phone.
+- Lift, Check form, History and Progress are at the top. Those screens keep the
+  phone's layout for now.
+
+### D-097 A squat replayed on the 3D body
+
+- The first version of D-077's form check and the last step of D-082's build
+  order. The user chose a replay with a takeaway such as "Rep 6 was higher" over
+  a replay alone, and expects the app to know the exercise (2026-12-25).
+- The points below are Claude's choices.
+- **Naming the lift.** When nobody has chosen an exercise, the app names a squat,
+  a deadlift or a bench press from where the torso, hips and hands go, and stays
+  silent otherwise. These are families: a front squat reads as a squat. A choice
+  by the person always wins, and a video linked to a logged set is never renamed.
+- **The replay.** A counted squat set plays on the 3D figure in step with the
+  video. The figure copies only hip depth and timing, on a fixed scale (the hips'
+  drop as a share of their own standing height), and the screen says so.
+  Deadlifts and bench presses have no replay yet, because the app does not hold
+  those figure files.
+- **The takeaway.** A rep is named only when its depth clearly differs, by the
+  limits tested on 2026-12-27: 12 of 12 takeaways were right, and 8 of 20 uneven
+  reps were missed. A set that could not be compared is never called even.
+- **Shown in the phone app, marked as a test** (the user's choice, 2027-01-01).
+  Only the user has the app, and their gym videos are the real iPhone test that
+  is still missing. This replaces D-081's limit to development builds. Before
+  anyone else gets the app, the count and takeaway must be checked again. Not
+  chosen: hiding them until more videos are tested.
+- Nothing is saved. `squatTrace` holds only times and depths, so that a later
+  feature can keep a squat without keeping a video or body positions.
+- Not chosen: copying the whole body onto the figure. One camera does not
+  measure depth toward it, so the back and knees would be invented.
+
+### D-098 Build your body
+
+- On 2026-12-27 the user put this in the build order, agreed to keep it for people
+  18 and over, asked for a clear beta label and a way back to the standard sizes,
+  and corrected two faults in the prototype: fingers that distorted and rings at the
+  clothing edges. The points below are Claude's choices, not asked one by one.
+- The figure takes height, weight and up to eight tape measurements. It moves until
+  a tape round it reads each number. Missing ones are estimated from the US Army's
+  ANSUR II survey and shown in gray.
+- Hands follow the wrist in one piece, so fingers cannot bend. Smoothing spreads
+  over the skin like heat, which leaves no rings where points are denser.
+- Nothing new is stored. Height goes to personal details and the rest to the body
+  log, only the numbers typed, and both stay on the device.
+- No score and no ideal. Body fat is an opt-in range. The figure stops at about
+  17 kg/m² and then suggests talking to someone.
+- It sits behind Settings. Home and the lifts keep the standard figure, because
+  other people can see those screens and the lift poses were not made for it.
+- Not chosen: saving the estimates, because a guess would read as a measurement
+  later; a forearm field, which the body log does not have; and side-by-side
+  bodies, which do not fit a phone.
+
+### D-099: Sore spots, life, two minutes after sitting, and your past squat
+
+- On 2027-01-01 the user picked four ideas and asked for a basic version of each.
+  They want value that other apps don't have. The points below are Claude's choices.
+- **Sore spots.** People tap a joint on the body, or tell Mitra, and say how bad it
+  is. It sets the same sore areas as D-093, so workouts go around it, and the spot
+  glows red on Home until it is better. Each mark keeps its day, and the history
+  lists the lifts logged in the three days before it, saying they aren't
+  necessarily the reason. It can be shared as plain text, with a tap. It names no
+  injury and always points to a doctor or physio for pain that is sharp, new or
+  getting worse.
+- **Life happens.** Exams, travel, fasting, a period or a busy time make workouts
+  shorter, lighter, free of equipment, or rest, until a chosen day. The weekly
+  target is hidden until then and nothing counts as missed. The app suggests a
+  setting for each and the person can change it. It makes no claim about what a
+  period or fasting does to strength.
+- **Two minutes after sitting.** Four moves of 30 seconds for hips and neck, in
+  the order the body lights up. It starts from a tap or from telling Mitra,
+  because the phone's Health data has no measure of sitting.
+- **Beside your past self.** A filmed back squat can be kept, and plays on a second
+  3D figure beside a later one. They meet at the bottom, each at its own speed.
+  The app starts with the squat closest to three months before. An old video works
+  too, because its day can be set. Differences are facts, never "better", and a
+  difference in depth is named only from about 11% of a leg's length, the limit
+  found in the 2026-12-26 tests.
+- On a laptop, Ask Mitra opens the same screens, and the spot glows there too.
+- **What is stored.** Sore spots and life are in Mitra's memory on the device. A
+  kept squat is a day, times, hip depths and the logged weight, in local storage
+  for each account, at most 60. It is saved only on a tap. No video, file name or
+  body positions are stored, and none of this is synced, backed up or sent to an
+  online AI account. Deleting the account deletes it. Adding earlier records to an
+  account brings both along.
+- Not chosen: copying the whole body onto the past figure, because one camera
+  doesn't measure it; guessing at sitting from step counts; reminders to stretch;
+  and a cause or recovery time for a sore spot.
+
+### D-100 The two futures have their own shapes
+
+- This follows a suggestion in "Meet the future you" (D-095). The user has not been
+  asked about the points below.
+- The two bodies differ by the muscle size that training is likely to add, from
+  measured averages in [FORECAST.md](FORECAST.md). A line says the difference as a range.
+- It is drawn to scale. Between two and four days a week, a year makes one or two
+  centimetres, which is hard to see, and the screen says so.
+- For people 18 and over, by birth year or by their own word in Build your body.
+  Everyone else sees two equal bodies. Someone who uses their own shape there sees it
+  here as well, since this screen is about them and is opened on purpose.
+- A switch draws the difference up to five times larger. It is off each time the
+  screen opens, and a line under the bodies says how much larger.
+- Not chosen: drawing it larger without being asked, because it would promise a body
+  training rarely gives; and a change in fat or body weight, because the log cannot
+  tell it and nobody should be shown a thinner self to aim for.
+
+### D-101 Muscle areas drawn for Sorma
+
+- Chosen by the user on 2027-01-01: the lit muscle areas and the slight swell of each
+  muscle are our own outlines, drawn on the man and the woman, in place of an adapted
+  atlas. Joint weights stay from MakeHuman (CC0).
+- The skin moved by about 0.6 mm on average and 5 mm at most. Hands, face and hair did
+  not move in any pose.
+- Turned down: keeping the atlas's areas, and taking areas from another atlas.
+  [BODY_FIGURE.md](BODY_FIGURE.md) has the sources and how to change an area.

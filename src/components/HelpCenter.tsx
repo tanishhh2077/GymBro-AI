@@ -65,7 +65,7 @@ const TOPICS = [
     title: 'Understanding video observations',
     paragraphs: [
       'The overlay shows estimated body landmarks at sampled video times. Main-joint traces and lowest/highest angles describe 2D image-space observations, not validated technique, per-rep range of motion or ground-truth 3D biomechanics.',
-      'Available sample counts are not confidence scores. Missing observations are shown as unavailable; extreme values can include tracking errors. The app does not count repetitions, give a form score or diagnose injuries. A clear overlay does not establish correct form.',
+      'Available sample counts are not confidence scores. Missing observations are shown as unavailable; extreme values can include tracking errors. The app counts reps only for squats, as a test that can be wrong. It does not give a form score or diagnose injuries. A clear overlay does not establish correct form.',
       'Processing time describes this run on this device, not a performance benchmark. Real-exercise acceptance and physical-phone behavior remain unverified.',
     ],
   },
@@ -109,7 +109,8 @@ export function HelpCenter({ onClose }: { onClose: () => void }) {
       <summary>3D body credits</summary>
       <div className="space-y-2 text-xs leading-relaxed">
         <p>Bodies: Blender Studio Human Base Meshes v1.4.1, by Dan Ulrich and team. Public domain (CC0). Posed, clothed and given hair for this app.</p>
-        <p>Muscle map: adapted from Z-Anatomy and BodyParts3D, under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. The figure files that carry it are shared under the same license.</p>
+        <p>Muscle areas: drawn for Sorma.</p>
+        <p>Joint weights: ecorche-body, from MakeHuman. Public domain (CC0).</p>
         <p>Heart and brain: BodyParts3D, © The Database Center for Life Science, via open-anatomy-3d, under <a className="underline underline-offset-4" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Simplified for this app.</p>
       </div>
     </details>

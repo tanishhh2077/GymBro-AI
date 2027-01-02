@@ -1,0 +1,58 @@
+/* Apple Health, in the lifting screens' black and ivory (lift/lift.css, home/home.css). */
+.health-means { margin-bottom: .75rem; text-wrap: pretty; }
+.home-facts dt small { display: block; color: var(--lift-dim); font-size: .875rem; line-height: 1.35; }
+.home-facts dd { max-width: 60%; text-align: right; overflow-wrap: anywhere; }
+.health-slept { padding-block: 0 .875rem; }
+
+/* The same ivory from strong to faint, so depth reads without a legend; the numbers below say it in words. */
+.health-stages > div { display: flex; gap: 2px; height: .875rem; }
+.health-stages i { border-radius: .1875rem; background: var(--lift-ink); }
+.health-stages > div > i { flex: 0 0 0; min-width: 3px; }
+.health-stages i[data-stage="rem"] { background: #b3aea5; }
+.health-stages i[data-stage="light"] { background: #78746c; }
+.health-stages i[data-stage="awake"] { border: 1px solid #8d887f; background: none; }
+.health-stages dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr)); gap: .5rem; margin-block: .75rem 1rem; }
+.health-stages dt { display: flex; align-items: center; gap: .375rem; color: var(--lift-dim); font-size: .875rem; }
+.health-stages dt i { width: .625rem; height: .625rem; }
+.health-stages dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+.health-nights rect { fill: #78746c; }
+.health-nights rect[data-bed] { fill: none; stroke: #8d887f; }
+.health-nights rect[data-picked] { fill: var(--lift-ink); stroke: none; }
+
+/* Tall enough for the head and chest when a long list would squeeze the figure. */
+.health-screen .lift-slot { min-height: min(17rem, 40vh); }
+.health-screen p { text-wrap: pretty; }
+.health-screen .lift-foot > p { margin-block: .625rem .875rem; }
+.health-screen h2 { margin-top: 1.5rem; padding-bottom: .375rem; font-size: 1.1875rem; font-weight: 500; letter-spacing: -.015em; }
+.health-screen .health-list > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.25rem; padding-block: .375rem; border-top: 1px solid var(--lift-rule); }
+.health-screen .health-list dt, .health-screen .health-list dd { margin: 0; color: var(--lift-ink); font-size: 1rem; font-weight: 400; line-height: 1.35; letter-spacing: 0; }
+.health-screen .health-list dd { flex-shrink: 0; max-width: 60%; font-weight: 500; text-align: right; }
+.health-screen .health-list small { display: block; color: var(--lift-dim); font-size: .875rem; font-weight: 400; }
+.health-reads { margin-bottom: 1rem; border-block: 1px solid var(--lift-rule); }
+.health-reads summary { display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; font-weight: 500; cursor: pointer; list-style: none; }
+.health-reads summary::-webkit-details-marker { display: none; }
+.health-reads summary svg { color: var(--lift-dim); transition: transform .15s; }
+.health-reads[open] summary svg { transform: rotate(180deg); }
+.health-reads summary:focus-visible { outline: 2px solid var(--lift-ink); outline-offset: 2px; }
+.health-reads li { padding-bottom: .75rem; color: var(--lift-dim); font-size: .9375rem; }
+.health-reads b { display: block; color: var(--lift-ink); font-weight: 500; }
+.health-off { width: 100%; margin-top: 1.5rem; }
+@media (prefers-reduced-motion: reduce) { .health-reads summary svg { transition: none; } }
+
+/* Sleep debt and the day's energy. */
+.health-views { margin-block: .25rem .5rem; }
+.health-energy { padding-bottom: .5rem; }
+.health-energy [data-past] { stroke: #8d887f; }
+.health-energy svg { cursor: ew-resize; }
+.health-rested { fill: none; stroke: #8d887f; stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
+.health-key { display: flex; align-items: center; gap: .5rem; margin-top: .375rem; color: var(--lift-dim); font-size: .875rem; }
+.health-key i { width: 1.125rem; border-top: 2px dotted #8d887f; }
+.home-facts > div:has(small) { padding-block: .5rem; }
+.home-sheet .lift-pair-buttons .lift-second { flex: 1 0 auto; white-space: nowrap; }
+.health-next { padding-block: 1rem; border-top: 1px solid var(--lift-rule); }
+.health-next > p { margin-bottom: .875rem; text-wrap: pretty; }
+.health-next + .lift-row { border-top: 1px solid var(--lift-rule); }
+.health-how p { padding-bottom: .875rem; color: var(--lift-dim); font-size: .9375rem; text-wrap: pretty; }
+/* A range of times may break in two before it squeezes its name. */
+.home-facts div:has(> .health-when) > dt { flex: 1 0 7.5rem; }
+.home-facts dd.health-when { flex: 0 1 auto; text-wrap: balance; }

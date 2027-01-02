@@ -1,3 +1,4 @@
+import { createMitraStore } from '@/store/mitraStore';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -30,8 +31,8 @@ it.each(['Mark as done', 'Snooze 1 day', 'Dismiss for 1 week'])('focuses the nex
 });
 
 it('focuses the Home heading after Mark as done hides the reminder there', async () => {
-  await act(async () => root.render(<Home data={emptyWorkoutData()} available busy={false} newId={() => 'x'} onLift={() => {}}
-    onOpenDraft={() => {}} onCheckForm={() => {}} onProgress={() => {}} onBackup={() => {}} />));
+  await act(async () => root.render(<Home mitra={createMitraStore(null, 'guest')} onMitraChange={async () => null} data={emptyWorkoutData()} available busy={false} newId={() => 'x'} onSore={() => {}} onDesk={() => {}} onLift={() => {}}
+    onOpenDraft={() => {}} onCheckForm={() => {}} onProgress={() => {}} onFuture={() => {}} onBackup={() => {}} />));
   await press('Mark as done');
   expect(host.querySelector('section[aria-label="Backup reminder"]')).toBeNull();
   expect(document.activeElement?.tagName).toBe('H1');

@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ChevronRightIcon } from '@radix-ui/react-icons';
-import { GROUP_NAMES, GROUPS } from '@/core/liftPlan';
+import { GROUP_NAMES } from '@/core/liftPlan';
 import { muscleProgress } from '@/core/muscleProgress';
 import { LiftSheet } from '@/lift/LiftSheet';
 import type { MuscleGroup } from '@/types/training';
@@ -9,8 +9,8 @@ import { measured, sinceText, trendText } from './homeText';
 import { LiftChart } from './LiftChart';
 
 /** How one muscle is coming along. The other muscles are a tap away, so the body is not the only way to reach them. */
-export function MuscleSheet({ group, history, now, onGroup, onAll, onClose, onClosed }: {
-  group: MuscleGroup; history: readonly Workout[]; now: number; onGroup: (group: MuscleGroup) => void; onAll: () => void; onClose: () => void; onClosed: () => void;
+export function MuscleSheet({ group, history, now, parts, onAll, onSore, onClose, onClosed }: {
+  group: MuscleGroup; history: readonly Workout[]; now: number; /** The way to the other parts of the body. */ parts: ReactNode; onAll: () => void; onSore: () => void; onClose: () => void; onClosed: () => void;
 }) {
   const { lift, setsThisWeek, lastTrainedAt } = useMemo(() => muscleProgress(history, group, now), [history, group, now]);
   const single = lift?.points.length === 1 ? lift.points[0] : undefined;
@@ -22,8 +22,8 @@ export function MuscleSheet({ group, history, now, onGroup, onAll, onClose, onCl
       <div><dt>Sets this week</dt><dd>{setsThisWeek}</dd></div>
       <div><dt>Last trained</dt><dd>{sinceText(lastTrainedAt, now)}</dd></div>
     </dl>
-    <div className="lift-chips home-switch" role="group" aria-label="Muscle">{GROUPS.map(item =>
-      <button key={item} type="button" aria-pressed={item === group} onClick={() => onGroup(item)}>{GROUP_NAMES[item]}</button>)}</div>
+    {parts}
     <button type="button" className="lift-row home-all" onClick={onAll}><span>All progress</span><ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>
+    <button type="button" className="lift-row home-all" onClick={onSore}><span>Something hurts</span><ChevronRightIcon aria-hidden="true" width="20" height="20" /></button>
   </LiftSheet>;
 }

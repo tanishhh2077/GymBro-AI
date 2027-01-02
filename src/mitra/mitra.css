@@ -1,0 +1,35 @@
+/* Ask Mitra and its settings, in the lifting screens' black and ivory (lift/lift.css). */
+.mitra-sheet { display: flex; flex-direction: column; overflow: hidden; }
+.mitra-sheet > .lift-sheet-head { flex-shrink: 0; margin-bottom: .5rem; }
+.mitra-sheet h2 { overflow-wrap: anywhere; text-wrap: balance; line-height: 1.15; }
+.mitra-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mitra-offers .lift-row { min-height: 3.25rem; }
+.mitra-offers svg, .mitra-help svg { flex-shrink: 0; color: var(--lift-dim); }
+.mitra-limit { padding-block: .75rem; border-top: 1px solid var(--lift-rule); }
+.mitra-answer > p:first-child { font-size: 1.1875rem; line-height: 1.4; text-wrap: pretty; }
+.mitra-answer > p + p { margin-top: .625rem; line-height: 1.4; text-wrap: pretty; }
+.mitra-help { margin-top: .75rem; }
+.mitra-help small { display: block; color: var(--lift-dim); font-size: .875rem; }
+.mitra-actions { display: flex; flex-wrap: wrap; gap: .625rem; margin-block: 1rem .25rem; }
+.mitra-actions .lift-go { flex: 5 1 9.5rem; width: auto; }
+.mitra-actions .lift-second { flex: 1 1 6rem; }
+.mitra-actions .lift-go, .mitra-actions .lift-second { min-height: 3.25rem; }
+.mitra-actions .lift-quiet { flex: 1 1 100%; }
+.mitra-form { display: flex; flex-shrink: 0; align-items: center; gap: .5rem; padding-top: .75rem; }
+.mitra-form .lift-field { min-width: 0; background: #0f0e0d; }
+.mitra-form button { display: grid; flex-shrink: 0; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--lift-ink); color: var(--lift-bg); }
+.mitra-form button:disabled { background: #24221f; color: #a39e95; }
+.mitra-sheet button:focus-visible, .mitra-help a:focus-visible, .mitra-ai :is(button, summary):focus-visible { outline: 2px solid var(--lift-ink); outline-offset: -2px; }
+.mitra-form button:focus-visible, .mitra-actions button:focus-visible { outline-offset: 2px; }
+
+.mitra-ai { display: grid; gap: .75rem; }
+.mitra-ai form { display: grid; gap: .625rem; padding-top: .75rem; border-top: 1px solid var(--lift-rule); }
+.mitra-ai label { font-weight: 500; }
+.mitra-ai .lift-field { background: #0f0e0d; }
+.mitra-ai .lift-go { margin-top: .25rem; }
+.mitra-sent summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; font-weight: 500; list-style: none; cursor: pointer; }
+.mitra-sent summary::-webkit-details-marker { display: none; }
+.mitra-sent[open] summary svg { transform: rotate(180deg); }
+.mitra-sent p { margin-bottom: .625rem; color: var(--lift-dim); font-size: .9375rem; line-height: 1.45; text-wrap: pretty; }
+.mitra-ways { grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr)); margin-bottom: .5rem; }
+.mitra-ways button { padding-inline: .25rem; }

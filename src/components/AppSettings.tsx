@@ -5,9 +5,9 @@ import { Button } from './ui-button';
 import '@/lift/lift.css';
 import './account.css';
 
-type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'help';
+type Destination = 'details' | 'routines' | 'backup' | 'account' | 'body' | 'figure' | 'shape' | 'health' | 'help';
 
-export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, introOpen }: {
+export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavigate, onNavigated, accountLabel, hasAccount, hasHealth = false, introOpen }: {
   open: boolean; onOpenChange: (open: boolean) => void;
   /** The Settings button, which takes focus back when an intro reopened from this sheet closes. */
   triggerRef?: Ref<HTMLButtonElement>; appearance: ReactNode;
@@ -18,7 +18,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
    * focus inside itself, so a destination that focused itself earlier has lost it.
    */
   onNavigated?: () => void;
-  accountLabel?: ReactNode; hasAccount: boolean; introOpen: boolean;
+  accountLabel?: ReactNode; hasAccount: boolean; /** Only an iPhone has Apple Health. */ hasHealth?: boolean; introOpen: boolean;
 }) {
   const navigating = useRef(false);
   // Radix asks where focus goes only when the sheet's close animation ends. An intro opened from the sheet may
@@ -30,7 +30,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
     else if (open) introTookFocus.current = false;
   }, [introOpen, open]);
   const places: Array<[Destination, string]> = [['details', 'You and your plan'], ...(hasAccount ? [['account', 'Account'] as [Destination, string]] : []),
-    ['routines', 'Routines'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ['help', 'Help']];
+    ['routines', 'Routines'], ...(hasHealth ? [['health', 'Apple Health'] as [Destination, string]] : []), ['shape', 'Build your body'], ['body', 'Body log'], ['figure', '3D body'], ['backup', 'Backup and restore'], ['help', 'Help']];
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Trigger asChild><Button ref={triggerRef} variant="ghost" size="icon" aria-label="Settings"><GearIcon aria-hidden="true" /></Button></Dialog.Trigger>
     <Dialog.Portal>

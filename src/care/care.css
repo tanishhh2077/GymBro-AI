@@ -1,0 +1,29 @@
+/* Sore spots, life and the desk, in the lifting screens' black and ivory (lift/lift.css). */
+.care-note { margin: .5rem 0 1rem; color: var(--lift-dim); font-size: .9375rem; text-wrap: pretty; }
+.lift-screen .care-places { grid-template-columns: repeat(auto-fit, minmax(max(7rem, 30%), 1fr)); margin-bottom: 0; }
+.care-places button[aria-pressed="true"]::before { content: ""; display: inline-block; width: .4375rem; height: .4375rem; margin-right: .5rem; border-radius: 50%; background: #c8301c; vertical-align: .125em; }
+.care-levels { margin-bottom: 1rem; }
+.care-levels .lift-option { min-height: 3.75rem; }
+.care-said { margin: .5rem 0 1.25rem; font-size: 1.125rem; line-height: 1.4; text-wrap: pretty; }
+.care-said p + p { margin-top: .5rem; }
+
+.care-history { display: flex; flex-direction: column; overflow: hidden; }
+.care-history > * { flex-shrink: 0; }
+.care-records { flex: 1 1 0; min-height: 0; margin-bottom: 1rem; overflow-y: auto; overscroll-behavior: contain; }
+.care-records section + section { margin-top: 1.25rem; }
+.care-records h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .5rem; font-size: 1.1875rem; font-weight: 500; letter-spacing: -.015em; }
+.care-records h3 span { color: var(--lift-dim); font-size: .875rem; font-weight: 400; letter-spacing: 0; }
+.care-records li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: .75rem; padding-block: .75rem; border-top: 1px solid var(--lift-rule); }
+.care-records time { color: var(--lift-dim); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.care-records b { font-weight: 500; }
+.care-records li p { margin-top: .125rem; text-wrap: pretty; }
+.care-history .lift-go { display: flex; align-items: center; justify-content: center; gap: .375rem; }
+.care-shared:not(:empty) { margin-top: .5rem; text-align: center; }
+
+.care-life .lift-chips { margin-bottom: .5rem; }
+.care-life .care-four { grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr)); }
+.care-train { margin-bottom: .875rem; }
+
+.care-move { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.care-move b { font-size: 4.5rem; font-weight: 200; line-height: .85; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.care-how { min-height: 5.5rem; margin: .875rem 0 1rem; line-height: 1.4; text-wrap: pretty; }
