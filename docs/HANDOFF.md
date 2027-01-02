@@ -85,6 +85,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   it. After short sleep the next workout is offered with fewer sets. Code:
   `core/sleepEnergy.ts`, `core/lighterDay.ts`, `store/usualSets.ts`,
   `health/SleepToday.tsx`.
+- **Build your body (D-093):** Settings has a beta screen where the 3D figure takes
+  on someone's measurements, for 18 and over. Rules: [src/shape/AGENTS.md](../src/shape/AGENTS.md);
+  the shape is `src/body3d/reshape/`, and another screen can wear it with
+  `useBodyShape` in `src/lift/LiftBody.tsx`. Not tried on a phone.
 - **Apple Health (D-092):** on iPhone, Settings has an Apple Health page, and Home
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on

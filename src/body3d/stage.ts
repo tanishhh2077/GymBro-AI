@@ -3,6 +3,7 @@ import { buildGym, type Solid } from './gym';
 import { HairSpring } from './hair';
 import { clamp, easeOut, lookAt, mix, multiply, orthographic, perspective, span, turnY, type Mat4 } from './matrix';
 import { Pace } from './pace';
+import type { BodyShape } from './reshape/reshaper';
 import * as shaders from './shaders';
 
 /** What the camera sees: half the height of the frame in metres, the height it looks at, where the middle sits, and the turn. */
@@ -21,6 +22,9 @@ export type Spot = 'chest' | 'legs' | Organ;
 type Uniforms = Record<string, number | readonly number[] | Float32Array>;
 interface Program { program: WebGLProgram; uniforms: Array<{ name: string; at: WebGLUniformLocation; type: number; size: number }> }
 interface Mesh { array: WebGLVertexArrayObject; count: number }
+
+/** What `reshape` draws: a surface in metres, its joints and its height. */
+export type StageShape = Pick<BodyShape, 'places' | 'facing' | 'shade' | 'joints' | 'tall'>;
 
 const FIELD_OF_VIEW = .42, SHADOW_SIZE = 1024;
 const WAKE = { light: [.22, 1.05], pose: [.42, 1.4], breath: [1.5, 5.2], joints: [.5, .95] } as const;
@@ -48,7 +52,7 @@ export class BodyStage {
   private gl: WebGL2RenderingContext;
   private overlay: CanvasRenderingContext2D | null;
   private head: FigureHead;
-  private programs: Record<'back' | 'shadow' | 'body' | 'halo' | 'organ' | 'lift' | 'liftShadow' | 'prop' | 'propShadow' | 'pool', Program>;
+  private programs: Record<'back' | 'shadow' | 'body' | 'shape' | 'shapeShadow' | 'halo' | 'organ' | 'lift' | 'liftShadow' | 'prop' | 'propShadow' | 'pool', Program>;
   private standing: Mesh;
   private poses: Mesh[];
   private organs: Record<'heart' | 'brain', Mesh & { scale: number }>;
@@ -62,6 +66,9 @@ export class BodyStage {
   private clip: [number, number, number, number] | null = null;
   // Kept for finding what is under a finger.
   private skin: { places: FigureArray; muscle: FigureArray };
+  private sculpted: () => StageShape;
+  private own: { mesh: Mesh; buffers: Record<'places' | 'facing' | 'shade', [WebGLBuffer, WebGLBuffer]>; from: StageShape; to: StageShape; along: number; plain: boolean } | null = null;
+  private ownMesh: () => NonNullable<BodyStage['own']>;
 
   constructor(private canvas: HTMLCanvasElement, private bones: HTMLCanvasElement, private figure: Figure, body: Opened<FigureHead>, organs: Opened<OrganHead>) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -72,6 +79,7 @@ export class BodyStage {
     const s = shaders, build = (v: string, f: string) => this.program(v, f);
     this.programs = {
       back: build(s.VS_BG, s.FS_BG), shadow: build(s.placeOnly(s.VS), s.FS_DEPTH), body: build(s.VS, s.FS_SCULPT),
+      shape: build(s.VS_SHAPE, s.FS_SCULPT), shapeShadow: build(s.placeOnly(s.VS_SHAPE), s.FS_DEPTH),
       halo: build(s.VS_HALO, s.FS_HALO), organ: build(s.VS_HEART, s.FS_HEART), lift: build(s.VS_CLIP, s.FS_CLIP),
       liftShadow: build(s.placeOnly(s.VS_CLIP), s.FS_DEPTH), prop: build(s.VS_PROP, s.FS_PROP),
       propShadow: build(s.VS_PROP, s.FS_DEPTH), pool: build(s.VS_PROP, s.FS_POOL),
@@ -103,6 +111,14 @@ export class BodyStage {
     const gym = buildGym();
     this.gym = { room: this.solid(gym.room), bar: this.solid(gym.bar) };
     this.skin = { places: a.p1, muscle: a.muscle };
+    let sculpted: StageShape | undefined;
+    this.sculpted = () => sculpted ??= { places: Float32Array.from(a.p1, (v, i) => this.head.lo[i % 3] + v / 65535 * (this.head.hi[i % 3] - this.head.lo[i % 3])),
+      facing: a.n1 as Int8Array, shade: Uint8Array.from({ length: this.head.points }, (_, i) => a.skin[i * 3]), joints: this.head.j1, tall: this.head.j1[this.head.names.indexOf('Head')][1] + .15 };
+    // Made only when someone's own shape is first shown, from the arrays the figure already sent.
+    this.ownMesh = () => {
+      const made = mesh([[5, a.p1, 3], ...surface, [8, a.fibre, 4, false]], a.index), pair = (): [WebGLBuffer, WebGLBuffer] => [gl.createBuffer(), gl.createBuffer()];
+      return { mesh: made, buffers: { places: pair(), facing: pair(), shade: pair() }, from: this.sculpted(), to: this.sculpted(), along: 1, plain: true };
+    };
     this.empty = gl.createVertexArray();
     this.shadowMap = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
@@ -129,9 +145,38 @@ export class BodyStage {
   }
 
   /** The figure's height in metres. */
-  get tall() { return this.joint('Head')[1] + .15; }
+  get tall() { const own = this.shown; return own ? mix(own.from.tall, own.to.tall, easeOut(own.along)) : this.joint('Head')[1] + .15; }
 
-  private joint(name: string) { return this.head.j1[this.head.names.indexOf(name)]; }
+  /** Where a joint of the standing figure is. */
+  private joint(name: string): Vec3 {
+    const i = this.head.names.indexOf(name), own = this.shown;
+    return own ? between(own.from.joints[i], own.to.joints[i], easeOut(own.along)) : this.head.j1[i];
+  }
+
+  /** Someone's own shape, while the standing figure has one. */
+  private get shown() { return this.own && !(this.own.plain && this.own.along >= 1) ? this.own : null; }
+  /** Whether the standing figure still has to glide into its latest shape. */
+  get reshaping() { return !!this.own && this.own.along < 1; }
+
+  /** Starts the standing figure towards this shape, or back to the sculpted one, from whatever it looks like now. Squats and waking keep the sculpted figure. */
+  reshape(shape: StageShape | null) {
+    if (this.lost || (!shape && !this.own)) return;
+    const gl = this.gl, own = this.own ??= this.ownMesh(), to = shape ?? this.sculpted(), k = easeOut(own.along), a = own.from, b = own.to;
+    const from = k >= 1 ? b : k <= 0 ? a : { places: a.places.map((v, i) => mix(v, b.places[i], k)), facing: a.facing.map((v, i) => mix(v, b.facing[i], k)),
+      shade: a.shade.map((v, i) => mix(v, b.shade[i], k)), joints: a.joints.map((v, i) => between(v, b.joints[i], k)), tall: mix(a.tall, b.tall, k) };
+    Object.assign(own, { from, to, along: 0, plain: !shape });
+    gl.bindVertexArray(own.mesh.array);
+    [from, to].forEach((body, i) => {
+      for (const [name, at, size, type, scaled] of [['places', 0, 3, gl.FLOAT, false], ['facing', 2, 4, gl.BYTE, true], ['shade', 9, 1, gl.UNSIGNED_BYTE, true]] as const) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, own.buffers[name][i]);
+        gl.bufferData(gl.ARRAY_BUFFER, name === 'facing' ? inFours(body.facing as Int8Array<ArrayBuffer>) : body[name] as Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer>, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(at + i); gl.vertexAttribPointer(at + i, size, type, scaled, 0, 0);
+      }
+    });
+    gl.bindVertexArray(null);
+  }
+  /** Moves the glide on by this share of the way. */
+  glideShape(share: number) { if (this.own) this.own.along = Math.min(1, this.own.along + share); }
 
   private program(vertex: string, fragment: string): Program {
     const gl = this.gl, program = gl.createProgram();
@@ -238,21 +283,22 @@ export class BodyStage {
     // The shadow map covers only what the camera sees, so close views keep a fine shadow.
     const reach = Math.min(1.06, Math.max(.27, camera.half * Math.max(1, aspect) * 1.5)), middle = reach < 1.06 ? camera.cy : tall * .5;
     const LVP = multiply(orthographic(reach, reach, 2.6), lookAt([-.95, .95 + middle, .42], [0, middle, 0]));
-    const head = b.names.indexOf('Head'), neck = this.joint('Neck'), k = clamp(pose * 1.25 - b.jw[head] * .25), left = 1 - k * k * (3 - 2 * k);
-    const waking = minus(b.j0[head], b.j1[head]), tie: Vec3 = [b.hair.o[0] + waking[0] * left, b.hair.o[1] + waking[1] * left, b.hair.o[2] + waking[2] * left];
+    const own = this.shown, head = b.names.indexOf('Head'), neck = this.joint('Neck'), skull = this.joint('Head'), k = clamp(pose * 1.25 - b.jw[head] * .25), left = own ? 0 : 1 - k * k * (3 - 2 * k);
+    const waking = minus(b.j0[head], b.j1[head]), moved = minus(skull, b.j1[head]), tie = b.hair.o.map((v, i) => v + moved[i] + waking[i] * left) as Vec3;
     const values: Uniforms = {
-      lo: b.lo, size: minus(b.hi, b.lo), M, VP, LVP, pose, breath, eye, on, asp: aspect, glow: RED, nk: neck,
-      front: span(time, WAKE.light) * 1.32 - .03, settle: span(time, [1, 1.5]), ho: b.hair.o, hx: b.hair.x, turn: [0, 0, b.j1[head][1] - neck[1]],
+      lo: b.lo, size: minus(b.hi, b.lo), M, VP, LVP, pose: own ? easeOut(own.along) : pose, breath, eye, on, asp: aspect, glow: RED, nk: neck,
+      front: span(time, WAKE.light) * 1.32 - .03, settle: span(time, [1, 1.5]), ho: b.hair.o, hx: b.hair.x, turn: [0, 0, skull[1] - neck[1]],
       sway: this.hair.drift('standing', this.figure, tie, camera.angle, dt, still), move: [0, 0, 0],
       b0: DARK, b1: [.115, .110, .100], spot: [.5 + camera.x / 2, .5 + camera.y / 2 + .05, .25 + .75 * easeOut(span(time, [.2, 1.3]))],
     };
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-    this.intoShadowMap(() => { this.use(this.programs.shadow, { ...values, VP: LVP }); gl.bindVertexArray(this.standing.array); this.triangles('shadow'); });
+    const figure = own?.mesh ?? this.standing;
+    this.intoShadowMap(() => { this.use(own ? this.programs.shapeShadow : this.programs.shadow, { ...values, VP: LVP }); gl.bindVertexArray(figure.array); this.triangles('shadow'); });
     this.backdrop(w, h, values);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
     this.use(this.programs.pool, values); gl.bindVertexArray(this.gym.room.array); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     gl.depthMask(true); gl.disable(gl.BLEND);
-    this.use(this.programs.body, values); gl.bindVertexArray(this.standing.array); this.triangles(this.listFor(camera));
+    this.use(own ? this.programs.shape : this.programs.body, values); gl.bindVertexArray(figure.array); this.triangles(this.listFor(camera));
     // The heart shows through the chest from the front only; the brain fills the head, so it shows from every side.
     const facing = clamp(Math.cos(camera.angle) * 2.2 - .1);
     this.organ('heart', values, this.organPlace('heart'), tall / 1.72 * (1 + .09 * beat), organs.heart * facing * (.62 + .3 * beat), HEART);
@@ -319,7 +365,8 @@ export class BodyStage {
 
   /** The muscle group under a finger on the standing figure: the closest lit skin to the tap, on the side facing the viewer. */
   muscleAt(x: number, y: number): MuscleGroup | null {
-    const { places, muscle } = this.skin, { lo, hi, points } = this.head, scale = hi.map((v, i) => (v - lo[i]) / 65535);
+    const own = this.shown, { muscle } = this.skin, { points } = this.head, places = own?.to.places ?? this.skin.places;
+    const lo = own ? [0, 0, 0] : this.head.lo, scale = own ? [1, 1, 1] : this.head.hi.map((v, i) => (v - lo[i]) / 65535);
     const near: Array<{ gap: number; depth: number; muscle: number }> = [];
     let front = Infinity;
     for (let i = 0; i < points; i++) {

@@ -52,6 +52,19 @@ pasted OpenAI or Anthropic key covers the rest. Setup asks how Mitra should talk
 - Limits: no real AI has answered yet. The cloud blocks OpenAI and Anthropic, and
   Apple's AI needs an iPhone 15 Pro or newer. Nothing was run on a phone.
 
+### 2027-01-01 - Build your body (D-093)
+
+Claude Code (Opus 5.6). The 3D figure takes on someone's own height, weight and
+tape measurements, for people 18 and over. Nothing new is stored or sent.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3853 passed, 2 skipped;
+  lint; build; 112 browser tests. Self-reviewed.
+- Both hands were looked at up close on the man and the woman, from very slim to
+  very heavy, and the screens at 390 x 844 and 320 x 568 with larger text.
+- Limits: on very heavy or unusual bodies the shoulders can miss their number by 1 to
+  4%. One change takes 0.06 to 0.2 seconds on the cloud machine; nothing was run on a
+  phone. In landscape the figure is hidden, as on the lifting screens.
+
 ### 2026-12-31 - Apple Health on the phone (D-092)
 
 Claude Code (Opus 5.6). A small native reader brings sleep, heart, movement, food

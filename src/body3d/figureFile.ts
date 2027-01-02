@@ -57,7 +57,7 @@ export async function openFigure<Head extends PackedHead>(file: ArrayBuffer): Pr
 }
 
 /** The packed files are served by the app itself, beside the pose model. */
-export async function loadPacked<Head extends PackedHead>(name: Figure | 'organs', signal?: AbortSignal): Promise<Opened<Head>> {
+export async function loadPacked<Head extends PackedHead>(name: Figure | `${Figure}-shares` | 'organs', signal?: AbortSignal): Promise<Opened<Head>> {
   const response = await fetch(`${import.meta.env.BASE_URL}models/body/${name}.body`, { signal });
   if (!response.ok) throw new Error(`The figure file could not be read (${response.status}).`);
   return openFigure<Head>(await response.arrayBuffer());
