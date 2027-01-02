@@ -2,6 +2,7 @@ import type { Figure, Vec3 } from '../../src/body3d/figureFile';
 import { HairSpring } from '../../src/body3d/hair';
 import { lookAt, mix, multiply, orthographic, perspective, turnY, type Mat4 } from '../../src/body3d/matrix';
 import type { Body, Lift } from './files';
+import { CHART } from '../../src/body3d/fibres';
 import { GRAIN_SIZE, makeGrain } from './grain';
 import { buildIron, type IronPart } from './iron';
 import * as shaders from './shaders';
@@ -66,6 +67,7 @@ export class FigureStage {
   private shadowSize = window.innerWidth <= 800 ? 1024 : 1536;
   private hair = new HairSpring();
   private view: Mat4 = new Float32Array(16);
+  private charted = false;
   private lost = false;
 
   constructor(readonly canvas: HTMLCanvasElement) {
@@ -88,7 +90,7 @@ export class FigureStage {
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, GRAIN_SIZE, GRAIN_SIZE, GRAIN_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, makeGrain());
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_3D);
-    gl.activeTexture(gl.TEXTURE0);
+    this.chartOf(1, 1, 1, new Float32Array(4));
     this.shadowMap = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.shadowSize, this.shadowSize);
@@ -126,12 +128,28 @@ export class FigureStage {
       const value = values[name];
       if (type === gl.SAMPLER_2D_SHADOW) gl.uniform1i(at, 0);
       else if (type === gl.SAMPLER_3D) gl.uniform1i(at, 1);
+      else if (type === gl.SAMPLER_2D_ARRAY) gl.uniform1i(at, 2);
       else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(at, false, value as Mat4);
       else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, value as number[]);
       else if (type === gl.FLOAT_VEC2) gl.uniform2fv(at, value as number[]);
       else if (size > 1) gl.uniform1fv(at, value as Float32Array);
       else gl.uniform1f(at, value as number);
     }
+  }
+
+  /** How the fibers run. Until it is here an empty one stands in, and lit muscles are plain red. */
+  setChart(chart: Float32Array<ArrayBuffer>) {
+    if (this.charted) return;
+    this.charted = true;
+    this.chartOf(CHART.wide, CHART.high, CHART.sheets, chart);
+  }
+  private chartOf(wide: number, high: number, sheets: number, data: Float32Array<ArrayBuffer>) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA16F, wide, high, sheets, 0, gl.RGBA, gl.FLOAT, data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   private mesh(fill: () => number): Mesh {

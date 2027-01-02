@@ -7,8 +7,8 @@ another site.
 
 | File | Holds | SHA-256 |
 |------|-------|---------|
-| `male.body` | the man, his waking pose and six squat poses | `82bff0627c81135fdb5a1570eeb2c4d5a2f2515c8b638badcde0ebe80c83331b` |
-| `female.body` | the same for the woman | `a89ad3d478b7913ef7ef93c15ae751caf41695c54831b5362369f48e5c8baedc` |
+| `male.body` | the man, his waking pose and six squat poses | `f7cc4b7e6ee4704523a23ee2e39eeee6dec70f1b4de807583a071e3fade19468` |
+| `female.body` | the same for the woman | `b6d850d12ff0edb7999d094b4c750ff16469809d5bdac5bd6ca918ac220d6a01` |
 | `organs.body` | the heart and the brain | `8c1a3f9ac5471431eecc7774d0f8cfc1aff3ed50331155ebc362f9f6604084b6` |
 | `male-shares.body` | how much each point of the man belongs to an arm and to the head, for reshaping | `b1dcdf2972299b1d3497843269b3381697a07480d085ad89277576b91089afef` |
 | `female-shares.body` | the same for the woman | `f99f70c9f081f7f4998f7edd682f468a7a0bc9196cd29bad0b4b927c4266f4c9` |
@@ -74,6 +74,27 @@ of the face alone; that needs about 105,000 and a repack.
 
 The programs that made the files need the original sculptures and are not in
 this repository.
+
+## The fibers on lit muscles
+
+`src/body3d/fibres.ts` lists how the fibers of each muscle run and draws them as a
+chart, one sheet for each muscle, for both figures and for the landing page. The
+skin looks the chart up at every pixel. Fiber directions used to be stored at the
+points of the skin, and the fine lines then broke at the edge of every triangle and
+looked jagged. Near the edge between two muscles the skin knows its place on both
+sheets, so the edge runs smoothly through the middle of triangles instead of tearing
+along them. Drawing the chart takes about a second on a cloud machine, in a beside the page; until it is ready a lit muscle is plain red. The arm hangs
+close to the ribs, so each only counts as the other's neighbor where their skin joins.
+
+`src/body3d/muscleLook.ts` turns the chart into a shape for both: round bellies with
+grooves between them, made of uneven strands, made of fine fibers. The line of sight is
+followed down between the strands, so they hide and shade each other as the body turns.
+Flat red with lines on it looked like a picture stuck on the body, and even, glossy
+cords with metal tendons looked like a machine, so the shine is soft and tendons are a
+dull tan.
+
+`src/body3d/clothLook.ts` is the top and the shorts for both: a black ribbed knit with a
+stitched hem that has some thickness. Over a lit muscle the yarn turns dark red.
 
 ## Someone's own shape
 

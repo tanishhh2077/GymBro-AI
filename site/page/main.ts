@@ -110,6 +110,7 @@ function tick(now: number) {
   requestAnimationFrame(tick);
   const active = stage;
   if (!active) return;
+  if (library.chart) active.setChart(library.chart);
   const gap = (now - before) / 1000, dt = Math.min(.05, gap), visible = window.innerHeight;
   before = now; clock += dt;
   // The hair starts at rest after a break.
