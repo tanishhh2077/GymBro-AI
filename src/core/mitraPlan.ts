@@ -1,6 +1,7 @@
 import type { Workout, WorkoutData } from '@/types/workout';
 import type { WeightUnit } from '@/types/workout';
-import { daysBetween, groupsOf, plannedExercise, withoutExercise, type WorkoutDraft } from './liftPlan';
+import { lighter, shorter } from './lighterDay';
+import { daysBetween, groupsOf, plannedExercise } from './liftPlan';
 import { current, dateKey, dateOf, weekdayName, whenText, type LifeKind, type MitraLife, type MitraMemory, type Weekday } from './mitraMemory';
 import { ANYWHERE, nextUp, rotation, type NextUp } from './nextUp';
 import { isAvoided, loadsArea, wishesOf } from './trainingPlan';
@@ -11,18 +12,7 @@ export interface MitraNext extends NextUp {
   /** Set when the person keeps today free. They can still train. */ readonly dayOff?: string;
   /** What is going on in their life now. The weekly target waits until it is over. */ readonly life?: MitraLife;
 }
-const KEPT_WHEN_SHORT = 3;
-
-/** One set fewer of each exercise, never below one set. The weights stay the person's own choice. */
-function easier(draft: WorkoutDraft): WorkoutDraft {
-  return { ...draft, exercises: draft.exercises.map(item => item.targetSets === undefined || item.targetSets < 2 ? item : { ...item, targetSets: item.targetSets - 1 }),
-    note: [draft.note, 'Lighter today: one set fewer of each'].filter(Boolean).join('. ') };
-}
-/** The first exercises are the big ones, so those stay. */
-function shorter(draft: WorkoutDraft): WorkoutDraft {
-  const exercises = draft.exercises.slice(KEPT_WHEN_SHORT).reduce((kept, item) => withoutExercise(kept, item.id), draft.exercises);
-  return { ...draft, exercises, note: [draft.note, `Shorter today: ${exercises.length === 1 ? 'the main exercise' : `the first ${exercises.length} exercises`}`].filter(Boolean).join('. ') };
-}
+const LIGHTER_NOTE = 'Lighter today: one set fewer of each';
 
 /** Exercises that need some floor and nothing else, the ones that do the most first. */
 const ON_THE_FLOOR = ['Lunge', 'Push-up', 'Glute bridge', 'Plank', 'Bulgarian split squat', 'Leg raise', 'Side plank', 'Crunch'] as const;
@@ -61,5 +51,5 @@ export function mitraNext(data: WorkoutData, saved: MitraMemory, now: number): M
   const weekday = new Date(now).getDay() as Weekday;
   const dayOff = done || due ? undefined : life && train === 'rest' ? lifeText(life, now) : memory.datesOff.includes(today) ? 'You said you can’t train today' : memory.daysOff.includes(weekday) ? `You keep ${weekdayName(weekday)}s free` : undefined;
   return { ...next, reasons, ...(dayOff ? { dayOff } : {}), ...(life ? { life } : {}),
-    draft: (unit, newId) => { let draft = next.draft(unit, newId); if (change?.shorter || train === 'shorter') draft = shorter(draft); return change?.easier || train === 'lighter' ? easier(draft) : draft; } };
+    draft: (unit, newId) => { let draft = next.draft(unit, newId); if (change?.shorter || train === 'shorter') draft = shorter(draft); return change?.easier || train === 'lighter' ? lighter(draft, LIGHTER_NOTE) : draft; } };
 }

@@ -16,6 +16,7 @@ import { NO_MEMORY, type MitraMemory } from '@/core/mitraMemory';
 import { mitraNext } from '@/core/mitraPlan';
 import { unitFor } from '@/core/nextUp';
 import { draftForMuscles, draftFromPlanDay, isAvoided, planDays, swapOut, wishesOf, withAvoided, type NamedDay } from '@/core/trainingPlan';
+import { rememberLeftOut, rememberUsualSets, withUsualSets } from '@/store/usualSets';
 import { BodySlot, useBodyScene } from './LiftBody';
 import { sceneFor, WHOLE_BODY, type BodyScene } from './bodyScene';
 import { ExerciseChooser } from './ExerciseChooser';
@@ -38,12 +39,12 @@ function useSecondsLeft(endsAt: number | null): number {
   return useSyncExternalStore(follow, () => endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
 }
 
-export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restSettings, memory = NO_MEMORY, onHome, onRoutines, onFullForm, onCheckForm, onFinished }: {
+export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restSettings, memory = NO_MEMORY, scope = 'guest', onHome, onRoutines, onFullForm, onCheckForm, onFinished }: {
   store: WorkoutStore; place: LiftPlace; onPlace: (place: LiftPlace) => void;
-  rest: { current: WorkoutRestTimerHandle | null }; restEndsAt: number | null; restSettings: ExerciseRestSettings; /** What Mitra was told, which can change what is next. */ memory?: MitraMemory;
+  rest: { current: WorkoutRestTimerHandle | null }; restEndsAt: number | null; restSettings: ExerciseRestSettings; /** What Mitra was told, which can change what is next. */ memory?: MitraMemory; /** Whose library this is. */ scope?: string;
   onHome: () => void; onRoutines: () => void; onFullForm: () => void; onCheckForm: (link: SetLink) => void; onFinished: () => void;
 }) {
-  const state = useStore(store), { data } = state, active = data.active;
+  const state = useStore(store), data = useMemo(() => withUsualSets(state.data, scope), [state.data, scope]), active = data.active;
   const disabled = state.busy || state.needsReload || !state.loaded;
   // The saved workout decides what can be shown. Sync, a reload or another screen may have started or ended one.
   const place = useMemo((): LiftPlace => {
@@ -126,6 +127,7 @@ export function LiftFlow({ store, place: asked, onPlace, rest, restEndsAt, restS
     if (!draft?.exercises.length) return;
     const result = await store.getState().startPlanned({ name: draft.name, unit: draft.unit, exercises: draft.exercises.map(item => { const copy: Omit<plan.DraftExercise, 'id'> & { id?: string } = { ...item }; delete copy.id; return copy; }) });
     const started = store.getState().data.active;
+    if (result.ok && started) { rememberUsualSets(scope, draft, started.exercises); rememberLeftOut(scope, draft, started); }
     if (result.ok && started) go({ screen: 'log', exerciseId: started.exercises[0].id });
   }
   async function saveSet(weight: number, amount: number) {
