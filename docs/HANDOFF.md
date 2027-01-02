@@ -47,6 +47,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## Current state by area
 
+- **Landing page (D-102):** a separate small site in `site/`, not public and never in
+  the app's build. Rules and commands: [site/AGENTS.md](../site/AGENTS.md). Not tried
+  on a real phone or in Safari. Up close, the red fibers on the back look jagged.
 - **Sore spots, life, desk and past self (D-099):** screens in
   [src/care](../src/care/AGENTS.md) and `src/past/`, opened from Ask Mitra, a
   muscle on Home and Analyze. Marks and life live in Mitra's memory; kept squats

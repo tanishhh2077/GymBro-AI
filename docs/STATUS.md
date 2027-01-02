@@ -10,6 +10,17 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - The landing page (D-102)
+
+Claude Code (Opus 5.6). `site/` holds the landing page as a site of its own, with the
+app's muscle areas and approved hands. It is not public.
+
+- Checks in a cloud session on Node 22: 4,090 unit tests, lint, the app build and the
+  site build. Looked at in Chromium at phone and laptop sizes, and both hands up close
+  in every lift, on the man and the woman.
+- Limits: not tried on a real phone or in Safari. The app's browser suite was not run,
+  since no app code changed.
+
 ### 2027-01-01 - Clearer health, privacy and estimate wording
 
 Claude Code (Opus 5.6). Help has a health and safety topic and every package
