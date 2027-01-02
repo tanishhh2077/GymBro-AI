@@ -207,7 +207,8 @@ function PeriodControl({ period, now, onChange }: { period: ProgressPeriod; now:
   </div>;
 }
 
-function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onAllTime, onHistory, store, onBack, onWorkout }: {
+/** One exercise's records, chart and workouts: a screen of its own on a phone, or beside the list on a laptop (desk/DeskProgress.tsx). */
+export function ExerciseDetail({ target, spelling, data, groups, period, now, periodLabel, onPeriod, onAllTime, onHistory, store, onBack, onWorkout, wide = false }: {
   target: DetailTarget;
   spelling?: number;
   data: WorkoutData;
@@ -221,9 +222,12 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
   store?: WorkoutStore;
   onBack: () => void;
   onWorkout?: () => void;
+  /** Beside the list, which keeps focus and has the page's heading. */
+  wide?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => { if (!wide) heading.current?.focus(); }, [wide]);
+  const Title = wide ? 'h2' : 'h1';
   const periodHistory = useMemo(() => filterProgressHistory(data.history, period, now), [data.history, period, now]);
   const periodGroup = useMemo(() => buildWorkoutProgress(periodHistory).find(group => group.key === target.key),
     [periodHistory, target.key]);
@@ -237,9 +241,9 @@ function ExerciseDetail({ target, spelling, data, groups, period, now, periodLab
   const label = groupLabel(target, spelling);
 
   return <div className="space-y-6">
-    <button type="button" className="page-back" onClick={onBack}><ChevronLeftIcon aria-hidden="true" />Back to Progress</button>
+    {!wide && <button type="button" className="page-back" onClick={onBack}><ChevronLeftIcon aria-hidden="true" />Back to Progress</button>}
     <div>
-      <h1 ref={heading} tabIndex={-1} className="break-words text-3xl font-bold text-white focus:outline-none">{label}</h1>
+      <Title ref={heading} tabIndex={-1} className="page-title break-words text-3xl font-bold text-white focus:outline-none">{label}</Title>
       <p className="mt-2 text-sm text-slate-400">Only this exact saved exercise name and {target.unit} unit. Other names and units stay separate and are never converted.{target.bodyweight ? ' Weights are added load on top of bodyweight; negative values are assistance. Loaded entries of this name are listed separately.' : ''}</p>
       {spelling !== undefined && <p className="mt-2 text-sm text-slate-400">{SPELLING_NOTE}</p>}
     </div>
@@ -329,7 +333,7 @@ function ProgressDetails({ group, spelling, onHistory, showTitle = true }: {
   const label = groupLabel(group, spelling);
   const qualifiers = [bodyweight ? 'bodyweight' : '', spelling ? `spelling ${spelling}` : ''].filter(Boolean).join(', ');
 
-  return <div ref={details} className="space-y-6">
+  return <div ref={details} className="page-details space-y-6">
     <div>
       {showTitle && <h2 className="break-words text-2xl font-semibold text-white">{qualifiers ? `${group.name} (${qualifiers})` : group.name}</h2>}
       <p className="mt-1 text-sm text-slate-400">{countOf(group.workouts.length, 'completed workout')} with {countOf(group.loggedSetCount, 'regular set')} in {group.unit}.
