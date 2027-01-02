@@ -10,6 +10,19 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Used for several weeks as five made-up people
+
+Claude Code (Opus 5.6). A beginner, a serious lifter, a swimmer, an older person back
+from an injury and someone who moves between phone and laptop. Fixed: raises for sore
+shoulders and their first weight, dates without a year, a workout offered twice, swims in
+miles and kilograms shown to people who use pounds.
+
+- Checks in a cloud session on Node 22: see the pull request.
+- Still open: "Next time" advice is not carried into the next workout; the forecast places
+  a fast-improving beginner too low; Mitra does not answer basic beginner or swimming
+  questions.
+- Limits: made-up logs only, not seen on a phone, and no real sync between two devices.
+
 ### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven
