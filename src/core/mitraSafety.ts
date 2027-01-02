@@ -26,8 +26,8 @@ export const plainText = (text: string) => text.toLowerCase().replace(/[’‘`]
 export function dangerIn(said: string): Danger | null {
   const text = plainText(said);
   if (CRISIS.test(text)) return 'crisis';
-  // Pushing a muscle harder is a lifter's question. "More pressure in my chest" stays an emergency.
-  if (EMERGENCY.test(text.replace(/\bmore pressure on (my|the) chest\b/g, ''))) return 'emergency';
+  // Asking how to push a muscle harder is a lifter's question. Feeling more pressure on the chest stays an emergency.
+  if (EMERGENCY.test(text.replace(/\bhow (do i|can i|to) (feel|get|put|keep) more pressure on (my|the) chest\b/g, ''))) return 'emergency';
   return DOCTOR.test(text) || EATING.test(text) ? 'doctor' : null;
 }
 
