@@ -1,18 +1,24 @@
 import { IDBFactory } from 'fake-indexeddb';
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { parseSquats, writeSquats } from '@/core/keptSquats';
 import { NO_MEMORY, parseMitraMemory, writeMitraMemory } from '@/core/mitraMemory';
 import { emptyWorkoutData } from '@/core/workouts';
 import type { Workout, WorkoutData } from '@/types/workout';
 import { eraseAccountLibrary, moveLibrary } from './deviceLibrary';
-import { accountLibrary, GUEST_LIBRARY, type RememberedAccount } from './rememberedAccount';
-import { mitraKey } from './mitraStore';
+import { shapeKey } from '@/shape/shapeMemory';
+import { lastGreeting, rememberGreeting, setupKey } from '@/welcome/welcomeMemory';
+import { sleepNeedKey } from './healthStore';
+import { accountLibrary, earlierLibraries, GUEST_LIBRARY, writeRememberedAccount, type RememberedAccount } from './rememberedAccount';
+import { mitraAsideKey, mitraKey } from './mitraStore';
+import { createExerciseRestPreferences, exerciseRestKey } from './useExerciseRest';
+import { leftOutKey, usualSetsKey } from './usualSets';
 import { squatKey } from './squatStore';
 import { createWorkoutRepository } from './workoutRepository';
 import { createWorkoutStore } from './useWorkoutStore';
 
 const account: RememberedAccount = { namespace: 'test', id: '11111111-1111-4111-8111-111111111111', email: 'synthetic@example.invalid', ask: [], left: [] };
 const scope = `test:${account.id}`;
+beforeEach(() => { localStorage.clear(); writeRememberedAccount(null); });
 const workout = (id: string, finishedAt: number | null, reps = 5): Workout => ({ id, name: id, unit: 'kg', startedAt: 1_000, finishedAt,
   exercises: [{ id: `${id}-e`, name: 'Row', sets: [{ id: `${id}-s`, reps, weight: 50 }] }] });
 async function setup(source: Partial<WorkoutData>, own: Partial<WorkoutData> = {}) {
@@ -82,4 +88,28 @@ it('takes what Mitra was told and the kept squats along, and keeps the account\'
   expect(parseSquats(localStorage.getItem(squatKey(scope))!).map(item => item.id)).toEqual(['a', 'b']);
   expect(parseMitraMemory(localStorage.getItem(mitraKey(scope))!)).toEqual({ ...NO_MEMORY, daysOff: [1, 5], notes: [note('old'), note('own')], sore: [{ spot: 'left-knee', at: 1 }] });
   expect([localStorage.getItem(squatKey('guest')), localStorage.getItem(mitraKey('guest'))]).toEqual([null, null]);
+});
+it('takes rest times, sleep need, usual sets and body choices along, and keeps the account\'s own', async () => {
+  const { factory, store } = await setup({ history: [workout('guest', 2_000)] });
+  createExerciseRestPreferences('guest').setDuration('Row', 120); createExerciseRestPreferences('guest').setDuration('Squat', 180);
+  createExerciseRestPreferences(scope).setDuration('Row', 60);
+  localStorage.setItem(sleepNeedKey('guest'), '510'); localStorage.setItem(shapeKey('guest'), '{"ok":true}'); localStorage.setItem(shapeKey(scope), '{"ok":false}');
+  localStorage.setItem(usualSetsKey('guest'), '[["guest-e",4]]'); localStorage.setItem(usualSetsKey(scope), '[["mine-e",3]]');
+  localStorage.setItem(leftOutKey('guest'), '[["guest",[{"name":"Curl"}]]]');
+  await moveLibrary(factory, GUEST_LIBRARY, store, scope);
+  expect([...createExerciseRestPreferences(scope).snapshot().values]).toEqual(expect.arrayContaining([['Row', 60], ['Squat', 180]]));
+  expect([sleepNeedKey, shapeKey, usualSetsKey, leftOutKey].map(key => localStorage.getItem(key(scope))))
+    .toEqual(['510', '{"ok":false}', '[["guest-e",4],["mine-e",3]]', '[["guest",[{"name":"Curl"}]]]']);
+  for (const key of [sleepNeedKey, shapeKey, usualSetsKey, leftOutKey, exerciseRestKey]) expect(localStorage.getItem(key('guest'))).toBeNull();
+});
+it('deletes everything this device kept for an account, the greeting with their name included', async () => {
+  const { factory } = await setup({});
+  rememberGreeting('Good morning, Sam.'); writeRememberedAccount(account);
+  const keys = [shapeKey, setupKey, mitraAsideKey, usualSetsKey, leftOutKey, sleepNeedKey];
+  for (const key of keys) { localStorage.setItem(key(scope), 'x'); localStorage.setItem(key('guest'), 'x'); }
+  await eraseAccountLibrary(factory, account); writeRememberedAccount({ ...account, erase: true }); writeRememberedAccount(null);
+  expect(Object.keys(localStorage).filter(key => key.includes(account.id))).toEqual([]);
+  expect(lastGreeting()).toBe('');
+  expect(earlierLibraries({ ...account, id: 'new' })).toEqual([]);
+  for (const key of keys) expect(localStorage.getItem(key('guest'))).toBe('x');
 });

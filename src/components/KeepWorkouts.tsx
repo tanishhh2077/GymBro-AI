@@ -4,7 +4,9 @@ import { mergeWorkoutBackup, type WorkoutBackup } from '@/core/workoutBackup';
 import { hasRecords } from '@/core/safetyCopy';
 import { moveLibrary, readLibrary, withoutRecordsOf } from '@/store/deviceLibrary';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
+import { readStoredLibrary } from '@/store/storedLibraryReader';
 import { EntryScreen, EntryWait } from './EntryScreen';
+import { LibraryRescue } from './LibraryRescue';
 import { countOf } from './trainingDetailText';
 
 /** 'empty': there was nothing to ask about. 'left': the records stay where they are. */
@@ -26,6 +28,7 @@ export function KeepWorkouts({ store, libraryName, scope, factory, onDone }: {
 }) {
   const { loaded, loadFailed, busy, data } = useStore(store);
   const [found, setFound] = useState<WorkoutBackup | null>(null);
+  const [unread, setUnread] = useState(false); const [attempt, setAttempt] = useState(0);
   const [working, setWorking] = useState(false); const [error, setError] = useState('');
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
@@ -35,12 +38,17 @@ export function KeepWorkouts({ store, libraryName, scope, factory, onDone }: {
     readLibrary(factory, libraryName).then(backup => {
       if (!live) return;
       if (hasRecords(backup.data)) setFound(backup); else done.current('empty');
-      // An unreadable library is left exactly as it is; it must not keep the account from opening.
-    }, () => { if (live) done.current('left'); });
+      // An unreadable library is left exactly as it is, and the person hears of it: otherwise their workouts seem gone.
+    }, () => { if (live) setUnread(true); });
     return () => { live = false; };
-  }, [store, factory, libraryName]);
+  }, [store, factory, libraryName, attempt]);
   // The app itself explains a damaged account library and offers its rescue; the question waits on the account page.
   useEffect(() => { if (loadFailed) done.current('left'); }, [loadFailed]);
+  if (unread) return <EntryScreen title="Some workouts can’t be opened" note={<span role="alert">Workouts saved here before you signed in could not be read. They are still on this device and nothing was changed.</span>}>
+    <button type="button" className="lift-go" onClick={() => { setUnread(false); setAttempt(count => count + 1); }}>Try again</button>
+    <LibraryRescue read={() => readStoredLibrary(factory, libraryName)} />
+    <button type="button" className="lift-quiet entry-link" onClick={() => done.current('left')}>Not now</button>
+  </EntryScreen>;
   if (!found || !loaded) return <EntryWait>Opening your workouts…</EntryWait>;
   let replaced = false;
   // A preview that cannot be made is explained when the person asks to add the records.

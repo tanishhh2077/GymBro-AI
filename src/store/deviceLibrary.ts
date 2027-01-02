@@ -8,11 +8,13 @@ import { finishWorkout } from '@/core/workoutSync';
 import { eraseSafetyCopy } from '@/mobile/safetyCopyKeeper';
 import { mitraDevice } from '@/mobile/mitraDevice';
 import { healthKey, sleepNeedKey } from './healthStore';
-import { mitraKey } from './mitraStore';
+import { mitraAsideKey, mitraKey } from './mitraStore';
 import { squatKey } from './squatStore';
-import { leftOutKey, usualSetsKey } from './usualSets';
-import { exerciseRestKey } from './useExerciseRest';
-import { accountLibrary, GUEST_LIBRARY, LIBRARY_PREFIX, type RememberedAccount } from './rememberedAccount';
+import { leftOutKey, moveUsualSets, usualSetsKey } from './usualSets';
+import { createExerciseRestPreferences, exerciseRestKey } from './useExerciseRest';
+import { shapeKey } from '@/shape/shapeMemory';
+import { forgetGreeting, setupKey } from '@/welcome/welcomeMemory';
+import { accountLibrary, forgetLibrary, GUEST_LIBRARY, LIBRARY_PREFIX, type RememberedAccount } from './rememberedAccount';
 import type { WorkoutData } from '@/types/workout';
 import { createWorkoutRepository } from './workoutRepository';
 import type { WorkoutStore } from './useWorkoutStore';
@@ -30,8 +32,10 @@ async function eraseLibrary(factory: IDBFactory, libraryName: string): Promise<v
   });
   await eraseCopy(libraryName);
   const scope = libraryName.slice(LIBRARY_PREFIX.length);
-  try { for (const key of [exerciseRestKey(scope), healthKey(scope), sleepNeedKey(scope), mitraKey(scope), squatKey(scope), usualSetsKey(scope), leftOutKey(scope)]) window.localStorage.removeItem(key); } catch { /* Nothing was stored. */ }
+  try { for (const key of [exerciseRestKey(scope), healthKey(scope), sleepNeedKey(scope), mitraKey(scope), mitraAsideKey(scope), squatKey(scope),
+    usualSetsKey(scope), leftOutKey(scope), shapeKey(scope), setupKey(scope)]) window.localStorage.removeItem(key); } catch { /* Nothing was stored. */ }
   await mitraDevice()?.removeKey({ scope });
+  forgetLibrary(libraryName);
 }
 /**
  * Removes a deleted account from this device, with any earlier library of the same person that was still waiting to be
@@ -40,6 +44,7 @@ async function eraseLibrary(factory: IDBFactory, libraryName: string): Promise<v
 export async function eraseAccountLibrary(factory: IDBFactory, account: RememberedAccount): Promise<void> {
   const own = [...account.ask, ...account.left].filter(name => name !== GUEST_LIBRARY);
   for (const name of [...own, accountLibrary(account)]) await eraseLibrary(factory, name);
+  forgetGreeting();
 }
 export async function readLibrary(factory: IDBFactory, libraryName: string): Promise<WorkoutBackup> {
   return { format: 'gymbro-ai-workout-backup', version: 1, exportedAt: Date.now(), data: await createWorkoutRepository(factory, libraryName).load() };
@@ -59,6 +64,21 @@ export function withoutRecordsOf(account: WorkoutData, source: WorkoutBackup): W
   return { ...source, data: { ...rest, active: account.active ? null : open,
     history: [...history.filter(item => !workouts.has(item.id)), ...(closed ? [closed] : [])],
     ...(routines ? { routines: fresh(routines) } : {}), ...(goals ? { goals: fresh(goals) } : {}), ...(bodyLog ? { bodyLog: fresh(bodyLog) } : {}) } };
+}
+/** Small choices kept beside a library: rest times, normal set counts, sleep need and Build your body. The account's own stay. */
+function moveChoices(from: string, to: string) {
+  if (from === to) return;
+  moveUsualSets(from, to);
+  const rest = createExerciseRestPreferences(from).snapshot(), own = createExerciseRestPreferences(to);
+  for (const [name, seconds] of rest.values) if (!own.snapshot().values.has(name)) own.setDuration(name, seconds);
+  try {
+    for (const key of [sleepNeedKey, shapeKey]) {
+      const old = window.localStorage.getItem(key(from));
+      if (old !== null && window.localStorage.getItem(key(to)) === null) window.localStorage.setItem(key(to), old);
+      window.localStorage.removeItem(key(from));
+    }
+    if (!rest.notice && !own.snapshot().notice) window.localStorage.removeItem(exerciseRestKey(from));
+  } catch { /* They can be chosen again. */ }
 }
 /** Takes what Mitra was told and the kept squats along. What the account already has stays, and a copy that can't be read stays where it is. */
 function moveCare(from: string, to: string) {
@@ -81,7 +101,8 @@ export async function moveLibrary(factory: IDBFactory, libraryName: string, stor
   const source = await readLibrary(factory, libraryName), { data } = store.getState();
   const result = await store.getState().restoreBackup(withoutRecordsOf(data, source), data.revision, 'guest');
   if (!result.ok) throw new Error(result.message);
-  moveCare(libraryName === GUEST_LIBRARY ? 'guest' : libraryName.slice(LIBRARY_PREFIX.length), scope);
+  const from = libraryName === GUEST_LIBRARY ? 'guest' : libraryName.slice(LIBRARY_PREFIX.length);
+  moveCare(from, scope); moveChoices(from, scope);
   const revision = source.data.revision;
   await createWorkoutRepository(factory, libraryName).save(revision, { ...emptyWorkoutData(), revision });
   // The account already has the records, so a copy that stays behind is no reason to report a failure. An earlier

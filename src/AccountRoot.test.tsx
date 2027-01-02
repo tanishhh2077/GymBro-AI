@@ -158,6 +158,39 @@ it('offers the old library when the same address has a new account', async () =>
   await act(async () => fake.emit({ ...other, email: user.email }));
   await says('Keep these workouts?');
 });
+it('offers workouts left behind by a deleted account after signing out and signing up again with the same address', async () => {
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
+  const fake = service(user); await mount(fake.api); await homeIsOpen();
+  await click('Account'); await click('Sign out'); await confirmIn('Sign out'); await says('Sign up');
+  // Another person on this device is never offered them.
+  fake.setCloud({ revision: 0, data: emptyWorkoutData() });
+  await act(async () => fake.emit(other)); await homeIsOpen();
+  await click('Account'); await click('Sign out'); await confirmIn('Sign out'); await says('Sign up');
+  await act(async () => fake.emit({ id: '33333333-3333-4333-8333-333333333333', email: user.email.toUpperCase() }));
+  await says('Keep these workouts?'); await click('Add to my account'); await homeIsOpen();
+  expect((await saved(libraryOf('33333333-3333-4333-8333-333333333333'))).routines?.[0].name).toBe('My plan');
+  expect(localStorage.getItem('gymbro-ai:known-libraries')).not.toContain('@');
+});
+it('sends what is still waiting before it signs out', async () => {
+  await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('Last plan'));
+  const fake = service(user), { cloud } = fake.api; let online = false;
+  fake.api.cloud = id => ({ ...cloud(id), read: async known => { if (!online) throw new CloudError('offline', 'No connection.'); return cloud(id).read(known); } });
+  await mount(fake.api); await homeIsOpen(); await click('Account'); await says('Waiting to sync');
+  online = true; expect(fake.cloud().revision).toBe(0);
+  await click('Sign out'); await confirmIn('Sign out'); await says('You are signed out.');
+  expect(fake.cloud().data.routines?.[0].name).toBe('Last plan');
+});
+it('says so when workouts saved before the sign-in cannot be read, and leaves them in place', async () => {
+  await createWorkoutRepository(factory).save(0, routine('Old plan'));
+  const database = await new Promise<IDBDatabase>((resolve, reject) => { const open = factory.open('gymbro-workouts'); open.onsuccess = () => resolve(open.result); open.onerror = () => reject(open.error); });
+  const put = (value: unknown) => new Promise<void>((resolve, reject) => { const tx = database.transaction('library', 'readwrite'); tx.objectStore('library').put(value, 'current'); tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error); });
+  await put({ broken: true });
+  const fake = service(); await mount(fake.api); await signUp(); await says('Some workouts can’t be opened');
+  // Repaired, for example by an app update, they are offered as usual.
+  await put(routine('Old plan')); database.close();
+  await click('Try again'); await says('Keep these workouts?'); await click('Not now'); await homeIsOpen();
+  expect(readRememberedAccount()).toMatchObject({ left: ['gymbro-workouts'] });
+});
 it('deletes the account and everything this device holds for it', async () => {
   await createWorkoutRepository(factory, libraryOf(user.id)).save(0, routine('My plan'));
   const fake = service(user); await mount(fake.api); await homeIsOpen();

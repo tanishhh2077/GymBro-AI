@@ -39,6 +39,15 @@ export function rememberLeftOut(scope: string, draft: WorkoutDraft, started: Wor
   if (!exercises.length) return;
   try { window.localStorage.setItem(leftOutKey(scope), JSON.stringify([...readLeftOut(scope), [started.id, exercises]].slice(-MOST))); } catch { /* The next workout then starts from the shorter one. */ }
 }
+/** Takes both lists along when a library moves, because its exercises and workouts keep their ids. */
+export function moveUsualSets(from: string, to: string): void {
+  const sets = read(from), leftOut = readLeftOut(from);
+  try {
+    if (sets.length) window.localStorage.setItem(usualSetsKey(to), JSON.stringify([...sets, ...read(to)].slice(-MOST)));
+    if (leftOut.length) window.localStorage.setItem(leftOutKey(to), JSON.stringify([...leftOut, ...readLeftOut(to)].slice(-MOST)));
+    for (const key of [usualSetsKey(from), leftOutKey(from)]) window.localStorage.removeItem(key);
+  } catch { /* The next workout then starts from the lighter or shorter one. */ }
+}
 /** The library with lighter and shorter days counted as they usually are, for planning what comes next. Nothing is added to what was logged. */
 export function withUsualSets(data: WorkoutData, scope: string): WorkoutData {
   const usual = new Map(read(scope)), leftOut = new Map(readLeftOut(scope));
