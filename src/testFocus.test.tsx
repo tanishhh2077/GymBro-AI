@@ -49,6 +49,15 @@ describe('Chromium', () => {
     expect(log).toEqual(dropped);
   });
 
+  it('does nothing in a step left pending once the test file is over and its page is gone', async () => {
+    save().setAttribute('disabled', '');
+    const fixup = nextFocusFixup();
+    vi.restoreAllMocks(); await frame();
+    vi.stubGlobal('Element', undefined); vi.stubGlobal('document', undefined);
+    try { await fixup; } finally { vi.unstubAllGlobals(); }
+    expect(log).toEqual([]);
+  });
+
   it('drops focus from a button inside an element that is hidden, a frame later', async () => {
     document.getElementById('wrap')!.setAttribute('hidden', '');
     expect(document.activeElement).toBe(save());

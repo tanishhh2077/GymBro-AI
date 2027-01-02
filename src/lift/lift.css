@@ -25,7 +25,7 @@ html:has(.app-lifting, .app-page) { background: #0a0a0a; }
 .app-lifting [data-store-error] { position: fixed; z-index: 45; inset: calc(var(--app-safe-top) + .5rem) .75rem auto; margin: 0 auto; max-width: 28rem; background: #2a1d12; border-color: #ff9d7a; color: #ffc4ab; }
 
 .lift-room { position: fixed; inset: 0; background: var(--lift-bg); }
-.lift-room canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.lift-room canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .3s, filter .3s; }
 .lift-room canvas[data-ready], .lift-room canvas[data-ready] + canvas { opacity: 1; }
 .lift-room[data-empty] canvas { visibility: hidden; }
 .lift-screen {

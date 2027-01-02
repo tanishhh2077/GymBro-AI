@@ -80,6 +80,11 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
   the opening, Home and Lift share. Browser specs move around with `goTo` in
   `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
+- **Sleep debt and energy (D-094):** the Sleep sheet opens on Today, with
+  sleep debt, the day's energy line and the best time to lift; the body's light follows
+  it. After short sleep the next workout is offered with fewer sets. Code:
+  `core/sleepEnergy.ts`, `core/lighterDay.ts`, `store/usualSets.ts`,
+  `health/SleepToday.tsx`.
 - **Apple Health (D-092):** on iPhone, Settings has an Apple Health page, and Home
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
