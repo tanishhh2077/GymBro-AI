@@ -1,6 +1,6 @@
 # Sorma current handoff
 
-Updated 2026-12-31, America/Chicago. Read root and scoped `AGENTS.md` first.
+Updated 2027-01-01, America/Chicago. Read root and scoped `AGENTS.md` first.
 This page is the short current state; dated evidence, checks and review
 dispositions are in [STATUS.md](STATUS.md), accepted decisions in
 [DECISIONS.md](DECISIONS.md). Explain each step briefly and proceed (D-024);
@@ -80,6 +80,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   `src/core/muscleProgress.ts`. `BodyRoom` in `App.tsx` holds the one figure that
   the opening, Home and Lift share. Browser specs move around with `goTo` in
   `tests/browser/app.ts`, because Home has no tab bar. The laptop Home is not built.
+- **Build your body (D-093):** Settings has a beta screen where the 3D figure takes
+  on someone's measurements, for 18 and over. Rules: [src/shape/AGENTS.md](../src/shape/AGENTS.md);
+  the shape is `src/body3d/reshape/`, and another screen can wear it with
+  `useBodyShape` in `src/lift/LiftBody.tsx`. Not tried on a phone.
 - **Apple Health (D-092):** on iPhone, Settings has an Apple Health page, and Home
   shows sleep and the heart when there are records. Read only, in memory only. Code
   and rules: [src/health/AGENTS.md](../src/health/AGENTS.md). The reader compiles on
