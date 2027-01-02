@@ -12,16 +12,16 @@ import type { MuscleGroup } from '@/types/training';
 import type { WorkoutData } from '@/types/workout';
 import './mitra.css';
 
-const NOTES: Partial<Record<GoalStage['stage'], string>> = { week: 'Easy on purpose', year: 'A stretch' };
+const NOTES: Partial<Record<GoalStage['stage'], string>> = { week: 'Easy on purpose', year: 'A stretch, and it may take longer' };
 /** The goals in order, growing towards the last one. */
 export function GoalList({ plan }: { plan: GoalPlan }) {
   return <div className="goal-plan">
     {plan.waiting.map(text => <p key={text} className="goal-waits">{text}</p>)}
     <ol role="list" className="goal-stages">{plan.stages.map(({ stage, date, goals }) => <li key={stage} data-stage={stage}>
       <h3>{date === undefined ? 'This week' : `By ${shortDate(date)}`}{NOTES[stage] && <small>{NOTES[stage]}</small>}</h3>
-      <ul role="list">{goals.map(goal => <li key={goal.id} data-done={goal.done || undefined}><span>{goal.text}{(goal.soFar ?? goal.note) && <small>{goal.soFar ?? goal.note}</small>}</span>
+      <ul role="list">{goals.map(goal => <li key={goal.id} data-done={goal.done || undefined}><span>{goal.text}{(goal.soFar || goal.note) && <small>{[goal.soFar, goal.note].filter(Boolean).join('. ')}</small>}</span>
         {goal.done && <b><CheckIcon aria-hidden="true" width="20" height="20" />Done</b>}</li>)}</ul></li>)}</ol>
-    <p className="lift-dim">Worked out from your log, and again every month. Nobody can promise them. Stop if something hurts.</p>
+    <p className="lift-dim">Worked out from your log, and again every month. Nobody can promise them. Stop if something hurts, and ask a doctor first if you’re pregnant or have a health condition.</p>
   </div>;
 }
 /** What the person trains for, and the goals that follow from it. */

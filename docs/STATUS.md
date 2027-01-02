@@ -10,6 +10,15 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Health and training advice checked against sources
+
+Claude Code (Opus 5.6). Every piece of advice and its numbers is in
+[ADVICE_SOURCES.md](ADVICE_SOURCES.md) with a source and how sure it is. Goals got
+slower where the evidence is thin, and protein, rest, sleep and weight steps were corrected.
+
+- Checks in a cloud session on Node 22: see the pull request.
+- Limits: no trainer, dietitian or doctor has reviewed it, and nobody has tested the goals.
+
 ### 2027-01-02 - Goals by what you train for, and the future you speaks (D-105)
 
 Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven

@@ -62,13 +62,13 @@ gets lift goals at the first workout that says enough, and those stay as well.
 | --- | --- | --- |
 | A lift in the log | The middle of the forecast, then the top of it for the year; this week 85% of a recent best | The forecast above |
 | How far a lift goal goes | At most 40% above a recent best, 20% under 18 | Our judgment, within the first-year gains above |
-| A lift that is new | Four workouts, then a share of body weight for five reps, for adults who gave a birth year and a weight | Our judgment. Weight counts only up to a BMI of 25, so the target follows height |
-| A run | Half the longest run this week, then steps; from nothing to 5 km in a season | [NHS Couch to 5K](https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/) takes nine weeks. A run over 10% longer than any in 30 days went with more injuries in [5,205 runners](https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110), so the first step stays small; the tables are our judgment |
-| A swim, pull-ups, push-ups, plank, handstand | The tables in the code | Our judgment |
+| A lift that is new | Four workouts, then a share of body weight for five reps, for adults who gave a birth year and a weight; less from 30 on | Mostly our judgment. Weight counts only up to a BMI of 25, so the target follows height |
+| Runs, swims, pull-ups, push-ups, plank, handstand | The tables in the code | [ADVICE_SOURCES.md](ADVICE_SOURCES.md) says what supports each, and what is only our judgment |
 
 - Runs and swims are read from Apple Health when it is on, and never saved. Until
   something is recorded, the person can say how far they go now.
-- People under 18 by birth year get no run goal past 10 km and no weight from body weight.
+- People under 18 by birth year get no run goal past 10 km, or 5 km under 16, and no weight
+  from body weight. Nobody gets a run goal between 32 km and the marathon.
 - Exercises that load a sore area, or that someone does not want, are left out, and the
   screen says so for sore ones. While life is in the way, this week has no goal.
 - Nobody has tested whether people reach these goals.

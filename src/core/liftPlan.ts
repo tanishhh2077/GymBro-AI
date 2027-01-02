@@ -254,7 +254,7 @@ export function warmupWeight(weight: number, unit: WeightUnit): number {
 /** How long to rest when the person has not chosen: longer after heavy sets of few reps. */
 export function usualRest(exercise: WorkoutExercise): number {
   const reps = exercise.timed ? undefined : exercise.targetReps ?? exercise.sets.at(-1)?.reps;
-  return reps === undefined ? 60 : reps <= 6 ? 120 : reps <= 10 ? 90 : 60;
+  return reps === undefined ? 60 : reps <= 6 ? 120 : 90;
 }
 
 /** The heaviest working set of an exercise in finished workouts that used this unit. */
@@ -272,12 +272,18 @@ export function nameInSentence(name: string): string {
   return CATALOG.has(name) && !/^(Romanian|Bulgarian|Russian)/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
 }
 
-/** One plain rule for the main lift: every planned rep done means a little more next time, otherwise the same weight. */
-export function nextTime(workout: Workout): { exercise: string; weight: number; more: boolean } | null {
+/** The largest jump in weight worth making at once: the top of the American College of Sports Medicine's 2 to 10%. */
+const MOST_JUMP = .1;
+/**
+ * One plain rule for the main lift: every planned rep done means a little more next time, otherwise the same weight.
+ * Where the next plate is a big jump for a light lift, two more reps in every set come first.
+ */
+export function nextTime(workout: Workout): { exercise: string; weight: number; more: boolean; /** Reps to try first, at the same weight. */ reps?: number } | null {
   const main = workout.exercises.find(exercise => regularCount(exercise) > 0);
   if (!main || main.timed || main.bodyweight || main.targetReps === undefined || main.targetSets === undefined) return null;
   const sets = regular(main.sets), top = Math.max(...sets.map(set => set.weight));
   if (top <= 0) return null;
-  const more = sets.length >= main.targetSets && sets.every(set => set.weight === top && amountOf(set) >= main.targetReps!);
-  return { exercise: main.name, weight: more ? top + weightStep(workout.unit) : top, more };
+  const least = Math.min(...sets.map(amountOf)), ready = sets.length >= main.targetSets && sets.every(set => set.weight === top) && least >= main.targetReps, step = weightStep(workout.unit);
+  const more = ready && (step <= top * MOST_JUMP || least >= main.targetReps + 2);
+  return { exercise: main.name, weight: more ? top + step : top, more, ...(ready && !more ? { reps: least + 1 } : {}) };
 }

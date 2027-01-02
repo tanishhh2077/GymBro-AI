@@ -115,6 +115,6 @@ describe('what it means for training', () => {
     expect(draft.exercises.map(exercise => exercise.targetSets)).toEqual([3, 1, undefined]); expect(draft.note).toBe('Goes easy on your knees. One set fewer');
   });
   it('starts from the middle of the recommended range for the age', () => {
-    expect(usualNeed(undefined, NOON)).toBe(8 * HOUR); expect(usualNeed(1996, NOON)).toBe(8 * HOUR); expect(usualNeed(2011, NOON)).toBe(9 * HOUR);
+    expect(usualNeed(undefined, NOON)).toBe(8 * HOUR); expect(usualNeed(1996, NOON)).toBe(8 * HOUR); expect(usualNeed(2011, NOON)).toBe(9 * HOUR); expect(usualNeed(1955, NOON)).toBe(7.5 * HOUR);
   });
 });
