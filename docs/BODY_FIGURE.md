@@ -127,3 +127,7 @@ On the user's iPhone in Safari, on 2026-12-27, the version before this one held
 60 frames a second while waking and turning and about 55 in the squat, the lit
 muscles and close views. The lighter shadows and closer views in this version
 have not been timed on a phone, and neither has the installed app.
+
+A screen that shows a squat must say so when it opens the body (`squat: true` in
+`BodyView.open`). Without it the squat still draws, but its first picture stalls while
+the chip prepares it.

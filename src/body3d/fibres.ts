@@ -164,10 +164,10 @@ function fiberAt(stations: readonly (readonly number[])[], x: number, y: number)
  */
 export function drawChart(): Float32Array<ArrayBuffer> {
   const chart = new Float32Array(CHART.wide * CHART.high * CHART.sheets * 4);
-  for (let sheet = 0; sheet < CHART.sheets; sheet++) drawSheet(sheet, chart);
+  for (let sheet = 0; sheet < CHART.sheets; sheet++) drawSheet(sheet, chart.subarray(sheet * CHART.wide * CHART.high * 4));
   return chart;
 }
-/** One sheet of it, for who would rather draw them one by one than stall the screen. */
+/** One sheet of it, so that several can be drawn at once. */
 export function drawSheet(sheet: number, out: Float32Array) {
   const { wide, high } = CHART, id = SHEETS[sheet];
   if (!id) return;
@@ -198,7 +198,7 @@ export function drawSheet(sheet: number, out: Float32Array) {
     const apart = second - first, middle = id === 5 || id === 6 || id === 9 ? Math.max(0, x) / .012 : 9;
     // Above the thigh, and between the legs, the bands run out and would fold over each other, so the lines fade there.
     const up = y / length, inner = clamp((x / sx + 40) / 20), drawn = id === 1 ? clamp((up + .10) / .12) * mix(inner, 1, clamp((up - .34) / .12)) : 1;
-    out.set([across, Math.min(apart, middle, 1), mix(other, tendon, .5 + Math.min(apart, 1) / 2), drawn], (sheet * high * wide + row * wide + column) * 4);
+    out.set([across, Math.min(apart, middle, 1), mix(other, tendon, .5 + Math.min(apart, 1) / 2), drawn], (row * wide + column) * 4);
   }
 }
 

@@ -4,7 +4,7 @@ import { clamp, easeOut, inOut, mix, span } from './matrix';
 import { screenBeat } from './pace';
 import type { BodyShape, Reshaper } from './reshape/reshaper';
 import type { Growth, Measures } from './reshape/tapes';
-import { BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
+import { openStage, type BodyStage, MUSCLE_GROUPS, WAKE_LENGTH, type BodyMark, type Camera, type MuscleGroup, type Organ, type Spot, type StageShape } from './stage';
 
 export type BodyMode = 'standing' | 'squat';
 /** Bottom, top and half width as shares of the figure's height, then the turn. */
@@ -96,18 +96,18 @@ export class BodyView {
     this.refresh();
   }
 
-  static async open(canvas: HTMLCanvasElement, bones: HTMLCanvasElement, figure: Figure, options: { still: boolean; wake: boolean; signal: AbortSignal; onLost: () => void }) {
+  static async open(canvas: HTMLCanvasElement, bones: HTMLCanvasElement, figure: Figure, options: { still: boolean; wake: boolean; /** Get the squat ready too, for a screen that shows it. */ squat?: boolean; signal: AbortSignal; onLost: () => void }) {
     const [body, organs, beat] = await Promise.all([loadPacked<FigureHead>(figure, options.signal), loadPacked<OrganHead>('organs', options.signal), screenBeat(options.signal)]);
     if (options.signal.aborted) throw new DOMException('Closed before it opened.', 'AbortError');
-    const stage = new BodyStage(canvas, bones, figure, body, organs);
-    stage.onLost = options.onLost;
+    const fibres = fibresOf(figure, body);
+    const stage = await openStage(canvas, bones, figure, body, organs, options.squat ? ['standing', 'squat'] : ['standing'], options.signal, options.onLost);
     stage.pace.begin(beat);
     const view = new BodyView(canvas, stage, options.still, options.wake, async () => {
-      const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`)]);
+      const [{ reshaperFor }, shares] = await Promise.all([import('./reshape/reshaper'), loadPacked(`${figure}-shares`), stage.prepare('shape')]);
       return reshaperFor(figure, body, shares);
     });
-    // The fibers only show on a lit muscle, so nobody waits for them.
-    void fibresOf(figure, body).then(fibres => { stage.setFibres(fibres); view.refresh(); });
+    // They only show on a lit muscle, so nobody waits for them.
+    void fibres.then(made => { stage.setFibres(made); view.refresh(); });
     return view;
   }
 

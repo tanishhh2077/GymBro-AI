@@ -28,7 +28,8 @@ const KINDS = { u16: Uint16Array, i16: Int16Array, u8: Uint8Array, i8: Int8Array
 /**
  * Opens a packed figure: a length, a JSON description, then deflated numbers. Each number is stored as its step from the
  * one before, and a key pose first as its difference from the pose before it. Two-byte numbers keep their low bytes
- * together and their high bytes together, which compresses far better.
+ * together and their high bytes together, which compresses far better. An array is worked out when it is first read,
+ * because the squat is more than half of a figure and most screens never show it.
  */
 export async function openFigure<Head extends PackedHead>(file: ArrayBuffer): Promise<Opened<Head>> {
   if (file.byteLength < 4) throw new Error('The figure file is incomplete.');
@@ -38,22 +39,28 @@ export async function openFigure<Head extends PackedHead>(file: ArrayBuffer): Pr
   const bytes = await inflate(new Uint8Array(file, 4 + length), head.bytes);
   const arrays: Record<string, FigureArray> = {};
   let at = 0;
-  for (const { name, type, count, size, from } of head.layout) {
-    const out = new KINDS[type](count) as FigureArray, before = from ? arrays[from] : undefined, wide = out.BYTES_PER_ELEMENT === 2, rows = count / size;
-    for (let c = 0; c < size; c++) {
-      let sum = 0;
-      for (let i = 0, p = at + c * rows, q = c; i < rows; i++, p++, q += size) {
-        const step = wide ? bytes[p] | (bytes[p + count] << 8) : bytes[p];
-        sum += step & 1 ? -((step + 1) >> 1) : step >> 1;
-        // Writing into the array wraps the sum to its size, as the packer did.
-        out[q] = before ? sum + before[q] : sum;
-      }
-    }
-    arrays[name] = out;
-    at += count * out.BYTES_PER_ELEMENT;
+  for (const packed of head.layout) {
+    const start = at;
+    let known: FigureArray | undefined;
+    Object.defineProperty(arrays, packed.name, { enumerable: true, get: () => known ??= unpack(bytes, start, packed, packed.from ? arrays[packed.from] : undefined) });
+    at += packed.count * KINDS[packed.type].BYTES_PER_ELEMENT;
   }
   if (at !== bytes.length) throw new Error('The figure file does not match its description.');
   return { head, arrays };
+}
+
+function unpack(bytes: Uint8Array, start: number, { type, count, size }: PackedArray, before: FigureArray | undefined): FigureArray {
+  const out = new KINDS[type](count) as FigureArray, wide = out.BYTES_PER_ELEMENT === 2, rows = count / size;
+  for (let c = 0; c < size; c++) {
+    let sum = 0;
+    for (let i = 0, p = start + c * rows, q = c; i < rows; i++, p++, q += size) {
+      const step = wide ? bytes[p] | (bytes[p + count] << 8) : bytes[p];
+      sum += step & 1 ? -((step + 1) >> 1) : step >> 1;
+      // Writing into the array wraps the sum to its size, as the packer did.
+      out[q] = before ? sum + before[q] : sum;
+    }
+  }
+  return out;
 }
 
 /** The packed files are served by the app itself, beside the pose model. */

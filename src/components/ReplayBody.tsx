@@ -18,7 +18,7 @@ export function ReplayBody({ trace, figure, playing, time, getTime }: ReplayBody
       try {
         const { BodyView } = await import('@/body3d/bodyView');
         if (stop.signal.aborted || !canvas.current || !bones.current) return;
-        const opened = await BodyView.open(canvas.current, bones.current, figure, { still, wake: false, signal: stop.signal, onLost: () => setStatus('gone') });
+        const opened = await BodyView.open(canvas.current, bones.current, figure, { still, wake: false, squat: true, signal: stop.signal, onLost: () => setStatus('gone') });
         if (stop.signal.aborted) { opened.dispose(); return; }
         view.current = opened;
         opened.show('squat', null);
