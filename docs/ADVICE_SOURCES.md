@@ -40,7 +40,7 @@ settles them.
 | No run past 10 km under 18, or 5 km under 16 | Fair | [Scottish Athletics](https://www.scottishathletics.org.uk/wp-content/uploads/2026/03/Maximum-Race-Distances-2026.pdf) allows races of 12 to 14 km under 18 and 8 km under 16. Ours are lower | The limit under 16 is new |
 | Swim: nothing → 100 → 300 → 750 m, up to 5 km | Judgment | [Macmillan's 12-week mile plan](https://macmillan.org.uk/dfsmedia/1a6f23537f7f4519bb0cf14c45b2a629/6493-10061/Swimming%201%20mile%20Training%20Plan) starts from an easy 500 m. Ours is slower | Yes. It was 200, 400, 1,000 m |
 | Swim where there is a lifeguard; lessons first if you can't swim | Good | [CDC](https://www.cdc.gov/drowning/prevention/index.html) | New |
-| No pull-up yet: practise in 4, then 20 workouts, then 1 pull-up in a year, "many people need longer" | Weak | Of [17 women trained three days a week for three months](https://www.smithsonianmag.com/smart-news/women-cant-do-pull-ups-not-so-fast-94631658/), 4 could do one. We read a report of the study, not the study | Yes. It was 1 in a season and 3 in a year |
+| No pull-up yet: practise in 4, then 20 workouts (40 with many behind you), then 1 pull-up in a year, "many people need longer" | Weak | Of [17 women trained three days a week for three months](https://www.smithsonianmag.com/smart-news/women-cant-do-pull-ups-not-so-fast-94631658/), 4 could do one. We read a report of the study, not the study | Yes. It was 1 in a season and 3 in a year |
 | Pull-ups and push-ups after that (1 → 2 → 3 → 5; 0 → 5 → 8 → 15) | Judgment | Fifteen push-ups is near [Mayo's "good" level](https://www.mayoclinic.org/healthy-lifestyle/fitness/in-depth/interval-training/art-20046429) at 45: 14 for women, 16 for men | Yes, slower |
 | Plank: 20 → 40 → 60 seconds, up to 2 minutes | Judgment | The middle student held [110 s (men) and 72 s (women)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4096102) | No |
 | Handstand steps | Judgment | We found no study of how long beginners need | Yes. It was 15, 30 and 10 s without the wall |
@@ -83,7 +83,7 @@ settles them.
 | Weight counts only up to a BMI of 30; the note says the lower end is usually enough | Judgment | Without it, someone at 160 kg was told up to 320 g | New |
 | No number under 18; ask a doctor if pregnant or with a kidney problem | Judgment, on the careful side | The source covers healthy adults | A number was given under 18 |
 | A normal meal two or three hours before, or a banana | Weak | Common practice. We could not open the guideline on timing | No |
-| No calorie target, diet or rate of weight loss, from Mitra or a connected AI | Judgment | An AI's answer with a number of calories is now held back | New |
+| No calorie target, diet or rate of weight loss, from Mitra or a connected AI | Judgment | An AI's answer with a number of calories, or a deficit in hundreds, is now held back | New |
 | Vomiting after meals, starving, purging: see a doctor | Good | | "Throwing up after meals" was missed before |
 | Weight goes at most 12 weeks ahead, adults only, never into underweight | Judgment | | No |
 

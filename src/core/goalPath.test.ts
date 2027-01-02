@@ -66,7 +66,7 @@ it('adds no more than a quarter to a run by the month’s end, and no training r
 it('sends nobody into the water or upside down without a warning', () => {
   expect(at(plan('swim'), 'week').find(item => item.id === 'swim')!.note).toContain('lifeguard');
   expect(at(plan('yoga'), 'week').find(item => item.id === 'stand')!.text).toBe('Hold a downward dog for 20 seconds');
-  expect(at(plan('yoga'), 'soon').find(item => item.id === 'stand')!.note).toContain('glaucoma');
+  expect(at(plan('yoga'), 'week').find(item => item.id === 'stand')!.note).toContain('glaucoma');
 });
 it('sets lifts from the log, and keeps them while the month goes on', () => {
   const history = squats(), goals = plan('lift', { history }), later = plan('lift', { history: [...history, workout(0, [['Back squat', 5, 104]])], now: NOW + 3 * DAY });
@@ -129,4 +129,29 @@ it('keeps every goal inside its limits', () => {
   expect(most).toBeLessThanOrEqual(fixed * 1.4); expect(most).toBeGreaterThan(fixed * 1.3);
   expect(JSON.stringify(plan('trainer', { about: { injuries: ['Shoulders'] } }).stages)).not.toMatch(/push-up|pull-up/i);
   expect(JSON.stringify(plan('yoga', { training: { avoid: ['Handstand'] } }).stages)).not.toContain('handstand');
+});
+
+it('keeps the handstand caution, whatever the log says', () => {
+  for (const history of [[], [workout(1, [['Wall handstand', 5]], true)], [workout(20, [['Handstand', 12]], true)]])
+    expect(at(plan('yoga', { history }), 'week').find(item => item.id === 'stand')!.note).toContain('glaucoma');
+});
+it('never writes the same distance twice, and doing what it says counts', () => {
+  for (const unit of ['lb', 'kg'] as const) for (const kind of ['run', 'swim'] as const) for (let metres = 100; metres < (kind === 'run' ? 32_000 : 5000); metres += 130) {
+    const goals = goalPlan({ data: { ...emptyWorkoutData(), about: { weight: 80, unit } }, memory: { path: { id: kind } }, now: NOW, health: health(run(20, metres, kind)) });
+    const texts = (['soon', 'season', 'year'] as const).flatMap(stage => at(goals, stage).filter(item => item.id === kind).map(item => item.text));
+    expect(new Set(texts).size, `${kind} from ${metres} m in ${unit}: ${texts.join()}`).toBe(texts.length);
+  }
+  const ran = (metres: number) => goalPlan({ data: { ...emptyWorkoutData(), about: { weight: 80, unit: 'kg' } }, memory: { path: { id: 'run' } }, now: NOW, health: health(run(20, 7240), run(1, metres)) });
+  const words = at(ran(1), 'soon').find(item => item.id === 'run')!.text, km = Number(/[\d.]+/.exec(words)![0]);
+  expect(at(ran(km * 1000), 'soon').find(item => item.id === 'run')).toMatchObject({ text: words, done: true });
+});
+it('never finishes the season’s pull-up practice before the month’s', () => {
+  const old = Array.from({ length: 25 }, (_, i) => workout(40 + i * 3, [['Lat pulldown', 10, 40]])), goals = plan('desk', { history: old });
+  expect(at(goals, 'soon').find(item => item.id === 'pull')).toMatchObject({ done: false });
+  expect(at(goals, 'season').find(item => item.id === 'pull')).toMatchObject({ text: 'Practise pull-ups in 40 workouts', done: false, soFar: '25 so far' });
+});
+it('says someone is there only once they are', () => {
+  const near = plan('desk', { history: [workout(20, [['Pull-up', 19]])] }), year = at(near, 'year').find(item => item.id === 'pull')!;
+  expect(year).toMatchObject({ text: 'Do 20 pull-ups', done: false }); expect(year.note).toBeUndefined(); expect(at(near, 'soon').some(item => item.id === 'pull')).toBe(false);
+  expect(at(plan('desk', { history: [workout(20, [['Pull-up', 20]])] }), 'year').find(item => item.id === 'pull')!.note).toContain('You’re there');
 });

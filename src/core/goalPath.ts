@@ -80,15 +80,20 @@ export function climb(now: number, table: Table, least: number, most: number): r
   }) as [number?, number?, number?];
 }
 
+/** Where the top comes before the year's end, it becomes the year's goal, not one to reach twice. */
+const topLast = ([soon, season, year]: readonly (number | undefined)[]) => year ? [soon, season, year] : season ? [soon, undefined, season] : [undefined, undefined, soon];
+
 /** What people who lift in pounds call a distance, and everyone else. */
 export function farText(metres: number, unit: WeightUnit, kind: 'run' | 'swim'): string {
   if (kind === 'swim') return unit === 'lb' ? `${(Math.round(metres / METRES_PER.yard / 50) * 50).toLocaleString('en')} yards` : `${(Math.round(metres / 50) * 50).toLocaleString('en')} m`;
   return unit === 'lb' ? `${plainNumber(Math.max(.5, Math.round(metres / METRES_PER.mile * 2) / 2))} mi` : `${plainNumber(Math.max(.5, Math.round(metres / 500) / 2))} km`;
 }
+/** Half a mile or kilometre, and 50 yards or metres. */
+const stepOf = (unit: WeightUnit, kind: 'run' | 'swim') => kind === 'run' ? unit === 'lb' ? METRES_PER.mile / 2 : 500 : unit === 'lb' ? METRES_PER.yard * 50 : 50;
 /** A goal as it is written, so that doing what it says always counts. */
 function asWritten(metres: number, unit: WeightUnit, kind: 'run' | 'swim'): number {
-  if (unit === 'kg' || (kind === 'run' && [5000, 10_000, HALF, MARATHON].includes(metres))) return metres;
-  const step = kind === 'run' ? METRES_PER.mile / 2 : METRES_PER.yard * 50;
+  if (kind === 'run' && [5000, 10_000, HALF, MARATHON].includes(metres)) return metres;
+  const step = stepOf(unit, kind);
   return Math.max(1, Math.round(metres / step)) * step;
 }
 /** Rounded down, so a run that falls short never reads like the goal. */
@@ -116,6 +121,7 @@ interface Skill {
   readonly id: string; readonly groups: readonly MuscleGroup[]; /** A name for what loads the body the same way. */ readonly loads: string; /** Whether the person asked not to be given it. */ readonly unwanted: (avoid: readonly string[]) => boolean; readonly is: (name: string) => boolean;
   readonly value: typeof reps | typeof seconds; readonly table: Table; readonly least: number; readonly most: number; readonly text: (value: number) => string; readonly soFar: (value: number) => string;
   /** The first week for someone with nothing logged. */ readonly start: { readonly text: string; readonly note?: string; readonly is?: (name: string) => boolean };
+  /** Who should leave it out. Shown with the first goal, whatever the log says. */ readonly caution?: string;
   /** Goals for someone who can't do one yet. */ readonly before?: (facts: Facts, skill: Skill) => Partial<Record<Stage, Goal>>;
 }
 const named = (...names: string[]) => (name: string) => names.some(other => sameLift(other, name));
@@ -124,10 +130,11 @@ function skillTrack(skill: Skill, facts: Facts): Track {
   const { data: { history }, at, now, week } = facts, { id, is, value, text } = skill;
   const before = bestSet(history, is, value, at - LATELY, at), since = bestSet(history, is, value, at, now), thisWeek = bestSet(history, is, value, week, now);
   const goal = (wanted: number, best = since): Goal => ({ id, text: text(wanted), done: best >= wanted, ...(best > 0 && best < wanted ? { soFar: skill.soFar(best) } : {}) });
-  const first: Goal = { id, text: skill.start.text, ...(skill.start.note ? { note: skill.start.note } : {}), done: logged(facts, skill.start.is ?? is, week) };
+  const firstNote = [skill.start.note, skill.caution].filter(Boolean).join(' ');
+  const first: Goal = { id, text: skill.start.text, ...(firstNote ? { note: firstNote } : {}), done: logged(facts, skill.start.is ?? is, week) };
   if (!before && skill.before) return { groups: skill.groups, goals: { week: first, ...skill.before(facts, skill) } };
-  const [soon, season, year] = climb(before, skill.table, skill.least, skill.most);
-  return { groups: skill.groups, goals: { week: before ? goal(Math.max(1, Math.round(before * .6)), thisWeek) : first,
+  const [soon, season, year] = topLast(climb(before, skill.table, skill.least, skill.most));
+  return { groups: skill.groups, goals: { week: before ? { ...goal(Math.max(1, Math.round(before * .6)), thisWeek), ...(skill.caution ? { note: skill.caution } : {}) } : first,
     ...(soon ? { soon: goal(soon) } : {}), ...(season ? { season: goal(season) } : {}), year: year ? goal(year) : { ...goal(skill.most), note: 'You’re there. Keep it.' } } };
 }
 const isPull = named('Pull-up', 'Chin-up'), isWall = (name: string) => /hand ?-?stand/i.test(name) && /wall/i.test(name), isFree = (name: string) => /hand ?-?stand/i.test(name) && !/wall|push|walk/i.test(name);
@@ -136,18 +143,21 @@ const SKILLS = {
     start: { text: 'Try assisted pull-ups', note: 'Or a lat pulldown.', is: name => isPull(name) || sameLift(name, 'Lat pulldown') },
     before: (facts, skill) => {
       const since = bestSet(facts.data.history, isPull, reps, facts.at, facts.now);
-      const practised = (from: number) => facts.data.history.filter(({ finishedAt: when, exercises }) => when !== null && when > from && when <= facts.now && exercises.some(({ name, sets }) => (isPull(name) || sameLift(name, 'Lat pulldown')) && sets.some(set => set.kind !== 'warmup'))).length;
+      const practised = (from: number, to = facts.now) => facts.data.history.filter(({ finishedAt: when, exercises }) => when !== null && when > from && when <= to && exercises.some(({ name, sets }) => (isPull(name) || sameLift(name, 'Lat pulldown')) && sets.some(set => set.kind !== 'warmup'))).length;
       const often = (wanted: number, times: number, note?: string): Goal => ({ id: skill.id, text: `Practise pull-ups in ${wanted} workouts`, ...(note ? { note } : {}), done: times >= wanted || since > 0, ...(since === 0 && times > 0 && times < wanted ? { soFar: `${times} so far` } : {}) });
-      return { soon: often(4, practised(facts.at), 'Assisted ones and lat pulldowns count.'), season: often(20, practised(-Infinity)), year: { id: skill.id, text: skill.text(1), note: 'Without help. Many people need longer.', done: since > 0 } };
+      // Every 20 workouts count, and the next 20 are never done before this month's four.
+      const wanted = Math.ceil((practised(-Infinity, facts.at) + 4) / 20) * 20;
+      return { soon: often(4, practised(facts.at), 'Assisted ones and lat pulldowns count.'), season: often(wanted, practised(-Infinity)), year: { id: skill.id, text: skill.text(1), note: 'Without help. Many people need longer.', done: since > 0 } };
     } },
   push: { id: 'push', groups: ['chest', 'arms'], loads: 'Bench press', unwanted: avoid => isAvoided('Push-up', avoid), is: named('Push-up'), value: reps, table: PUSH, least: 2, most: 50, text: n => `Do ${spoken(n, 'push-up')} in a row`, soFar: n => `Most so far: ${n}`, start: { text: 'Try a set of push-ups', note: 'Hands on a bench makes them easier.' } },
   plank: { id: 'plank', groups: ['core'], loads: 'Plank', unwanted: avoid => isAvoided('Plank', avoid), is: named('Plank'), value: seconds, table: PLANK, least: 5, most: 120, text: n => `Hold a plank for ${n} seconds`, soFar: n => `Longest so far: ${n} s`, start: { text: 'Hold a plank for 10 seconds' } },
   stand: { id: 'stand', groups: ['shoulders', 'core'], loads: 'Overhead press', unwanted: avoid => avoid.some(name => /hand ?-?stand/i.test(name)), is: isFree, value: seconds, table: STAND, least: 5, most: 60, text: n => `Hold a handstand for ${n} seconds`, soFar: n => `Longest so far: ${n} s`,
+    caution: 'No handstands if you’re pregnant or have glaucoma or high blood pressure.',
     start: { text: 'Hold a downward dog for 20 seconds', note: 'Or a wall handstand, if you already do them.', is: name => isWall(name) || isFree(name) || /downward dog/i.test(name) },
     before: (facts, skill) => {
       const wall = bestSet(facts.data.history, name => isWall(name) || isFree(name), seconds, facts.at, facts.now), free = bestSet(facts.data.history, isFree, seconds, facts.at, facts.now);
       const goal = (n: number, best: number, text: string, note?: string): Goal => ({ id: skill.id, text, ...(note ? { note } : {}), done: best >= n, ...(best > 0 && best < n ? { soFar: skill.soFar(best) } : {}) });
-      return { soon: goal(10, wall, 'Hold a wall handstand for 10 seconds', 'Not if you’re pregnant or have glaucoma or high blood pressure. Clear the space around you, and log it in seconds.'), season: goal(20, wall, 'Hold a wall handstand for 20 seconds'), year: goal(5, free, skill.text(5), 'Without the wall. Many people need longer.') };
+      return { soon: goal(10, wall, 'Hold a wall handstand for 10 seconds', 'Clear the space around you, and log it in seconds.'), season: goal(20, wall, 'Hold a wall handstand for 20 seconds'), year: goal(5, free, skill.text(5), 'Without the wall. Many people need longer.') };
     } },
 } satisfies Record<string, Skill>;
 
@@ -160,7 +170,14 @@ function distanceTrack(kind: 'run' | 'swim', facts: Facts): Track & { readonly u
   // A watch that stops a few metres short still counts.
   const goal = (wanted: number, best = since): Goal => { const metres = asWritten(wanted, unit, kind), done = best >= metres * .98; return { id: kind, text: text(metres), done, ...(best > 0 && !done ? { soFar: `Longest so far: ${soFarText(best, unit, kind)}` } : {}) }; };
   const least = kind === 'swim' ? 50 : 500;
-  const [soon, season, year] = climb(before, kind === 'run' ? RUN : SWIM, least, most).map(metres => kind === 'run' && metres && metres > LONGEST_TRAINING_RUN && metres < MARATHON ? undefined : metres), easy = Math.round(before * .5 / least) * least;
+  // Rounding must not make two goals read the same, so the later one goes a step further.
+  let last = 0;
+  const [soon, season, year] = topLast(climb(before, kind === 'run' ? RUN : SWIM, least, most).map(metres => {
+    if (!metres || (kind === 'run' && metres > LONGEST_TRAINING_RUN && metres < MARATHON)) return undefined;
+    const written = asWritten(metres, unit, kind), next = written > last ? written : asWritten(last + stepOf(unit, kind), unit, kind);
+    if (next > most) return undefined;
+    last = next; return next;
+  })), easy = Math.round(before * .5 / least) * least;
   return { groups: kind === 'run' ? ['legs'] : ['back', 'shoulders'], unknown: !before && !since, goals: {
     week: before ? { ...goal(Math.max(least, easy), farthest(facts, kind, week, now)), note: 'Easy enough to talk.', ...(kind === 'swim' ? { note: 'Rest at the wall whenever you like.' } : {}) }
       : { id: kind, text: kind === 'run' ? 'Walk and run for 20 minutes' : 'Swim for 20 minutes', note: kind === 'run' ? 'Walk whenever you want to.' : 'Where a lifeguard is on duty, with rests at the wall. If you can’t swim yet, take lessons first.', done: sessions.some(session => session.seconds >= 1150) },
