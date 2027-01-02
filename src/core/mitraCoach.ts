@@ -1,8 +1,9 @@
 import type { CoachVoice, MuscleGroup, TrainingGoal, TrainingSetup } from '@/types/training';
 import type { WeightUnit, WorkoutData, WorkoutSet } from '@/types/workout';
 import type { HealthReading } from './health';
+import { goalsEnd, pathName } from './goalPath';
 import { daysBetween, equipmentFor, groupFor, GROUPS, liftIn, nameInSentence, plannedExercise, sameLift, type DraftExercise } from './liftPlan';
-import { current, dateKey, dateOf, dayAhead, weekdayName, whenText, withDateOff, withDayOff, withMove, withNote, withoutNote, withToday, type LifeKind, type LifeTraining, type MitraLife, type MitraMemory, type Weekday } from './mitraMemory';
+import { current, dateKey, dateOf, dayAhead, weekdayName, whenText, withDateOff, withDayOff, withMove, withNote, withoutNote, withToday, type GoalPathId, type LifeKind, type LifeTraining, type MitraLife, type MitraMemory, type Weekday } from './mitraMemory';
 import { lifeText, mitraNext, trainedToday } from './mitraPlan';
 import { DANGER_TEXT, dangerIn, plainText, type Danger } from './mitraSafety';
 import { lastTrained, liftProgress, muscleProgress, type MainLift } from './muscleProgress';
@@ -31,6 +32,8 @@ export interface MitraReply {
   readonly danger?: Danger;
   /** Offers to open the next workout. */ readonly open?: boolean;
   /** Offers the two minutes for the hips and the neck. */ readonly desk?: boolean;
+  /** Offers the goals up to the end of the year. */ readonly goals?: boolean;
+  /** Offers the screen with the future you. */ readonly future?: boolean;
   readonly groups?: readonly MuscleGroup[];
 }
 type Say = Readonly<Record<CoachVoice, string>>;
@@ -224,6 +227,22 @@ const BETTER = /\b(better|healed|fine now|ok(ay)? now|good now|recovered|no long
 const CANNOT = /\b(can'?t|cannot|can not|won'?t|not|never|no|busy|off|free|away|unable|don'?t|skip|keep)\b/;
 const GOALS: readonly (readonly [RegExp, TrainingGoal])[] = [[/\b(stronger|strength)\b/, 'strength'], [/\b(build|gain|grow|put on|more) (some |more )?(muscle|mass|size)|\b(bigger|hypertrophy)\b/, 'muscle'], [/\b(marathon|triathlon|race|10 ?k|5 ?k|ironman|hyrox|competition)\b/, 'event'], [/\b(stay|get|getting|staying) (fit|fitter|in shape|healthy)\b/, 'fitness']];
 
+const PATH_WORDS: readonly (readonly [RegExp, GoalPathId])[] = [[/\b(swimmer|swimming|swim)\b/, 'swim'], [/\b(runner|running|marathon|half marathon|5 ?k|10 ?k|run)\b/, 'run'], [/\b(yogi|yoga)\b/, 'yoga'],
+  [/\b((personal|pt|fitness|gym) (trainer|guy|coach|instructor)|pt|trainer)\b/, 'trainer'], [/\b(engineer|developer|programmer|accountant|office worker|desk (job|worker)|office job)\b/, 'desk'], [/\b(power ?lifter|weight ?lifter)\b/, 'lift'], [/\bathlete\b/, 'athlete']];
+/** "I'm a swimmer", "I teach yoga", "I want to train as an athlete", "training for a marathon": what the goals should follow. */
+function pathIn(text: string): GoalPathId | undefined {
+  const who = /^(?:i'?m|i am|i work as|i teach|i have(?= an? (?:desk|office) job)|i(?: want to|'d like to)? train (?:as|like)|train me (?:as|like)|i want to (?:be|become|train for|run)|i(?:'m| am) training (?:for|to be)) (?:an? |the |my )?(.+)$/.exec(text)?.[1];
+  // "I'm a runner", not "I'm running late" or "I have a run on Friday".
+  if (!who || /\b(former|ex|retired|used|hurts?|pain|sore|injur\w*|therap\w*|\w+'s|late|not|no|never|done|finished|friend|wife|husband|partner|dad|mom|mum|brother|sister|today|tonight|tomorrow|first|before|after)\b/.test(who) || weekdaysIn(who).length) return undefined;
+  const job = /^i('?m| am| work| teach| have)\b/.test(text) && !/training (for|to be)/.test(text), found = PATH_WORDS.find(([word]) => word.test(who))?.[1];
+  return job && !/\b(er|swimmer|runner|yogi|yoga|trainer|coach|instructor|guy|pt|engineer|developer|programmer|accountant|worker|job|lifter|powerlifter|weightlifter|athlete)\b/.test(who) ? undefined : found;
+}
+export function followPath(ask: MitraAsk, id: GoalPathId, training?: TrainingSetup): MitraReply {
+  const name = pathName(id).toLowerCase(), end = new Date(goalsEnd(ask.now)), month = end.toLocaleDateString('en', { month: 'long' }), { from } = ask.memory.path?.id === id ? ask.memory.path : {};
+  return { kind: 'done', goals: true, change: { memory: { ...ask.memory, path: { id, ...(from === undefined ? {} : { from }) } }, ...(training ? { training } : {}) }, text: say(ask, {
+    calm: `Your goals now follow “${name}”. They start easy this week and grow until ${month} ${end.getDate()}.`, friend: `Love it. Your goals now follow “${name}”, from an easy start this week to something big in ${month}.`,
+    tough: `“${name[0].toUpperCase()}${name.slice(1)}”. Goals are set. Start this week.`, brief: `Goals: ${name}.` }) };
+}
 const LIFE_WORDS: readonly (readonly [RegExp, LifeKind])[] = [[/\b(exams?|finals week|finals|midterms?)\b/, 'exams'], [/\b(ramadan|fasting)\b/, 'fasting'], [/\b(on|got|started|have) my period\b|\bmy period (started|came|is here)\b/, 'period'],
   [/\b(travell?ing|vacation|on (a )?(business )?trip|on holiday|out of town|(in|at) a hotel)\b/, 'travel']];
 const LIFE_OVER = /\b(finished|done with|through with|completed|survived) (with )?(all )?(my |the )?(last )?(exams?|finals|midterms?|ramadan|fasting|trip|travell?ing|vacation|holidays?)\b|\b(i'?m (back|home)( (now|again|from .+))?$|back (from|at) (my |the )?(trip|travel\w*|vacation|holiday|gym|home)|(exams?|finals|midterms?|ramadan|trip|vacation|holidays?|fasting|period|it)('s| is| are)? (is |are )?(over|done|finished|ended))\b/;
@@ -319,7 +338,7 @@ export function mitraReply(ask: MitraAsk): MitraReply | null {
   const areas = areasIn(text);
   const life = lifeIn(text, known);
   if (life) return life;
-  if (SITTING.test(text) && !/\b(hurts?|hurting|pain|painful)\b/.test(text)) return { kind: 'answer', desk: true, note: 'General stretches, not treatment. Skip any that hurts.', text: say(ask, { calm: 'Your hips stay bent and your neck reaches forward when you sit. Two minutes of moving them the other way feels good.', friend: 'Your hips and neck have had a long day. Want to do two minutes for them?', tough: 'Stand up. Two minutes for your hips and neck. Now.', brief: 'Two minutes. Hips and neck.' }) };
+  if (SITTING.test(text) && !/^i have an? desk job\b/.test(text) && !/\b(hurts?|hurting|pain|painful)\b/.test(text)) return { kind: 'answer', desk: true, note: 'General stretches, not treatment. Skip any that hurts.', text: say(ask, { calm: 'Your hips stay bent and your neck reaches forward when you sit. Two minutes of moving them the other way feels good.', friend: 'Your hips and neck have had a long day. Want to do two minutes for them?', tough: 'Stand up. Two minutes for your hips and neck. Now.', brief: 'Two minutes. Hips and neck.' }) };
   const feelings = areas.length ? feelingsIn(text) : [];
   if (feelings.length && (feelings.some(({ hurts }) => !hurts) || NOT_BETTER.test(text))) return howItFeels(known, feelings);
   if (PAIN.test(text) && !/\b(not|too|so) bad\b|\bbad(ly)? (at|idea|form|sleep|night|day|week)\b|\bsleep\w* bad/.test(text)) {
@@ -348,6 +367,13 @@ export function mitraReply(ask: MitraAsk): MitraReply | null {
     return easeToday(known, 'easier', why);
   }
   if (/\b((only|just) (have |got |have got )?\w+[- ]?\w* ?(min|mins|minutes)|short on time|(no|not much|little|less) time|in a (rush|hurry)|something shorter|shorter (day|workout|today)|quick(er)? (workout|session|one)|make (it|today) (shorter|quicker))\b/.test(text)) return easeToday(known, 'shorter', 'you’re short of time');
+  if (/\bfuture (me|self|you|version of me)\b/.test(text) && (question || /^(meet|talk|show|ask|see|let me|i want to (meet|talk|see|ask))\b/.test(text))) return { kind: 'answer', future: true, text: say(ask, { calm: 'You can meet the future you and ask a few things. Every number comes from your own log.', friend: 'You two should talk. Every number comes from your own log.', tough: 'Go and meet the future you. The numbers are from your log.', brief: 'Meet the future you.' }) };
+  const path = question ? undefined : pathIn(text);
+  if (path) {
+    const event = path === 'run' && /\b(marathon|race|5 ?k|10 ?k)\b/.test(text);
+    return followPath(event ? { ...known, memory: withNote(memory, ask.text, ask.newId(), now) } : known, path, event ? { ...data.training, goal: 'event' } : undefined);
+  }
+  if (/\b(what (are|should be) my goals?|(show|set|see|give|make) (me )?(my |some |a )?(new )?goals?|goals? for (me|this|the year|december))\b|^(my )?goals?\??$/.test(text)) return { kind: 'answer', goals: true, text: say(ask, { calm: 'Your goals start easy this week and grow from there. They’re worked out from your log.', friend: 'Let’s look. They start easy this week and get bigger from there.', tough: 'Easy this week. Hard later. Look.', brief: 'Here they are.' }) };
   if (!question && /\b(goal|want to|wanna|trying to|training for|aim)\b/.test(text)) {
     const goal = GOALS.find(([word]) => word.test(text))?.[1];
     if (goal) return { kind: 'done', change: { training: { ...data.training, goal }, ...(goal === 'event' ? { memory: withNote(memory, ask.text, ask.newId(), now) } : {}) }, text: say(ask, { calm: `Your goal is now “${GOAL_NAMES[goal]}”. New workouts follow it.`, friend: `Love it. I’ve set your goal to “${GOAL_NAMES[goal]}”, and new workouts follow it.`, tough: `“${GOAL_NAMES[goal]}” it is. New workouts follow it.`, brief: `Goal: ${GOAL_NAMES[goal].toLowerCase()}.` }) };

@@ -10,6 +10,15 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - Goals by what you train for, and the future you speaks (D-103)
+
+Claude Code (Opus 5.6). Ask Mitra has "Goals that change with your body" for seven
+paths, and "Meet the future you" speaks and shows the same goals.
+
+- Checks in a cloud session on Node 22: see the pull request.
+- Limits: made-up logs only, not seen on a phone. Nobody has tested whether people
+  reach the goals. Runs and swims need Apple Health to be ticked off.
+
 ### 2027-01-01 - Clearer health, privacy and estimate wording
 
 Claude Code (Opus 5.6). Help has a health and safety topic and every package

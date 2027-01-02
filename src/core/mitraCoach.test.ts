@@ -211,3 +211,11 @@ it('offers two minutes after sitting, but not for pain', () => {
   expect(reply('I’ve been sitting all day')).toMatchObject({ kind: 'answer', desk: true });
   expect(reply('my hips hurt, been sitting all day')!.change!.injuries).toEqual(['Hips']);
 });
+it.each([['I’m a swimmer', 'swim'], ['I am a runner', 'run'], ['I teach yoga', 'yoga'], ['I’m a yoga instructor', 'yoga'], ['I’m a personal trainer', 'trainer'], ['I’m an engineer', 'desk'], ['I have a desk job', 'desk'], ['I want to train as an athlete', 'athlete'], ['I want to run a marathon', 'run'], ['I’m training for a marathon', 'run']] as const)('sets goals for what people train for: %s', (text, path) => {
+  const said = reply(text)!; expect(said.change!.memory!.path).toEqual({ id: path }); expect(said.goals).toBe(true);
+});
+it.each(['I’m running late', 'I want to run today', 'I’m not a runner', 'I have a run on Friday', 'I train with my sister', 'Can I run today too?', 'my brother is an engineer', 'I have PT for my knee', 'I have runner’s knee', 'I have athlete’s foot', 'I’m a former swimmer', 'I’m an ex-runner', 'I have a personal trainer'])('does not take this for a path: %s', text => { expect(reply(text)?.change?.memory?.path).toBeUndefined(); });
+it('shows the goals and the future you when asked', () => {
+  for (const text of ['What are my goals?', 'show my goals', 'goals']) expect(reply(text), text).toMatchObject({ goals: true });
+  expect(reply('What would future me say?')).toMatchObject({ future: true }); expect(reply('I want to kill my future self')).toMatchObject({ danger: 'crisis' });
+});

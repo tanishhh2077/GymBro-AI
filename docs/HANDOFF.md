@@ -47,6 +47,9 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## Current state by area
 
+- **Goals and the future you's voice (D-103):** `src/core/goalPath.ts` and
+  `src/core/futureVoice.ts`, shown by `src/mitra/Goals.tsx` and `src/future/`.
+  The chosen path lives in Mitra's memory; the goals are worked out each time.
 - **Sore spots, life, desk and past self (D-099):** screens in
   [src/care](../src/care/AGENTS.md) and `src/past/`, opened from Ask Mitra, a
   muscle on Home and Analyze. Marks and life live in Mitra's memory; kept squats

@@ -2,6 +2,7 @@ import type { BodyEntry } from '@/types/body';
 import type { PersonalDetails } from '@/types/training';
 import type { WeightUnit, Workout, WorkoutData } from '@/types/workout';
 import { bodyTrend } from './bodyLog';
+import { lightsFor, sameLift } from './liftPlan';
 
 /**
  * Where a lift is likely to be on a date, as a range. It is arithmetic on the person's own log, with these fixed
@@ -80,6 +81,14 @@ export function forecastLifts(history: readonly Workout[], now: number): readonl
   ).sort((a, b) => recent(b) - recent(a) || b.sessions.at(-1)!.at - a.sessions.at(-1)!.at || (a.key < b.key ? -1 : 1));
 }
 
+const MAIN = ['Back squat', 'Bench press', 'Deadlift', 'Overhead press'];
+/** The same lifts with the ones that say most about a person first: a main lift, then one for several muscles, when it is trained nearly as often as any. */
+export function mainFirst(lifts: readonly ForecastLift[], now: number): readonly ForecastLift[] {
+  const often = (lift: ForecastLift) => lift.sessions.filter(session => now - session.at <= FORECAST.window * WEEK).length, most = Math.max(0, ...lifts.map(often));
+  const rank = (lift: ForecastLift) => { if (often(lift) < most * .6) return 3; const main = MAIN.findIndex(name => sameLift(name, lift.name)); return main >= 0 ? 0 : lightsFor(lift.name).length > 1 ? 1 : 2; };
+  return lifts.map((lift, i) => ({ lift, i, rank: rank(lift) })).sort((a, b) => a.rank - b.rank || a.i - b.i).map(({ lift }) => lift);
+}
+
 /** Training days a week over the last six weeks, or since the first workout when that is more recent. */
 export function recentDays(history: readonly Workout[], now: number): number { return daysLately(finishTimes(history, now), now); }
 function daysLately(done: readonly number[], now: number): number {
@@ -148,8 +157,8 @@ export function roundRange({ low, middle, high }: Range, unit: WeightUnit): Rang
 
 export interface GoalStep { readonly date: number; readonly weight: number; readonly kind: 'likely' | 'stretch' }
 /** Weights that step up over the dates: what is likely first, the top of the range at the end. Each is more than the person has lifted lately. */
-export function goalSteps(lift: ForecastLift, habit: Habit, now: number): readonly GoalStep[] {
-  const dates = futureDates(now), steps: GoalStep[] = [], last = lift.sessions.at(-1)!.at;
+export function goalSteps(lift: ForecastLift, habit: Habit, now: number, dates = futureDates(now)): readonly GoalStep[] {
+  const steps: GoalStep[] = [], last = lift.sessions.at(-1)!.at;
   let best = Math.max(...lift.sessions.filter(session => last - session.at <= 6 * WEEK).map(session => weightFor(session.strength, lift.reps)));
   dates.forEach((date, i) => {
     const range = forecastLift(lift, habit, now, date), stretch = i === dates.length - 1, step = plateStep(range.middle, lift.unit);

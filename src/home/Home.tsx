@@ -99,7 +99,7 @@ export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () =
     {/* The figure moves up into the space above the sheet. */}
     {shown && <BodySlot className="home-above" scene={scene} />}
     {shown === 'next' && <NextSheet data={data} next={next} title={line.title} now={now} size={size} best={best} disabled={busy} onClose={() => setOpen(null)} onOpen={openNext} onLighter={openLighter} onAsk={() => openMitra(null)} />}
-    {shown === 'mitra' && <AskMitra data={data} mitra={mitra} health={health} now={now} disabled={busy} newId={newId} next={next.name} first={told} onSore={() => onSore()} onDesk={onDesk} onLife={() => setOpen('life')} onChange={onMitraChange} onGroups={groups => setAnswered(groups ?? next.groups)} onOpen={openNext} onClose={onClose} onClosed={onClosed} />}
+    {shown === 'mitra' && <AskMitra data={data} mitra={mitra} health={health} now={now} disabled={busy} newId={newId} next={next.name} first={told} onSore={() => onSore()} onDesk={onDesk} onLife={() => setOpen('life')} onFuture={onFuture} onChange={onMitraChange} onGroups={groups => setAnswered(groups ?? next.groups)} onOpen={openNext} onClose={onClose} onClosed={onClosed} />}
     {shown === 'life' && <LifeSheet data={data} memory={memory} now={now} disabled={busy} newId={newId} onReply={(title, reply) => void plan(title, reply)} onClose={onClose} onClosed={onClosed} />}
     {isPart(shown) && !isOrgan(shown) && <MuscleSheet group={shown} history={data.history} now={now} parts={parts} onAll={onProgress} onSore={() => onSore()} onClose={onClose} onClosed={onClosed} />}
     {health && shown === 'heart' && <HeartSheet reading={health} now={now} unit={unitFor(data)} parts={parts} onClose={onClose} onClosed={onClosed} />}

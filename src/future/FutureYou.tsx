@@ -1,10 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronDownIcon, ChevronLeftIcon } from '@radix-ui/react-icons';
-import { FORECAST, forecastLift, forecastLifts, forecastWeight, futureDates, goalSteps, pastForecasts, plannedDays, recentDays, roundRange, weightFor, type ForecastLift, type Habit } from '@/core/forecast';
+import { FORECAST, forecastLift, forecastLifts, forecastWeight, futureDates, mainFirst, pastForecasts, plannedDays, recentDays, roundRange, weightFor, type ForecastLift, type Habit } from '@/core/forecast';
 import { ageGate, bodyNumbers, measuresFrom, shapeAllowed } from '@/core/bodyNumbers';
 import { bodyGrowth, enlarged, tapeFor, timesLarger } from '@/core/futureBody';
+import { goalPlan } from '@/core/goalPath';
+import { futureAnswers, futureOpening, type FutureAnswer } from '@/core/futureVoice';
+import type { HealthReading } from '@/core/health';
+import { voiceOf } from '@/core/mitraCoach';
+import { COACH_NAME } from '@/core/names';
 import { groupFor, GROUP_LIGHTS, lightsFor } from '@/core/liftPlan';
-import { weeklyMuscleTraining } from '@/core/weeklyMuscleTraining';
 import { shortDate } from '@/home/homeText';
 import { useNow } from '@/home/useNow';
 import { WHOLE_BODY, type BodyScene } from '@/lift/bodyScene';
@@ -12,6 +16,9 @@ import { BodySlot, useBodyDrawn, useBodyPair } from '@/lift/LiftBody';
 import { LiftSheet, Switch } from '@/lift/LiftSheet';
 import { averageBody, expectTapes, type Tape } from '@/body3d/reshape/tapes';
 import { shapeChoices } from '@/shape/shapeMemory';
+import { Goals } from '@/mitra/Goals';
+import type { MitraStore } from '@/store/mitraStore';
+import { useStore } from 'zustand';
 import type { WorkoutData } from '@/types/workout';
 import { FutureChart, type Ahead } from './FutureChart';
 import { bodyText, daysText, gapText, rangeNumbers, rangeText, repsText, weightText } from './futureText';
@@ -32,13 +39,13 @@ function choicesFor(daysNow: number, planned: number | undefined): Choice[] {
 const WEEK = 7 * 86_400_000, SAMPLES = 10;
 
 /** Two likely versions of the person on a date, from their own log, with goals on the way and how earlier estimates did. */
-export function FutureYou({ data, available, scope, onShape, onClose }: { data: WorkoutData; available: boolean; /** Whose Build your body choices count. */ scope: string; onShape: () => void; onClose: () => void }) {
-  const now = useNow(), lifts = useMemo(() => available ? forecastLifts(data.history, now) : [], [data.history, now, available]);
+export function FutureYou({ data, mitra, health = null, available, scope, onShape, onClose }: { data: WorkoutData; mitra: MitraStore; /** Apple Health, while it is on. */ health?: HealthReading | null; available: boolean; /** Whose Build your body choices count. */ scope: string; onShape: () => void; onClose: () => void }) {
+  const now = useNow(), lifts = useMemo(() => available ? mainFirst(forecastLifts(data.history, now), now) : [], [data.history, now, available]);
   const [key, setKey] = useState<string | null>(null), lift = lifts.find(item => item.key === key) ?? lifts[0];
   return <div className="lift-screen future-screen" data-screen="future">
     <div className="lift-bar"><button type="button" data-app-back className="lift-icon lift-back" aria-label="Back to Home" onClick={onClose}><ChevronLeftIcon aria-hidden="true" width="26" height="26" /></button></div>
     <h1 tabIndex={-1}>Meet the future you</h1>
-    {lift ? <Futures data={data} lifts={lifts} lift={lift} now={now} scope={scope} onShape={onShape} onLift={setKey} /> : <>
+    {lift ? <Futures data={data} mitra={mitra} health={health} lifts={lifts} lift={lift} now={now} scope={scope} onShape={onShape} onLift={setKey} /> : <>
       <BodySlot scene={WHOLE_BODY} />
       <p className="lift-foot future-empty">{available ? 'Log the same lift in three workouts over two weeks or more. Then you can see where it is likely to be by the end of the year. Exercises without weight can’t be estimated yet.' : 'Your workouts could not be opened just now.'}</p>
     </>}
@@ -62,8 +69,17 @@ function useBodies(data: WorkoutData, scope: string, now: number, date: number, 
   return { may, own: measures !== null, gap, times };
 }
 
-function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: WorkoutData; lifts: readonly ForecastLift[]; lift: ForecastLift; now: number; scope: string; onShape: () => void; onLift: (key: string) => void }) {
-  const chooser = useRef<HTMLButtonElement>(null), drawn = useBodyDrawn(), [choosing, setChoosing] = useState(false), [picked, setPicked] = useState(2), [tried, setTried] = useState<Choice['id'] | null>(null), [larger, setLarger] = useState(false);
+/** Mitra as the person on that date: an opening line, and a few things to ask. */
+function FutureVoice({ opening, answers }: { opening: string; answers: readonly FutureAnswer[] }) {
+  const [asked, setAsked] = useState<FutureAnswer['id'] | null>(null), answer = answers.find(item => item.id === asked);
+  return <section className="future-voice" aria-labelledby="future-voice"><h2 id="future-voice">The future you says</h2>
+    <blockquote aria-live="polite"><p>{answer?.answer ?? opening}</p></blockquote>
+    <div className="lift-chips future-asks" role="group" aria-label="Ask the future you">{answers.map(item => <button key={item.id} type="button" aria-pressed={asked === item.id} onClick={() => setAsked(asked === item.id ? null : item.id)}>{item.question}</button>)}</div>
+    <p className="lift-dim">{COACH_NAME} speaking, with numbers from your log. What lies ahead is an estimate.</p></section>;
+}
+
+function Futures({ data, mitra, health, lifts, lift, now, scope, onShape, onLift }: { data: WorkoutData; mitra: MitraStore; health: HealthReading | null; lifts: readonly ForecastLift[]; lift: ForecastLift; now: number; scope: string; onShape: () => void; onLift: (key: string) => void }) {
+  const chooser = useRef<HTMLButtonElement>(null), goalsTitle = useRef<HTMLHeadingElement>(null), drawn = useBodyDrawn(), [choosing, setChoosing] = useState(false), [picked, setPicked] = useState(2), [tried, setTried] = useState<Choice['id'] | null>(null), [larger, setLarger] = useState(false);
   const daysNow = useMemo(() => recentDays(data.history, now), [data.history, now]), planned = plannedDays(data), choices = choicesFor(daysNow, planned);
   const choice = choices.find(item => item.id === tried) ?? choices[0], dates = futureDates(now), date = dates[picked], { unit, reps, name } = lift;
   const at = (habit: Habit, when: number) => forecastLift(lift, habit, now, when), asNow: Habit = { days: daysNow };
@@ -76,10 +92,10 @@ function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: Wor
   const tape = tapeFor(name), wider = tape ? gap(tape) : null;
   const ahead = Array.from({ length: SAMPLES + 1 }, (_, i): Ahead => { const when = now + (dates[2] - now) * i / SAMPLES; return { at: when, left: at(asNow, when), right: at(choice.habit, when) }; });
   const last = lift.sessions.at(-1)!, shown = lift.sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
-  const plan = choices.find(item => item.id === 'plan'), goals = goalSteps(lift, plan?.habit ?? asNow, now);
+  const plan = choices.find(item => item.id === 'plan'), memory = useStore(mitra, state => state.memory), goals = goalPlan({ data, memory, now, health, lift: { name, unit } });
   const checks = useMemo(() => pastForecasts(data.history, lift), [data.history, lift]), weight = forecastWeight(data.bodyLog, data.about, now, date);
-  const first = Math.max(1, Math.min(planned ?? 7, Math.ceil(daysNow)));
-  const doneDays = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained;
+  const facts = { voice: voiceOf(data), date: new Date(date).toLocaleDateString('en', { month: 'long', day: 'numeric' }), lift: name, reps, unit, range: rightShown, today: roundRange(today, unit), gap: right.middle - left.middle,
+    choice: choice.id, days: daysText(choice.habit.days), week: goals.stages.find(({ stage }) => stage === 'week')?.goals ?? [], checks, history: data.history, now };
   const side = (title: string, note: string, range: typeof left) => <div><h2>{title}</h2><p className="future-range" aria-hidden="true">{rangeNumbers(range)} <small>{unit}</small></p><p className="sr-only">{rangeText(range, unit)}</p><p className="lift-dim">{note}</p></div>;
   return <>
     <button ref={chooser} type="button" className="future-lift" aria-haspopup={lifts.length > 1 ? 'dialog' : undefined} disabled={lifts.length < 2} onClick={() => setChoosing(true)}>
@@ -89,7 +105,8 @@ function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: Wor
       {drawn && larger && times > 1 && <p className="future-larger">Difference drawn {times} times larger than the estimate</p>}
       <div className="future-pair">{side('If nothing changes', daysText(daysNow), leftShown)}{side(choice.title, choice.note, rightShown)}</div>
       <div className="lift-chips future-dates" role="group" aria-label="Date">{dates.map((when, i) => <button key={when} type="button" aria-pressed={picked === i} onClick={() => setPicked(i)}>{shortDate(when)}</button>)}</div>
-      <p className="future-gap" aria-live="polite">{gapText(left, right, unit)}</p>
+      <FutureVoice opening={futureOpening(facts)} answers={futureAnswers(facts)} />
+      <p className="future-gap" aria-live="polite">{gapText(left, right, unit, at({ days: 0 }, date))}</p>
       {tape && wider !== null && <p className="future-body">{bodyText(wider, tape, unit)}</p>}
       {drawn && times > 1 && <div className="future-enlarge"><Switch label={`Draw the difference ${times} times larger`} on={larger} onChange={setLarger} /></div>}
       <p className="lift-dim">An estimate from your own log. The range is where the lift is most likely to land, and it can still be wrong.</p>
@@ -101,12 +118,8 @@ function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: Wor
         <p className="future-key"><span><i />If nothing changes</span><span><i data-other="" />{choice.chip}</span></p>
       </section>
 
-      <section aria-labelledby="future-goals"><h2 id="future-goals">Goals on the way</h2>
-        <p className="lift-dim">They move as your log does.</p>
-        <ol role="list" className="future-list">
-          <li><span>This week</span><b>Train {first === 1 ? 'once' : `${first} days`}{doneDays > 0 && <small>{doneDays >= first ? 'Done' : `${doneDays} done so far`}</small>}</b></li>
-          {goals.map(goal => <li key={goal.date}><span>{shortDate(goal.date)}{goal.kind === 'stretch' && <small>A stretch, at the top of the range</small>}</span><b>{weightText(goal.weight, unit)} for {repsText(reps)}</b></li>)}
-        </ol></section>
+      <section aria-labelledby="future-goals"><h2 id="future-goals" ref={goalsTitle} tabIndex={-1}>Goals on the way</h2>
+        <Goals data={data} mitra={mitra} health={health} now={now} lift={{ name, unit }} onPicked={() => goalsTitle.current?.focus()} /></section>
 
       <section aria-labelledby="future-past"><h2 id="future-past">How close it would have been</h2>
         {checks.length ? <>

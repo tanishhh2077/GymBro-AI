@@ -17,4 +17,7 @@ Mitra sheet on Home and its settings behind You and your plan.
   `store/usualSets.ts` puts it back for the next one. Never a second rule.
 - Every change can be undone in the sheet. Say what changed and why in one or two
   sentences; safety words are the same in every voice.
+- Goals (`core/goalPath.ts`, `Goals.tsx`) are worked out from the log and fixed for about a month;
+  only the path and a distance the person gave are stored. Each starts easy, each later one is
+  larger, and nothing sore or unwanted is asked for. Their tables are in docs/FORECAST.md.
 - Development builds take a made-up iPhone AI and keychain from `window.sormaTestMitra`.
