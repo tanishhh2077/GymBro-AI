@@ -93,7 +93,10 @@ export function createWorkoutRepository(factory?: IDBFactory, databaseName = 'gy
           database = request.result;
           database.onversionchange = () => fail();
           try {
-            transaction = database.transaction('library', candidate || expectedShared !== undefined || typeof pending === 'object' ? 'readwrite' : 'readonly');
+            // 'strict' waits until the record is on the disk itself. Engines otherwise confirm a save the system still
+            // holds in memory, so a phone whose battery dies a moment later would lose a set shown as saved.
+            transaction = candidate || expectedShared !== undefined || typeof pending === 'object'
+              ? database.transaction('library', 'readwrite', { durability: 'strict' }) : database.transaction('library', 'readonly');
             transaction.onabort = () => fail();
             transaction.oncomplete = () => {
               if (settled) return;

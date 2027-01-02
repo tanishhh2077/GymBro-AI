@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useStore } from 'zustand';
 import { ChevronRightIcon, DotsHorizontalIcon } from '@radix-ui/react-icons';
 import type { Workout, WorkoutExercise, WorkoutSet } from '@/types/workout';
@@ -31,7 +31,15 @@ export function SetMore({ store, workout, exercise, set, entry, onChange, weight
   const data = useStore(store, state => state.data), error = useStore(store, state => state.error);
   const noteId = useId(), saved = workout.note ?? '';
   const [note, setNote] = useState<string | null>(null);
-  useUnsavedChanges(note !== null && note.trim() !== saved);
+  const noteChanged = note !== null && note.trim() !== saved;
+  useUnsavedChanges(noteChanged);
+  // Closing this sheet saves the note, and so does leaving the app, which may not come back to this sheet.
+  useEffect(() => {
+    if (!noteChanged) return;
+    const keepNote = () => { if (document.visibilityState === 'hidden') void store.getState().setWorkoutNote(workout.id, note); };
+    document.addEventListener('visibilitychange', keepNote);
+    return () => document.removeEventListener('visibilitychange', keepNote);
+  }, [noteChanged, note, store, workout.id]);
   const { unit } = workout, bodyweight = exercise.bodyweight === true, fresh = !exercise.sets.length;
   const all = workout.exercises, at = all.indexOf(exercise);
   const mates = exercise.superset === undefined ? [] : all.filter(other => other !== exercise && other.superset === exercise.superset);
@@ -42,7 +50,7 @@ export function SetMore({ store, workout, exercise, set, entry, onChange, weight
   const custom = !equipmentFor(exercise.name);
 
   async function close() {
-    if (note !== null && note.trim() !== saved) {
+    if (noteChanged) {
       if (!(await store.getState().setWorkoutNote(workout.id, note)).ok) return;
     }
     setNote(null); setOpen(null);

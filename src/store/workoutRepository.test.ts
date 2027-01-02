@@ -35,6 +35,13 @@ describe('transactional workout repository', () => {
     expect(await repository.save(0, next())).toEqual({ ...next(), revision: 1 });
     expect(await createWorkoutRepository(factory).load()).toEqual({ ...next(), revision: 1 });
   });
+  it('asks the browser to put a save on the disk before reporting it saved', async () => {
+    const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction');
+    await createWorkoutRepository(factory).save(0, next());
+    const writes = transaction.mock.calls.filter(([, mode]) => mode === 'readwrite');
+    expect(writes.length).toBeGreaterThan(0);
+    for (const [,, options] of writes) expect(options).toEqual({ durability: 'strict' });
+  });
   it('normalizes legacy data without writing, then persists v4 only on explicit save', async () => {
     const legacy = { ...next(), version: 1, revision: 4 };
     await raw(legacy); const repository = createWorkoutRepository(factory);

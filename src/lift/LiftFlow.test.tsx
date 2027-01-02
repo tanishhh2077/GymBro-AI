@@ -162,3 +162,16 @@ it('discards only after a yes, and keeps the full form one tap away', async () =
   await press('Home', 'Resume workout', 'Discard workout'); expect(store.getState().data.active).toBeNull();
   expect(find(/^Start new/)).toBeDefined();
 });
+
+it('keeps a note that was being typed when the app goes to the background', async () => {
+  await open([past('Leg Day', 5, 'Squat', 100)]); await press('Lift', /^Leg Day/, 'Start workout', /^More$/);
+  const note = document.querySelector<HTMLTextAreaElement>('.lift-note textarea')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Left knee felt fine'); note.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(active().note).toBeUndefined();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); }); await idle();
+  expect((await repository.load()).active!.note).toBe('Left knee felt fine');
+  // Back in the app the sheet is still there, and typing goes on.
+  visibility.mockReturnValue('visible');
+  expect(document.querySelector<HTMLTextAreaElement>('.lift-note textarea')!.value).toBe('Left knee felt fine');
+});

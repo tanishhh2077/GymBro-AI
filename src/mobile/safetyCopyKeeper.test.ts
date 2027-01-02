@@ -55,6 +55,16 @@ describe('safety copy keeper', () => {
     expect(revisionIn(fs, slotA)).toBe(3);
   });
 
+  it('writes a copy that failed again when the app is hidden, without waiting for another save', async () => {
+    const fs = fakeFs(), problems = vi.fn(), keeper = keeperFor(fs, problems);
+    await keeper.start(emptyWorkoutData());
+    fs.failWrites = true; keeper.schedule(library(7)); await vi.advanceTimersByTimeAsync(3000);
+    expect(problems).toHaveBeenLastCalledWith(expect.stringContaining('could not be updated'));
+    fs.failWrites = false; await keeper.flush();
+    expect(Math.max(...[slotA, slotB].filter(path => fs.files.has(path)).map(path => revisionIn(fs, path)))).toBe(7);
+    expect(problems).toHaveBeenLastCalledWith(null);
+  });
+
   it('alternates files so the previous copy survives a failed write', async () => {
     const fs = fakeFs();
     const keeper = keeperFor(fs);
