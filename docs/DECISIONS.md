@@ -8,7 +8,7 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-099. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-100. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
@@ -1622,8 +1622,8 @@ rules, the on-device video rule and existing tests still apply to the work.
 - "How close it would have been" reruns the estimate with only what was logged
   four weeks before recent workouts, and shows the misses too.
 - Goals start with this week's training days and end at the top of the range.
-- Both bodies have the same shape. The brighter muscles mark the larger gain. A
-  changed shape waits for an honest way to estimate it.
+- The brighter muscles mark the larger gain. The bodies had one shape at first; see
+  D-100.
 - Body weight goes twelve weeks ahead at most. It needs a birth year and a height,
   and is not shown to anyone 18 or younger or where those weeks reach underweight.
 - Not included: sleep in the numbers, the single change that matters most
@@ -1733,3 +1733,30 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Not chosen: copying the whole body onto the past figure, because one camera
   doesn't measure it; guessing at sitting from step counts; reminders to stretch;
   and a cause or recovery time for a sore spot.
+
+### D-100 The two futures have their own shapes
+
+- This follows a suggestion in "Meet the future you" (D-095). The user has not been
+  asked about the points below.
+- The two bodies differ by the muscle size that training is likely to add, from
+  measured averages in [FORECAST.md](FORECAST.md). A line says the difference as a range.
+- It is drawn to scale. Between two and four days a week, a year makes one or two
+  centimetres, which is hard to see, and the screen says so.
+- For people 18 and over, by birth year or by their own word in Build your body.
+  Everyone else sees two equal bodies. Someone who uses their own shape there sees it
+  here as well, since this screen is about them and is opened on purpose.
+- A switch draws the difference up to five times larger. It is off each time the
+  screen opens, and a line under the bodies says how much larger.
+- Not chosen: drawing it larger without being asked, because it would promise a body
+  training rarely gives; and a change in fat or body weight, because the log cannot
+  tell it and nobody should be shown a thinner self to aim for.
+
+### D-101 Muscle areas drawn for Sorma
+
+- Chosen by the user on 2027-01-01: the lit muscle areas and the slight swell of each
+  muscle are our own outlines, drawn on the man and the woman, in place of an adapted
+  atlas. Joint weights stay from MakeHuman (CC0).
+- The skin moved by about 0.6 mm on average and 5 mm at most. Hands, face and hair did
+  not move in any pose.
+- Turned down: keeping the atlas's areas, and taking areas from another atlas.
+  [BODY_FIGURE.md](BODY_FIGURE.md) has the sources and how to change an area.

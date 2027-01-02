@@ -21,6 +21,26 @@ instead of that it stays on the device, because a phone's own backup can hold it
   suite pass.
 - Limits: no doctor or lawyer has read the words, and nothing was run on a phone.
 
+### 2027-01-02 - Muscle areas drawn for Sorma (D-101)
+
+Claude Code (Opus 5.6). `male.body` and `female.body` hold new muscle areas and swells.
+
+- Checks in a cloud session on Node 22: 4,049 unit tests, lint, build and the browser
+  tests of every screen with a figure, then the figure tests again with D-100. Both
+  hands were looked at up close in every lift, on the man and the woman.
+- Limits: not seen on a phone. The baked shading was worked out on the earlier,
+  almost equal shape.
+
+### 2027-01-02 - The two futures have their own shapes (D-100)
+
+Claude Code (Opus 5.6). On "Meet the future you" each body now has the size its
+training is likely to give, drawn to scale, on the standard figure or the person's
+own shape. `Reshaper.fit` takes a growth, and the stage can hold two shapes.
+
+- Checks in a cloud session on Node 22: see the pull request.
+- Limits: averages from studies of mostly young beginners, never checked against a
+  real person's tapes, and not tried on a phone.
+
 ### 2027-01-01 - Sore spots, life, desk and past self (D-099)
 
 Claude Code (Opus 5.6). People can mark a sore spot and share its history, tell
