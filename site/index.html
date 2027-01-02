@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorma, a workout log with a 3D body</title>
+<!-- Not public yet. Remove this line only when the page is meant to be found. -->
+<meta name="robots" content="noindex">
+<meta name="description" content="Sorma is a workout log with a 3D body. Tap a muscle to see how its lifts are going, watch a set back with your joints drawn on, and plan your week.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="icon.png">
+<link rel="preload" href="/still-wide.webp" as="image" media="(min-width:1101px),(min-width:801px) and (orientation:landscape)">
+<link rel="preload" href="/still-slim.webp" as="image" media="(max-width:800px),(max-width:1100px) and (orientation:portrait)">
+<link rel="stylesheet" href="./page/page.css">
+</head>
+<body>
+<a class="skip" href="#progress">Skip to the features</a>
+<div class="backdrop"></div>
+<div id="story">
+  <div id="stage" aria-hidden="true">
+    <canvas id="figure"></canvas><canvas id="marks"></canvas>
+    <picture><source media="(max-width:800px),(max-width:1100px) and (orientation:portrait)" srcset="/still-slim.webp"><img id="still" src="/still-wide.webp" alt=""></picture>
+    <div id="veil"></div>
+  </div>
+  <header>
+    <a class="brand" href="#hero">Sorma</a>
+    <div class="who" role="group" aria-label="Figure"><button type="button" data-figure="male" aria-pressed="true">Man</button><button type="button" data-figure="female" aria-pressed="false">Woman</button></div>
+  </header>
+  <main>
+    <section id="hero" style="--screens:1.35"><div class="pin">
+      <div class="words">
+        <h1>See every muscle you train</h1>
+        <p class="lead">Sorma is a workout log with a 3D body. Tap a muscle to see how its lifts are going.</p>
+        <a class="go" href="#progress">See how it works</a>
+      </div>
+    </div></section>
+
+    <section id="progress" style="--screens:1.8"><div class="pin">
+      <div class="words">
+        <h2>Your progress, muscle by muscle</h2>
+        <div class="chips" id="groups" role="group" aria-label="Muscle"></div>
+        <p class="number"><span id="best"></span> <small id="best-unit"></small></p>
+        <p class="dim" id="best-note" aria-live="polite"></p>
+        <div class="chart"><svg aria-hidden="true"></svg><input id="week" type="range" min="0" max="8" value="8" aria-label="Week"></div>
+        <div class="ends"><span id="first"></span><span id="last"></span></div>
+        <p class="links"><button type="button" data-more="progress">How it counts</button><span class="sample">Sample numbers</span></p>
+      </div>
+      <p class="hint">Drag to turn.<br>Tap a muscle.</p>
+    </div></section>
+
+    <section id="form" style="--screens:2"><div class="pin">
+      <div class="words">
+        <h2>Check your form</h2>
+        <p class="lead">Film a set and watch it back with your joints drawn on and one angle measured. We’re still testing how accurate it is.</p>
+        <div class="pick" id="lifts" role="group" aria-label="Lift"></div>
+        <label class="slide"><span id="slide-label"></span><input id="depth" type="range" min="0" max="100" value="0"></label>
+        <p id="say"></p>
+        <p class="links"><button type="button" id="hold">Pause</button><button type="button" data-more="form">How to film it</button></p>
+      </div>
+    </div></section>
+
+    <section id="gym" style="--screens:1.9"><div class="pin">
+      <div class="words">
+        <h2>On your phone at the gym</h2>
+        <div class="pick" id="tabs" role="group" aria-label="On the phone"></div>
+        <p class="dim" id="about"></p>
+        <p class="links"><button type="button" data-more="gym">Read more</button></p>
+      </div>
+      <div class="phone">
+        <div class="view" id="log">
+          <h3>Back squat</h3><p class="dim" id="set" aria-live="polite"></p>
+          <div id="logging">
+            <p class="dim" id="last-time"></p>
+            <div class="row"><p class="number"><span id="weight"></span> <small id="weight-unit"></small></p><div class="step"><button type="button" data-step="weight,-1" aria-label="Less weight">−</button><button type="button" data-step="weight,1" aria-label="More weight">+</button></div></div>
+            <div class="row"><p class="number"><span id="reps"></span> <small id="reps-unit"></small></p><div class="step"><button type="button" data-step="reps,-1" aria-label="Fewer reps">−</button><button type="button" data-step="reps,1" aria-label="More reps">+</button></div></div>
+          </div>
+          <p class="number" id="clock" role="timer" hidden></p>
+          <div class="sets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <button type="button" class="go" id="done">Done</button>
+        </div>
+        <div class="view" id="plan" hidden>
+          <h3>Your week</h3>
+          <div class="row days"><p id="days"></p><div class="step"><button type="button" data-days="-1" aria-label="Fewer days">−</button><button type="button" data-days="1" aria-label="More days">+</button></div></div>
+          <div class="chips" id="splits" role="group" aria-label="Split"></div>
+          <ul id="week-days"></ul>
+          <p class="dim" id="exercises" aria-live="polite"></p>
+        </div>
+        <div class="view" id="ask" hidden>
+          <h3>Ask Mitra</h3><p class="later">Answers to a sample log.</p>
+          <p class="dim" id="question"></p><p id="answer" aria-live="polite"></p>
+          <div class="asks" role="group" aria-label="Example questions"></div>
+        </div>
+      </div>
+    </div></section>
+
+    <section id="end" style="--screens:1.16"><div class="pin">
+      <div class="words">
+        <h2>Sorma isn’t out yet</h2>
+        <p class="lead">It’s planned to be free, and comes to iPhone first.</p>
+      </div>
+    </div></section>
+  </main>
+</div>
+<section class="questions"><h2>Good to know</h2><div id="questions"></div></section>
+<footer>
+  <p>The workouts, numbers and answers on this page are samples. Sorma is not medical advice.</p>
+  <p>Bodies: <a href="https://www.blender.org/download/demo-files/">Blender Studio Human Base Meshes</a> (CC0), with joint weights from MakeHuman (CC0). Muscle areas: drawn for Sorma. Typeface: Inter (<a href="inter-OFL.txt">SIL Open Font License</a>).</p>
+</footer>
+<dialog id="more" aria-labelledby="more-title"><div class="top"><h2 id="more-title"></h2><form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></form></div><dl></dl></dialog>
+<script type="module" src="./page/main.ts"></script>
+</body>
+</html>

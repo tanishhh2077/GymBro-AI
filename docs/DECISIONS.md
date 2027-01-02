@@ -1761,6 +1761,24 @@ rules, the on-device video rule and existing tests still apply to the work.
 - Turned down: keeping the atlas's areas, and taking areas from another atlas.
   [BODY_FIGURE.md](BODY_FIGURE.md) has the sources and how to change an area.
 
+### D-102 The landing page is a real page, not public yet
+
+- The user asked on 2026-12-31 to turn the landing page mockup of D-078 into a real
+  page under the name Sorma, and approved merging it on 2027-01-02. It stays private
+  until they say otherwise: nothing publishes it, and it asks search engines to stay
+  away.
+- The points below are Claude's choices, not asked one by one.
+- **A small site of its own in `site/`.** It shares code with the app and is never in
+  the app's build, so its 4.8 MB of figures don't make the app larger.
+- **It can't drift from the app.** Exercises, splits and units come from the app's
+  code, Mitra's answers are checked against the app's own rules, and the body and
+  hands are compared with the app's figures in a test.
+- **It promises little.** The price is "planned to be free", form check is still being
+  tested, and only videos and body measurements are described as not uploaded.
+- Not chosen: a page inside the app, which would put its weight on every phone; and
+  starting from the mockup's figure files, which have the fingers from before the
+  repair.
+
 ### D-103 Goals by what you train for, and the future you speaks
 
 - On 2027-01-01 the user asked for "goals that change with your body": very easy on

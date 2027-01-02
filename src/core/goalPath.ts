@@ -163,8 +163,8 @@ function distanceTrack(kind: 'run' | 'swim', facts: Facts): Track & { readonly u
 /** What someone new to a lift might do for five reps by the end of the year, as a share of their weight: our judgment. */
 const SHARE: Readonly<Record<string, readonly [man: number, woman: number]>> = { 'Back squat': [1, .75], Deadlift: [1.25, .95], 'Bench press': [.7, .45], 'Bent-over row': [.6, .4] };
 const USUAL: Readonly<Partial<Record<MuscleGroup, readonly string[]>>> = { legs: ['Back squat', 'Deadlift', 'Leg press', 'Hip thrust', 'Seated leg curl'], back: ['Bent-over row', 'Seated cable row', 'Machine row', 'Lat pulldown'], chest: ['Bench press', 'Chest press', 'Dumbbell bench press'] };
-/** No lift goal is further above a recent best than this, whatever the trend: our judgment, within what people gain in a first year. */
-const MOST_GAIN = { adult: 1.4, under18: 1.2 } as const;
+/** No lift goal is further above a recent best than this share by the year's end, and less before, whatever the trend: our judgment, within what people gain in a first year. */
+const MOST_GAIN = { adult: .4, under18: .2 } as const;
 const KG_PER_LB = .45359237;
 const weighted = (weight: number, unit: WeightUnit, count: number) => `${plainNumber(Math.round(weight * 100) / 100)} ${unit} for ${count === 1 ? '1 rep' : `${count} reps`}`;
 const liftDone = (history: readonly Workout[], lift: { name: string; unit: WeightUnit }, weight: number, count: number, from: number, to: number) => history.some(({ finishedAt: when, unit, exercises }) => when !== null && when > from && when <= to && unit === lift.unit
@@ -185,12 +185,12 @@ function liftTrack(name: string, unit: WeightUnit, facts: Facts): Track | null {
   const steps = goalSteps(lift, { days }, from, dates), last = lift.sessions.at(-1)!, best = Math.max(...lift.sessions.filter(session => last.at - session.at <= 42 * DAY).map(session => weightFor(session.strength, lift.reps)));
   const group = groupFor(name), id = `lift ${unit} ${name}`, done = (weight: number, since = at) => liftDone(data.history, known, weight, known.reps, since, now);
   // A steep start says little about a whole year.
-  const ceiling = best * (ageGate(data.about?.birthYear, now) === 'under' ? MOST_GAIN.under18 : MOST_GAIN.adult);
+  const gain = ageGate(data.about?.birthYear, now) === 'under' ? MOST_GAIN.under18 : MOST_GAIN.adult;
   let before = best;
   const step = plateStep(best * .85, unit), easy = Math.max(step, Math.floor(best * .85 / step) * step), body = bodyNumbers(data, now).weight, kilos = unit === 'kg' ? 1 : KG_PER_LB;
   const goals: Partial<Record<Stage, Goal>> = { week: { id, text: `${name}, ${weighted(easy, unit, lift.reps)}`, note: 'Lighter than your best.', done: done(easy, week) } };
   for (const { date, weight: likely } of steps) {
-    const size = plateStep(ceiling, unit), weight = Math.min(likely, Math.floor(ceiling / size + 1e-9) * size);
+    const ceiling = best * (1 + gain * [.3, .6, 1][dates.indexOf(date)]), size = plateStep(ceiling, unit), weight = Math.min(likely, Math.floor(ceiling / size + 1e-9) * size);
     if (weight <= before) continue;
     before = weight;
     const stage = STAGES[dates.indexOf(date) + 1], times = body ? Math.round(weight * kilos / body * 10) / 10 : 0;
