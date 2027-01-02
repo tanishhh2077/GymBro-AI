@@ -9,7 +9,7 @@ import type { HealthReading } from '@/core/health';
 import { voiceOf } from '@/core/mitraCoach';
 import { COACH_NAME } from '@/core/names';
 import { groupFor, GROUP_LIGHTS, lightsFor } from '@/core/liftPlan';
-import { shortDate } from '@/home/homeText';
+import { needsYear, shortDate } from '@/home/homeText';
 import { useNow } from '@/home/useNow';
 import { WHOLE_BODY, type BodyScene } from '@/lift/bodyScene';
 import { BodySlot, useBodyDrawn, useBodyPair } from '@/lift/LiftBody';
@@ -94,7 +94,7 @@ function Futures({ data, mitra, health, lifts, lift, now, scope, onShape, onLift
   const last = lift.sessions.at(-1)!, shown = lift.sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
   const plan = choices.find(item => item.id === 'plan'), memory = useStore(mitra, state => state.memory), goals = goalPlan({ data, memory, now, health, lift: { name, unit } });
   const checks = useMemo(() => pastForecasts(data.history, lift), [data.history, lift]), weight = forecastWeight(data.bodyLog, data.about, now, date);
-  const facts = { voice: voiceOf(data), date: new Date(date).toLocaleDateString('en', { month: 'long', day: 'numeric' }), lift: name, reps, unit, range: rightShown, today: roundRange(today, unit), gap: right.middle - left.middle,
+  const facts = { voice: voiceOf(data), date: new Date(date).toLocaleDateString('en', { month: 'long', day: 'numeric', ...(needsYear(date) ? { year: 'numeric' } : {}) }), lift: name, reps, unit, range: rightShown, today: roundRange(today, unit), gap: right.middle - left.middle,
     choice: choice.id, days: daysText(choice.habit.days), week: goals.stages.find(({ stage }) => stage === 'week')?.goals ?? [], checks, history: data.history, now };
   const side = (title: string, note: string, range: typeof left) => <div><h2>{title}</h2><p className="future-range" aria-hidden="true">{rangeNumbers(range)} <small>{unit}</small></p><p className="sr-only">{rangeText(range, unit)}</p><p className="lift-dim">{note}</p></div>;
   return <>

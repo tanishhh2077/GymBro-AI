@@ -1,7 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { NextUp } from '@/core/nextUp';
 import type { Workout } from '@/types/workout';
-import { nextLine, progressText, sinceText, trendText, whyText } from './homeText';
+import { nextLine, progressText, shortDate, sinceText, trendText, whyText } from './homeText';
 
 const DAY = 86_400_000, now = new Date(2026, 11, 31, 18).getTime();
 const done = (name: string, ago: number) => ({ name, finishedAt: now - ago * DAY }) as Workout;
@@ -27,7 +27,14 @@ it('does not push for another workout on the same day', () => {
 
 it('gives a true reason for a plan day not done before', () => {
   expect(whyText(next('plan', 'Leg Day'))).toBe('A day in your plan you haven’t done yet');
-  expect(whyText(next('plan', 'Leg Day', done('Leg Day', 5)))).toBe('The day in your plan you did longest ago');
+  expect(whyText(next('plan', 'Leg Day', done('Leg Day', 5)))).toBe('Next in your plan');
+});
+
+it('gives a date the year once it could be taken for this one', () => {
+  vi.useFakeTimers({ now: new Date(2026, 9, 30, 18) });
+  expect(shortDate(new Date(2026, 9, 31, 12).getTime())).not.toMatch(/20\d\d/); expect(shortDate(new Date(2027, 0, 31, 12).getTime())).not.toMatch(/20\d\d/);
+  expect(shortDate(new Date(2027, 9, 31, 12).getTime())).toContain('2027'); expect(shortDate(new Date(2025, 9, 31, 12).getTime())).toContain('2025');
+  vi.useRealTimers();
 });
 
 it('says how a lift moved, also down or not at all', () => {
