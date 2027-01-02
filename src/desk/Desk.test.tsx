@@ -98,3 +98,11 @@ it('asks Mitra beside the body, and what Mitra moves changes what is next', asyn
   await vi.waitFor(() => expect(document.activeElement).toBe(host.querySelector('main h1')));
   expect(host.querySelector('.desk')).not.toBeNull();
 });
+
+it('adjusts the plan for what is going on, and opens sore spots and the two minutes', async () => {
+  await open({ history: [past(1, 'Leg Day', 'Back squat', 80)] }); await press('Ask Mitra'); await press('Life happens'); await press('Exams'); await press('Adjust the plan');
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"] .mitra-answer')!.textContent).toMatch(/^Exams until/));
+  await press('Close'); expect(host.querySelector('.desk-line')!.textContent).toMatch(/^Exams until /);
+  await press('Ask Mitra'); await press('Sore spot'); expect(title()).toBe('Where does it hurt?');
+  await press('Back to Home'); await press('Ask Mitra'); await press('Sat all day'); expect(title()).toBe('Two minutes after sitting');
+});

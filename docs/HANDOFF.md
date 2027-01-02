@@ -47,6 +47,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
 
 ## Current state by area
 
+- **Sore spots, life, desk and past self (D-099):** screens in
+  [src/care](../src/care/AGENTS.md) and `src/past/`, opened from Ask Mitra, a
+  muscle on Home and Analyze. Marks and life live in Mitra's memory; kept squats
+  in `src/store/squatStore.ts`. All stay on the device.
 - **Vega:** `vega/` is a separate endurance coach app (FastAPI, Postgres, its own
   React site; see [vega/README.md](../vega/README.md)). The app no longer
   connects to it (D-082). It stays as the source for Mitra's training rules.

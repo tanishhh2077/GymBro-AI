@@ -10,6 +10,21 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-01 - Sore spots, life, desk and past self (D-099)
+
+Claude Code (Opus 5.6). People can mark a sore spot and share its history, tell
+Sorma about exams, travel, fasting or a period, follow a two-minute routine after
+sitting, and play a filmed squat beside one they kept earlier.
+
+- Checks in a cloud session on Node 22.24.0: unit tests, lint, build and the
+  browser suite pass. A fresh independent review found nine problems; all are
+  fixed, with tests for the rules and the stored data.
+- The screens were looked at in Chromium in Dark and Light, on small, normal and
+  sideways phones.
+- Limits: the squat pair was only tried with made-up joint positions, not a real
+  video, and nothing was run on a phone. Nothing measures sitting. Squats deeper
+  than the figure's lowest pose look alike.
+
 ### 2027-01-01 - Build your body (D-098)
 
 Claude Code (Opus 5.6). The 3D figure takes on someone's own height, weight and

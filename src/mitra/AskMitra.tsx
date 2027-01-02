@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import { ArrowUpIcon, ChevronRightIcon } from '@radix-ui/react-icons';
 import type { HealthReading } from '@/core/health';
 import { mitraReply, notSure, starters, type MitraChange, type MitraReply } from '@/core/mitraCoach';
+import { moment } from '@/home/useNow';
 import { COACH_NAME } from '@/core/names';
 import { LiftSheet } from '@/lift/LiftSheet';
 import type { MitraStore } from '@/store/mitraStore';
@@ -10,15 +11,16 @@ import type { WorkoutData } from '@/types/workout';
 import { PROVIDER_NAMES, type Provider } from './onlineMind';
 import './mitra.css';
 
-interface Said { readonly question: string; readonly reply?: MitraReply; readonly by?: Provider | 'phone'; readonly undo?: () => Promise<boolean>; readonly state: 'thinking' | 'shown' | 'undone' | 'failed' }
+export interface Said { readonly question: string; readonly reply?: MitraReply; readonly by?: Provider | 'phone'; readonly undo?: () => Promise<boolean>; readonly state: 'thinking' | 'shown' | 'undone' | 'failed' }
 
 /** One question and its answer at a time, over the body. Nothing of the conversation is kept beyond what Mitra was asked to remember. */
-export function AskMitra({ data, mitra, health, now, disabled, newId, next, onChange, onGroups, onOpen, onClose, onClosed }: {
+export function AskMitra({ data, mitra, health, now, disabled, newId, next, first = null, onChange, onGroups, onOpen, onSore, onDesk, onLife, onClose, onClosed }: {
   data: WorkoutData; mitra: MitraStore; health: HealthReading | null; now: number; disabled: boolean; newId: () => string; /** The name of the next workout. */ next: string;
   onChange: (change: MitraChange) => Promise<(() => Promise<boolean>) | null>; /** Lights the muscles an answer is about; null goes back to the next workout's. */ onGroups: (groups: readonly MuscleGroup[] | null) => void;
+  /** An answer to start with, from a choice made on another sheet. */ first?: Said | null; onSore: () => void; onDesk: () => void; onLife: () => void;
   onOpen: () => void; onClose: () => void; onClosed: () => void;
 }) {
-  const [said, setSaid] = useState<Said | null>(null), [text, setText] = useState('');
+  const [said, setSaid] = useState<Said | null>(first), [text, setText] = useState('');
   const answer = useRef<HTMLDivElement>(null), asking = useRef<AbortController | null>(null);
   // The offers stay as they were when the sheet opened, rather than change under a finger.
   const [offers, setOffers] = useState(() => starters(data, mitra.getState().memory, now));
@@ -29,7 +31,7 @@ export function AskMitra({ data, mitra, health, now, disabled, newId, next, onCh
   async function ask(question: string) {
     if (disabled || said?.state === 'thinking') return;
     asking.current?.abort();
-    const mine = asking.current = new AbortController(), request = { text: question, data, memory: mitra.getState().memory, now, health, newId };
+    const mine = asking.current = new AbortController(), request = { text: question, data, memory: mitra.getState().memory, now: moment(now), health, newId };
     setText('');
     let reply = mitraReply(request), by: Said['by'];
     if (!reply) {
@@ -67,10 +69,13 @@ export function AskMitra({ data, mitra, health, now, disabled, newId, next, onCh
         <li><a className="lift-row" href="https://findahelpline.com" target="_blank" rel="noreferrer"><span>Find a line in your country<small>findahelpline.com</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></a></li></ul>}
       {said && said.state !== 'thinking' && <div className="mitra-actions">
         {shown && reply?.open && <button type="button" className="lift-go" disabled={disabled} onClick={onOpen}>Open {next}</button>}
+        {shown && reply?.desk && <button type="button" className="lift-go" onClick={onDesk}>Start two minutes</button>}
         {shown && said.undo && <button type="button" className="lift-second" disabled={disabled} onClick={() => void undo()}>Undo</button>}
         <button type="button" className="lift-quiet" onClick={back}>More questions</button>
       </div>}
-      {!said && <><ul role="list" className="lift-rows mitra-offers">{offers.map(offer => <li key={offer}><button type="button" className="lift-row" disabled={disabled} onClick={() => void ask(offer)}><span>{offer}</span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>)}</ul>
+      {!said && <><div className="lift-chips mitra-ways" role="group" aria-label="Common reasons to ask">
+          <button type="button" onClick={onSore}>Sore spot</button><button type="button" onClick={onDesk}>Sat all day</button><button type="button" onClick={onLife}>Life happens</button></div>
+        <ul role="list" className="lift-rows mitra-offers">{offers.map(offer => <li key={offer}><button type="button" className="lift-row" disabled={disabled} onClick={() => void ask(offer)}><span>{offer}</span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>)}</ul>
         <p className="lift-dim mitra-limit">{COACH_NAME} isn’t a doctor, and says so when it isn’t sure.</p></>}
     </div>
     <form className="mitra-form" onSubmit={submit}>
