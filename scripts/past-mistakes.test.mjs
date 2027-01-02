@@ -28,9 +28,13 @@ it('ships only body files that were checked and listed in docs/BODY_FIGURE.md', 
 
 it('lights muscles red, not pale', () => {
   // The app and the landing page draw lit muscles with this one program.
-  const reds = read('src/body3d/muscleLook.ts').match(/o\.red=mix\(vec3\(([\d.,]+)\),vec3\(([\d.,]+)\)/)?.slice(1).map(rgb => rgb.split(',').map(Number)) ?? [];
+  const look = read('src/body3d/muscleLook.ts'), reds = look.match(/vec3 flesh=mix\(vec3\(([\d.,]+)\),vec3\(([\d.,]+)\)/)?.slice(1).map(rgb => rgb.split(',').map(Number)) ?? [];
   expect(reds).toHaveLength(2);
   for (const [r, g, b] of reds) expect(r).toBeGreaterThan(3 * Math.max(g, b));
+  // Tendons are a dull tan: white and cream ones were turned down.
+  const tendon = look.match(/o\.red=mix\(flesh,vec3\(([\d.,]+)\)/)?.[1].split(',').map(Number) ?? [];
+  expect(tendon).toHaveLength(3);
+  expect(Math.max(...tendon)).toBeLessThan(.25);
 });
 
 it('uses no dropped names', () => expect(findings(/\b(narova|genki|vega|gymbro ai(?! app))\b/i).filter(line => !/^src\/core\/names\.ts:/.test(line))).toEqual([]));

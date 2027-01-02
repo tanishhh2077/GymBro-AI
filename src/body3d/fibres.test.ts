@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { CHART, drawChart, FOLD, folded, layFibres, TURN } from './fibres';
 import { openFigure, type FigureHead } from './figureFile';
+import { CLOTH } from './clothLook';
 import { MUSCLE } from './muscleLook';
 import { FS_SCULPT } from './shaders';
 import { SURFACE } from '../../site/figure/shaders';
@@ -70,4 +71,19 @@ it('looks the fibers up at every pixel, in the app and on the landing page', () 
 it('gives lit muscles one shared look, with depth', () => {
   // A flat red with lines on it looked like a picture stuck on the body.
   for (const program of [FS_SCULPT, SURFACE]) expect(program).toContain(MUSCLE);
+});
+
+it('dresses both figures in the same knit', () => {
+  // The clothes used to be a flat brown tint over the skin.
+  for (const program of [FS_SCULPT, SURFACE]) expect(program).toContain(CLOTH);
+});
+
+it.each(['male', 'female'])('keeps the arm from coloring the ribs beside it on the %s figure', async name => {
+  // The arm hangs close to the ribs. Judged by distance alone, a torn patch of arm muscle lit up on the side of the back.
+  const file = readFileSync(`public/models/body/${name}.body`), { head, arrays } = await openFigure<FigureHead>(new Uint8Array(file).buffer);
+  const laid = layFibres({ ...head, n: head.points }, arrays.p1 as Uint16Array, arrays.muscle as Uint8Array, arrays.index as unknown as Uint32Array);
+  const arm = (slot: number) => [8, 10].includes(Math.floor((laid[slot] + 4) / 8));
+  let wrong = 0;
+  for (let i = 0; i < head.points; i++) if ([5, 6, 9].includes(arrays.muscle[i * 2 + 1]) && arm(i * 4) && arm(i * 4 + 2)) wrong++;
+  expect(wrong).toBe(0);
 });

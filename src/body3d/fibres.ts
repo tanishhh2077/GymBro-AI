@@ -258,21 +258,25 @@ export function layFibres(head: FibreFigure, places: Uint16Array, muscle: Uint8A
     const all = 1 << own[index[i]] | 1 << own[index[i + 1]] | 1 << own[index[i + 2]];
     for (let k = 0; k < 3; k++) joined[index[i + k]] |= all;
   }
-  const weights = new Float64Array(SHEETS.length);
+  const weights = new Float64Array(SHEETS.length), touching = new Uint16Array(SHEETS.length);
   for (let i = 0; i < n; i++) {
     if (!own[i] && muscle[i * 2 + 1] > 9) continue;
     // The edge between two muscles steps from point to point of the skin. What most of the skin around a point belongs
     // to is a smoother edge. Skin just past a muscle counts as it too, so that its fibers run out instead of breaking off.
-    weights.fill(0);
-    let nearest = PAST * PAST, one = 0, two = 0, touching = 0;
+    weights.fill(0); touching.fill(0);
+    let nearest = PAST * PAST, one = 0, two = 0;
     for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const j of cells.get(cell(i, x, y, z)) ?? []) {
       const d = (at[i * 3] - at[j * 3]) ** 2 + (at[i * 3 + 1] - at[j * 3 + 1]) ** 2 + (at[i * 3 + 2] - at[j * 3 + 2]) ** 2;
       if (d < nearest) { nearest = d; one = own[j]; }
-      if (d < AROUND * AROUND) { weights[own[j]] += (1 - d / AROUND / AROUND) ** 2; if (joined[j] & joined[j] - 1) touching |= joined[j]; }
+      if (d < AROUND * AROUND) { weights[own[j]] += (1 - d / AROUND / AROUND) ** 2; for (let sheet = 1; sheet < touching.length; sheet++) if (joined[j] >> sheet & 1) touching[sheet] |= joined[j]; }
     }
     if (!one) continue;
-    for (let sheet = 1; sheet < weights.length; sheet++) if (weights[sheet] > weights[one]) one = sheet;
-    for (let sheet = 1; sheet < weights.length; sheet++) if (sheet !== one && weights[sheet] > weights[two] && (meets(one, sheet) || (one !== 8 && !weights[7] && touching >> one & touching >> sheet & 1))) two = sheet;
+    // An arm at rest all but touches the ribs. It has no say in whose skin that is, nor the ribs in the arm's, or its red spills onto them.
+    const mine = own[i] || one, arm = (sheet: number) => sheet === 8 || sheet === 10, apart = (sheet: number) => mine !== 7 && sheet !== 7 && arm(sheet) !== arm(mine);
+    for (let sheet = 1; sheet < weights.length; sheet++) if (apart(sheet) && !(touching[mine] >> sheet & 1)) weights[sheet] = 0;
+    if (own[i]) one = own[i];
+    for (let sheet = 1; sheet < weights.length; sheet++) if (weights[sheet] > weights[one] && !apart(sheet)) one = sheet;
+    for (let sheet = 1; sheet < weights.length; sheet++) if (sheet !== one && weights[sheet] > weights[two] && (meets(one, sheet) || (one !== 8 && !weights[7] && touching[one] >> sheet & 1))) two = sheet;
     const [first, second] = two ? FIRST.indexOf(one) < FIRST.indexOf(two) ? [one, two] : [two, one] : [one, one], side = two ? (weights[second] - weights[first]) / (weights[second] + weights[first]) : 1;
     const [u, v] = placed(i, first), [u2, v2] = placed(i, second);
     out.set([u + first * 8, v + Math.round((side + 1) * 100) * 8, u2 + second * 8, v2], i * 4);

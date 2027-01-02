@@ -1,6 +1,7 @@
 // The body's drawing programs (GLSL, the graphics chip's own language). Kept close to the approved mockup, because small
 // changes here change the look. The heart and brain are blended over the body; the floor, rack and bar have their own pair.
 
+import { CLOTH } from './clothLook';
 import { LAID, MUSCLE } from './muscleLook';
 
 const HEAD = `#version 300 es
@@ -46,8 +47,8 @@ in float U;in vec4 B,C,D;in vec3 H;uniform vec3 ho,hx;
 in vec3 P,N,O;in vec3 A;in vec4 L;out vec4 col;
 uniform vec3 eye;uniform float front,settle;uniform highp sampler2DShadow sh;uniform highp sampler2DArray chart;
 float shadow(){vec3 s=L.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;float r=0.,z=s.z-.0016;const float q=3.4/1536.;r=texture(sh,vec3(s.xy,z))+texture(sh,vec3(s.xy+vec2(q,q),z))+texture(sh,vec3(s.xy+vec2(-q,q),z))+texture(sh,vec3(s.xy+vec2(q,-q),z))+texture(sh,vec3(s.xy+vec2(-q,-q),z));if(r<.001||r>4.999)return r/5.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)if(i*i+j*j!=0&&i*i+j*j!=8)r+=texture(sh,vec3(s.xy+vec2(i,j)*1.7/1536.,z));return r/25.;}
-float cloth(){float g=(A.z*255.-128.)/127.;float f=max(fwidth(g),.002);return smoothstep(-f,f,g);}
-float seam(){float g=(A.z*255.-128.)/127.;return exp(-pow((g-.13)/.05,2.));}
+float inside(){return (A.z*255.-128.)/127.;}
+float cloth(){float g=inside(),f=max(fwidth(g),.002);return smoothstep(-f,f,g);}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}`;
 
 const HAIR = `
@@ -67,27 +68,29 @@ float strands(){
 vec3 comb(vec3 n,float h){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,n),s=cross(n,a);float d=dot(a,r);return normalize(abs(d)*n-sign(d)*(dFdx(h)*r+dFdy(h)*s));}`;
 
 // skin, clothes, hair and lit muscle
-export const FS_SCULPT = HEAD + COMMON + HAIR + MUSCLE + `
-const vec3 skin=vec3(.17,.16,.15),wear=vec3(.018),kc=vec3(1.5,1.38,1.2),am0=vec3(.02,.02,.022),am1=vec3(.05),rc=vec3(1.35,1.25,1.1);const float mood=.55;
+export const FS_SCULPT = HEAD + COMMON + HAIR + MUSCLE + CLOTH + `
+const vec3 skin=vec3(.17,.16,.15),kc=vec3(1.5,1.38,1.2),am0=vec3(.02,.02,.022),am1=vec3(.05),rc=vec3(1.35,1.25,1.1);const float mood=.55;
 float ggx(vec3 n,vec3 l,vec3 v,float a){vec3 h=normalize(l+v);float d=max(dot(n,h),0.);a*=a;float q=d*d*(a*a-1.)+1.;return a*a/(3.1416*q*q)*.25;}
 void main(){
  vec3 n=normalize(N),v=normalize(eye-P);float ao=A.x,cl=cloth();
- bool fc=H.z<-.002;float st=fc?.5:strands(),hq=fc?H.x:smoothstep(.12,.88,H.x+(st-.5)*1.1*(1.-H.z)*step(.03,H.x)*(1.-H.x)*2.),hs=fc?0.:smoothstep(.45,.95,H.x);n=comb(n,(st-.5)*.00062*hs);vec3 alb=mix(skin,wear,cl);alb=mix(alb,vec3(.040,.034,.029)*(1.+(st-.5)*1.1*hs),hq*.94);ao=mix(ao,ao*(.80+.40*st),hs);alb*=mix(1.,.55,seam()*cl);float m=smoothstep(.05,.30,U);
+ bool fc=H.z<-.002;float st=fc?.5:strands(),hq=fc?H.x:smoothstep(.12,.88,H.x+(st-.5)*1.1*(1.-H.z)*step(.03,H.x)*(1.-H.x)*2.),hs=fc?0.:smoothstep(.45,.95,H.x);n=comb(n,(st-.5)*.00062*hs);vec3 alb=skin;alb=mix(alb,vec3(.040,.034,.029)*(1.+(st-.5)*1.1*hs),hq*.94);ao=mix(ao,ao*(.80+.40*st),hs);ao*=beside(inside());float m=smoothstep(.05,.30,U);
  vec3 red=vec3(0.),wet=n;
- if(m>.001){Meat q=meat(n,smoothstep(.02,.85,U),cl,ao);m=q.m;red=q.red;n=q.n;wet=q.film;ao*=q.open;}
- alb=mix(alb,mix(red,wear+red*.10,cl),m);
- float rough=mix(mix(.50,.47,hq),.80,cl);
  vec3 key=normalize(vec3(-.95,.95,.42)),rim=normalize(vec3(.80,.30,-.72)),rim2=normalize(vec3(-.9,.05,-.65));
- float s=shadow();float kd=max(dot(n,key),0.);float open=smoothstep(.11,.30,ao);
+ float s=shadow();Knit k=knit(n,inside(),smoothstep(.05,.9,U)*border());
+ if(m>.001){Meat q=meat(n,smoothstep(.0,.45,U),cl,ao,v,key);m=q.m*(1.-cl);red=q.red;n=q.n;wet=q.film;ao*=q.open;s*=q.shade;}
+ alb=mix(mix(alb,red,m),k.base,cl);n=normalize(mix(n,k.n,cl));ao*=mix(1.,k.open,cl);
+ float rough=mix(mix(.50,.47,hq),.80,cl);
+ float kd=max(dot(n,key),0.);float open=smoothstep(.11,.30,ao);
  float a2=ao*ao;
  float ki=mix(.30,1.,mood),ri=mix(1.7,1.,mood);vec3 c=alb*kd*s*kc*mix(.18,1.,ao)*ki;
- c+=mix(vec3(1.7),vec3(1.5,1.2,1.05),m)*ggx(n,key,v,mix(rough,mix(.58,.8,cl),m))*kd*s*.42*ki;
+ c+=mix(vec3(1.7),vec3(1.5,1.2,1.05),m)*ggx(n,key,v,mix(rough,.62,m))*kd*s*.42*ki*(1.-.75*cl)*(1.-.6*m);
  c+=alb*mix(am0,am1,n.y*.5+.5)*a2*1.15;
- c+=alb*pow(max(dot(n,rim),0.),1.3)*rc*1.35*ri*ao*open+ggx(n,rim,v,.42)*max(dot(n,rim),0.)*rc*1.5*ri*ao*open;
+ c+=alb*pow(max(dot(n,rim),0.),1.3)*rc*1.35*ri*ao*open+ggx(n,rim,v,.42)*max(dot(n,rim),0.)*rc*1.5*ri*ao*open*(1.-.7*cl)*(1.-.75*m);
+ c+=vec3(.060,.058,.055)*k.sheen*pow(1.-max(dot(n,v),0.),2.5)*(.35+kd*s)*ao*cl;
  c+=alb*pow(max(dot(n,rim2),0.),1.5)*rc*.8*mix(1.8,.6,mood)*ao;
  // light soaks into muscle and comes back redder past the edge of the shade, and a wet film on top mirrors the lamps
  if(m>.001){float bare=m*(1.-cl);c+=red*vec3(1.,.5,.4)*bare*(smoothstep(-.45,.6,dot(n,key))-kd)*.5*ao*mix(.4,1.,s);
-  c+=(vec3(1.5,1.38,1.2)*ggx(wet,key,v,.34)*max(dot(wet,key),0.)*s*.16+rc*ggx(wet,rim,v,.34)*max(dot(wet,rim),0.)*.35)*bare*ao;}
+  c+=(vec3(1.5,1.38,1.2)*ggx(wet,key,v,.44)*max(dot(wet,key),0.)*s*.09+rc*ggx(wet,rim,v,.44)*max(dot(wet,rim),0.)*.18)*bare*ao;}
  // the light travels outward through the body
  float d=front-A.y;float on=smoothstep(-.02,.20,d);
  float fres=pow(1.-max(dot(n,v),0.),3.);

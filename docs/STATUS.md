@@ -17,10 +17,12 @@ looked up at every pixel from one chart that the app and the landing page share,
 squat shows them too, and pale tendon patches are gone. Lit muscles also have real
 depth now: bellies, grooves and bundles that catch the light. A second pass then fixed
 what still looked torn or unfinished: the edges between muscles, tendon ends, the middle
-of the body and the ribs. How it works:
+of the body and the ribs. A third made the strands uneven and separate, with a soft shine
+and tan tendons, gave the top and shorts a real knit with hems, and stopped the arm's red
+from spilling onto the ribs. How it works:
 [BODY_FIGURE.md](BODY_FIGURE.md#the-fibers-on-lit-muscles).
 
-- Checks in a cloud session on Node 22: 4,098 unit tests, lint, both builds, and the 17
+- Checks in a cloud session on Node 22: 4,101 unit tests, lint, both builds, and the 17
   browser tests of the screens with a figure. Every muscle looked at up close, standing
   and in the squat, on the man and the woman, and the bench press and deadlift looked at.
 - Limits: the lit muscles cost the graphics chip more than before, and speed and look

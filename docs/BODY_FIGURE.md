@@ -83,13 +83,18 @@ skin looks the chart up at every pixel. Fiber directions used to be stored at th
 points of the skin, and the fine lines then broke at the edge of every triangle and
 looked jagged. Near the edge between two muscles the skin knows its place on both
 sheets, so the edge runs smoothly through the middle of triangles instead of tearing
-along them. Drawing the chart takes about a second on a cloud machine, in a beside the page; until it is ready a lit muscle is plain red. Tendon ends sink
-back into the skin's own color.
+along them. Drawing the chart takes about a second on a cloud machine, in a beside the page; until it is ready a lit muscle is plain red. The arm hangs
+close to the ribs, so each only counts as the other's neighbor where their skin joins.
 
 `src/body3d/muscleLook.ts` turns the chart into a shape for both: round bellies with
-grooves between them, made of bundles, made of fine fibers, under a wet film that
-catches the light. Flat red with lines on it looked like a picture stuck on the body.
-Shorts and the top show only a dark red tint.
+grooves between them, made of uneven strands, made of fine fibers. The line of sight is
+followed down between the strands, so they hide and shade each other as the body turns.
+Flat red with lines on it looked like a picture stuck on the body, and even, glossy
+cords with metal tendons looked like a machine, so the shine is soft and tendons are a
+dull tan.
+
+`src/body3d/clothLook.ts` is the top and the shorts for both: a black ribbed knit with a
+stitched hem that has some thickness. Over a lit muscle the yarn turns dark red.
 
 ## Someone's own shape
 
