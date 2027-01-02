@@ -14,6 +14,7 @@ const html = readFileSync('site/index.html', 'utf8');
 describe('the landing page', () => {
   it('stays hidden from search engines until it is meant to be public', () => expect(html).toContain('<meta name="robots" content="noindex">'));
   it('uses only the current names', () => expect(html + JSON.stringify([TABS, ASKS, MORE, QUESTIONS])).not.toMatch(/narova|gymbro(?!-ai")|vega|genki/i));
+  it('does not point to the source code, which is to stay closed', () => expect(html + JSON.stringify([TABS, ASKS, MORE, QUESTIONS])).not.toMatch(/github|open.?source/i));
   it('says that the coach is not ready wherever it can be tried', () => {
     expect(html).toContain('Coming later. These answers are examples.');
     expect(TABS.find(tab => tab.name === COACH_NAME)?.about).toContain('isn’t ready yet');
