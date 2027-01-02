@@ -22,7 +22,7 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 
 it('says what is kept where before asking for anything, and leads a returning person to the same step', async () => {
   expect(heading().textContent).toBe('Sign up');
-  expect(container.textContent).toContain('Videos and body measurements stay on this device.');
+  expect(container.textContent).toContain('Videos and body measurements aren’t uploaded.');
   await press('I have an account'); expect(heading().textContent).toBe('Sign in');
   await press('Continue with email'); expect(heading().textContent).toBe('Your email');
   expect(document.activeElement).toBe(field());

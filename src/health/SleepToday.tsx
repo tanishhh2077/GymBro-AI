@@ -29,9 +29,10 @@ export function SleepToday({ sleep, workout, onPick, onNeed }: { sleep: SleepDay
     </div>}
     <Stepper label="Sleep you need" what="sleep" text={lengthText(need, true)} atLeast={need <= SLEEP_NEED.least} atMost={need >= SLEEP_NEED.most} onStep={by => onNeed(Math.max(SLEEP_NEED.least, Math.min(SLEEP_NEED.most, need + by * SLEEP_NEED.step)))} />
     <details className="health-reads health-how"><summary>How this is worked out<ChevronDownIcon aria-hidden="true" width="20" height="20" /></summary>
-      <p><b>Sleep debt</b>What you missed against the sleep you need. Recent nights count most. Longer nights and naps pay it back. Most adults need 7 to 9 hours, and teenagers 8 to 10.</p>
-      <p><b>Energy</b>An estimate of how alert you are likely to be, from when and how long you slept. It follows a published fatigue model of an average person, so your own day can differ.</p>
+      <p><b>Sleep debt</b>What you missed against the sleep you need. Recent nights count most. Longer nights and naps bring it down. Most adults need 7 to 9 hours, and teenagers 8 to 10.</p>
+      <p><b>Energy</b>An estimate of how alert you are likely to be, from when and how long you slept. It follows a published fatigue model of an average person, so your own day can differ. Don’t use it to decide whether you are awake enough to drive or work safely.</p>
       <p><b>Best time to lift</b>Many people are a little stronger later in the day. After a short night, strength holds up better soon after waking. The difference is small, so a time you can keep matters more.</p>
+      <p><b>Not a medical test</b>This can’t find a sleep problem. If you are often tired or sleep badly, talk to a doctor.</p>
     </details>
   </>;
 }

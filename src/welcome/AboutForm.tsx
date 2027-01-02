@@ -30,7 +30,7 @@ export function AboutForm({ about, figure, onFigure, heading, action, busy, onDo
   const metric = unit === 'kg';
   return <form ref={form} noValidate onSubmit={done}>
     <h1 ref={heading} tabIndex={-1}>About you</h1>
-    <p className="welcome-note">All optional. This stays on this device.</p>
+    <p className="welcome-note">All optional. This isn’t uploaded.</p>
     <div className="welcome-fields">
       <div><label htmlFor={`${id}-name`}>Name</label>{input('name', 'Name', { words: true, max: 40 })}</div>
       <div className="welcome-row">

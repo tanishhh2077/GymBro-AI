@@ -83,7 +83,7 @@ it('shows sleep debt and offers a lighter workout after a short night, or the on
   await open({ read: async () => records(fortnight(5)) }, true, { history: [legDay(4)] });
   expect(text()).toContain('Slept 5 h, so go lighter if you like');
   await press('Sleep');
-  expect(text()).toContain('3 h of sleep debt'); expect(text()).toContain('You slept 5 h. Most people lift a little less');
+  expect(text()).toContain('3 h of sleep debt'); expect(text()).toContain('You slept 5 h. Many people lift a little less');
   expect(named('As planned')).toHaveLength(1);
   await press('Lighter Leg Day');
   expect(text()).toContain('One set fewer of each after a short night'); expect(text()).toContain('2 × 5');

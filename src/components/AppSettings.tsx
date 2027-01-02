@@ -49,7 +49,7 @@ export function AppSettings({ open, onOpenChange, triggerRef, appearance, onNavi
         <div className="lift-rows">{places.map(([target, label]) =>
           <button key={target} type="button" className="lift-row settings-row" onClick={() => { navigating.current = onNavigate(target); }}>{label}<ChevronRightIcon aria-hidden="true" width="22" height="22" /></button>)}</div>
         <div className="settings-looks">{appearance}</div>
-        <p className="settings-note">{hasAccount ? 'Videos and body measurements stay on this device. A backup file keeps a copy of your measurements.'
+        <p className="settings-note">{hasAccount ? 'Videos and body measurements aren’t uploaded. A backup file keeps a copy of your measurements.'
           : 'Workouts are saved on this device. Clearing app data removes them. Keep a backup file for recovery.'}</p>
       </Dialog.Content>
     </Dialog.Portal>
