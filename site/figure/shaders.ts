@@ -1,7 +1,7 @@
 // The drawing programs (GLSL, the graphics chip's own language) for the page's detailed figure. The metal is lit by a
 // small imagined photo studio, so it reflects windows of light with shape to them instead of one even shine.
 
-import { MUSCLE } from '../../src/body3d/muscleLook';
+import { LAID, MUSCLE } from '../../src/body3d/muscleLook';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler3D;precision highp sampler2DArray;`;
@@ -16,8 +16,8 @@ vec3 trail(vec3 p,float free,float id){float k=free*255.;
 // what the surface program needs: U how lit the muscle is, B where it is on the fiber chart, H hair, O the same spot on the standing figure
 const SKIN = `
 layout(location=4)in vec3 skin;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;uniform float on[10];
-out float U;out vec4 B,L;out vec3 H,P,N,O,A;
-void dress(vec3 p,vec3 n,int gi,vec3 rest){vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;B=fib;A=skin;O=rest;
+out float U;` + LAID + `out vec4 L;out vec3 H,P,N,O,A;
+void dress(vec3 p,vec3 n,int gi,vec3 rest){vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;lay(fib);A=skin;O=rest;
  H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);
  P=w.xyz;N=mat3(M)*n;L=LVP*vec4(P+N*.004,1.);gl_Position=VP*w;}`;
 
@@ -70,7 +70,7 @@ vec3 comb(vec3 n,float h){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,n),s=cross(n,a);flo
 
 /** Cast metal skin, dark hair, matte shorts, and red muscle that shows through the metal where it is lit. */
 export const SURFACE = HEAD + `
-in float U;in vec4 B;in vec3 H,P,N,O,A;out vec4 col;uniform mat4 M;uniform vec3 eye,key,ho,hx;uniform sampler3D grain;uniform sampler2DArray chart;` + LIGHT + `
+in float U;in vec4 D,C,B;in vec3 H,P,N,O,A;out vec4 col;uniform mat4 M;uniform vec3 eye,key,ho,hx;uniform sampler3D grain;uniform sampler2DArray chart;` + LIGHT + `
 float shadow(){vec3 s=L.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;float r=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)r+=texture(sh,vec3(s.xy+vec2(i,j)*1.7/1536.,s.z-.0016));return r/25.;}` + FIBRES + MUSCLE + `
 // a slow unevenness from the casting, then the fine grain a blasted surface keeps. xyz leans the surface, w is its height
 vec4 casting(vec3 p){return (texture(grain,p*7.)-.5)*.16+(texture(grain,p.yzx*33.+.37)-.5)*.34+(texture(grain,p.zxy*97.+.71)-.5)*.9;}

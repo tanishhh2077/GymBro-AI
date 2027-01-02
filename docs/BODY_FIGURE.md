@@ -81,8 +81,9 @@ this repository.
 chart, one sheet for each muscle, for both figures and for the landing page. The
 skin looks the chart up at every pixel. Fiber directions used to be stored at the
 points of the skin, and the fine lines then broke at the edge of every triangle and
-looked jagged. Drawing the chart takes about half a second on a cloud machine, in a
-worker beside the page; until it is ready a lit muscle is plain red. Tendon ends sink
+looked jagged. Near the edge between two muscles the skin knows its place on both
+sheets, so the edge runs smoothly through the middle of triangles instead of tearing
+along them. Drawing the chart takes about a second on a cloud machine, in a beside the page; until it is ready a lit muscle is plain red. Tendon ends sink
 back into the skin's own color.
 
 `src/body3d/muscleLook.ts` turns the chart into a shape for both: round bellies with

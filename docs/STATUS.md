@@ -15,12 +15,14 @@ usage, and these documents are the only handoff; see D-016 in
 Claude Code (Opus 5.6). The red fibers ran in zigzags, worst on the back. They are now
 looked up at every pixel from one chart that the app and the landing page share, the
 squat shows them too, and pale tendon patches are gone. Lit muscles also have real
-depth now: bellies, grooves and bundles that catch the light. How it works:
+depth now: bellies, grooves and bundles that catch the light. A second pass then fixed
+what still looked torn or unfinished: the edges between muscles, tendon ends, the middle
+of the body and the ribs. How it works:
 [BODY_FIGURE.md](BODY_FIGURE.md#the-fibers-on-lit-muscles).
 
-- Checks in a cloud session on Node 22: 4,095 unit tests, lint, both builds, and the 17
+- Checks in a cloud session on Node 22: 4,098 unit tests, lint, both builds, and the 17
   browser tests of the screens with a figure. Every muscle looked at up close, standing
-  and in the squat, on the man and the woman.
+  and in the squat, on the man and the woman, and the bench press and deadlift looked at.
 - Limits: the lit muscles cost the graphics chip more than before, and speed and look
   were not tried on a real phone or in Safari.
 

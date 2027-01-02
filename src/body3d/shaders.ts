@@ -1,7 +1,7 @@
 // The body's drawing programs (GLSL, the graphics chip's own language). Kept close to the approved mockup, because small
 // changes here change the look. The heart and brain are blended over the body; the floor, rack and bar have their own pair.
 
-import { MUSCLE } from './muscleLook';
+import { LAID, MUSCLE } from './muscleLook';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;`;
@@ -29,20 +29,20 @@ ${HANG}float kpose(float w){float k=clamp(pose*1.25-w*.25,0.,1.);return k*k*(3.-
 
 // the standing figure, and the pose it wakes up from
 export const VS = HEAD + GEO + `
-layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;uniform float on[10];out float U;out vec4 B;out vec3 H;
+layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;uniform float on[10];out float U;` + LAID + `out vec3 H;
 out vec3 P,N,O;out vec3 A;out vec4 L;
-void main(){vec3 n=mix(n0,n1,kpose(at.y));vec3 p=place(a0,a1,n,at.y);O=lo+size*a1;int gi=int(mu.y*255.+.5);float hw=gi==11||gi==13?1.:neck(p);vec3 pv=nk+vec3(0.,turn.z*.5,.02);p=pv+swing(p-pv,hw);n=swing(n,hw);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=at;L=LVP*vec4(w.xyz+N*.004,1.);B=fib;gl_Position=VP*w;}`;
+void main(){vec3 n=mix(n0,n1,kpose(at.y));vec3 p=place(a0,a1,n,at.y);O=lo+size*a1;int gi=int(mu.y*255.+.5);float hw=gi==11||gi==13?1.:neck(p);vec3 pv=nk+vec3(0.,turn.z*.5,.02);p=pv+swing(p-pv,hw);n=swing(n,hw);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=at;L=LVP*vec4(w.xyz+N*.004,1.);lay(fib);gl_Position=VP*w;}`;
 
 // someone's own shape: the body it was, the body it is becoming and how far along. O is the sculpted figure, which the hair is drawn on
 export const VS_SHAPE = HEAD + `uniform vec3 lo,size;uniform mat4 M,VP,LVP;uniform float pose;` + HANG + `
-layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=5)in vec3 rest;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;layout(location=9)in float s0;layout(location=10)in float s1;uniform float on[10];out float U;out vec4 B;out vec3 H;
+layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=5)in vec3 rest;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;layout(location=9)in float s0;layout(location=10)in float s1;uniform float on[10];out float U;` + LAID + `out vec3 H;
 out vec3 P,N,O;out vec3 A;out vec4 L;
-void main(){vec3 n=mix(n0,n1,pose);vec3 p=mix(a0,a1,pose);O=lo+size*rest;int gi=int(mu.y*255.+.5);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=vec3(mix(s0,s1,pose),at.yz);L=LVP*vec4(w.xyz+N*.004,1.);B=fib;gl_Position=VP*w;}`;
+void main(){vec3 n=mix(n0,n1,pose);vec3 p=mix(a0,a1,pose);O=lo+size*rest;int gi=int(mu.y*255.+.5);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=vec3(mix(s0,s1,pose),at.yz);L=LVP*vec4(w.xyz+N*.004,1.);lay(fib);gl_Position=VP*w;}`;
 
 export const FS_DEPTH = HEAD + `out vec4 c;void main(){c=vec4(0.,0.,0.,1.);}`;
 
 const COMMON = `
-in float U;in vec4 B;in vec3 H;uniform vec3 ho,hx;
+in float U;in vec4 B,C,D;in vec3 H;uniform vec3 ho,hx;
 in vec3 P,N,O;in vec3 A;in vec4 L;out vec4 col;
 uniform vec3 eye;uniform float front,settle;uniform highp sampler2DShadow sh;uniform highp sampler2DArray chart;
 float shadow(){vec3 s=L.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;float r=0.,z=s.z-.0016;const float q=3.4/1536.;r=texture(sh,vec3(s.xy,z))+texture(sh,vec3(s.xy+vec2(q,q),z))+texture(sh,vec3(s.xy+vec2(-q,q),z))+texture(sh,vec3(s.xy+vec2(q,-q),z))+texture(sh,vec3(s.xy+vec2(-q,-q),z));if(r<.001||r>4.999)return r/5.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)if(i*i+j*j!=0&&i*i+j*j!=8)r+=texture(sh,vec3(s.xy+vec2(i,j)*1.7/1536.,z));return r/25.;}
@@ -122,9 +122,9 @@ void main(){vec2 d=(u-spot.xy)*vec2(asp,1.);float k=exp(-dot(d,d)*5.5)*spot.z;c=
 // a lift: each point sits between two key poses. O is the same spot on the standing figure, which the fibers are drawn on
 export const VS_CLIP = HEAD + HANG + `
 uniform vec3 lo,size,slo,ssize;uniform mat4 M,VP,LVP;uniform float pose;uniform float on[10];
-layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=6)in vec2 mu;layout(location=5)in vec3 rest;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;out float U;out vec4 B;out vec3 H;
+layout(location=0)in vec3 a0;layout(location=1)in vec3 a1;layout(location=2)in vec3 n0;layout(location=3)in vec3 n1;layout(location=4)in vec3 at;layout(location=6)in vec2 mu;layout(location=5)in vec3 rest;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;out float U;` + LAID + `out vec3 H;
 out vec3 P,N,O;out vec3 A;out vec4 L;
-void main(){vec3 n=mix(n0,n1,pose);vec3 p=lo+size*mix(a0,a1,pose);O=slo+ssize*rest;int gi=int(mu.y*255.+.5);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;B=fib;H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=at;L=LVP*vec4(w.xyz+N*.004,1.);gl_Position=VP*w;}`;
+void main(){vec3 n=mix(n0,n1,pose);vec3 p=lo+size*mix(a0,a1,pose);O=slo+ssize*rest;int gi=int(mu.y*255.+.5);if(gi==13)p=trail(p,mu.x,mv.x);vec4 w=M*vec4(p,1.);U=gi<10?mu.x*mix(on[int(mv.x*255.+.5)],on[gi],mv.y):0.;lay(fib);H=gi<10?vec3(0.):gi==11?vec3(1.,mu.x,1.):gi==13?vec3(1.,mv.y,3.+floor(mv.x*255.+.5)):vec3(mu.x,0.,gi==12?-1.:0.);P=w.xyz;N=mat3(M)*n;A=at;L=LVP*vec4(w.xyz+N*.004,1.);gl_Position=VP*w;}`;
 
 export const FS_CLIP = FS_SCULPT.replace('c*=mix(.5,1.,smoothstep(-.02,.20,P.y));', 'c*=.92;');
 

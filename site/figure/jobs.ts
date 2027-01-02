@@ -27,7 +27,7 @@ export async function run(job: Job): Promise<Results[Job['kind']]> {
   }
   if (job.kind === 'chart') return chart ??= drawChart();
   const body = grown(job.figure);
-  if (job.kind === 'fibres') return layFibres(body.head, body.places, body.muscle, chart ??= drawChart());
+  if (job.kind === 'fibres') return layFibres(body.head, body.places, body.muscle, body.index);
   if (job.kind === 'rig') { const { head, bytes } = await openPacked<RigHead>(job.file); rigs.set(job.figure, readRig(head, bytes, body.guess)); return null; }
   const rig = rigs.get(job.figure);
   if (!rig) throw new Error('The joints have to be opened first.');

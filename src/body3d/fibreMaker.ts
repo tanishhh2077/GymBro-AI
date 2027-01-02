@@ -20,8 +20,8 @@ function inWorker(task: FibreTask): Promise<Fibres> {
 export function fibresOf(figure: Figure, { head, arrays }: Opened<FigureHead>): Promise<Fibres> {
   const known = made.get(figure);
   if (known) return known;
-  const task: FibreTask = { head: { n: head.points, names: head.names, j1: head.j1, lo: head.lo, hi: head.hi }, places: arrays.p1 as Uint16Array, muscle: arrays.muscle as Uint8Array };
-  const making = inWorker(task).catch(() => { const chart = drawChart(); return { chart, laid: layFibres(task.head, task.places, task.muscle, chart) }; });
+  const task: FibreTask = { head: { n: head.points, names: head.names, j1: head.j1, lo: head.lo, hi: head.hi }, places: arrays.p1 as Uint16Array, muscle: arrays.muscle as Uint8Array, index: arrays.index as unknown as Uint32Array };
+  const making = inWorker(task).catch(() => { return { chart: drawChart(), laid: layFibres(task.head, task.places, task.muscle, task.index) }; });
   made.set(figure, making);
   return making;
 }
