@@ -1,7 +1,7 @@
 # The 3D body: files, sources and licences
 
 `src/body3d/` draws a sculpted man and woman with WebGL 2, the browser's direct
-route to the graphics chip. The figures come from three packed files in
+route to the graphics chip. The figures come from packed files in
 `public/models/body/`, which the app serves itself. Nothing is fetched from
 another site.
 
@@ -12,6 +12,14 @@ another site.
 | `organs.body` | the heart and the brain | `8c1a3f9ac5471431eecc7774d0f8cfc1aff3ed50331155ebc362f9f6604084b6` |
 | `male-shares.body` | how much each point of the man belongs to an arm and to the head, for reshaping | `b1dcdf2972299b1d3497843269b3381697a07480d085ad89277576b91089afef` |
 | `female-shares.body` | the same for the woman | `f99f70c9f081f7f4998f7edd682f468a7a0bc9196cd29bad0b4b927c4266f4c9` |
+| `male-bench.body` | the man's bench press in five poses | `72714b9d8afbda7aeedf5bbc95c499bcb63230286ec5c5b7fc44229323d41ce0` |
+| `male-deadlift.body` | his deadlift in six poses | `ddd0b9c9d643fc6992e37dede03d9c4d151b3cb401eb0de5b94e51e3aaebd446` |
+| `female-bench.body` | the woman's bench press in five poses | `9bcf044a066c324182d9968a9c9afd4b3576eefea4ed29ee581a8ff592283fe6` |
+| `female-deadlift.body` | her deadlift in six poses | `c3161fabfc42f1257072fea1e71eb60658e744c70d1da0a3754406aebc46402a` |
+
+A lift file holds only where each point of its own figure goes, so it must be made
+again when the points of `male.body` or `female.body` change. The app opens one only
+when Check your form replays that lift.
 
 ## Sources and licences
 
@@ -40,13 +48,19 @@ To change one, edit the outlines and repack.
 differently: one file for each body, one for how its skin follows the joints, and
 one for each of the squat, bench press and deadlift. The joint weights come from
 MakeHuman (CC0). Their muscle areas are the same ones drawn for the app, and the
-page's footer names the sources. They are not in the app.
+page's footer names the sources. They are not in the app, but the app's bench press
+and deadlift are made from them.
+
+For those, each point of the app's figure follows the 14 points of the page's skin
+that lie nearest to it, both standing and in the squat. No point is more than 7 mm
+from its nearest one. The hands are the app's own closed hand from the squat.
+`src/body3d/liftPoses.test.ts` checks the hands and their distance from the bar.
 
 Their hands come from the app's files. The page's skin has about six times as many
 points, so the original sculpted hand was bent onto the approved one: no approved
 point is more than 6 mm from a point of the page's skin, standing or in the squat.
-The app has no bench press or deadlift, so there the closed hand from the squat is
-set on the bar and the arm follows it. The deadlift was posed again on 2026-12-31:
+In the bench press and deadlift the closed hand from the squat is set on the bar
+and the arm follows it. The deadlift was posed again on 2026-12-31:
 the bar used to pass through the legs. `site/figure/sameBody.test.ts` checks all of
 this. Both hands were looked at up close, standing and in every lift, on both
 figures. SHA-256 of the files that were looked at:

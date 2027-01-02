@@ -1,4 +1,5 @@
 import type { NormalizedLandmark, PoseResult } from '@/types';
+import { findLift } from './liftFindings';
 import type { Rep } from './repFindings';
 
 /**
@@ -13,7 +14,7 @@ export type RecognizedExercise = 'back-squat' | 'deadlift' | 'bench-press';
 const P = {
   minVisibility: .5, minSeenShare: .6, minFrames: 15,
   /** Degrees the torso leans from upright: lying on a bench, and bent over at the bottom of a deadlift. */
-  lying: 60, lyingShare: .8, bentOver: 35,
+  lying: 60, lyingShare: .8, bentOver: 35, upright: 45,
   /** Hips drop at least this share of a leg, or the lift is not a squat or a deadlift. */
   minHipDrop: .18,
   /** Hands this close to the shoulders hold a bar on the back or a weight at the chest, in torso lengths. */
@@ -66,6 +67,10 @@ function shapeOf(marks: readonly NormalizedLandmark[] | null, width: number, hei
  * are broad families: a front squat reads as a squat, and a Romanian deadlift as a deadlift, so people can change it.
  */
 export function recognizeExercise(pose: Readonly<PoseResult>): RecognizedExercise | null {
+  // Plates and benches often hide the feet. A set that could be counted without them names the lift too.
+  return nameFromWholeBody(pose) ?? (['bench-press', 'deadlift'] as const).find(lift => findLift(pose, lift).status === 'counted') ?? null;
+}
+function nameFromWholeBody(pose: Readonly<PoseResult>): RecognizedExercise | null {
   const shapes = pose.frames.flatMap(f => shapeOf(f.landmarks, pose.width, pose.height) ?? []);
   if (shapes.length < P.minFrames || shapes.length < P.minSeenShare * pose.frames.length) return null;
   const torso = at(shapes.map(s => s.torso), .5), leg = at(shapes.map(s => s.leg), .9), hands = shapes.map(s => s.handDrop / torso);
@@ -76,7 +81,8 @@ export function recognizeExercise(pose: Readonly<PoseResult>): RecognizedExercis
   }
   const heights = shapes.map(s => s.hips), low = at(heights, .15), drop = at(heights, .9) - low;
   if (drop < P.minHipDrop * leg) return null;
-  const bottom = shapes.filter(s => s.hips <= low + .1 * drop);
+  const bottom = shapes.filter(s => s.hips <= low + .1 * drop), top = shapes.filter(s => s.hips >= low + .9 * drop);
+  if (at(top.map(s => s.lean), .5) > P.upright) return null;
   if (at(bottom.map(s => s.step), .5) > P.maxStep * leg || at(bottom.map(s => s.kneeGap), .5) > P.maxKneeGap * leg) return null;
   if (shapes.filter(s => Math.abs(s.handDrop) <= P.handsAtShoulders * torso).length >= P.lyingShare * shapes.length) return 'back-squat';
   const hanging = at(shapes.map(s => s.elbow), .25) >= P.hangingElbow && at(hands, .1) > P.handsAtShoulders;

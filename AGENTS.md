@@ -182,6 +182,8 @@ task. They must not interfere with one another:
   and shows all of it in the installed app, marked as a test. Check the count and
   takeaway again before anyone but the user gets the app. Other findings need
   their own decision.
+  D-106 does the same for the deadlift and bench press (`src/core/liftFindings.ts`), with
+  the same check before anyone else gets the app.
 
 - D-082 removed the Endurance screen and the coach demo. `vega/` stays as a
   separate app until Mitra replaces it: do not connect to it, and never send it

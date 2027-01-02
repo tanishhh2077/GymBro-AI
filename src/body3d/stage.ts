@@ -1,4 +1,4 @@
-import type { Figure, FigureArray, FigureHead, Opened, OrganHead, Stretch, Vec3 } from './figureFile';
+import type { Figure, FigureArray, FigureHead, LiftHead, LiftName, LiftPoses, Opened, OrganHead, Stretch, Vec3 } from './figureFile';
 import { buildGym, type Solid } from './gym';
 import { HairSpring } from './hair';
 import { clamp, easeOut, lookAt, mix, multiply, orthographic, perspective, span, turnY, type Mat4 } from './matrix';
@@ -30,6 +30,8 @@ export type StageShape = Pick<BodyShape, 'places' | 'facing' | 'shade' | 'joints
 
 interface Own { mesh: Mesh; buffers: Record<'places' | 'facing' | 'shade', [WebGLBuffer, WebGLBuffer]>; from: StageShape; to: StageShape; along: number; plain: boolean }
 
+/** How far forward the rack stands for each lift, in metres: close behind a bench, and nowhere near a deadlift. */
+const RACK_AT = { squat: 0, bench: .4, deadlift: null } as const, FLOOR_CORNERS = 6;
 const FIELD_OF_VIEW = .42, SHADOW_SIZE = 1024;
 const WAKE = { light: [.22, 1.05], pose: [.42, 1.4], breath: [1.5, 5.2], joints: [.5, .95] } as const;
 /** Seconds the figure takes to wake up. */
@@ -60,9 +62,10 @@ export class BodyStage {
   private head: FigureHead;
   private programs: Record<'back' | 'shadow' | 'body' | 'shape' | 'shapeShadow' | 'halo' | 'organ' | 'lift' | 'liftShadow' | 'prop' | 'propShadow' | 'pool', Program>;
   private standing: Mesh;
-  private poses: Mesh[];
+  private lifts: Partial<Record<'squat' | LiftName, { poses: LiftPoses; meshes: Mesh[] }>> = {};
+  private liftMeshes: (arrays: Record<string, FigureArray>, poses: number, places: string, normals: string) => Mesh[];
   private organs: Record<'heart' | 'brain', Mesh & { scale: number }>;
-  private gym: Record<'room' | 'bar', Mesh>;
+  private gym: Record<'room' | 'bar' | 'bench', Mesh>;
   private empty: WebGLVertexArrayObject;
   private shadowMap: WebGLTexture;
   private shadowFrame: WebGLFramebuffer;
@@ -118,14 +121,15 @@ export class BodyStage {
     const laid = new Float32Array(this.head.points * 4);
     const surface: Array<[number, FigureArray | Float32Array<ArrayBuffer>, number]> = [[4, a.skin, 3], [6, a.muscle, 2], [7, a.blend, 2], [8, laid, 4]];
     this.standing = mesh([[0, a.p0, 3], [1, a.p1, 3], [2, a.n0, 3], [3, a.n1, 3], ...surface], a.index);
-    this.poses = Array.from({ length: this.head.squat.poses - 1 }, (_, i) =>
-      mesh([[0, a[`sp${i}`], 3], [1, a[`sp${i + 1}`], 3], [2, a[`sn${i}`], 3], [3, a[`sn${i + 1}`], 3], [5, a.p1, 3], ...surface], a.index));
+    this.liftMeshes = (from, poses, p, n) => Array.from({ length: poses - 1 }, (_, i) =>
+      mesh([[0, from[`${p}${i}`], 3], [1, from[`${p}${i + 1}`], 3], [2, from[`${n}${i}`], 3], [3, from[`${n}${i + 1}`], 3], [5, a.p1, 3], ...surface], a.index));
+    this.lifts.squat = { poses: this.head.squat, meshes: this.liftMeshes(a, this.head.squat.poses, 'sp', 'sn') };
     this.laid = sent.get(laid)!;
     this.chart = this.chartOf(1, 1, 1, new Float32Array(4));
     const o = organs.arrays, organ = (name: 'heart' | 'brain') => ({ ...mesh([[0, o[`${name}P`], 3], [1, o[`${name}N`], 3]], o[`${name}I`]), scale: organs.head[name].scale });
     this.organs = { heart: organ('heart'), brain: organ('brain') };
     const gym = buildGym();
-    this.gym = { room: this.solid(gym.room), bar: this.solid(gym.bar) };
+    this.gym = { room: this.solid(gym.room), bar: this.solid(gym.bar), bench: this.solid(gym.bench) };
     this.skin = { places: a.p1, muscle: a.muscle };
     let sculpted: StageShape | undefined;
     this.sculpted = () => sculpted ??= { places: Float32Array.from(a.p1, (v, i) => this.head.lo[i % 3] + v / 65535 * (this.head.hi[i % 3] - this.head.lo[i % 3])),
@@ -146,9 +150,21 @@ export class BodyStage {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowMap, 0);
     gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     canvas.addEventListener('webglcontextlost', this.contextLost);
-    // The first draw of a pose makes the chip prepare it, which would stall the first squat. Do it now, unseen.
-    const unlit = new Float32Array(10);
-    for (let i = 0; i < this.poses.length; i++) this.drawSquat((i + .5) / this.poses.length, { half: 1.4, cy: .9, x: 0, y: 0, angle: 0, up: .06 }, unlit, 0, true);
+    this.prepare('squat');
+  }
+
+  /** The first draw of a pose makes the chip prepare it, which would stall the first rep. Do it now, unseen. */
+  private prepare(name: 'squat' | LiftName) {
+    const unlit = new Float32Array(10), poses = this.lifts[name]!.meshes.length;
+    for (let i = 0; i < poses; i++) this.drawLift(name, (i + .5) / poses, { half: 1.4, cy: .9, x: 0, y: 0, angle: 0, up: .06 }, unlit, 0, true);
+  }
+
+  /** Adds a lift from a file of its own, made for the same points as this figure. */
+  addLift(name: LiftName, { head, arrays }: Opened<LiftHead>) {
+    if (head.points !== this.head.points) throw new Error('This lift belongs to another figure.');
+    if (this.lost || this.lifts[name]) return;
+    this.lifts[name] = { poses: head.lift, meshes: this.liftMeshes(arrays, head.lift.poses, 'p', 'n') };
+    this.prepare(name);
   }
 
   /** Draws the fibers on lit muscles, which are plain red until this is called. */
@@ -332,7 +348,7 @@ export class BodyStage {
     this.intoShadowMap(() => { this.use(own ? this.programs.shapeShadow : this.programs.shadow, { ...values, VP: LVP }); gl.bindVertexArray(figure.array); this.triangles('shadow'); });
     this.backdrop(w, h, values);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
-    this.use(this.programs.pool, values); gl.bindVertexArray(this.gym.room.array); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    this.use(this.programs.pool, values); gl.bindVertexArray(this.gym.room.array); gl.drawElements(gl.TRIANGLES, FLOOR_CORNERS, gl.UNSIGNED_SHORT, 0);
     gl.depthMask(true); gl.disable(gl.BLEND);
     this.use(own ? this.programs.shape : this.programs.body, values); gl.bindVertexArray(figure.array); this.triangles(this.listFor(camera));
     // The heart shows through the chest from the front only; the brain fills the head, so it shows from every side.
@@ -359,36 +375,43 @@ export class BodyStage {
   }
 
   /** A back squat; depth runs from 0, standing, to 1, the bottom. `half` draws it on the left (0) or right (1) half, with hair of its own. */
-  drawSquat(depth: number, camera: Camera, on: MuscleLight, dt: number, still: boolean, half?: 0 | 1) {
-    const size = this.fit();
-    if (!size) return;
-    const gl = this.gl, b = this.head, lift = b.squat, { h } = size, w = half === undefined ? size.w : Math.floor(size.w / 2), left = half ? size.w - w : 0, aspect = w / h;
-    const at = Math.min(.9999, Math.max(0, depth)) * (lift.poses - 1), i = Math.floor(at), pose = at - i, mesh = this.poses[i], up = camera.up ?? 0;
+  drawSquat(depth: number, camera: Camera, on: MuscleLight, dt: number, still: boolean, half?: 0 | 1) { this.drawLift('squat', depth, camera, on, dt, still, half); }
+
+  /** A lift; depth runs from 0, locked out, to 1, the lowest point. Nothing is drawn before `addLift` has brought it. */
+  drawLift(name: 'squat' | LiftName, depth: number, camera: Camera, on: MuscleLight, dt: number, still: boolean, half?: 0 | 1) {
+    const size = this.fit(), shown = this.lifts[name];
+    if (!size || !shown) return;
+    const gl = this.gl, b = this.head, lift = shown.poses, { h } = size, w = half === undefined ? size.w : Math.floor(size.w / 2), left = half ? size.w - w : 0, aspect = w / h;
+    const at = Math.min(.9999, Math.max(0, depth)) * (lift.poses - 1), i = Math.floor(at), pose = at - i, mesh = shown.meshes[i], up = camera.up ?? 0;
     const distance = camera.half / Math.tan(FIELD_OF_VIEW / 2), eye: Vec3 = [0, camera.cy + Math.sin(up) * distance, Math.cos(up) * distance];
     const lens = perspective(FIELD_OF_VIEW, aspect, .25, distance + 5);
     lens[8] = -camera.x; lens[9] = -camera.y;
     const VP = multiply(lens, lookAt(eye, [0, camera.cy, 0])), LVP = multiply(orthographic(1.25, 1.25, 2.8), lookAt([-.95, 1.75, .42], [0, .8, 0]));
     const skull = b.names.indexOf('Head'), head = between(lift.joints[i][skull], lift.joints[i + 1][skull], pose), rest = b.j1[skull];
-    const sway = (half ? this.otherHair : this.hair).drift('squat', this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
+    const sway = (half ? this.otherHair : this.hair).drift(name, this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
     if (this.figure === 'male') sway[1] *= 1.9;
     const values: Uniforms = {
       lo: lift.lo, size: minus(lift.hi, lift.lo), slo: b.lo, ssize: minus(b.hi, b.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, nk: head, turn: [0, 0, 0], sway,
       front: 2, settle: 1, ho: [0, -9, 0], hx: [0, 0, 0], move: [0, 0, 0], b0: DARK, b1: [.100, .096, .088], spot: [.5, .62, 1],
     };
     const bar = [0, mix(lift.bar[i][0], lift.bar[i + 1][0], pose), mix(lift.bar[i][1], lift.bar[i + 1][1], pose)];
-    const part = (program: Program, shared: Uniforms, name: 'room' | 'bar') => {
-      this.use(program, name === 'bar' ? { ...shared, move: bar } : shared);
-      gl.bindVertexArray(this.gym[name].array); gl.drawElements(gl.TRIANGLES, this.gym[name].count, gl.UNSIGNED_SHORT, 0);
+    const places = { floor: [0, 0, 0], rack: RACK_AT[name] === null ? null : [0, 0, RACK_AT[name]], bar, bench: lift.pad ? [0, 0, lift.pad[0]] : null };
+    const part = (program: Program, shared: Uniforms, piece: keyof typeof places) => {
+      const move = places[piece], { array, count } = this.gym[piece === 'floor' || piece === 'rack' ? 'room' : piece];
+      if (!move) return;
+      this.use(program, { ...shared, move }); gl.bindVertexArray(array);
+      if (piece === 'rack') gl.drawElements(gl.TRIANGLES, count - FLOOR_CORNERS, gl.UNSIGNED_SHORT, FLOOR_CORNERS * 2);
+      else gl.drawElements(gl.TRIANGLES, piece === 'floor' ? FLOOR_CORNERS : count, gl.UNSIGNED_SHORT, 0);
     };
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     this.intoShadowMap(() => {
       const lit = { ...values, VP: LVP };
       this.use(this.programs.liftShadow, lit); gl.bindVertexArray(mesh.array); this.triangles('shadow');
-      part(this.programs.propShadow, lit, 'bar');
+      part(this.programs.propShadow, lit, 'bar'); part(this.programs.propShadow, lit, 'bench');
     });
     if (half !== undefined) { gl.enable(gl.SCISSOR_TEST); gl.scissor(left, 0, w, h); }
     this.backdrop(w, h, values, left);
-    part(this.programs.prop, values, 'room'); part(this.programs.prop, values, 'bar');
+    for (const piece of ['floor', 'rack', 'bar', 'bench'] as const) part(this.programs.prop, values, piece);
     this.use(this.programs.lift, values); gl.bindVertexArray(mesh.array); this.triangles(this.listFor(camera));
     gl.disable(gl.SCISSOR_TEST);
     this.bones.style.display = 'none';

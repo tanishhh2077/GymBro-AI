@@ -10,7 +10,7 @@ const REASONS: Record<NotCountedReason, string> = {
   'no-full-reps': 'No clear squats from standing to standing were found.',
   'invalid-pose': 'The body tracking for this video can\u2019t be used.',
 };
-const BUTTON = 'min-h-11 min-w-11 rounded-md border border-transparent bg-white/5 px-3 py-2 text-sm tabular-nums text-slate-200 hover:bg-white/10 aria-[current]:border-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+export const REP_BUTTON = 'min-h-11 min-w-11 rounded-md border border-transparent bg-white/5 px-3 py-2 text-sm tabular-nums text-slate-200 hover:bg-white/10 aria-[current]:border-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 const list = (reps: readonly number[]) => reps.length === 1 ? `Rep ${reps[0]}` : `Reps ${reps.slice(0, -1).join(', ')} and ${reps[reps.length - 1]}`;
 /** What stood out, in a few words. A set that could not be compared is never called even. */
@@ -23,6 +23,10 @@ function takeawayFor(reps: number, standouts: readonly RepStandout[] | null, uns
   if (deeper.length) return `${list(deeper)} ${was(deeper)} deeper`;
   return unsure ? `${reps} reps` : 'No rep clearly stood out';
 }
+
+export const LeftOut = () => <p className="mt-3 text-sm text-slate-300">Some movement before the first rep or after the last one isn&rsquo;t counted. If it was a rep, the total is too low.</p>;
+/** Shown before the app passes the accuracy test agreed with the user, so it says so without a tap. */
+export const TestNotice = () => <p className="mt-3 text-sm text-slate-400">This is a test and can be wrong. Check it against the video.</p>;
 
 interface FormCheckProps { findings: RepFindings; time: number; onSeek: (time: number) => void }
 
@@ -42,14 +46,13 @@ export function FormCheck({ findings, time, onSeek }: FormCheckProps) {
     </div>
     <div className="px-4 pb-4">
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
-        {reps.map((rep, i) => <button key={rep.start} type="button" className={BUTTON} aria-current={i === now || undefined}
+        {reps.map((rep, i) => <button key={rep.start} type="button" className={REP_BUTTON} aria-current={i === now || undefined}
           aria-label={`${i + 1}, go to rep ${i + 1}${marked.has(i + 1) ? marked.get(i + 1) === 'deeper' ? ', deeper' : ', higher' : ''}`} onClick={() => onSeek(rep.bottom)}>
           {i + 1}{marked.has(i + 1) && <span aria-hidden="true">{marked.get(i + 1) === 'deeper' ? ' deeper' : ' higher'}</span>}
         </button>)}
       </div>
-      {movementLeftOut && <p className="mt-3 text-sm text-slate-300">Some movement before the first rep or after the last one isn&rsquo;t counted. If it was a rep, the total is too low.</p>}
-      {/* Shown before the app passes the accuracy test agreed with the user, so it says so without a tap. */}
-      <p className="mt-3 text-sm text-slate-400">This is a test and can be wrong. Check it against the video.</p>
+      {movementLeftOut && <LeftOut />}
+      <TestNotice />
       <details className="mt-1 text-sm text-slate-300">
         <summary className="flex min-h-11 cursor-pointer items-center">How this works</summary>
         <p>The figure copies how deep your hips went and when. Its back, arms and feet are not copied from you.</p>

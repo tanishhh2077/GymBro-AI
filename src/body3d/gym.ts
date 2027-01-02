@@ -2,8 +2,8 @@ import type { Vec3 } from './figureFile';
 
 export interface Solid { places: number[]; normals: number[]; colours: number[]; corners: number[] }
 
-/** The floor, rack, bar and plates, built from boxes and drums. Sizes are in metres. */
-export function buildGym(): { room: Solid; bar: Solid } {
+/** The floor, rack, bar, plates and a flat bench whose head end is at 0, built from boxes and drums. Sizes are in metres. */
+export function buildGym(benchHeight = .43): { room: Solid; bar: Solid; bench: Solid } {
   const solid = (): Solid => ({ places: [], normals: [], colours: [], corners: [] });
   const quad = (o: Solid, points: Vec3[], normals: Vec3[], colour: Vec3) => {
     const s = o.places.length / 3;
@@ -30,8 +30,8 @@ export function buildGym(): { room: Solid; bar: Solid } {
     }
   };
   const room = solid(), bar = solid(), steel: Vec3 = [.085, .081, .075], rubber: Vec3 = [.021, .020, .019], hub: Vec3 = [.30, .30, .31];
-  // The floor comes first, so a standing figure can use it alone.
-  quad(room, [[-5, 0, -5], [5, 0, -5], [5, 0, 5], [-5, 0, 5]], [[0, 1, 0]], [.046, .044, .041]);
+  // The floor comes first, so a standing figure can use it alone. It reaches past the sides of a wide screen.
+  quad(room, [[-15, 0, -15], [15, 0, -15], [15, 0, 15], [-15, 0, 15]], [[0, 1, 0]], [.046, .044, .041]);
   for (const s of [-.6, .6]) {
     box(room, [s - .035, 0, -.80], [s + .035, 2.25, -.73], steel);
     box(room, [s - .035, 0, -1.7], [s + .035, 2.25, -1.63], steel);
@@ -47,5 +47,15 @@ export function buildGym(): { room: Solid; bar: Solid } {
     ring(.67, .735, .225, rubber); ring(.735, .74, .10, hub);
     ring(.742, .79, .225, rubber); ring(.79, .795, .10, hub);
   }
-  return { room, bar };
+  const bench = solid(), leather: Vec3 = [.046, .044, .042], length = .98, half = .14, round = .014, curve = 6, top = benchHeight;
+  box(bench, [-half + round, top - .065, 0], [half - round, top, length], leather);
+  box(bench, [-half, top - .065 + round, 0], [half, top - round, length], leather);
+  for (const s of [-1, 1]) for (let i = 0; i < curve; i++) {
+    const at = (share: number): [number, number] => [s * (half - round + round * Math.sin(share * Math.PI / 2)), top - round + round * Math.cos(share * Math.PI / 2)];
+    const a = at(i / curve), b = at((i + 1) / curve), facing = (i + .5) / curve * Math.PI / 2;
+    quad(bench, [[...a, 0], [...a, length], [...b, length], [...b, 0]], [[s * Math.sin(facing), Math.cos(facing), 0]], leather);
+  }
+  box(bench, [-.03, top - .115, .08], [.03, top - .066, length - .08], steel);
+  for (const z of [.12, length - .17]) { box(bench, [-.03, .045, z], [.03, top - .115, z + .05], steel); box(bench, [-.20, 0, z - .005], [.20, .045, z + .055], steel); }
+  return { room, bar, bench };
 }

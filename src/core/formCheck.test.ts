@@ -36,6 +36,14 @@ describe('naming the exercise', () => {
     expect(recognizeExercise(video(12, deadlift))).toBe('deadlift');
     expect(recognizeExercise(video(12, bench))).toBe('bench-press');
   });
+  it('names a deadlift whose feet are behind the plates', () => {
+    const pose = video(12, deadlift);
+    for (const { landmarks } of pose.frames) for (const i of [27, 28]) landmarks![i] = { ...landmarks![i], visibility: .1 };
+    expect(recognizeExercise(pose)).toBe('deadlift');
+  });
+  it('does not call it a squat when the torso never comes up', () => {
+    expect(recognizeExercise(video(12, t => hands(lower(beat(t), 60), .03, .04)))).toBeNull();
+  });
   it('stays silent when it cannot tell', () => {
     const standing = () => squat(0), pushUp = (t: number) => ({ ...bench(t), ...both(13, [.3, .7] as const), ...both(15, [.3, .8 + .1 * beat(t)] as const) });
     // Feet together between reps; from the front only the back knee shows the step.
