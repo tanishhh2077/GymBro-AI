@@ -47,13 +47,14 @@ it('asks each question once, saves the answers and leads Home', async () => {
   await shows('How many days a week do you lift?'); await press('3 days');
   await shows('How do you split them?'); await press('Push, pull, legs');
   await shows('Anything we should work around?'); await press('Knees'); await press('Continue');
+  await shows('How should Mitra talk?'); await press('Few words');
   await shows('About you');
   await press('kg, cm'); await type('Name', 'Asha'); await type('Height, cm', '17'); await press('Woman'); await press('Done');
   expect(host.querySelector('.lift-problem')!.textContent).toContain('centimeters');
   expect(document.activeElement).toBe(host.querySelector('input[name="height"]'));
   await type('Height, cm', '172'); await press('Done');
   await shows('Home');
-  expect(store.getState().data).toMatchObject({ training: { goal: 'muscle', daysPerWeek: 3, plan: { name: 'Push, pull, legs' } },
+  expect(store.getState().data).toMatchObject({ training: { goal: 'muscle', daysPerWeek: 3, coachVoice: 'brief', plan: { name: 'Push, pull, legs' } },
     about: { name: 'Asha', height: 172, lengthUnit: 'cm', figure: 'woman', injuries: ['Knees'] } });
   await reopen(); await shows('Home');
 });
@@ -65,6 +66,7 @@ it('lets every question be skipped and does not ask again', async () => {
   await shows('Anything we should work around?'); await press('Back');
   await shows('How many days a week do you lift?'); await press('Skip');
   await shows('Anything we should work around?'); await press('Nothing right now');
+  await shows('How should Mitra talk?'); await press('Skip');
   await shows('About you'); await press('Skip');
   await shows('Home');
   await reopen(); await shows('Home');
@@ -83,6 +85,7 @@ it('builds a plan from tapped muscles and from typed exercises, a day at a time'
   await act(async () => add.click());
   await shows('Which muscle is it for?'); await press('Legs');
   await shows('Leg Day'); await press('Save my plan');
+  await shows('How should Mitra talk?'); await press('Calm expert');
   await shows('Home');
   expect(store.getState().data.training!.plan).toEqual({ name: 'My own', days: [{ muscles: ['chest'] }, { muscles: ['legs'], exercises: ['Sled push'] }] });
 });

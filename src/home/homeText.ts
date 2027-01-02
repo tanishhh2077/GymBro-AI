@@ -1,8 +1,10 @@
 import { daysBetween, regularCount } from '@/core/liftPlan';
 import type { MainLift } from '@/core/muscleProgress';
+import type { MitraNext } from '@/core/mitraPlan';
 import type { NextUp } from '@/core/nextUp';
 import { plainNumber } from '@/core/weightDisplay';
 import { agoText } from '@/lift/liftText';
+import type { CoachVoice } from '@/types/training';
 import type { Workout, WorkoutData } from '@/types/workout';
 
 export const shortDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -15,18 +17,23 @@ export function sinceText(then: number | undefined, now: number): string {
   return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days ago`;
 }
 
-/** The one line above Lift: what comes next, and the fact behind it. */
-export function nextLine(next: NextUp, latest: Workout | undefined, now: number): { title: string; note: string } {
+const NEXT: Record<CoachVoice, (name: string) => string> = { calm: name => `${name} is next`, friend: name => `Up for ${name}?`, tough: name => `${name}. Let’s work`, brief: name => name };
+/** The one line above Lift, in the voice chosen for Mitra: what comes next, and the fact behind it. */
+export function nextLine(next: NextUp & Partial<MitraNext>, latest: Workout | undefined, now: number, voice: CoachVoice = 'calm'): { title: string; note: string } {
   const doneToday = !!latest && daysBetween(latest.finishedAt!, now) === 0;
+  if (next.dayOff) return { title: 'Rest day', note: next.dayOff };
+  const [reason] = next.reasons ?? [];
+  if (reason && !doneToday) return { title: NEXT[voice](next.name), note: reason };
   if (next.why === 'first') return { title: `Start with ${next.name}`, note: 'A good first workout' };
   if (next.why === 'again') return doneToday ? { title: 'Done for today', note: next.name } : { title: `Repeat ${next.name}`, note: `Done ${agoText(next.last!.finishedAt!, now)}` };
-  return { title: `${next.name} is next`, note: doneToday ? `${latest.name} done today` : next.last ? `Last done ${agoText(next.last.finishedAt!, now)}` : 'In your plan, not done yet' };
+  return { title: NEXT[doneToday ? 'calm' : voice](next.name), note: doneToday ? `${latest.name} done today` : next.last ? `Last done ${agoText(next.last.finishedAt!, now)}` : 'In your plan, not done yet' };
 }
 
 const WHY: Record<NextUp['why'], string> = {
   plan: 'The day in your plan you did longest ago', turn: 'The one you did longest ago', again: 'Your last workout', first: 'It works every muscle and helps you find your weights',
 };
-export const whyText = (next: NextUp) => next.why === 'plan' && !next.last ? 'A day in your plan you haven’t done yet' : WHY[next.why];
+/** Why this workout: what the person asked for, else the plain rule that chose it. */
+export const whyText = (next: NextUp & Partial<MitraNext>) => next.dayOff ? `${next.dayOff}. ${next.name} can wait` : next.reasons?.length ? next.reasons.join('. ') : next.why === 'plan' && !next.last ? 'A day in your plan you haven’t done yet' : WHY[next.why];
 
 /** The muscles the reasons name. With nothing logged, every line would only say so again. */
 export const sheetGroups = (data: WorkoutData, next: NextUp) => data.history.length ? next.groups.slice(0, 3) : [];

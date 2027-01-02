@@ -8,7 +8,8 @@ the body, one line about what is next, Lift and a small Check form.
 - The body is the way to progress. Every muscle also has a button, because the
   figure is hidden from screen readers and may not be drawn at all.
 - The line and its reasons are plain rules in `core/nextUp.ts` and
-  `core/muscleProgress.ts`. Do not sign them as Mitra's.
+  `core/muscleProgress.ts`, with what the person told Mitra applied in
+  `core/mitraPlan.ts`. Only the [Ask Mitra](../mitra/AGENTS.md) sheet speaks as Mitra.
 - Nothing shows for the heart or the brain until there is real data for them. Their
   sheets are in [health](../health/AGENTS.md).
 - `HomeStat` sits in the app's top bar, beside Settings.

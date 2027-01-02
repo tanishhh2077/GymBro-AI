@@ -79,7 +79,7 @@ follow [supabase/README.md](supabase/README.md) and copy `.env.example` to
 
 | Path | What it holds |
 |---|---|
-| `src/core/` | Logic without React: video loading, the pose engine, joint-angle geometry, workout records and storage, backup, sync, and the evidence checks the coming coach, Mitra, will use |
+| `src/core/` | Logic without React: video loading, the pose engine, joint-angle geometry, workout records and storage, backup, sync, the coach Mitra's rules, and evidence checks for its later versions |
 | `src/components/` | The React screens and components |
 | `src/store/` | App state (Zustand) |
 | `src/mobile/` | Native bridges: file sharing, app lifecycle, the safety copy |
