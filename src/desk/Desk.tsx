@@ -1,22 +1,25 @@
 import { useStore } from 'zustand';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@radix-ui/react-icons';
+import { LifeSheet } from '@/care/LifeSheet';
+import { soreMarks } from '@/care/soreMarks';
 import { BackupReminder } from '@/components/BackupReminder';
 import { LibraryCapacityNote } from '@/components/LibraryCapacityNote';
 import { greeting } from '@/core/greeting';
 import { GROUP_LIGHTS, GROUP_NAMES, GROUPS, workoutOffers, type WorkoutDraft } from '@/core/liftPlan';
 import { lastTrained } from '@/core/muscleProgress';
-import { voiceOf, type MitraChange } from '@/core/mitraCoach';
+import { voiceOf, type MitraChange, type MitraReply } from '@/core/mitraCoach';
 import { mitraNext, type MitraNext } from '@/core/mitraPlan';
 import { COACH_NAME } from '@/core/names';
 import { unitFor } from '@/core/nextUp';
+import { openSpots } from '@/core/soreSpots';
 import { trainedMost, trainingYear, type TrainingYear, type YearLift } from '@/core/trainingYear';
 import { plainNumber } from '@/core/weightDisplay';
 import { measured, nextLine, progressText, sinceText } from '@/home/homeText';
 import { useNow } from '@/home/useNow';
 import type { BodyScene } from '@/lift/bodyScene';
 import { BodySlot } from '@/lift/LiftBody';
-import { AskMitra } from '@/mitra/AskMitra';
+import { AskMitra, type Said } from '@/mitra/AskMitra';
 import type { MitraStore } from '@/store/mitraStore';
 import type { MuscleGroup } from '@/types/training';
 import type { WorkoutData } from '@/types/workout';
@@ -33,9 +36,10 @@ function sceneOf(open: MuscleGroup | null, lit: readonly MuscleGroup[], turned: 
 }
 
 /** Home on a laptop (D-075): the body on the left, progress on the right, and one slider through the weeks that moves both. */
-export function Desk({ data, available, busy, synced, newId, mitra, onMitraChange, onLift, onOpenDraft, onBackup, onFuture }: {
+export function Desk({ data, available, busy, synced, newId, mitra, onMitraChange, onLift, onOpenDraft, onSore, onDesk, onBackup, onFuture }: {
   data: WorkoutData; available: boolean; busy: boolean; /** Workouts come from an account, so the phone's show up here. */ synced: boolean; newId: () => string;
   mitra: MitraStore; /** Saves what Mitra changed; gives back a way to undo it, or null when it could not be saved. */ onMitraChange: (change: MitraChange) => Promise<(() => Promise<boolean>) | null>; onLift: () => void; onOpenDraft: (draft: WorkoutDraft) => void; onBackup: () => void; onFuture: () => void;
+  /** Opens the screen for sore spots, at one of them when it was tapped. */ onSore: (spot?: string) => void; /** Opens the two minutes after sitting. */ onDesk: () => void;
 }) {
   const now = useNow(), { history } = data, year = useMemo(() => trainingYear(history, now), [history, now]), last = year.weeks.length - 1;
   // Kept as the distance from this week, so a new week or more weeks arriving from the phone do not move it.
@@ -44,9 +48,10 @@ export function Desk({ data, available, busy, synced, newId, mitra, onMitraChang
   const [tag, setTag] = useState<{ group: MuscleGroup; x: number; y: number } | null>(null);
   const memory = useStore(mitra, state => state.memory), next = useMemo(() => mitraNext(data, memory, now), [data, memory, now]);
   // The muscles an answer is about, while Ask Mitra is open.
-  const [asking, setAsking] = useState<readonly MuscleGroup[] | null>(null);
+  const [asking, setAsking] = useState<readonly MuscleGroup[] | null>(null), [life, setLife] = useState(false), [told, setTold] = useState<Said | null>(null);
   const heading = useRef<HTMLHeadingElement>(null), moved = useRef(false);
   const most = trainedMost(year, week), pointed = tag?.group ?? near, lit = asking ?? (open ? [open] : pointed ? [pointed] : most);
+  const sore = useMemo(() => openSpots(memory.sore), [memory.sore]), plain = sceneOf(asking ? null : open, lit, turned), scene: BodyScene = sore.length && !open && !asking ? { ...plain, marks: soreMarks(sore) } : plain;
   const show = (group: MuscleGroup | null) => { moved.current = true; setOpen(group); setTurned(group === 'back'); setNear(null); setTag(null); };
   useEffect(() => { if (moved.current) heading.current?.focus({ preventScroll: true }); moved.current = false; }, [open]);
   useEffect(() => {
@@ -55,11 +60,15 @@ export function Desk({ data, available, busy, synced, newId, mitra, onMitraChang
     window.addEventListener('keydown', back);
     return () => window.removeEventListener('keydown', back);
   }, [open]);
+  async function plan(question: string, reply: MitraReply) {
+    const undo = reply.change ? await onMitraChange(reply.change) : undefined;
+    setTold({ question, reply, ...(undo ? { undo } : {}), state: undo === null ? 'failed' : 'shown' }); setAsking(reply.groups?.length ? reply.groups : next.groups); setLife(false);
+  }
   const openNext = () => onOpenDraft(next.draft(unitFor(data), newId));
   const tagLift = tag && year.lifts[tag.group][0], tagValue = tagLift?.values[week];
   return <div className="desk" data-open={open ?? undefined}>
     <section className="desk-body" aria-label="Your body">
-      <BodySlot scene={sceneOf(asking ? null : open, lit, turned)} onTap={group => { if (available) show(group); }} onHover={available ? setTag : undefined} className={tag ? 'is-over' : ''} />
+      <BodySlot scene={scene} {...(available && sore.length ? { onMark: onSore } : {})} onTap={group => { if (available) show(group); }} onHover={available ? setTag : undefined} className={tag ? 'is-over' : ''} />
       {tag && <p className="desk-tag" aria-hidden="true" style={{ left: tag.x, top: tag.y }}><b>{GROUP_NAMES[tag.group]}</b>{tagLift && tagValue !== undefined && <> {tagLift.name} {measured(tagValue, tagLift.measure)}</>}</p>}
       <div className="desk-under"><p>{lit.length > 0 && <i aria-hidden="true" />}{asking ? listed(lit).replace(/^./, letter => letter.toUpperCase()) : open || pointed ? GROUP_NAMES[lit[0]] : most.length ? `Trained most in four weeks: ${listed(most)}` : history.length ? 'No training in these four weeks' : ''}</p>
         <button type="button" onClick={() => setTurned(!turned)}>{turned ? 'See the front' : 'See the back'}</button></div>
@@ -70,10 +79,11 @@ export function Desk({ data, available, busy, synced, newId, mitra, onMitraChang
         {available && <LibraryCapacityNote data={data} />}
       </div>
       {open ? <Muscle key={open} group={open} year={year} week={week} now={now} lastAt={lastTrained(history)[open]} heading={heading} onWeek={setWeek} onGroup={show} />
-        : <Everything key={String(available)} data={data} year={year} week={week} now={now} available={available} busy={busy} synced={synced} heading={heading} onNear={setNear} onGroup={show} next={next} onAsk={() => setAsking(next.groups)} onLift={onLift} onNext={openNext} onFuture={onFuture} />}
+        : <Everything key={String(available)} data={data} year={year} week={week} now={now} available={available} busy={busy} synced={synced} heading={heading} onNear={setNear} onGroup={show} next={next} onAsk={() => { setTold(null); setAsking(next.groups); }} onLift={onLift} onNext={openNext} onFuture={onFuture} />}
     </section>
     {available && history.length > 0 && <TimeSlider year={year} group={open} week={week} onWeek={setWeek} />}
-    {available && asking && <AskMitra data={data} mitra={mitra} health={null} now={now} disabled={busy} newId={newId} next={next.name} onChange={onMitraChange} onGroups={groups => setAsking(groups ?? next.groups)} onOpen={openNext} onClose={() => setAsking(null)} onClosed={() => heading.current?.focus()} />}
+    {available && asking && !life && <AskMitra data={data} mitra={mitra} health={null} now={now} disabled={busy} newId={newId} next={next.name} first={told} onSore={() => onSore()} onDesk={onDesk} onLife={() => setLife(true)} onChange={onMitraChange} onGroups={groups => setAsking(groups ?? next.groups)} onOpen={openNext} onClose={() => setAsking(null)} onClosed={() => heading.current?.focus()} />}
+    {available && asking && life && <LifeSheet data={data} memory={memory} now={now} disabled={busy} newId={newId} onReply={(title, reply) => void plan(title, reply)} onClose={() => { setLife(false); setAsking(null); }} onClosed={() => heading.current?.focus()} />}
   </div>;
 }
 

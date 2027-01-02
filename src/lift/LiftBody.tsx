@@ -229,8 +229,8 @@ export function BodySlot({ className = '', scene, onTap, onHover, onOrgan, onMar
     // Holding still before letting go means stop here, not spin.
     if (f.dragging) { room?.release(!cancelled && event.timeStamp - f.at < 80); return; }
     if (cancelled || Math.hypot(event.clientX - f.from[0], event.clientY - f.from[1]) >= TAP) return;
-    const mark = onMark && room?.markAt(event.clientX, event.clientY), organ = onOrgan && room?.organAt(event.clientX, event.clientY);
-    const group = onTap && !organ && room?.muscleAt(event.clientX, event.clientY);
+    const mark = onMark && room?.markAt(event.clientX, event.clientY), organ = !mark && onOrgan && room?.organAt(event.clientX, event.clientY);
+    const group = onTap && !mark && !organ && room?.muscleAt(event.clientX, event.clientY);
     if (mark) onMark(mark);
     if (organ) onOrgan(organ);
     if (group) onTap(group);

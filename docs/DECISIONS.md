@@ -8,11 +8,12 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-098. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-100. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
-first version of Mitra (D-093), the laptop Home (D-096), the squat replay (D-097) and Build your body (D-098), the code still has the earlier screens and behavior.
+first version of Mitra (D-093), the laptop Home (D-096), the squat replay (D-097), Build your body (D-098) and the
+basic sore spots, life, desk and past self (D-099), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1622,7 +1623,7 @@ rules, the on-device video rule and existing tests still apply to the work.
   four weeks before recent workouts, and shows the misses too.
 - Goals start with this week's training days and end at the top of the range.
 - The brighter muscles mark the larger gain. The bodies had one shape at first; see
-  the later entry on them.
+  D-100.
 - Body weight goes twelve weeks ahead at most. It needs a birth year and a height,
   and is not shown to anyone 18 or younger or where those weeks reach underweight.
 - Not included: sleep in the numbers, the single change that matters most
@@ -1697,7 +1698,43 @@ rules, the on-device video rule and existing tests still apply to the work.
   later; a forearm field, which the body log does not have; and side-by-side
   bodies, which do not fit a phone.
 
-### D-next (future bodies) The two futures have their own shapes
+### D-099: Sore spots, life, two minutes after sitting, and your past squat
+
+- On 2027-01-01 the user picked four ideas and asked for a basic version of each.
+  They want value that other apps don't have. The points below are Claude's choices.
+- **Sore spots.** People tap a joint on the body, or tell Mitra, and say how bad it
+  is. It sets the same sore areas as D-093, so workouts go around it, and the spot
+  glows red on Home until it is better. Each mark keeps its day, and the history
+  lists the lifts logged in the three days before it, saying they aren't
+  necessarily the reason. It can be shared as plain text, with a tap. It names no
+  injury and always points to a doctor or physio for pain that is sharp, new or
+  getting worse.
+- **Life happens.** Exams, travel, fasting, a period or a busy time make workouts
+  shorter, lighter, free of equipment, or rest, until a chosen day. The weekly
+  target is hidden until then and nothing counts as missed. The app suggests a
+  setting for each and the person can change it. It makes no claim about what a
+  period or fasting does to strength.
+- **Two minutes after sitting.** Four moves of 30 seconds for hips and neck, in
+  the order the body lights up. It starts from a tap or from telling Mitra,
+  because the phone's Health data has no measure of sitting.
+- **Beside your past self.** A filmed back squat can be kept, and plays on a second
+  3D figure beside a later one. They meet at the bottom, each at its own speed.
+  The app starts with the squat closest to three months before. An old video works
+  too, because its day can be set. Differences are facts, never "better", and a
+  difference in depth is named only from about 11% of a leg's length, the limit
+  found in the 2026-12-26 tests.
+- On a laptop, Ask Mitra opens the same screens, and the spot glows there too.
+- **What is stored.** Sore spots and life are in Mitra's memory on the device. A
+  kept squat is a day, times, hip depths and the logged weight, in local storage
+  for each account, at most 60. It is saved only on a tap. No video, file name or
+  body positions are stored, and none of this is synced, backed up or sent to an
+  online AI account. Deleting the account deletes it. Adding earlier records to an
+  account brings both along.
+- Not chosen: copying the whole body onto the past figure, because one camera
+  doesn't measure it; guessing at sitting from step counts; reminders to stretch;
+  and a cause or recovery time for a sore spot.
+
+### D-100 The two futures have their own shapes
 
 - This follows a suggestion in "Meet the future you" (D-095). The user has not been
   asked about the points below.

@@ -31,3 +31,5 @@
 .mitra-sent summary::-webkit-details-marker { display: none; }
 .mitra-sent[open] summary svg { transform: rotate(180deg); }
 .mitra-sent p { margin-bottom: .625rem; color: var(--lift-dim); font-size: .9375rem; line-height: 1.45; text-wrap: pretty; }
+.mitra-ways { grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr)); margin-bottom: .5rem; }
+.mitra-ways button { padding-inline: .25rem; }

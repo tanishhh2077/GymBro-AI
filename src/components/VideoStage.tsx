@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Clip, ProcessingFailureKind } from "@/types";
 import type { AnalysisExercise } from "@/core/analysisExercises";
@@ -24,6 +24,8 @@ interface VideoStageProps {
   exercise?: AnalysisExercise | null;
   /** The 3D figure that replays a squat. */
   figure?: Figure;
+  /** Shown under the replay, and hidden with the model's output while labeling. */
+  after?: ReactNode;
   /** Lease the clip's URL while this player shows it; returns the release. */
   retainMedia: (id: string) => () => void;
   /** Told while someone labels reps without seeing the model's answers, so the screen around it hides them too. */
@@ -48,6 +50,7 @@ function VideoStagePlayer({
   accent = "#f472b6",
   exercise = null,
   figure = "male",
+  after,
   retainMedia,
   onBlind,
 }: VideoStageProps) {
@@ -335,6 +338,7 @@ function VideoStagePlayer({
         </div>
       </div>
       {playable && squat && showModel && <FormCheck findings={squat} time={time} onSeek={scrub} />}
+      {playable && showModel && after}
       {clip.pose && showModel && <CoverageSummary clip={clip} />}
       {playable && clip.pose && showModel && (exercise
         ? <JointTimeline pose={clip.pose} joint={exercise.primaryJoint} time={time} onSeek={scrub} />
