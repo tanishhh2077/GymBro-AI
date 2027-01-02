@@ -139,7 +139,7 @@ function Futures({ data, mitra, health, lifts, lift, now, scope, onShape, onLift
         <p>Sleep, food and injuries are not counted. It has not been tested on a large group of people, so trust your own results above it.</p></details>
       {drawn && !own && ageGate(data.about?.birthYear, now) !== 'under' && <button type="button" className="lift-quiet future-shape" onClick={onShape}>{may ? 'Use your own shape' : 'See how the bodies could differ'}</button>}
     </div>
-    {choosing && <LiftSheet title="Choose a lift" onClose={() => setChoosing(false)} onClosed={() => chooser.current?.focus()}><div className="lift-rows">{lifts.map(item =>
+    {choosing && <LiftSheet title="Choose a lift" onClose={() => setChoosing(false)} onClosed={() => chooser.current?.focus({ preventScroll: true })}><div className="lift-rows">{lifts.map(item =>
       <button key={item.key} type="button" className="lift-row" aria-pressed={item.key === lift.key} onClick={() => { setChoosing(false); onLift(item.key); }}><span>{item.name}</span><span className="lift-dim">{repsText(item.reps)}, {item.unit}</span></button>)}</div></LiftSheet>}
   </>;
 }

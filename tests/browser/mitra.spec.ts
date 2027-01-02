@@ -64,3 +64,22 @@ for (const [width, height, size] of [[390, 844, 'default'], [320, 568, 'larger']
     await button(page, /^Mitra’s AI/).click(); await sheet.getByText('What a connected account gets').click(); await fits(page, 'the AI');
   });
 }
+
+test('closing a sheet leaves a scrolled screen where it was, also where a tap does not focus the button', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => window.localStorage.setItem('gymbro-ai:text-size-v1', 'larger'));
+  // Safari on an iPhone doesn't focus a tapped button.
+  await page.addInitScript(() => document.addEventListener('mousedown', event => event.preventDefault(), true));
+  await seed(page);
+  await button(page, 'Settings').click();
+  await button(page, 'You and your plan').click();
+  const opener = page.getByRole('button', { name: /^What Mitra remembers/ });
+  const scrolled = () => page.evaluate(() => Math.round([...document.querySelectorAll('*')].reduce((sum, item) => sum + item.scrollTop, 0)));
+  await opener.evaluate(item => item.scrollIntoView({ block: 'start' }));
+  const before = await scrolled();
+  expect(before).toBeGreaterThan(0);
+  await opener.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  expect(await scrolled()).toBe(before);
+});

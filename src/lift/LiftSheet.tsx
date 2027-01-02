@@ -2,15 +2,15 @@ import { useRef, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Cross2Icon } from '@radix-ui/react-icons';
 
-/** Puts the focus back after a sheet, so a screen reader or keyboard doesn't start over at the top of the page. */
+/** Puts the focus back after a sheet, so a screen reader or keyboard doesn't start over at the top of the page. The page stays where it was scrolled. */
 function refocus(opener: HTMLElement | null, onClosed?: () => void): void {
   const lost = () => !document.activeElement || document.activeElement === document.body;
   // The next screen or sheet may have placed it already.
   if (!lost()) return;
   if (onClosed) { onClosed(); return; }
-  if (opener?.isConnected) opener.focus();
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
   // Safari doesn't focus a tapped button, and the button may be gone.
-  if (lost()) document.querySelector<HTMLElement>('h1[tabindex]')?.focus();
+  if (lost()) document.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
 }
 
 /** Details one tap away, over the lower part of the screen. */

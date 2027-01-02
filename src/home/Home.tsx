@@ -69,7 +69,7 @@ export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () =
   const openPart = (part: Part) => { if (available) { setOpen(part); setPicked(null); } };
   const openNext = () => onOpenDraft(next.draft(unitFor(data), newId)), openLighter = short && (() => onOpenDraft(lighter(next.draft(unitFor(data), newId), LIGHTER_NOTE[short])));
   const best = toDo ? sleep?.best : undefined, size = nextSheetSize(data, next, (best ? 1 : 0) + (openLighter ? 1 : 0));
-  const onClose = () => setOpen(null), onClosed = () => heading.current?.focus();
+  const onClose = () => setOpen(null), onClosed = () => heading.current?.focus({ preventScroll: true });
   const isPart = (part: Open | null): part is Part => !!part && part !== 'next' && part !== 'mitra' && part !== 'life';
   const openMitra = (first: Said | null) => { setTold(first); setAnswered(first?.reply?.groups?.length ? first.reply.groups : next.groups); setOpen('mitra'); };
   async function plan(question: string, reply: MitraReply) {
