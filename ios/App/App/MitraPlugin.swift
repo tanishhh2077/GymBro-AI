@@ -66,48 +66,34 @@ public class MitraPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: Key
 
-    /// Readable only while the iPhone is unlocked, never copied to another device or an iCloud backup.
-    private func item(_ call: CAPPluginCall) -> [String: Any]? {
+    /// Readable only while the iPhone is unlocked.
+    private func item(_ call: CAPPluginCall) -> KeychainItem? {
         guard let scope = call.getString("scope"), !scope.isEmpty else {
             call.reject("The account is missing.", "INVALID")
             return nil
         }
-        return [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "sorma.mitra.key", kSecAttrAccount as String: scope]
+        return KeychainItem(service: "sorma.mitra.key", account: scope, readable: kSecAttrAccessibleWhenUnlockedThisDeviceOnly)
     }
 
     @objc func readKey(_ call: CAPPluginCall) {
-        guard var query = item(call) else { return }
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var found: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &found)
-        if status == errSecItemNotFound {
-            call.resolve([:])
-        } else if status == errSecSuccess, let data = found as? Data, let key = String(data: data, encoding: .utf8) {
-            call.resolve(["key": key])
-        } else {
-            call.reject("The key could not be read.", "FAILED")
-        }
+        guard let item = self.item(call) else { return }
+        do {
+            if let key = try item.read() { call.resolve(["key": key]) } else { call.resolve([:]) }
+        } catch { call.reject("The key could not be read.", "FAILED") }
     }
 
     @objc func saveKey(_ call: CAPPluginCall) {
-        guard let query = item(call) else { return }
+        guard let item = self.item(call) else { return }
         guard let key = call.getString("key"), !key.isEmpty else {
             call.reject("The key is missing.", "INVALID")
             return
         }
-        let values: [String: Any] = [kSecValueData as String: Data(key.utf8), kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
-        var status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(query.merging(values) { $1 } as CFDictionary, nil)
-        }
-        if status == errSecSuccess { call.resolve() } else { call.reject("The key could not be saved.", "FAILED") }
+        do { try item.save(key); call.resolve() } catch { call.reject("The key could not be saved.", "FAILED") }
     }
 
     @objc func removeKey(_ call: CAPPluginCall) {
-        guard let query = item(call) else { return }
-        let status = SecItemDelete(query as CFDictionary)
-        if status == errSecSuccess || status == errSecItemNotFound { call.resolve() } else { call.reject("The key could not be removed.", "FAILED") }
+        guard let item = self.item(call) else { return }
+        do { try item.remove(); call.resolve() } catch { call.reject("The key could not be removed.", "FAILED") }
     }
 }
 

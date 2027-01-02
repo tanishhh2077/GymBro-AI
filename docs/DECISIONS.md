@@ -1830,3 +1830,16 @@ rules, the on-device video rule and existing tests still apply to the work.
   weight for anyone not known to be an adult.
 - "Meet the future you" now opens on a main lift. Where two futures hardly differ, it
   says so, and what stopping would probably cost.
+
+### D-next (keychain) The iPhone keeps the sign-in in its keychain
+
+- The security pass of 2027-01-02 found the sign-in in the web view's storage, which
+  phone backups can copy. The move was asked for the same night.
+- The keychain entry is for this iPhone only and readable once the phone has been
+  unlocked after a restart, because a sign-in can be renewed just after the screen locks.
+- iOS keeps the keychain when an app is deleted. A mark in web storage, which goes with
+  the app, tells this installation's sign-in from an older one, which is removed.
+- When the keychain refuses a save, the sign-in stays in web storage as before and moves
+  later. Signing somebody out in the gym over this was turned down.
+- Not chosen: a ready-made secure storage package, because the app already had keychain
+  code for the AI key; and Android's Keystore for now, which needs its own work.

@@ -1,12 +1,13 @@
 import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import App from './App';
-import { accountConfiguration, forgetStoredSignIn, openAccountService, type Account, type AccountService } from '@/core/accountService';
+import { accountConfiguration, openAccountService, type Account, type AccountService } from '@/core/accountService';
 import { EntryScreen, EntryWait } from '@/components/EntryScreen';
 import { KeepWorkouts, type KeepOutcome } from '@/components/KeepWorkouts';
 import { SafetyCopyOffer } from '@/components/SafetyCopyOffer';
 import { SignUp } from '@/components/SignUp';
 import { createUnsavedChanges } from '@/components/unsavedChanges';
 import { syncHeadline, useSyncStatus } from '@/components/useSyncStatus';
+import { forgetStoredSignIn, signInStorage } from '@/mobile/signInStorage';
 import { createAutoSync, createSyncSlot, type SyncView } from '@/store/autoSync';
 import { eraseAccountLibrary } from '@/store/deviceLibrary';
 import { accountLibrary, accountScope, GUEST_LIBRARY, onRememberedAccountChange, readRememberedAccount, writeRememberedAccount,
@@ -22,7 +23,7 @@ let configuredService: Promise<AccountService | null> | undefined;
 function loadConfiguredService() {
   if (!configuredService) {
     const config = accountConfiguration(import.meta.env);
-    configuredService = config ? openAccountService(config) : Promise.resolve(null);
+    configuredService = config ? openAccountService(config, forgetStoredSignIn, signInStorage()) : Promise.resolve(null);
     // A failed load may be tried again when the connection returns.
     configuredService.catch(() => { configuredService = undefined; });
   }

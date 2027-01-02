@@ -22,12 +22,23 @@ it('only reads, and keeps nothing', () => {
 
 it('puts the plugin in the view controller the app opens with', () => {
   expect(read('ios/App/App/AppViewController.swift')).toContain('registerPluginInstance(HealthPlugin())');
+  expect(read('ios/App/App/AppViewController.swift')).toContain('registerPluginInstance(SignInPlugin())');
   expect(read('ios/App/App/SceneDelegate.swift')).toContain('rootViewController = AppViewController()');
   const project = read('ios/App/App.xcodeproj/project.pbxproj');
-  for (const file of ['HealthPlugin.swift', 'MitraPlugin.swift', 'AppViewController.swift']) expect(project).toContain(`${file} in Sources */,`);
+  for (const file of ['HealthPlugin.swift', 'MitraPlugin.swift', 'KeychainItem.swift', 'SignInPlugin.swift', 'AppViewController.swift']) expect(project).toContain(`${file} in Sources */,`);
   // Xcode keeps only one of two entries with the same id, and silently leaves the other file out of the app.
   const ids = [...project.matchAll(/^\t\t(\w{24}) (?:\/\*.*\*\/ )?= \{/gm)].map(([, id]) => id);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+});
+
+// Anything else in the keychain's choices lets the sign-in or the AI key into a backup that opens on another phone.
+it('keeps the sign-in and the AI key on this iPhone only', () => {
+  for (const file of ['SignInPlugin.swift', 'MitraPlugin.swift']) {
+    const choices = read(`ios/App/App/${file}`).match(/kSecAttrAccessible\w+/g);
+    expect(choices?.length).toBeGreaterThan(0);
+    for (const choice of choices) expect(choice).toMatch(/ThisDeviceOnly$/);
+  }
+  expect(read('ios/App/App/KeychainItem.swift')).not.toContain('kSecAttrSynchronizable');
 });
 
 // A sideloading tool asks Apple only for the capabilities it finds in the app it is given.

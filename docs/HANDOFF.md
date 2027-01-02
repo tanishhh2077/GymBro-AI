@@ -414,10 +414,10 @@ There is no score or technique verdict in the app. Videos are never uploaded.
   are checked ([note](research/2026-11-27-muscle-assets-licensing.md):
   MuscleMap geometry and the dataset's non-media data are MIT; its media are
   excluded); add the full licences and NOTICE credit with any integration.
-- From the 2027-01-02 security pass, all needing a phone to check: the sign-in
-  token and Mitra's memory sit in the web view's storage, which iCloud and
-  Google phone backups can include (moving the token to the keychain is the
-  likely answer); the app sets no Content-Security-Policy; and two browser
+- From the 2027-01-02 security pass, all needing a phone to check: Mitra's
+  memory, and on Android the sign-in, sit in the web view's storage, which
+  iCloud and Google phone backups can include (the iPhone's sign-in is in the
+  keychain, [what to check](STATUS.md)); the app sets no Content-Security-Policy; and two browser
   tabs can overwrite each other's Mitra memory. `npm audit` still lists
   `@capacitor/assets`, used only to make icons from our own files.
 - [Engineering feasibility and risks](engineering/FEASIBILITY_AND_RISKS.md)
