@@ -16,7 +16,8 @@ there, with its reason, what was turned down and the date.
 The user has already corrected each of these at least once. Read the list before
 starting, and go through it again before showing any work. When the user corrects
 something new, add a line here in the same change, and a test where one can catch it.
-"(test)" marks what `scripts/past-mistakes.test.mjs` or `src/body3d/sameBody.test.ts` checks;
+"(test)" marks what `scripts/past-mistakes.test.mjs`, `src/body3d/sameBody.test.ts` or
+`src/body3d/reshape/reshaper.test.ts` checks;
 the rest needs your eyes.
 
 3D body, in the app, the website, mockups and videos:
@@ -25,7 +26,7 @@ the rest needs your eyes.
   of the body. Start from `public/models/body/`, never from a mockup's file, and
   look at both hands up close, standing and in every lift, on the man and the woman.
   Shipped figure files must be listed in [BODY_FIGURE.md](docs/BODY_FIGURE.md) (test).
-- Reshaping the body must not bend the fingers or leave rings at the clothing edges.
+- Reshaping the body must not bend the fingers (test) or leave rings at the clothing edges.
 - No stiff, helmet-like hair; it sways a little when the head moves (test for the sway).
 - Chest, shoulders, arms and joints look natural, on the man and the woman.
 - Worked muscles are red with visible fibers, never white or cream (test for the color).

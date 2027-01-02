@@ -8,11 +8,11 @@ The [original brief](PRODUCT_BRIEF.md) is preserved as received. The decisions b
 
 The user reworked the product in design sessions from 2026-12-23 to 2026-12-26.
 The new entries are at the end of this file, D-072 to D-079, with open questions
-in D-080 and the first code changes in D-081 to D-097. Where an older entry or another document disagrees, the
+in D-080 and the first code changes in D-081 to D-098. Where an older entry or another document disagrees, the
 later date wins. **Most of this is decided, not built:** apart from the names
 and clean-up (D-082), storage and sign-up (D-083), the lifting flow (D-084), the
 app opening and setup (D-085), the phone Home (D-086), Apple Health (D-092), sleep debt and energy (D-094), the
-first version of Mitra (D-093), the laptop Home (D-096) and the squat replay (D-097), the code still has the earlier screens and behavior.
+first version of Mitra (D-093), the laptop Home (D-096), the squat replay (D-097) and Build your body (D-098), the code still has the earlier screens and behavior.
 
 - An overall health app for everyone, on phone and web, free to use. One AI
   coach covers lifting, video form check, cardio and sleep.
@@ -1675,3 +1675,24 @@ rules, the on-device video rule and existing tests still apply to the work.
   feature can keep a squat without keeping a video or body positions.
 - Not chosen: copying the whole body onto the figure. One camera does not
   measure depth toward it, so the back and knees would be invented.
+
+### D-098 Build your body
+
+- On 2026-12-27 the user put this in the build order, agreed to keep it for people
+  18 and over, asked for a clear beta label and a way back to the standard sizes,
+  and corrected two faults in the prototype: fingers that distorted and rings at the
+  clothing edges. The points below are Claude's choices, not asked one by one.
+- The figure takes height, weight and up to eight tape measurements. It moves until
+  a tape round it reads each number. Missing ones are estimated from the US Army's
+  ANSUR II survey and shown in gray.
+- Hands follow the wrist in one piece, so fingers cannot bend. Smoothing spreads
+  over the skin like heat, which leaves no rings where points are denser.
+- Nothing new is stored. Height goes to personal details and the rest to the body
+  log, only the numbers typed, and both stay on the device.
+- No score and no ideal. Body fat is an opt-in range. The figure stops at about
+  17 kg/m² and then suggests talking to someone.
+- It sits behind Settings. Home and the lifts keep the standard figure, because
+  other people can see those screens and the lift poses were not made for it.
+- Not chosen: saving the estimates, because a guess would read as a measurement
+  later; a forearm field, which the body log does not have; and side-by-side
+  bodies, which do not fit a phone.
