@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createAccountService, SESSION_KEY } from '@/core/accountService';
 import { createKeychainStorage, forgetStoredSignIn, MARK_KEY, signInStorage } from './signInStorage';
@@ -57,9 +57,15 @@ it('says so when the keychain can not be read, and loses nothing', async () => {
   const keychain = fakeKeychain(), storage = createKeychainStorage(keychain);
   await storage.setItem(SESSION_KEY, 'kept');
   keychain.state.refuse = 'read';
-  await expect(storage.getItem(SESSION_KEY)).rejects.toThrow();
+  const next = createKeychainStorage(keychain);
+  await expect(next.getItem(SESSION_KEY)).rejects.toThrow();
   keychain.state.refuse = '';
-  expect(await storage.getItem(SESSION_KEY)).toBe('kept');
+  expect(await next.getItem(SESSION_KEY)).toBe('kept');
+  // Once it was read, a refusal in the middle of a renewal changes nothing.
+  keychain.state.refuse = 'read';
+  expect(await next.getItem(SESSION_KEY)).toBe('kept');
+  await next.removeItem(SESSION_KEY);
+  expect(await next.getItem(SESSION_KEY)).toBeNull();
 });
 it('signs out also when the keychain refuses, in this and the next opening', async () => {
   const keychain = fakeKeychain(), storage = createKeychainStorage(keychain);
@@ -80,6 +86,26 @@ it('lets a sign-out win over a renewal still being saved, and a new sign-in over
   await Promise.all([storage.removeItem(SESSION_KEY), storage.setItem(SESSION_KEY, 'next')]);
   expect(await storage.getItem(SESSION_KEY)).toBe('next');
 });
+it('opens signed out when the sign-out came while the keychain was being read', async () => {
+  const keychain = fakeKeychain();
+  await createKeychainStorage(keychain).setItem(SESSION_KEY, 'deleted');
+  const storage = createKeychainStorage(keychain), opening = storage.getItem(SESSION_KEY);
+  await Promise.resolve();
+  const out = storage.removeItem(SESSION_KEY);
+  expect(await opening).toBeNull();
+  await out;
+  expect(await storage.getItem(SESSION_KEY)).toBeNull();
+});
+it('does not mark an earlier installation’s sign-in as its own', async () => {
+  const keychain = fakeKeychain('someone'), storage = createKeychainStorage(keychain);
+  keychain.state.refuse = 'remove';
+  await storage.setItem(SESSION_KEY, 'mine');
+  expect(localStorage.getItem(MARK_KEY)).toBeNull();
+  expect(await createKeychainStorage(keychain).getItem(SESSION_KEY)).toBe('mine');
+  keychain.state.refuse = '';
+  expect(await createKeychainStorage(keychain).getItem(SESSION_KEY)).toBe('mine');
+  expect(keychain.state.session).toBe('mine');
+});
 it('leaves everything but the sign-in in web storage', async () => {
   const keychain = fakeKeychain(), storage = createKeychainStorage(keychain);
   await storage.setItem('other', '1');
@@ -97,7 +123,7 @@ it('uses web storage on the web, as before', () => {
 });
 
 // The real Supabase client on top: an existing sign-in opens, and signing out offline leaves nothing.
-it('carries an existing Supabase sign-in over, reports an unreadable one as a wait, and signs out offline', async () => {
+it('carries an existing Supabase sign-in over, and signs out offline', async () => {
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'a@example.com', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' };
   const session = { access_token: 'a.b.c', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user };
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -110,12 +136,13 @@ it('carries an existing Supabase sign-in over, reports an unreadable one as a wa
   expect(await service.getAccount()).toEqual({ id: user.id, email: user.email });
   expect(keychain.state.session).toContain('a.b.c');
   expect(localStorage.getItem(SESSION_KEY)).toBeNull();
-  keychain.state.refuse = 'read';
-  await expect(service.cloud(user.id).read()).rejects.toMatchObject({ problem: 'busy' });
-  keychain.state.refuse = '';
   expect(await service.getAccount()).not.toBeNull();
   await service.signOut();
   expect(await service.getAccount()).toBeNull();
   expect(keychain.state.session).toBeUndefined();
   expect(localStorage.getItem(MARK_KEY)).toBeNull();
+});
+it('treats a sign-in that can not be read as a wait, not as signed out', async () => {
+  const client = { auth: { getSession: () => Promise.reject(new Error('FAILED')) } } as unknown as SupabaseClient;
+  await expect(createAccountService(client, 'localhost').cloud('00000000-0000-4000-8000-000000000001').read()).rejects.toMatchObject({ problem: 'busy' });
 });
