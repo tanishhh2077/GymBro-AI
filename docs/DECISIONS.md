@@ -1619,7 +1619,8 @@ rules, the on-device video rule and existing tests still apply to the work.
   kept squat is a day, times, hip depths and the logged weight, in local storage
   for each account, at most 60. It is saved only on a tap. No video, file name or
   body positions are stored, and none of this is synced, backed up or sent to an
-  online AI account. Deleting the account deletes it.
+  online AI account. Deleting the account deletes it. Adding earlier records to an
+  account brings both along.
 - Not chosen: copying the whole body onto the past figure, because one camera
   doesn't measure it; guessing at sitting from step counts; reminders to stretch;
   and a cause or recovery time for a sore spot.

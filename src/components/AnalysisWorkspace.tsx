@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useSessionStore, type SessionStore } from "@/store/useSessionStore";
 import { resolveLinkedSet, matchingAnalysisExercise, type ResolvedSet } from "@/core/setLinks";
@@ -113,6 +113,10 @@ export function AnalysisWorkspace({
   const releasing = clips.length === 0 && processingState === "cancelling";
   const addHeadingRef = useRef<HTMLHeadingElement>(null);
   const confirmLeave = useConfirmLeave();
+  const resultRef = useRef<HTMLDivElement>(null);
+  const openId = clips[0]?.id;
+  // The result appears above the button that was pressed, so bring it into view.
+  useEffect(() => { if (openId) resultRef.current?.scrollIntoView?.({ block: 'start' }); }, [openId]);
 
   // The removed clip's section unmounts after its exit animation, taking the
   // focused remove button with it; move keyboard focus somewhere that remains.
@@ -133,7 +137,73 @@ export function AnalysisWorkspace({
       <div className="space-y-6">
         <Hero />
 
+        {/* The result leads once there is one; choosing another video or exercise comes after it. */}
+        <div ref={resultRef} className="scroll-mt-4">
+        <AnimatePresence>
+          {clips.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+            >
+              <Section
+                title="Your set"
+                subtitle="Your joints are estimated and drawn over the video."
+              >
+                <div className="space-y-6">
+                  {clips.map((clip) => (
+                    <motion.div
+                      key={clip.id}
+                      // Position only: animating size squashes the video card while it grows.
+                      layout="position"
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                    >
+                      {/* The labels wrap beside the remove button: a truncated file name hid its end at Larger text. */}
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                          <span className="text-sm text-slate-300">
+                            {exerciseName} &middot; Unvalidated
+                          </span>
+                          <span className="min-w-0 text-xs text-slate-500 [overflow-wrap:anywhere]">
+                            {clip.name}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemove(clip.id)}
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/5 text-slate-400 transition-colors hover:bg-danger/15 hover:text-danger"
+                          aria-label={
+                            clip.status === "processing"
+                              ? "Cancel processing and remove clip"
+                              : "Remove clip"
+                          }
+                        >
+                          <TrashIcon width={16} />
+                        </button>
+                      </div>
+                      <ClipLink clip={clip} data={data} available={available} onBackToSet={onBackToSet} />
+                      <VideoStage
+                        clip={clip}
+                        exercise={selected}
+                        figure={figure}
+                        after={squatPose && <PastSelf scope={scope} trace={trace} figure={figure}
+                          filmedAt={clip.file instanceof File ? clip.file.lastModified : undefined}
+                          load={openSet && openSet.set.weight > 0 ? { weight: openSet.set.weight, unit: openSet.workout.unit } : undefined} />}
+                        accent={accent}
+                        retainMedia={retainClipMedia}
+                      />
+                    </motion.div>
+                  ))}
+                </div>
+              </Section>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        </div>
+
         <Section
+          ruled={clips.length > 0}
           title="Add your exercise video"
           subtitle="Add one video of a set. A squat, deadlift or bench press is named for you; choose any other exercise below."
           headingRef={addHeadingRef}
@@ -192,70 +262,7 @@ export function AnalysisWorkspace({
             disabledMessage={releasing ? "Releasing the previous clip\u2026" : pendingAnalysis && !pendingChoice ? "Choose a matching analysis exercise first" : pendingAnalysis && !available ? "Reload workouts before linking a video" : undefined}
           />
         </Section>
-
         {clips.length === 0 && <PastSelf scope={scope} figure={figure} />}
-        <AnimatePresence>
-          {clips.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-            >
-              <Section
-                ruled
-                title="Pose overlay"
-                subtitle="Estimated landmarks drawn over your video during playback. Remove the clip to cancel or start over."
-              >
-                <div className="space-y-6">
-                  {clips.map((clip) => (
-                    <motion.div
-                      key={clip.id}
-                      // Position only: animating size squashes the video card while it grows.
-                      layout="position"
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                    >
-                      {/* The labels wrap beside the remove button: a truncated file name hid its end at Larger text. */}
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                          <span className="text-sm text-slate-300">
-                            {exerciseName} &middot; Unvalidated
-                          </span>
-                          <span className="min-w-0 text-xs text-slate-500 [overflow-wrap:anywhere]">
-                            {clip.name}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemove(clip.id)}
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/5 text-slate-400 transition-colors hover:bg-danger/15 hover:text-danger"
-                          aria-label={
-                            clip.status === "processing"
-                              ? "Cancel processing and remove clip"
-                              : "Remove clip"
-                          }
-                        >
-                          <TrashIcon width={16} />
-                        </button>
-                      </div>
-                      <ClipLink clip={clip} data={data} available={available} onBackToSet={onBackToSet} />
-                      <VideoStage
-                        clip={clip}
-                        exercise={selected}
-                        figure={figure}
-                        after={squatPose && <PastSelf scope={scope} trace={trace} figure={figure}
-                          filmedAt={clip.file instanceof File ? clip.file.lastModified : undefined}
-                          load={openSet && openSet.set.weight > 0 ? { weight: openSet.set.weight, unit: openSet.workout.unit } : undefined} />}
-                        accent={accent}
-                        retainMedia={retainClipMedia}
-                      />
-                    </motion.div>
-                  ))}
-                </div>
-              </Section>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
       <p role="status" aria-live="polite" data-processing-announcement className="sr-only">
         {processingAnnouncement(clips[0], removalNotice)}

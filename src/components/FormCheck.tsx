@@ -1,9 +1,4 @@
-import { useMemo } from 'react';
-import type { PoseResult } from '@/types';
-import type { Figure } from '@/body3d/figureFile';
-import { squatTrace } from '@/core/formCheck';
-import { findSquatReps, REP_FINDINGS_PARAMS, type NotCountedReason, type RepStandout } from '@/core/repFindings';
-import { ReplayBody } from './ReplayBody';
+import { REP_FINDINGS_PARAMS, type NotCountedReason, type RepFindings, type RepStandout } from '@/core/repFindings';
 
 /** What stopped the count, then what to change when filming. */
 const REASONS: Record<NotCountedReason, string> = {
@@ -29,12 +24,10 @@ function takeawayFor(reps: number, standouts: readonly RepStandout[] | null): st
   return 'No rep clearly stood out';
 }
 
-interface FormCheckProps { pose: PoseResult; figure: Figure; playing: boolean; time: number; getTime: () => number; onSeek: (time: number) => void; /** Count and takeaway: off in released builds until they pass a test agreed with the user (D-081). */ findingsOn?: boolean }
+interface FormCheckProps { findings: RepFindings; time: number; onSeek: (time: number) => void; /** Count and takeaway: off in released builds until they pass a test agreed with the user (D-081). */ findingsOn?: boolean }
 
-/** A squat set replayed on the 3D body, with what stood out. The video never depends on it. */
-export function FormCheck({ pose, figure, playing, time, getTime, onSeek, findingsOn = import.meta.env.DEV }: FormCheckProps) {
-  const findings = useMemo(() => findSquatReps(pose), [pose]);
-  const trace = useMemo(() => findings.status === 'counted' ? squatTrace(pose, findings.reps) : null, [pose, findings]);
+/** What stood out in a squat set, or why it could not be read. The video never depends on it. */
+export function FormCheck({ findings, time, onSeek, findingsOn = import.meta.env.DEV }: FormCheckProps) {
   if (findings.status === 'not-counted') return <section aria-label="Your squat" className="border-t border-white/10 px-4 py-4">
     <h3 className="text-sm font-semibold text-white">Couldn&rsquo;t replay this one</h3>
     <p className="mt-1 text-sm text-slate-300">{REASONS[findings.reason]}</p>
@@ -46,7 +39,6 @@ export function FormCheck({ pose, figure, playing, time, getTime, onSeek, findin
       <h3 className="figure text-2xl text-white">{takeawayFor(reps.length, standouts)}</h3>
       {standouts && <p className="mt-1 text-sm text-slate-300">{standouts.length ? `Compared with your other reps in this set of ${reps.length}.` : `${reps.length} reps, with no big difference in depth.`}</p>}
     </div>}
-    {trace && <ReplayBody trace={trace} figure={figure} playing={playing} time={time} getTime={getTime} />}
     {findingsOn && <div className="px-4 pb-4">
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
         {reps.map((rep, i) => <button key={rep.start} type="button" className={BUTTON} aria-current={i === now || undefined}

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Clip, ProcessingFailureKind } from "@/types";
 import type { AnalysisExercise } from "@/core/analysisExercises";
 import { SkeletonOverlay } from "./SkeletonOverlay";
 import { JointTimeline } from "./JointTimeline";
 import { FormCheck } from "./FormCheck";
-import { supportsRepFindings } from "@/core/repFindings";
+import { ReplayBody } from "./ReplayBody";
+import { findSquatReps, supportsRepFindings } from "@/core/repFindings";
+import { squatTrace } from "@/core/formCheck";
 import type { Figure } from "@/body3d/figureFile";
 import { AnnotationPanel } from "./AnnotationPanel";
 import {
@@ -71,6 +73,10 @@ function VideoStagePlayer({
   const playable = ready || clip.status === "no-pose";
   const frames = clip.pose?.frames ?? [];
   const showModel = !labeling || modelShownWhileLabeling;
+  const pose = clip.pose, isSquat = exercise !== null && supportsRepFindings(exercise);
+  const squat = useMemo(() => pose && isSquat ? findSquatReps(pose) : null, [pose, isSquat]);
+  const trace = useMemo(() => pose && squat?.status === "counted" ? squatTrace(pose, squat.reps) : null, [pose, squat]);
+  const replay = playable && showModel && trace;
 
   // The source is set here rather than as a JSX prop so a StrictMode remount
   // re-attaches it after cleanup detached it.
@@ -177,7 +183,7 @@ function VideoStagePlayer({
           bigger than a small portrait clip widens and grows the stage instead of
           spilling over the controls. */}
       <div className="grid w-full bg-black">
-        <div className="relative col-start-1 row-start-1 min-h-[220px] justify-self-center">
+        <div className={`relative col-start-1 row-start-1 justify-self-center ${replay ? "" : "min-h-[220px]"}`}>
           <video
             ref={videoRef}
             playsInline
@@ -185,7 +191,7 @@ function VideoStagePlayer({
             preload="auto"
             aria-label="Selected video"
             style={{ objectFit: "contain" }}
-            className={`block max-h-[70vh] max-w-full ${playable ? "cursor-pointer" : ""}`}
+            className={`block max-w-full ${replay ? "max-h-[38vh]" : "max-h-[70vh]"} ${playable ? "cursor-pointer" : ""}`}
             onClick={playable ? togglePlay : undefined}
           />
           {ready && showModel && (
@@ -201,6 +207,9 @@ function VideoStagePlayer({
         </div>
         <ErrorLayer clip={clip} />
       </div>
+
+      {/* Right under the video, so both are on a phone's screen at once. */}
+      {replay && <ReplayBody trace={replay} figure={figure} playing={playing} time={time} getTime={getLabelTime} />}
 
       {/* "No pose detected" is the model's result too, so blind labeling hides it. */}
       <NoPoseNotice visible={clip.status === "no-pose" && showModel} />
@@ -324,8 +333,7 @@ function VideoStagePlayer({
           )}
         </div>
       </div>
-      {playable && clip.pose && showModel && exercise && supportsRepFindings(exercise) &&
-        <FormCheck pose={clip.pose} figure={figure} playing={playing} time={time} getTime={getLabelTime} onSeek={scrub} />}
+      {playable && squat && showModel && <FormCheck findings={squat} time={time} onSeek={scrub} />}
       {playable && showModel && after}
       {clip.pose && showModel && <CoverageSummary clip={clip} />}
       {playable && clip.pose && showModel && (exercise
