@@ -207,8 +207,11 @@ function countOnce(workouts: readonly Workout[]): Workout[] {
   const result = new Map(workouts.map(workout => [workout.id, workout]));
   const apart = workouts.flatMap(workout => { const match = APART.exec(workout.id); return match ? [{ workout, origin: match[1], n: Number(match[2]) }] : []; });
   for (const { workout, origin, n } of apart.sort((a, b) => a.n - b.n)) {
-    const earlier = [...result.values()].filter(other => other.id.slice(0, 70) === origin
-      || apart.some(item => item.workout.id === other.id && item.origin === origin && item.n < n));
+    // With a long ID the moved workout begins with the same 70 characters, so it must never be compared with itself.
+    const earlier = [...result.values()].filter(other => {
+      const moved = apart.find(item => item.workout.id === other.id && item.origin === origin);
+      return moved ? moved.n < n : other.id.slice(0, 70) === origin;
+    });
     const rest = setsNotIn(earlier, workout);
     if (rest) result.set(workout.id, rest); else result.delete(workout.id);
   }

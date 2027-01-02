@@ -226,6 +226,11 @@ describe('sets that do not fit in one workout', () => {
     expect(allSets(merged)).toEqual(everything);
     expect(sameSyncData(mergeWorkoutSync(one, one, merged).data, merged)).toBe(true);
   });
+  it.each([36, 69, 70, 71, 80])('keeps every set of a workout whose ID has %i characters', length => {
+    const version = (sets: WorkoutSet[]) => library({ ...withExercises([exercise('e', 'Bench press', sets)]), id: 'w'.repeat(length) });
+    const merged = mergeWorkoutSync(version(many('s', 80)), version([...many('s', 80), ...many('one', 15)]), version([...many('s', 80), ...many('two', 15)])).data;
+    expect(new Set(allSets(merged)).size).toBe(110); expect(allSets(merged)).toHaveLength(110);
+  });
   it('counts a set once when one device corrects it while another moves it to its own workout', () => {
     const base = library(withExercises([exercise('e', 'Bench press', many('s', 60))]));
     const one = library(withExercises([exercise('e', 'Bench press', [...many('s', 60), ...many('one', 30)])]));
