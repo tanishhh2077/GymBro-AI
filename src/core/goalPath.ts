@@ -131,7 +131,7 @@ const SKILLS = {
       const since = bestSet(facts.data.history, isPull, reps, facts.at, facts.now), helped = facts.data.history.filter(({ finishedAt: when }) => when !== null && when > facts.at && when <= facts.now)
         .filter(workout => workout.exercises.some(({ name, sets }) => (isPull(name) || sameLift(name, 'Lat pulldown')) && sets.some(set => set.kind !== 'warmup'))).length;
       const goal = (n: number): Goal => ({ id: skill.id, text: skill.text(n), done: since >= n, ...(since > 0 && since < n ? { soFar: skill.soFar(since) } : {}) });
-      return { soon: { id: skill.id, text: 'Practise pull-ups in 4 workouts', note: 'Assisted ones and lat pulldowns count.', done: helped >= 4 || since > 0, ...(helped > 0 && helped < 4 ? { soFar: `${helped} so far` } : {}) }, season: goal(1), year: goal(3) };
+      return { soon: { id: skill.id, text: 'Practise pull-ups in 4 workouts', note: 'Assisted ones and lat pulldowns count.', done: helped >= 4 || since > 0, ...(helped > 0 && helped < 4 && !since ? { soFar: `${helped} so far` } : {}) }, season: goal(1), year: goal(3) };
     } },
   push: { id: 'push', groups: ['chest', 'arms'], loads: 'Bench press', unwanted: avoid => isAvoided('Push-up', avoid), is: named('Push-up'), value: reps, table: PUSH, least: 2, most: 50, text: n => `Do ${spoken(n, 'push-up')} in a row`, soFar: n => `Most so far: ${n}`, start: { text: 'Try a set of push-ups', note: 'Hands on a bench makes them easier.' } },
   plank: { id: 'plank', groups: ['core'], loads: 'Plank', unwanted: avoid => isAvoided('Plank', avoid), is: named('Plank'), value: seconds, table: PLANK, least: 5, most: 120, text: n => `Hold a plank for ${n} seconds`, soFar: n => `Longest so far: ${n} s`, start: { text: 'Hold a plank for 10 seconds' } },
