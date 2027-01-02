@@ -2,7 +2,7 @@
 // small imagined photo studio, so it reflects windows of light with shape to them instead of one even shine.
 
 const HEAD = `#version 300 es
-precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler3D;`;
+precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler3D;precision highp sampler2DArray;`;
 
 // hair trails behind the head: free is how far along the lock a point is, over 128 for the ponytail. sway holds the
 // ponytail's drift (x, z) and how far the short hair lags (y)
@@ -11,7 +11,7 @@ uniform vec3 lo,size,nk,sway;uniform mat4 M,VP,LVP;
 vec3 trail(vec3 p,float free,float id){float k=free*255.;
  if(k>127.5){float w=(k-128.)/127.;w=w*(.25+.75*w);p.xz+=sway.xz*w;p.y+=dot(sway.xz,sway.xz)*w*2.4;return p;}
  k=min(1.,k/100.);k*=k*(.45+.9*id);return p+vec3(p.z-nk.z,0.,nk.x-p.x)*sway.y*k;}`;
-// what the surface program needs: U how lit the muscle is, B its fibers, H hair, O the same spot on the standing figure
+// what the surface program needs: U how lit the muscle is, B where it is on the fiber chart, H hair, O the same spot on the standing figure
 const SKIN = `
 layout(location=4)in vec3 skin;layout(location=6)in vec2 mu;layout(location=7)in vec2 mv;layout(location=8)in vec4 fib;uniform float on[10];
 out float U;out vec4 B,L;out vec3 H,P,N,O,A;
@@ -68,7 +68,7 @@ vec3 comb(vec3 n,float h){vec3 a=dFdx(P),b=dFdy(P),r=cross(b,n),s=cross(n,a);flo
 
 /** Cast metal skin, dark hair, matte shorts, and red muscle that shows through the metal where it is lit. */
 export const SURFACE = HEAD + `
-in float U;in vec4 B;in vec3 H,P,N,O,A;out vec4 col;uniform mat4 M;uniform vec3 eye,key,ho,hx;uniform sampler3D grain;` + LIGHT + `
+in float U;in vec4 B;in vec3 H,P,N,O,A;out vec4 col;uniform mat4 M;uniform vec3 eye,key,ho,hx;uniform sampler3D grain;uniform sampler2DArray chart;` + LIGHT + `
 const vec3 EMBER=vec3(.17,.011,.008),GLOW=vec3(.74,.085,.045);
 float shadow(){vec3 s=L.xyz*.5+.5;if(any(lessThan(s.xy,vec2(.004)))||any(greaterThan(s.xy,vec2(.996))))return 1.;float r=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)r+=texture(sh,vec3(s.xy+vec2(i,j)*1.7/1536.,s.z-.0016));return r/25.;}` + FIBRES + `
 // a slow unevenness from the casting, then the fine grain a blasted surface keeps. xyz leans the surface, w is its height
@@ -81,7 +81,10 @@ void main(){
  n=comb(n,(st-.5)*.0005*lock);
  vec4 g=casting(O);n=normalize(n+mat3(M)*g.xyz*mix(.20,.10,max(hair,cloth)));
  float near=smoothstep(.02,.85,U),m=0.;vec3 red=vec3(0.);
- if(near>.001){float fb=lines(vec2(B.x*21.+B.y*34.+100.,B.y/.045)),fine=lines(vec2(B.x*58.+B.y*70.+300.,B.y/.02)),groove=1.-smoothstep(.0,.30,B.z),tendon=smoothstep(.45,1.10,B.w+(fb-.5)*.5)*(1.-cloth);
+ if(near>.001){vec4 at=textureLod(chart,vec3(B.xy,floor(B.z+.5)),0.);
+  // skin between two sheets of the chart has no place on either, so it is plain
+  float whole=(1.-step(.01,fwidth(B.z)+abs(fract(B.z+.5)-.5)))*at.w,groove=(1.-smoothstep(.05,.55,at.y))*whole,clear=whole*smoothstep(.06,.30,at.y),y=O.y+abs(O.x)*.3,
+   fb=mix(.5,lines(vec2(at.x*21.+y*34.+100.,y/.045)),clear),fine=mix(.5,lines(vec2(at.x*58.+y*70.+300.,y/.02)),clear),tendon=smoothstep(.45,1.10,mix(B.w,at.z,whole)+(fb-.5)*.5)*(1.-cloth);
   // the red thins out along its fibers and sinks back into the metal, so it has no edge
   m=smoothstep(.10,.80,near+((fb-.5)*.55+(fine-.5)*.25)*(1.-near))*(1.-.93*tendon);
   n=comb(n,((fb-.5)*.0012+(fine-.5)*.0005)*near*(1.-cloth)*(1.-groove));

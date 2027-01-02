@@ -47,6 +47,8 @@ class Crew {
 /** Downloads and opens figures and lifts, each once. A failed one is forgotten, so asking again tries again. */
 export class FigureLibrary {
   readonly bodies = new Map<Figure, Body>();
+  /** How the fibers run on every muscle, once it is drawn. */
+  chart: Float32Array<ArrayBuffer> | null = null;
   readonly lifts = new Map<string, Lift>();
   private crew = new Crew();
   private asked = new Map<string, Promise<unknown>>();
@@ -72,6 +74,7 @@ export class FigureLibrary {
       this.bodies.set(figure, body);
       // The fibers only matter once a muscle is lit, so nobody waits for them.
       void this.crew.do({ kind: 'fibres', figure }).then(fibres => { body.fibres = fibres; }, () => { /* lit muscles stay plain red */ });
+      void this.once('chart', async () => { this.chart = await this.crew.do({ kind: 'chart' }); }).catch(() => { /* the same */ });
       return body;
     });
   }

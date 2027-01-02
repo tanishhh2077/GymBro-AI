@@ -3,6 +3,8 @@ import { buildGym, type Solid } from './gym';
 import { HairSpring } from './hair';
 import { clamp, easeOut, lookAt, mix, multiply, orthographic, perspective, span, turnY, type Mat4 } from './matrix';
 import { Pace } from './pace';
+import { CHART } from './fibres';
+import type { Fibres } from './fibreMaker';
 import type { BodyShape } from './reshape/reshaper';
 import * as shaders from './shaders';
 
@@ -76,6 +78,9 @@ export class BodyStage {
   /** Which of the two is being drawn. */
   private side: 0 | 1 = 0;
   private ownMesh: () => Own;
+  /** Where each point of skin is on the chart of fibers, and the chart. */
+  private laid: WebGLBuffer;
+  private chart: WebGLTexture;
 
   constructor(private canvas: HTMLCanvasElement, private bones: HTMLCanvasElement, private figure: Figure, body: Opened<FigureHead>, organs: Opened<OrganHead>) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -91,16 +96,16 @@ export class BodyStage {
       liftShadow: build(s.placeOnly(s.VS_CLIP), s.FS_DEPTH), prop: build(s.VS_PROP, s.FS_PROP),
       propShadow: build(s.VS_PROP, s.FS_DEPTH), pool: build(s.VS_PROP, s.FS_POOL),
     };
-    const a = body.arrays, sent = new Map<FigureArray, WebGLBuffer>();
-    const mesh = (parts: Array<[at: number, data: FigureArray, size: number, scaled?: boolean]>, corners: FigureArray): Mesh => {
+    const a = body.arrays, sent = new Map<object, WebGLBuffer>();
+    const mesh = (parts: Array<[at: number, data: FigureArray | Float32Array<ArrayBuffer>, size: number, scaled?: boolean]>, corners: FigureArray): Mesh => {
       const array = gl.createVertexArray();
       gl.bindVertexArray(array);
       for (const [at, data, size, scaled = true] of parts) {
         // The chip reads points fastest in fours, and each array is sent once however many poses use it.
         const known = sent.get(data), width = size === 3 ? 4 : size;
         gl.bindBuffer(gl.ARRAY_BUFFER, known ?? gl.createBuffer());
-        if (!known) { gl.bufferData(gl.ARRAY_BUFFER, size === 3 ? inFours(data) : data, gl.STATIC_DRAW); sent.set(data, gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer); }
-        const type = data instanceof Uint16Array ? gl.UNSIGNED_SHORT : data instanceof Int16Array ? gl.SHORT : data instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.BYTE;
+        if (!known) { gl.bufferData(gl.ARRAY_BUFFER, size === 3 ? inFours(data as FigureArray) : data, gl.STATIC_DRAW); sent.set(data, gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer); }
+        const type = data instanceof Float32Array ? gl.FLOAT : data instanceof Uint16Array ? gl.UNSIGNED_SHORT : data instanceof Int16Array ? gl.SHORT : data instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.BYTE;
         gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, width, type, scaled, 0, 0);
       }
       const known = sent.get(corners);
@@ -109,10 +114,14 @@ export class BodyStage {
       gl.bindVertexArray(null);
       return { array, count: corners.length };
     };
-    const surface: Array<[number, FigureArray, number]> = [[4, a.skin, 3], [6, a.muscle, 2], [7, a.blend, 2]];
-    this.standing = mesh([[0, a.p0, 3], [1, a.p1, 3], [2, a.n0, 3], [3, a.n1, 3], ...surface, [8, a.fibre, 4, false]], a.index);
+    // Nothing is known about the fibers yet, which the surface program takes as plain red.
+    const laid = new Float32Array(this.head.points * 4);
+    const surface: Array<[number, FigureArray | Float32Array<ArrayBuffer>, number]> = [[4, a.skin, 3], [6, a.muscle, 2], [7, a.blend, 2], [8, laid, 4]];
+    this.standing = mesh([[0, a.p0, 3], [1, a.p1, 3], [2, a.n0, 3], [3, a.n1, 3], ...surface], a.index);
     this.poses = Array.from({ length: this.head.squat.poses - 1 }, (_, i) =>
-      mesh([[0, a[`sp${i}`], 3], [1, a[`sp${i + 1}`], 3], [2, a[`sn${i}`], 3], [3, a[`sn${i + 1}`], 3], ...surface], a.index));
+      mesh([[0, a[`sp${i}`], 3], [1, a[`sp${i + 1}`], 3], [2, a[`sn${i}`], 3], [3, a[`sn${i + 1}`], 3], [5, a.p1, 3], ...surface], a.index));
+    this.laid = sent.get(laid)!;
+    this.chart = this.chartOf(1, 1, 1, new Float32Array(4));
     const o = organs.arrays, organ = (name: 'heart' | 'brain') => ({ ...mesh([[0, o[`${name}P`], 3], [1, o[`${name}N`], 3]], o[`${name}I`]), scale: organs.head[name].scale });
     this.organs = { heart: organ('heart'), brain: organ('brain') };
     const gym = buildGym();
@@ -123,7 +132,7 @@ export class BodyStage {
       facing: a.n1 as Int8Array, shade: Uint8Array.from({ length: this.head.points }, (_, i) => a.skin[i * 3]), joints: this.head.j1, tall: this.head.j1[this.head.names.indexOf('Head')][1] + .15 };
     // Made only when someone's own shape is first shown, from the arrays the figure already sent.
     this.ownMesh = () => {
-      const made = mesh([[5, a.p1, 3], ...surface, [8, a.fibre, 4, false]], a.index), pair = (): [WebGLBuffer, WebGLBuffer] => [gl.createBuffer(), gl.createBuffer()];
+      const made = mesh([[5, a.p1, 3], ...surface], a.index), pair = (): [WebGLBuffer, WebGLBuffer] => [gl.createBuffer(), gl.createBuffer()];
       return { mesh: made, buffers: { places: pair(), facing: pair(), shade: pair() }, from: this.sculpted(), to: this.sculpted(), along: 1, plain: true };
     };
     this.empty = gl.createVertexArray();
@@ -140,6 +149,23 @@ export class BodyStage {
     // The first draw of a pose makes the chip prepare it, which would stall the first squat. Do it now, unseen.
     const unlit = new Float32Array(10);
     for (let i = 0; i < this.poses.length; i++) this.drawSquat((i + .5) / this.poses.length, { half: 1.4, cy: .9, x: 0, y: 0, angle: 0, up: .06 }, unlit, 0, true);
+  }
+
+  /** Draws the fibers on lit muscles, which are plain red until this is called. */
+  setFibres({ chart, laid }: Fibres) {
+    if (this.lost) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.laid); gl.bufferData(gl.ARRAY_BUFFER, laid, gl.STATIC_DRAW);
+    gl.deleteTexture(this.chart);
+    this.chart = this.chartOf(CHART.wide, CHART.high, CHART.sheets, chart);
+  }
+  private chartOf(wide: number, high: number, sheets: number, data: Float32Array<ArrayBuffer>) {
+    const gl = this.gl, texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA16F, wide, high, sheets, 0, gl.RGBA, gl.FLOAT, data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);
+    gl.activeTexture(gl.TEXTURE0);
+    return texture;
   }
 
   private contextLost = (event: Event) => { event.preventDefault(); this.lost = true; this.onLost?.(); };
@@ -223,6 +249,7 @@ export class BodyStage {
     for (const { name, at, type, size } of uniforms) {
       const value = values[name];
       if (type === gl.SAMPLER_2D_SHADOW) gl.uniform1i(at, 0);
+      else if (type === gl.SAMPLER_2D_ARRAY) gl.uniform1i(at, 1);
       else if (type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(at, false, value as Mat4);
       else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, value as number[]);
       else if (size > 1) gl.uniform1fv(at, value as Float32Array);
@@ -345,7 +372,7 @@ export class BodyStage {
     const sway = (half ? this.otherHair : this.hair).drift('squat', this.figure, [head[0] + b.hair.o[0] - rest[0], head[1] + b.hair.o[1] - rest[1], head[2] + b.hair.o[2] - rest[2]], camera.angle, dt, still);
     if (this.figure === 'male') sway[1] *= 1.9;
     const values: Uniforms = {
-      lo: lift.lo, size: minus(lift.hi, lift.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, glow: RED, nk: head, turn: [0, 0, 0], sway,
+      lo: lift.lo, size: minus(lift.hi, lift.lo), slo: b.lo, ssize: minus(b.hi, b.lo), M: turnY(camera.angle), VP, LVP, pose, eye, on, asp: aspect, glow: RED, nk: head, turn: [0, 0, 0], sway,
       front: 2, settle: 1, ho: [0, -9, 0], hx: [0, 0, 0], move: [0, 0, 0], b0: DARK, b1: [.100, .096, .088], spot: [.5, .62, 1],
     };
     const bar = [0, mix(lift.bar[i][0], lift.bar[i + 1][0], pose), mix(lift.bar[i][1], lift.bar[i + 1][1], pose)];
