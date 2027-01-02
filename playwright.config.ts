@@ -31,7 +31,8 @@ export default defineConfig({
     actionTimeout: 10_000,
     navigationTimeout: 30_000,
     baseURL: 'http://127.0.0.1:4179',
-    viewport: { width: 1280, height: 800 },
+    // Narrower than the laptop Home (src/desk), which has its own spec; the others test the phone's screens.
+    viewport: { width: 1000, height: 800 },
     trace: 'off',
     video: 'off',
     screenshot: 'off',

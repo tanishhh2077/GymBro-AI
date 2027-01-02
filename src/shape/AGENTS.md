@@ -1,7 +1,7 @@
 # Build your body
 
 Inherit [source guidance](../AGENTS.md). This is the screen behind Settings where
-the 3D figure takes on someone's own measurements ([D-093](../../docs/DECISIONS.md)).
+the 3D figure takes on someone's own measurements ([D-098](../../docs/DECISIONS.md)).
 
 - For people 18 and over. Someone whose birth year makes them younger sees only
   the note, and everyone else says they are 18 or over before any number shows.

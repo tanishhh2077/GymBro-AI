@@ -20,6 +20,46 @@ own shape. `Reshaper.fit` takes a growth, and the stage can hold two shapes.
 - Limits: averages from studies of mostly young beginners, never checked against a
   real person's tapes, and not tried on a phone.
 
+### 2027-01-01 - Build your body (D-098)
+
+Claude Code (Opus 5.6). The 3D figure takes on someone's own height, weight and
+tape measurements, for people 18 and over. Nothing new is stored or sent.
+
+- Checks in a cloud session on Node 22.24.0: `npm test` 3986 passed, 2 skipped;
+  lint; build, after merging D-093 to D-097; GitHub's browser and mobile checks on the
+  branch. Self-reviewed.
+- Both hands were looked at up close on the man and the woman, from very slim to
+  very heavy, and the screens at 390 x 844 and 320 x 568 with larger text.
+- Limits: on very heavy or unusual bodies the shoulders can miss their number by 1 to
+  4%. One change takes 0.06 to 0.2 seconds on the cloud machine; nothing was run on a
+  phone. In landscape the figure is hidden, as on the lifting screens.
+
+### 2027-01-01 - Squat replay on the 3D body (D-097)
+
+Claude Code (Opus 5.6). Analyze names a squat, deadlift or bench press, replays a
+counted squat set on the 3D figure beside the video, and says which rep was
+clearly higher or deeper, marked as a test. Independently reviewed; its five
+findings (lunges named as squats, depth after the lifter moves nearer, reps not
+compared, the guess showing while labeling, triceps extensions) are fixed with tests.
+
+- Real footage: one whole-body barbell squat clip was named right. Its first 14
+  seconds were counted and replayed in step; the whole 20 seconds were refused.
+  Eight clips without whole legs in view were left unnamed.
+- Limits: naming deadlifts and bench presses has only synthetic tests. No iPhone
+  video or phone was tested.
+
+### 2027-01-01 - The laptop Home (D-096)
+
+Claude Code (Opus 5.6). In a wide window, Home shows the body beside each muscle's
+main lift, and a slider through up to a year of weeks moves both.
+
+- Checks in a cloud session on Node 22.24.0: `npm test`
+  3933 passed, 2 skipped; lint; build; 119 browser tests. Self-reviewed.
+- Looked at in Chromium with a software renderer and made-up workouts, on the man and
+  the woman, at 1440 x 900, 1280 x 720, 1024 x 768 and 1920 x 1000.
+- Limits: not run in Safari or Firefox or on a real laptop, and never with a real
+  account's synced workouts. History, Progress and Analyze keep the phone's layout.
+
 ### 2027-01-01 - Meet the future you (D-095)
 
 Claude Code (Opus 5.6). Home opens two likely versions of the person side by side,
@@ -61,19 +101,6 @@ pasted OpenAI or Anthropic key covers the rest. Setup asks how Mitra should talk
 - The screens were looked at in Chromium in Dark and Light at 390 x 844.
 - Limits: no real AI has answered yet. The cloud blocks OpenAI and Anthropic, and
   Apple's AI needs an iPhone 15 Pro or newer. Nothing was run on a phone.
-
-### 2027-01-01 - Build your body (D-093)
-
-Claude Code (Opus 5.6). The 3D figure takes on someone's own height, weight and
-tape measurements, for people 18 and over. Nothing new is stored or sent.
-
-- Checks in a cloud session on Node 22.24.0: `npm test` 3853 passed, 2 skipped;
-  lint; build; 112 browser tests. Self-reviewed.
-- Both hands were looked at up close on the man and the woman, from very slim to
-  very heavy, and the screens at 390 x 844 and 320 x 568 with larger text.
-- Limits: on very heavy or unusual bodies the shoulders can miss their number by 1 to
-  4%. One change takes 0.06 to 0.2 seconds on the cloud machine; nothing was run on a
-  phone. In landscape the figure is hidden, as on the lifting screens.
 
 ### 2026-12-31 - Apple Health on the phone (D-092)
 

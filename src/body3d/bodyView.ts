@@ -61,6 +61,8 @@ export class BodyView {
   private last = 0;
   private wake: number;
   private lift = 0;
+  /** Where a squat's depth comes from when something else, such as a video, sets the pace. */
+  private paced: { depth: () => number; moving: boolean } | null = null;
   private turn = 0;
   private spin = 0;
   private held = false;
@@ -133,6 +135,9 @@ export class BodyView {
     this.mode = mode; this.muscle = muscle; this.turn = this.spin = 0; this.wake = WAKE_LENGTH;
     this.refresh();
   }
+
+  /** Shows the squat at the depth this returns, asked before each picture while `moving`, and once when it stops. */
+  follow(depth: () => number, moving: boolean) { this.paced = { depth, moving }; this.refresh(); }
 
   /** Stands the figure in one part of the canvas with these muscle numbers lit, these joints ringed and these organs showing. */
   stand(frame: FrameName, lights: readonly number[], place: Place, marks: readonly BodyMark[] = NO_MARKS, organs: readonly Organ[] = NO_ORGANS, pair?: PairLight) {
@@ -208,7 +213,7 @@ export class BodyView {
       this.turn += this.spin * dt; this.spin *= Math.exp(-dt * 3.2);
       if (Math.abs(this.spin) < .02) this.spin = 0; else busy = true;
     }
-    if (this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
+    if (this.mode === 'standing' && this.stage.reshaping) { this.stage.glideShape(this.shaping ? dt / this.shaping : 1); if (this.stage.reshaping) busy = true; }
     const pair = this.standing?.pair;
     if (pair && this.standing) {
       const { place, frame } = this.standing, half = place.width / 2;
@@ -231,8 +236,9 @@ export class BodyView {
     } else if (this.mode === 'squat') {
       const camera = gymFrame(width, height);
       camera.angle += this.turn; this.camera = camera;
-      if (!this.still) { this.lift += dt; busy = true; }
-      this.stage.drawSquat(this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
+      if (this.paced) busy ||= this.paced.moving;
+      else if (!this.still) { this.lift += dt; busy = true; }
+      this.stage.drawSquat(this.paced ? this.paced.depth() : this.still ? .98 : squatDepth(this.lift), camera, this.lights, dt, this.still);
     } else {
       let camera = this.standing ? frameInside(FRAMES[this.standing.frame], this.stage.tall, this.standing.place, width, height)
         : frameFor(FRAMES[this.muscle ?? 'all'], this.stage.tall, width, height);

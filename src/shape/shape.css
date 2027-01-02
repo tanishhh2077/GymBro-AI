@@ -7,7 +7,7 @@
 .shape-line { min-height: 1.4375rem; margin: .375rem 0 .5rem; text-wrap: pretty; }
 .shape-held { margin-bottom: .75rem; padding: .75rem 1rem; border-radius: 1rem; background: var(--lift-raised); font-size: .9375rem; }
 
-.shape-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); column-gap: 1.5rem; margin-bottom: .875rem; }
+.shape-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(8rem, 40%), 1fr)); column-gap: 1.5rem; margin-bottom: .875rem; }
 .shape-numbers li { border-top: 1px solid var(--lift-rule); }
 .shape-numbers button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; align-content: center; gap: 0 .5rem; width: 100%; min-height: 2.875rem; text-align: left; }
 .shape-numbers span { color: var(--lift-dim); font-size: .9375rem; }

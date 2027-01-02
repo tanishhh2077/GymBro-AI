@@ -26,7 +26,7 @@ const FAT_NEEDS = { man: ['neck', 'waist'], woman: ['neck', 'waist', 'hips'] } a
 /** Anything logged today counts, also what is saved while this screen is open. */
 const endOfToday = () => new Date().setHours(23, 59, 59, 999);
 
-/** Someone's own shape on the 3D figure, from height, weight and any tape measurements. For people 18 and over (D-093). */
+/** Someone's own shape on the 3D figure, from height, weight and any tape measurements. For people 18 and over (D-098). */
 export function BuildBody({ store, scope, figure, onFigure, onBodyLog, onClose }: {
   store: WorkoutStore; /** Whose choices these are. */ scope: string; figure: 'man' | 'woman';
   /** Shows the man or the woman before it is saved; null goes back to the saved one. */ onFigure: (figure: 'man' | 'woman' | null) => void;

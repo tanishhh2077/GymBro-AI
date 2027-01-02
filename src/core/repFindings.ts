@@ -3,7 +3,7 @@ import type { AnalysisExercise } from './analysisExercises';
 import type { JointSide } from './jointAngles';
 
 /**
- * Squat repetitions, or an explicit refusal.
+ * Squat repetitions and clear depth differences, or an explicit refusal.
  *
  * Any one tracked signal returns wrong totals when that body part is hidden or
  * mistaken. Dips are therefore found in three signals that fail differently (knee
@@ -14,7 +14,7 @@ import type { JointSide } from './jointAngles';
  * refuses the whole count. Thresholds were set on
  * 113 internet squat clips; they are engineering choices, not standards.
  */
-export const REP_FINDINGS_VERSION = 'squat-rep-count-v4';
+export const REP_FINDINGS_VERSION = 'squat-rep-findings-v5';
 export const REP_FINDINGS_PARAMS = {
   // Smoothing half-windows. The median drops single bad frames; the mean settles jitter.
   medianSeconds: .1, meanSeconds: .034,
@@ -35,14 +35,21 @@ export const REP_FINDINGS_PARAMS = {
   maxStrayShare: .25, maxTwoSignalShare: .34, minShareOfMedianInterval: .5, maxShareOfMedianInterval: 1.6,
   // Partial dips up to three beats from the set count against it: tired lifters rest before a last, shallow repetition.
   edgeIntervalShares: [.3, 3], minSecondsApart: 1.2, maxGapShareOfInterval: .5,
+  // Depth is compared only between bottoms where the body keeps its own proportions.
+  // Compared blind with the video, smaller differences than these often could not be seen.
+  bottomSeconds: .14, minBottomSamples: 3, minBottomShare: .8, maxShapeChange: .12, maxBottomJitter: .12,
+  minRepsToCompare: 5, minCleanReps: 4, maxStandoutShare: 1 / 3, legPerShin: 2.05,
+  minStandout: { hip: .12, thigh: .07, shoulder: .08, kneeDegrees: 10 },
 } as const;
 const P = REP_FINDINGS_PARAMS;
 
 export interface Rep { start: number; bottom: number; end: number }
+/** A repetition clearly shallower or deeper than the usual one; `rep` counts from 1. */
+export interface RepStandout { rep: number; direction: 'shallower' | 'deeper' }
 export type NotCountedReason = 'legs-hidden' | 'legs-implausible' | 'tracking-gap' | 'no-full-reps' | 'unclear-reps' | 'signals-disagree' | 'invalid-pose';
 export type RepFindings =
   // `movementLeftOut`: something before the first or after the last repetition was not counted, such as a walkout, a rerack or half a squat.
-  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; movementLeftOut: boolean }
+  | { status: 'counted'; version: typeof REP_FINDINGS_VERSION; side: JointSide; reps: Rep[]; movementLeftOut: boolean; /** Null when the depths could not be compared, which is not the same as even. */ standouts: RepStandout[] | null; /** Repetitions, from 1, whose depth was too unclear to compare with the others. */ notCompared: number[] }
   | { status: 'not-counted'; version: typeof REP_FINDINGS_VERSION; reason: NotCountedReason };
 
 /** Back squat is the only exercise with any real-footage check so far. */
@@ -61,24 +68,26 @@ function median(values: readonly number[]): number {
 }
 const present = (values: Signal) => values.filter((v): v is number => v !== null);
 
-interface LegShape { thigh: number; shin: number; knee: number; hipAboveAnkle: number }
+interface LegShape { thigh: number; shin: number; knee: number; hipAboveAnkle: number; hipAboveKnee: number }
 /** One frame in pixels, with y pointing down the picture. */
-interface Body { left: LegShape; right: LegShape; shoulderY: number }
+interface Body { left: LegShape; right: LegShape; torso: number; shoulderY: number; shoulderAboveAnkle: number }
 
 function bodyAt(landmarks: readonly NormalizedLandmark[] | null, width: number, height: number): Body | null {
   if (!landmarks || NEEDED.some(i => !Number.isFinite(landmarks[i]?.x) || !Number.isFinite(landmarks[i]?.y))) return null;
   const at = (i: number): Point => [landmarks[i].x * width, landmarks[i].y * height];
+  const mid = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const length = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const leg = (side: JointSide): LegShape => {
     const [h, k, a] = LEG[side].map(at);
     const thigh = length(h, k), shin = length(k, a);
     const cosine = ((h[0] - k[0]) * (a[0] - k[0]) + (h[1] - k[1]) * (a[1] - k[1])) / (thigh * shin);
-    return { thigh, shin, knee: Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI, hipAboveAnkle: a[1] - h[1] };
+    return { thigh, shin, knee: Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI, hipAboveAnkle: a[1] - h[1], hipAboveKnee: k[1] - h[1] };
   };
   const left = leg('left'), right = leg('right');
   // Two joints on one spot leave no angle to measure.
   if (!Number.isFinite(left.knee) || !Number.isFinite(right.knee)) return null;
-  return { left, right, shoulderY: (at(11)[1] + at(12)[1]) / 2 };
+  const shoulders = mid(at(11), at(12));
+  return { left, right, torso: length(shoulders, mid(at(23), at(24))), shoulderY: shoulders[1], shoulderAboveAnkle: mid(at(27), at(28))[1] - shoulders[1] };
 }
 
 function smooth(values: Signal, secondsPerSample: number): Signal {
@@ -194,6 +203,42 @@ function findSet(movements: readonly Movement[], small: readonly Movement[]): Mo
   return set;
 }
 
+interface Depth { hip: number; thigh: number; shoulder: number; knee: number; torso: number; shin: number }
+/** Body position around one bottom, or null when the tracking there cannot support a depth. */
+function depthAt(bodies: readonly (Body | null)[], times: readonly number[], bottom: number, side: JointSide, leg: number): Depth | null {
+  const window = bodies.filter((_, i) => Math.abs(times[i] - bottom) <= P.bottomSeconds + 1e-6), seen = window.filter((b): b is Body => b !== null);
+  if (seen.length < P.minBottomSamples || seen.length < P.minBottomShare * window.length) return null;
+  const heights = seen.map(b => b[side].hipAboveAnkle / leg);
+  if (Math.max(...heights) - Math.min(...heights) >= P.maxBottomJitter) return null;
+  const middle = (read: (b: Body) => number) => median(seen.map(read));
+  return { hip: median(heights), thigh: middle(b => b[side].hipAboveKnee) / leg, shoulder: middle(b => b.shoulderAboveAnkle) / leg,
+    knee: middle(b => (b.left.knee + b.right.knee) / 2), torso: middle(b => b.torso), shin: middle(b => b[side].shin) };
+}
+
+function findStandouts(depths: readonly (Depth | null)[]): Pick<Extract<RepFindings, { status: 'counted' }>, 'standouts' | 'notCompared'> {
+  const none = { standouts: null, notCompared: [] };
+  if (depths.length < P.minRepsToCompare) return none;
+  const measured = depths.filter((d): d is Depth => d !== null);
+  if (measured.length < P.minCleanReps) return none;
+  // The tracker sometimes folds the body onto the hands or a bystander; that changes its proportions.
+  const torso = median(measured.map(d => d.torso)), shin = median(measured.map(d => d.shin));
+  const keepsShape = (d: Depth) => Math.abs(d.torso / torso - 1) < P.maxShapeChange && Math.abs(d.shin / shin - 1) < P.maxShapeChange;
+  const clean = measured.filter(keepsShape);
+  if (clean.length < P.minCleanReps) return none;
+  const usual = (name: 'hip' | 'thigh' | 'shoulder' | 'knee') => median(clean.map(d => d[name]));
+  const typical = { hip: usual('hip'), thigh: usual('thigh'), shoulder: usual('shoulder'), knee: usual('knee') };
+  const standouts = depths.flatMap((d, i): RepStandout[] => {
+    if (!d || !keepsShape(d)) return [];
+    const hip = d.hip - typical.hip, up = Math.sign(hip);
+    if (up * hip < P.minStandout.hip || up * (d.thigh - typical.thigh) < P.minStandout.thigh ||
+        up * (d.shoulder - typical.shoulder) < P.minStandout.shoulder || up * (d.knee - typical.knee) < P.minStandout.kneeDegrees) return [];
+    return [{ rep: i + 1, direction: up > 0 ? 'shallower' : 'deeper' }];
+  });
+  // When many repetitions differ there is no usual depth to compare with.
+  if (standouts.length > depths.length * P.maxStandoutShare) return none;
+  return { standouts, notCompared: depths.flatMap((d, i) => d && keepsShape(d) ? [] : [i + 1]) };
+}
+
 export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
   const refuse = (reason: NotCountedReason): RepFindings => ({ status: 'not-counted', version: REP_FINDINGS_VERSION, reason });
   const { frames, width, height } = pose, times = frames.map(f => f.time);
@@ -243,5 +288,7 @@ export function findSquatReps(pose: Readonly<PoseResult>): RepFindings {
   const [from, to] = [set[0].bottom, set[set.length - 1].bottom];
   const uncounted = [...all, ...small].some(m => shownBy(m, 0) > 1 && (m.bottom <= from - P.maxBottomGapSeconds || m.bottom >= to + P.maxBottomGapSeconds));
   const movementLeftOut = uncounted || SIGNALS.filter(name => found[name]?.cutOff).length >= 2;
-  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, movementLeftOut };
+  const shin = median(seen.map(i => Math.max(bodies[i]!.left.shin, bodies[i]!.right.shin)));
+  const compared = findStandouts(set.map(m => depthAt(bodies, times, (m.hip ?? m).bottom, side, P.legPerShin * shin)));
+  return { status: 'counted', version: REP_FINDINGS_VERSION, side, reps, movementLeftOut, ...compared };
 }
