@@ -22,9 +22,10 @@ export function gapText(now: Range, other: Range, unit: WeightUnit): string {
   return `About ${gap} ${unit} ${other.middle > now.middle ? 'ahead' : 'behind'} by then. ${other.low < now.high && now.low < other.high ? 'The ranges overlap, so it could still go either way.' : 'The ranges don’t overlap, so the gap is likely to show.'}`;
 }
 const ROUND = { arm: 'upper arm', forearm: 'forearm', chest: 'chest', shoulders: 'shoulders', neck: 'neck', thigh: 'thigh', hips: 'hips', calf: 'calf' } as const;
-/** How the second body differs from the first at one tape, in centimetres, as a range because people respond so differently. */
-export function bodyText(left: number, right: number, tape: keyof typeof ROUND, unit: WeightUnit): string {
-  const step = unit === 'kg' ? .5 : .25, gap = Math.abs(shownNumber('chest', right - left, unit)), high = Math.ceil(gap * BODY_FORECAST.most / step) * step, low = Math.floor(gap * BODY_FORECAST.least / step) * step;
+/** How much more the second body measures than the first at one place, given in centimetres, as a range because people respond so differently. */
+export function bodyText(wider: number, tape: keyof typeof ROUND, unit: WeightUnit): string {
+  const step = unit === 'kg' ? .5 : .25, gap = Math.abs(shownNumber('chest', wider, unit));
   if (gap < step / 2) return 'Your body would look almost the same either way.';
-  return `Round the ${ROUND[tape]}, your body is likely ${low ? `${number(low)} to ${number(high)}` : `up to ${number(high)}`}\u00a0${unit === 'kg' ? 'cm' : 'in'} ${right > left ? 'larger' : 'smaller'} than if nothing changes. A change that small is hard to see.`;
+  const high = Math.ceil(gap * BODY_FORECAST.most / step - 1e-9) * step, low = Math.floor(gap * BODY_FORECAST.least / step + 1e-9) * step;
+  return `Round the ${ROUND[tape]}, your body is likely ${low ? `${number(low)} to ${number(high)}` : `up to ${number(high)}`}\u00a0${unit === 'kg' ? 'cm' : 'in'} ${wider > 0 ? 'larger' : 'smaller'} than if nothing changes.${Math.abs(wider) < 3 ? ' A change that small is hard to see.' : ''}`;
 }

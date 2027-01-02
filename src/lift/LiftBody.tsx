@@ -35,11 +35,11 @@ class Room {
     void this.fit();
   }
   private worn: Worn | null = null;
-  private told: ((left: BodyShape | null, right: BodyShape | null) => void) | null = null;
+  private told: ((shape: BodyShape | null) => void) | null = null;
   private seconds: number | undefined;
   private fitting = false;
-  /** Gives the figure someone's own shape, two figures one each, or the sculpted one back with null. `told` hears the bodies once they are on their way, or null when they could not be made. */
-  wear(worn: Worn | null, told: ((left: BodyShape | null, right: BodyShape | null) => void) | null = null, seconds?: number) { this.worn = worn; this.told = told; this.seconds = seconds; void this.fit(); }
+  /** Gives the figure someone's own shape, two figures one each, or the sculpted one back with null. `told` hears the first body once it is on its way, or null when it could not be made. */
+  wear(worn: Worn | null, told: ((shape: BodyShape | null) => void) | null = null, seconds?: number) { this.worn = worn; this.told = told; this.seconds = seconds; void this.fit(); }
   /** Always works on the newest numbers and skips the ones in between. */
   private async fit() {
     if (this.fitting) return;
@@ -58,9 +58,9 @@ class Room {
         // Half a pair, or one body where two are wanted, is never shown.
         if (worn !== this.worn && (worn?.growth || this.worn?.growth || !worn !== !this.worn)) continue;
         view.reshape(left, this.seconds, right);
-        if (worn === this.worn) this.told?.(left, right);
+        if (worn === this.worn) this.told?.(left);
       }
-    } catch (error) { console.warn('Body shape', error); this.told?.(null, null); } finally { this.fitting = false; }
+    } catch (error) { console.warn('Body shape', error); this.told?.(null); } finally { this.fitting = false; }
   }
   show(scene: BodyScene) { this.scene = scene; this.place(); }
   enter(slot: HTMLElement) { this.slots.push(slot); this.place(); }
@@ -159,9 +159,9 @@ export function useBodyShape(measures: Measures | null, told: (shape: BodyShape 
 }
 /** Gives two figures a shape each while the screen is open: this body, or the standard one, with a different growth. Null keeps both as sculpted. All of it must stay the same between renders until it changes. */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useBodyPair(measures: Measures | null, growth: readonly [Growth, Growth] | null, told: (left: BodyShape | null, right: BodyShape | null) => void) {
+export function useBodyPair(measures: Measures | null, growth: readonly [Growth, Growth] | null) {
   const room = useContext(RoomContext);
-  useEffect(() => { room?.wear(growth && { measures, growth }, told, 1.2); }, [room, measures, growth, told]);
+  useEffect(() => { room?.wear(growth && { measures, growth }, null, 1.2); }, [room, measures, growth]);
   useEffect(() => () => room?.wear(null), [room]);
 }
 /** Follows where the pointers to the figure end. The callback must stay the same between renders. */

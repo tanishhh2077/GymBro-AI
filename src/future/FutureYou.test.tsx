@@ -42,7 +42,12 @@ it('shows what earlier estimates would have been, and says when there are none y
 });
 it('says how much the body differs as a range, and when it hardly does', () => {
   const plain = (...args: Parameters<typeof bodyText>) => bodyText(...args).replace('\u00a0', ' ');
-  expect(plain(100, 102, 'chest', 'kg')).toBe('Round the chest, your body is likely 0.5 to 4 cm larger than if nothing changes. A change that small is hard to see.');
-  expect(plain(60, 59, 'thigh', 'kg')).toContain('likely up to 2 cm smaller'); expect(plain(100, 102.54, 'chest', 'lb')).toContain('0.25 to 2 in larger');
-  expect(plain(60, 60.1, 'thigh', 'kg')).toBe('Your body would look almost the same either way.');
+  expect(plain(2, 'chest', 'kg')).toBe('Round the chest, your body is likely 0.5 to 3 cm larger than if nothing changes. A change that small is hard to see.');
+  expect(plain(-1, 'thigh', 'kg')).toContain('likely up to 1.5 cm smaller'); expect(plain(2.54, 'chest', 'lb')).toContain('0.25 to 1.5 in larger');
+  expect(plain(7, 'chest', 'kg')).not.toContain('hard to see');
+  expect(plain(.1, 'thigh', 'kg')).toBe('Your body would look almost the same either way.');
+});
+it('compares bodies only for people known to be 18 or over', async () => {
+  const shown = async (birthYear?: number) => { await open({ history: squats(12), training: { daysPerWeek: 4 }, ...(birthYear ? { about: { birthYear } } : {}) }); return host.textContent!.includes('Round the thigh'); };
+  expect([await shown(1995), await shown(2009), await shown(2012), await shown()]).toEqual([true, false, false, false]);
 });

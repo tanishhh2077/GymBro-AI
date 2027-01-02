@@ -29,6 +29,9 @@ const SURVEY: Record<Figure, Survey> = {
     together: [[], [.24], [.19, .14], [.06, .06, -.09], [.21, .17, -.15, .5], [.09, -.03, .37, -.12, -.22], [-.31, -.31, -.22, -.16, -.24, .02], [-.36, -.22, -.44, .01, -.09, -.2, .61], [-.24, -.17, -.42, .03, .17, -.46, -.05, .12]] },
 };
 
+/** The average man or woman in the survey. */
+export const averageBody = (figure: Figure): Measures => ({ height: SURVEY[figure].height, weight: SURVEY[figure].weight });
+
 function solveLinear(matrix: number[][], right: number[]): number[] {
   const n = right.length, rows = matrix.map((row, i) => [...row, right[i]]), x = Array<number>(n).fill(0);
   for (let i = 0; i < n; i++) {

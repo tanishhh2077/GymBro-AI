@@ -12,7 +12,7 @@ export const BODY_FORECAST = {
   tenWeeks: { arm: .035, forearm: .015, chest: .02, shoulders: .015, neck: .005, thigh: .02, hips: .01, calf: .01 } satisfies Partial<Record<Tape, number>>,
   /** Sets how soon gains slow down, in weeks. */ slows: 16,
   /** After the weeks that size holds without training, it goes this many times slower than it first came. */ fades: .25,
-  /** People differ far more than averages do: the same training can give this share of the average or this many times it. */ least: .3, most: 2,
+  /** People differ far more than averages do: the same training can give this share of the average or this many times it. */ least: .3, most: 1.5,
   /** Weeks of log that show which muscles someone trains. */ recent: 6,
 } as const;
 const WEEK = 7 * 86_400_000;

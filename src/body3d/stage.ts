@@ -165,7 +165,8 @@ export class BodyStage {
 
   /** Starts the standing figure towards this shape, or back to the sculpted one, from whatever it looks like now. Squats and waking keep the sculpted figure. */
   reshape(shape: StageShape | null, side: 0 | 1 = 0) {
-    if (this.lost || (!shape && !this.owns[side])) return;
+    const worn = this.owns[side];
+    if (this.lost || (!shape && (!worn || (worn.plain && worn.along >= 1)))) return;
     const gl = this.gl, own = this.owns[side] ??= this.ownMesh(), to = shape ?? this.sculpted(), k = easeOut(own.along), a = own.from, b = own.to;
     const from = k >= 1 ? b : k <= 0 ? a : { places: a.places.map((v, i) => mix(v, b.places[i], k)), facing: a.facing.map((v, i) => mix(v, b.facing[i], k)),
       shade: a.shade.map((v, i) => mix(v, b.shade[i], k)), joints: a.joints.map((v, i) => between(v, b.joints[i], k)), tall: mix(a.tall, b.tall, k) };

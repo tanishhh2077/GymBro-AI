@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronDownIcon, ChevronLeftIcon } from '@radix-ui/react-icons';
 import { FORECAST, forecastLift, forecastLifts, forecastWeight, futureDates, goalSteps, pastForecasts, plannedDays, recentDays, roundRange, weightFor, type ForecastLift, type Habit } from '@/core/forecast';
 import { ageGate, bodyNumbers, measuresFrom, shapeAllowed } from '@/core/bodyNumbers';
@@ -10,7 +10,7 @@ import { useNow } from '@/home/useNow';
 import { WHOLE_BODY, type BodyScene } from '@/lift/bodyScene';
 import { BodySlot, useBodyDrawn, useBodyPair } from '@/lift/LiftBody';
 import { LiftSheet } from '@/lift/LiftSheet';
-import type { BodyShape } from '@/body3d/reshape/reshaper';
+import { averageBody, expectTapes, type Tape } from '@/body3d/reshape/tapes';
 import { shapeChoices } from '@/shape/shapeMemory';
 import type { WorkoutData } from '@/types/workout';
 import { FutureChart, type Ahead } from './FutureChart';
@@ -50,10 +50,13 @@ function useBodies(data: WorkoutData, scope: string, now: number, date: number, 
   const [choices] = useState(() => shapeChoices(scope)), { history } = data, may = shapeAllowed(data.about?.birthYear, choices.ok, now), wearsOwn = may && choices.ok && !choices.hidden;
   const measures = useMemo(() => wearsOwn ? measuresFrom(bodyNumbers(data, new Date(now).setHours(23, 59, 59, 999))) : null, [data, wearsOwn, now]);
   const growth = useMemo(() => may ? [bodyGrowth(history, { days: daysNow }, now, date), bodyGrowth(history, { days, breakWeeks }, now, date)] as const : null, [history, daysNow, days, breakWeeks, now, date, may]);
-  const [tapes, setTapes] = useState<readonly [BodyShape['tapes'], BodyShape['tapes']] | null>(null);
-  const told = useCallback((left: BodyShape | null, right: BodyShape | null) => setTapes(left && right && [left.tapes, right.tapes]), []);
-  useBodyPair(measures, growth, told);
-  return { may, own: measures !== null, tapes: may ? tapes : null };
+  useBodyPair(measures, growth);
+  /** How much more one tape reads on the second body than on the first, in centimetres. */
+  const gap = (tape: Tape) => {
+    const figure = data.about?.figure === 'woman' ? 'female' : 'male';
+    return growth && expectTapes(figure, measures ?? averageBody(figure)).all[tape] * ((growth[1][tape] ?? 1) - (growth[0][tape] ?? 1));
+  };
+  return { may, own: measures !== null, gap };
 }
 
 function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: WorkoutData; lifts: readonly ForecastLift[]; lift: ForecastLift; now: number; scope: string; onShape: () => void; onLift: (key: string) => void }) {
@@ -66,8 +69,8 @@ function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: Wor
   const gains = [left, right].map(range => Math.max(0, range.middle - today.middle)), most = Math.max(...gains), share = (gain: number) => most > 0 ? Math.round(gain / most * 20) / 20 : 0;
   const group = groupFor(name), named = lightsFor(name), lights = named.length ? named : group ? GROUP_LIGHTS[group] : [];
   const scene: BodyScene = { frame: 'all', lights, pair: [share(gains[0]), share(gains[1])] };
-  const { may, own, tapes } = useBodies(data, scope, now, date, daysNow, choice.habit.days, choice.habit.breakWeeks);
-  const tape = tapeFor(name);
+  const { may, own, gap } = useBodies(data, scope, now, date, daysNow, choice.habit.days, choice.habit.breakWeeks);
+  const tape = tapeFor(name), wider = tape ? gap(tape) : null;
   const ahead = Array.from({ length: SAMPLES + 1 }, (_, i): Ahead => { const when = now + (dates[2] - now) * i / SAMPLES; return { at: when, left: at(asNow, when), right: at(choice.habit, when) }; });
   const last = lift.sessions.at(-1)!, shown = lift.sessions.filter(session => last.at - session.at <= FORECAST.window * WEEK);
   const plan = choices.find(item => item.id === 'plan'), goals = goalSteps(lift, plan?.habit ?? asNow, now);
@@ -83,7 +86,7 @@ function Futures({ data, lifts, lift, now, scope, onShape, onLift }: { data: Wor
       <div className="future-pair">{side('If nothing changes', daysText(daysNow), leftShown)}{side(choice.title, choice.note, rightShown)}</div>
       <div className="lift-chips future-dates" role="group" aria-label="Date">{dates.map((when, i) => <button key={when} type="button" aria-pressed={picked === i} onClick={() => setPicked(i)}>{shortDate(when)}</button>)}</div>
       <p className="future-gap" aria-live="polite">{gapText(left, right, unit)}</p>
-      {drawn && tapes && tape && <p className="future-body">{bodyText(tapes[0][tape], tapes[1][tape], tape, unit)}</p>}
+      {tape && wider !== null && <p className="future-body">{bodyText(wider, tape, unit)}</p>}
       <p className="lift-dim">An estimate from your own log. The range is where the lift is most likely to land, and it can still be wrong.</p>
 
       <section aria-labelledby="future-try"><h2 id="future-try">Try it on the future you</h2>
