@@ -69,7 +69,7 @@ export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () =
   const openPart = (part: Part) => { if (available) { setOpen(part); setPicked(null); } };
   const openNext = () => onOpenDraft(next.draft(unitFor(data), newId)), openLighter = short && (() => onOpenDraft(lighter(next.draft(unitFor(data), newId), LIGHTER_NOTE[short])));
   const best = toDo ? sleep?.best : undefined, size = nextSheetSize(data, next, (best ? 1 : 0) + (openLighter ? 1 : 0));
-  const onClose = () => setOpen(null), onClosed = () => heading.current?.focus();
+  const onClose = () => setOpen(null), onClosed = () => heading.current?.focus({ preventScroll: true });
   const isPart = (part: Open | null): part is Part => !!part && part !== 'next' && part !== 'mitra' && part !== 'life';
   const openMitra = (first: Said | null) => { setTold(first); setAnswered(first?.reply?.groups?.length ? first.reply.groups : next.groups); setOpen('mitra'); };
   async function plan(question: string, reply: MitraReply) {
@@ -98,7 +98,7 @@ export function Home({ data, health = null, sleepNeed = null, onSleepNeed = () =
     </div>
     {/* The figure moves up into the space above the sheet. */}
     {shown && <BodySlot className="home-above" scene={scene} />}
-    {shown === 'next' && <NextSheet data={data} next={next} title={line.title} now={now} size={size} best={best} disabled={busy} onClose={() => setOpen(null)} onOpen={openNext} onLighter={openLighter} onAsk={() => openMitra(null)} />}
+    {shown === 'next' && <NextSheet data={data} next={next} title={line.title} now={now} size={size} best={best} disabled={busy} onClose={onClose} onClosed={onClosed} onOpen={openNext} onLighter={openLighter} onAsk={() => openMitra(null)} />}
     {shown === 'mitra' && <AskMitra data={data} mitra={mitra} health={health} now={now} disabled={busy} newId={newId} next={next.name} first={told} onSore={() => onSore()} onDesk={onDesk} onLife={() => setOpen('life')} onFuture={onFuture} onChange={onMitraChange} onGroups={groups => setAnswered(groups ?? next.groups)} onOpen={openNext} onClose={onClose} onClosed={onClosed} />}
     {shown === 'life' && <LifeSheet data={data} memory={memory} now={now} disabled={busy} newId={newId} onReply={(title, reply) => void plan(title, reply)} onClose={onClose} onClosed={onClosed} />}
     {isPart(shown) && !isOrgan(shown) && <MuscleSheet group={shown} history={data.history} now={now} parts={parts} onAll={onProgress} onSore={() => onSore()} onClose={onClose} onClosed={onClosed} />}

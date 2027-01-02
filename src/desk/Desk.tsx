@@ -82,8 +82,8 @@ export function Desk({ data, available, busy, synced, newId, mitra, onMitraChang
         : <Everything key={String(available)} data={data} year={year} week={week} now={now} available={available} busy={busy} synced={synced} heading={heading} onNear={setNear} onGroup={show} next={next} onAsk={() => { setTold(null); setAsking(next.groups); }} onLift={onLift} onNext={openNext} onFuture={onFuture} />}
     </section>
     {available && history.length > 0 && <TimeSlider year={year} group={open} week={week} onWeek={setWeek} />}
-    {available && asking && !life && <AskMitra data={data} mitra={mitra} health={null} now={now} disabled={busy} newId={newId} next={next.name} first={told} onSore={() => onSore()} onDesk={onDesk} onLife={() => setLife(true)} onFuture={onFuture} onChange={onMitraChange} onGroups={groups => setAsking(groups ?? next.groups)} onOpen={openNext} onClose={() => setAsking(null)} onClosed={() => heading.current?.focus()} />}
-    {available && asking && life && <LifeSheet data={data} memory={memory} now={now} disabled={busy} newId={newId} onReply={(title, reply) => void plan(title, reply)} onClose={() => { setLife(false); setAsking(null); }} onClosed={() => heading.current?.focus()} />}
+    {available && asking && !life && <AskMitra data={data} mitra={mitra} health={null} now={now} disabled={busy} newId={newId} next={next.name} first={told} onSore={() => onSore()} onDesk={onDesk} onLife={() => setLife(true)} onFuture={onFuture} onChange={onMitraChange} onGroups={groups => setAsking(groups ?? next.groups)} onOpen={openNext} onClose={() => setAsking(null)} onClosed={() => heading.current?.focus({ preventScroll: true })} />}
+    {available && asking && life && <LifeSheet data={data} memory={memory} now={now} disabled={busy} newId={newId} onReply={(title, reply) => void plan(title, reply)} onClose={() => { setLife(false); setAsking(null); }} onClosed={() => heading.current?.focus({ preventScroll: true })} />}
   </div>;
 }
 

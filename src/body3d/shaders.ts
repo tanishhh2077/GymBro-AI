@@ -2,7 +2,7 @@
 // changes here change the look. The heart and brain are blended over the body; the floor, rack and bar have their own pair.
 
 import { CLOTH } from './clothLook';
-import { LAID, MUSCLE } from './muscleLook';
+import { LAID, LINES, MUSCLE } from './muscleLook';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;`;
@@ -54,7 +54,7 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}`;
 const HAIR = `
 float grain(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vh(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);i=mod(i,1024.);vec2 j=mod(i+1.,1024.);return mix(mix(grain(i),grain(vec2(j.x,i.y)),f.x),mix(grain(vec2(i.x,j.y)),grain(j),f.x),f.y);}
-float lines(vec2 p){float w=length(vec2(dFdx(p.x),dFdy(p.x))),a=1.-smoothstep(.35,.95,w),b=1.-smoothstep(.35,.95,w*2.3),c=1.-smoothstep(.35,.95,w*.33);return .5+(vh(p*vec2(.33,.6)+31.)-.5)*.55*c+(vh(p)-.5)*.75*a+(vh(p*vec2(2.3,1.6)+7.)-.5)*.5*b;}
+` + LINES + `
 float strands(){
  if(H.x<.01||ho.y<-1.)return .5;
  if(H.z>2.5)return lines(vec2(H.y*6.+(H.z-3.)*17.,O.y/.05+(H.z-3.)*5.));
@@ -76,7 +76,10 @@ void main(){
  bool fc=H.z<-.002;float st=fc?.5:strands(),hq=fc?H.x:smoothstep(.12,.88,H.x+(st-.5)*1.1*(1.-H.z)*step(.03,H.x)*(1.-H.x)*2.),hs=fc?0.:smoothstep(.45,.95,H.x);n=comb(n,(st-.5)*.00062*hs);vec3 alb=skin;alb=mix(alb,vec3(.040,.034,.029)*(1.+(st-.5)*1.1*hs),hq*.94);ao=mix(ao,ao*(.80+.40*st),hs);ao*=beside(inside());float m=smoothstep(.05,.30,U);
  vec3 red=vec3(0.),wet=n;
  vec3 key=normalize(vec3(-.95,.95,.42)),rim=normalize(vec3(.80,.30,-.72)),rim2=normalize(vec3(-.9,.05,-.65));
- float s=shadow();Knit k=knit(n,inside(),smoothstep(.05,.9,U)*border());
+ // bare skin turned away from the lamp is dark with or without a shadow on it
+ float s=m<.001&&cl<=0.&&dot(n,key)<=0.?1.:shadow();
+ // the knit is only worked out on the clothes and a little past their edge, where neighboring pixels still need its slope
+ float e=inside();Knit k=Knit(n,alb,0.,1.);if(e>-3.*max(fwidth(e),.002))k=knit(n,e,smoothstep(.05,.9,U)*border());
  if(m>.001){Meat q=meat(n,smoothstep(.0,.45,U),cl,ao,v,key);m=q.m*(1.-cl);red=q.red;n=q.n;wet=q.film;ao*=q.open;s*=q.shade;}
  alb=mix(mix(alb,red,m),k.base,cl);n=normalize(mix(n,k.n,cl));ao*=mix(1.,k.open,cl);
  float rough=mix(mix(.50,.47,hq),.80,cl);
@@ -154,8 +157,9 @@ export const FS_POOL = HEAD + `
 in vec3 P,N,Q,K;in vec4 L;out vec4 c;uniform vec3 eye;uniform float front;uniform highp sampler2DShadow sh;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec3 s=L.xyz*.5+.5;float r=0.,d=length(P.xz*vec2(1.,P.z>0.?1.5:1.)),e=min(min(s.x,1.-s.x),min(s.y,1.-s.y));
+ float a=exp(-d*d*4.6)*(1.-smoothstep(.75,1.05,d));if(a<=0.){c=vec4(0.);return;}
  float wide=2.+9.*smoothstep(.1,.8,d),j=h(gl_FragCoord.xy)*6.283;mat2 tw=mat2(cos(j),sin(j),-sin(j),cos(j));for(int i=-2;i<=2;i+=2)for(int k=-2;k<=2;k+=2)r+=texture(sh,vec3(s.xy+tw*vec2(i,k)*wide/1536.,s.z-.003));if(r<.001||r>8.999)r/=9.;else{for(int i=-2;i<=2;i++)for(int k=-2;k<=2;k++)if((i&1)+(k&1)>0)r+=texture(sh,vec3(s.xy+tw*vec2(i,k)*wide/1536.,s.z-.003));r/=25.;}
- r=mix(1.,r,smoothstep(.0,.10,e)*(1.-smoothstep(.25,.80,d)));float a=exp(-d*d*4.6)*(1.-smoothstep(.75,1.05,d))*mix(.12,1.,r)*clamp(front,0.,1.);
+ r=mix(1.,r,smoothstep(.0,.10,e)*(1.-smoothstep(.25,.80,d)));a*=mix(.12,1.,r)*clamp(front,0.,1.);
  c=vec4(vec3(.30,.285,.25),a*.62+(h(gl_FragCoord.xy+7.)-.5)/160.*step(.004,a));}`;
 
 /** For the shadow only the place of each point matters, so the rest of the work is dropped. */

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { CHART, drawChart, FOLD, folded, layFibres, TURN } from './fibres';
+import { CHART, drawChart, drawSheet, FOLD, folded, layFibres, TURN } from './fibres';
 import { openFigure, type FigureHead } from './figureFile';
 import { CLOTH } from './clothLook';
 import { MUSCLE } from './muscleLook';
@@ -66,6 +66,13 @@ it('closes the fibers around a limb without a seam', () => {
 it('looks the fibers up at every pixel, in the app and on the landing page', () => {
   // Stored at the points of the skin instead, the fine lines broke at every triangle and looked jagged.
   for (const program of [FS_SCULPT, SURFACE]) expect(program).toContain('textureLod(chart,');
+});
+
+it('draws a sheet the same alone as in the whole chart', () => {
+  // Two workers each draw half of the sheets.
+  const size = CHART.wide * CHART.high * 4, sheet = CHART.sheets - 2, alone = new Float32Array(size);
+  drawSheet(sheet, alone);
+  expect(Buffer.from(alone.buffer).equals(Buffer.from(chart.buffer, chart.byteOffset + sheet * size * 4, size * 4))).toBe(true);
 });
 
 it('gives lit muscles one shared look, with depth', () => {

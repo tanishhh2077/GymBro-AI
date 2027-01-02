@@ -1,7 +1,7 @@
 import { fibresOf } from './fibreMaker';
 import { loadPacked, type Figure, type FigureHead, type OrganHead } from './figureFile';
 import { screenBeat } from './pace';
-import { BodyStage, type Camera } from './stage';
+import { openStage, type BodyStage, type Camera } from './stage';
 
 /** How deep each of the two squats is at a moment. */
 export type PairDepths = (time: number) => readonly [then: number, now: number];
@@ -35,10 +35,11 @@ export class PairView {
   static async open(canvas: HTMLCanvasElement, bones: HTMLCanvasElement, figure: Figure, signal: AbortSignal, onLost: () => void) {
     const [body, organs, beat] = await Promise.all([loadPacked<FigureHead>(figure, signal), loadPacked<OrganHead>('organs', signal), screenBeat(signal)]);
     if (signal.aborted) throw new DOMException('Closed before it opened.', 'AbortError');
-    const stage = new BodyStage(canvas, bones, figure, body, organs);
-    stage.onLost = onLost; stage.pace.begin(beat);
+    const fibres = fibresOf(figure, body);
+    const stage = await openStage(canvas, bones, figure, body, organs, ['squat'], signal, onLost);
+    stage.pace.begin(beat);
     const view = new PairView(canvas, stage);
-    void fibresOf(figure, body).then(fibres => { stage.setFibres(fibres); view.refresh(); });
+    void fibres.then(made => { stage.setFibres(made); view.refresh(); });
     return view;
   }
   dispose() { this.closed.abort(); cancelAnimationFrame(this.request); this.resized.disconnect(); this.stage.dispose(); }

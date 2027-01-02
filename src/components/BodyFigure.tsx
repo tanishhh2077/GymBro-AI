@@ -46,7 +46,7 @@ export function BodyFigure({ onHome }: { onHome: () => void }) {
       try {
         const { BodyView } = await import('@/body3d/bodyView');
         if (stop.signal.aborted || !canvas.current || !bones.current) return;
-        const opened = await BodyView.open(canvas.current, bones.current, figure, { still, wake: !woken.current, signal: stop.signal, onLost: () => setStatus('lost') });
+        const opened = await BodyView.open(canvas.current, bones.current, figure, { still, wake: !woken.current, squat: true, signal: stop.signal, onLost: () => setStatus('lost') });
         if (stop.signal.aborted) { opened.dispose(); return; }
         woken.current = true; view.current = opened;
         opened.show(shown.current.mode, shown.current.muscle);

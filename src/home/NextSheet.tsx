@@ -10,12 +10,12 @@ import type { WorkoutData } from '@/types/workout';
 import { sheetGroups, sinceText, whyText } from './homeText';
 
 /** Why this workout is suggested, in facts from the log, and the way into it. */
-export function NextSheet({ data, next, title, now, size, best, disabled, onOpen, onLighter, onAsk, onClose }: {
+export function NextSheet({ data, next, title, now, size, best, disabled, onOpen, onLighter, onAsk, onClose, onClosed }: {
   data: WorkoutData; next: MitraNext; title: string; now: number; /** The class for its height. */ size: string; /** The peak to train in, when sleep tells one. */ best?: Stretch; disabled: boolean;
-  onOpen: () => void; /** After short sleep: the same workout with fewer sets. */ onLighter?: () => void; onAsk: () => void; onClose: () => void;
+  onOpen: () => void; /** After short sleep: the same workout with fewer sets. */ onLighter?: () => void; onAsk: () => void; onClose: () => void; onClosed?: () => void;
 }) {
   const latest = lastTrained(data.history), days = weeklyMuscleTraining(data.history, now, 1)[0].daysTrained, goal = next.life ? undefined : data.training?.daysPerWeek;
-  return <LiftSheet title={title} note={whyText(next)} className={`home-sheet ${size}`} clear onClose={onClose}>
+  return <LiftSheet title={title} note={whyText(next)} className={`home-sheet ${size}`} clear onClose={onClose} onClosed={onClosed}>
     <dl className="home-facts">
       {sheetGroups(data, next).map(group => <div key={group}><dt>{GROUP_NAMES[group]} last trained</dt><dd>{sinceText(latest[group], now)}</dd></div>)}
       <div><dt>Trained this week</dt><dd>{goal && days <= goal ? `${days} of ${goal} ${goal === 1 ? 'day' : 'days'}` : `${days} ${days === 1 ? 'day' : 'days'}`}</dd></div>

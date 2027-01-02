@@ -2,7 +2,7 @@
 // small imagined photo studio, so it reflects windows of light with shape to them instead of one even shine.
 
 import { CLOTH } from '../../src/body3d/clothLook';
-import { LAID, MUSCLE } from '../../src/body3d/muscleLook';
+import { LAID, LINES, MUSCLE } from '../../src/body3d/muscleLook';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2DShadow;precision highp sampler3D;precision highp sampler2DArray;`;
@@ -57,7 +57,7 @@ vec3 studio(vec3 r,vec3 key,float rough,float lit){float s=.16+rough*1.25;
 
 const FIBRES = `
 float vh(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);i=mod(i,1024.);vec2 j=mod(i+1.,1024.);return mix(mix(hash(i),hash(vec2(j.x,i.y)),f.x),mix(hash(vec2(i.x,j.y)),hash(j),f.x),f.y);}
-float lines(vec2 p){float w=length(vec2(dFdx(p.x),dFdy(p.x))),a=1.-smoothstep(.35,.95,w),b=1.-smoothstep(.35,.95,w*2.3),c=1.-smoothstep(.35,.95,w*.33);return .5+(vh(p*vec2(.33,.6)+31.)-.5)*.55*c+(vh(p)-.5)*.75*a+(vh(p*vec2(2.3,1.6)+7.)-.5)*.5*b;}
+` + LINES + `
 float strands(){
  if(H.x<.01)return .5;
  if(H.z>2.5)return lines(vec2(H.y*6.+(H.z-3.)*17.,O.y/.05+(H.z-3.)*5.));
@@ -81,7 +81,7 @@ void main(){
  // curves smaller than a pixel would sparkle, so they count as roughness
  vec3 dx=dFdx(n),dy=dFdy(n);float tight=min(.20,dot(dx,dx)+dot(dy,dy));
  n=comb(n,(st-.5)*.0005*lock);
- vec4 g=casting(O);n=normalize(n+mat3(M)*g.xyz*mix(.20,.10,hair)*(1.-cloth));Knit k=knit(n,edge,smoothstep(.05,.9,U)*border());
+ vec4 g=casting(O);n=normalize(n+mat3(M)*g.xyz*mix(.20,.10,hair)*(1.-cloth));Knit k=Knit(n,vec3(0.),0.,1.);if(edge>-3.*f)k=knit(n,edge,smoothstep(.05,.9,U)*border());
  float near=smoothstep(.0,.45,U),m=0.,open=1.,shade=1.;vec3 red=vec3(0.),wet=n;
  if(near>.001){Meat q=meat(n,near,cloth,ao,v,key);m=q.m*(1.-cloth);red=q.red;n=q.n;wet=q.film;open=mix(1.,q.open,near);ao*=open;shade=q.shade;}
  n=normalize(mix(n,k.n,cloth));ao*=mix(1.,k.open,cloth);

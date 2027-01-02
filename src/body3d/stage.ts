@@ -22,7 +22,7 @@ export type Organ = 'heart' | 'brain';
 export type Spot = 'chest' | 'legs' | Organ;
 
 type Uniforms = Record<string, number | readonly number[] | Float32Array>;
-interface Program { program: WebGLProgram; uniforms: Array<{ name: string; at: WebGLUniformLocation; type: number; size: number }> }
+interface Program { program: WebGLProgram; /** Known once the chip has finished it. */ uniforms?: Array<{ name: string; at: WebGLUniformLocation; type: number; size: number }> }
 interface Mesh { array: WebGLVertexArrayObject; count: number }
 
 /** What `reshape` draws: a surface in metres, its joints and its height. */
@@ -43,6 +43,18 @@ const LIMBS: Array<[string, string]> = [['Spine_Upper', 'Neck'], ['Neck', 'Head'
 const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const between = (a: Vec3, b: Vec3, k: number): Vec3 => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 
+/** Every drawing program, as what places the points and what colors the pixels. */
+const PROGRAMS = {
+  back: [shaders.VS_BG, shaders.FS_BG], shadow: [shaders.placeOnly(shaders.VS), shaders.FS_DEPTH], body: [shaders.VS, shaders.FS_SCULPT],
+  shape: [shaders.VS_SHAPE, shaders.FS_SCULPT], shapeShadow: [shaders.placeOnly(shaders.VS_SHAPE), shaders.FS_DEPTH],
+  halo: [shaders.VS_HALO, shaders.FS_HALO], organ: [shaders.VS_HEART, shaders.FS_HEART], lift: [shaders.VS_CLIP, shaders.FS_CLIP],
+  liftShadow: [shaders.placeOnly(shaders.VS_CLIP), shaders.FS_DEPTH], prop: [shaders.VS_PROP, shaders.FS_PROP],
+  propShadow: [shaders.VS_PROP, shaders.FS_DEPTH], pool: [shaders.VS_PROP, shaders.FS_POOL],
+} satisfies Record<string, readonly [vertex: string, fragment: string]>;
+type ProgramName = keyof typeof PROGRAMS;
+/** What each kind of picture needs. Preparing a program takes the chip a while, so the rest wait until they are wanted. */
+const NEEDS = { standing: ['back', 'shadow', 'body', 'pool', 'halo', 'organ'], shape: ['shape', 'shapeShadow'], squat: ['back', 'lift', 'liftShadow', 'prop', 'propShadow'] } as const;
+
 /** The device has WebGL 2 but would not start it. */
 export class CannotDraw extends Error { override name = 'CannotDraw'; }
 
@@ -58,9 +70,11 @@ export class BodyStage {
   private gl: WebGL2RenderingContext;
   private overlay: CanvasRenderingContext2D | null;
   private head: FigureHead;
-  private programs: Record<'back' | 'shadow' | 'body' | 'shape' | 'shapeShadow' | 'halo' | 'organ' | 'lift' | 'liftShadow' | 'prop' | 'propShadow' | 'pool', Program>;
+  private programs: Partial<Record<ProgramName, Program>> = {};
   private standing: Mesh;
-  private poses: Mesh[];
+  /** Made when a squat is first wanted. */
+  private poses: Mesh[] | null = null;
+  private posesMade: () => Mesh[];
   private organs: Record<'heart' | 'brain', Mesh & { scale: number }>;
   private gym: Record<'room' | 'bar', Mesh>;
   private empty: WebGLVertexArrayObject;
@@ -88,14 +102,6 @@ export class BodyStage {
     this.gl = gl;
     this.overlay = bones.getContext('2d');
     this.head = body.head;
-    const s = shaders, build = (v: string, f: string) => this.program(v, f);
-    this.programs = {
-      back: build(s.VS_BG, s.FS_BG), shadow: build(s.placeOnly(s.VS), s.FS_DEPTH), body: build(s.VS, s.FS_SCULPT),
-      shape: build(s.VS_SHAPE, s.FS_SCULPT), shapeShadow: build(s.placeOnly(s.VS_SHAPE), s.FS_DEPTH),
-      halo: build(s.VS_HALO, s.FS_HALO), organ: build(s.VS_HEART, s.FS_HEART), lift: build(s.VS_CLIP, s.FS_CLIP),
-      liftShadow: build(s.placeOnly(s.VS_CLIP), s.FS_DEPTH), prop: build(s.VS_PROP, s.FS_PROP),
-      propShadow: build(s.VS_PROP, s.FS_DEPTH), pool: build(s.VS_PROP, s.FS_POOL),
-    };
     const a = body.arrays, sent = new Map<object, WebGLBuffer>();
     const mesh = (parts: Array<[at: number, data: FigureArray | Float32Array<ArrayBuffer>, size: number, scaled?: boolean]>, corners: FigureArray): Mesh => {
       const array = gl.createVertexArray();
@@ -118,7 +124,7 @@ export class BodyStage {
     const laid = new Float32Array(this.head.points * 4);
     const surface: Array<[number, FigureArray | Float32Array<ArrayBuffer>, number]> = [[4, a.skin, 3], [6, a.muscle, 2], [7, a.blend, 2], [8, laid, 4]];
     this.standing = mesh([[0, a.p0, 3], [1, a.p1, 3], [2, a.n0, 3], [3, a.n1, 3], ...surface], a.index);
-    this.poses = Array.from({ length: this.head.squat.poses - 1 }, (_, i) =>
+    this.posesMade = () => Array.from({ length: this.head.squat.poses - 1 }, (_, i) =>
       mesh([[0, a[`sp${i}`], 3], [1, a[`sp${i + 1}`], 3], [2, a[`sn${i}`], 3], [3, a[`sn${i + 1}`], 3], [5, a.p1, 3], ...surface], a.index));
     this.laid = sent.get(laid)!;
     this.chart = this.chartOf(1, 1, 1, new Float32Array(4));
@@ -146,9 +152,21 @@ export class BodyStage {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowMap, 0);
     gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     canvas.addEventListener('webglcontextlost', this.contextLost);
-    // The first draw of a pose makes the chip prepare it, which would stall the first squat. Do it now, unseen.
-    const unlit = new Float32Array(10);
-    for (let i = 0; i < this.poses.length; i++) this.drawSquat((i + .5) / this.poses.length, { half: 1.4, cy: .9, x: 0, y: 0, angle: 0, up: .06 }, unlit, 0, true);
+  }
+
+  /** Starts the chip on the programs for one kind of picture, and waits for it without holding up the page where the browser can. */
+  async prepare(kind: keyof typeof NEEDS, signal?: AbortSignal) {
+    const gl = this.gl, started = NEEDS[kind].map(name => this.started(name));
+    const asks = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    while (asks && !this.lost && !signal?.aborted && started.some(({ program, uniforms }) => !uniforms && !gl.getProgramParameter(program, asks.COMPLETION_STATUS_KHR))) await new Promise(next => requestAnimationFrame(next));
+    // A program the chip refuses is found here, and not in the middle of a picture.
+    if (!this.lost && !signal?.aborted) NEEDS[kind].forEach(name => this.finished(name));
+  }
+
+  /** The first draw of a pose makes the chip prepare it, which would stall the first squat. This does it at once, unseen. */
+  warmSquat() {
+    const unlit = new Float32Array(10), count = this.head.squat.poses - 1;
+    for (let i = 0; i < count; i++) this.drawSquat((i + .5) / count, { half: 1.4, cy: .9, x: 0, y: 0, angle: 0, up: .06 }, unlit, 0, true);
   }
 
   /** Draws the fibers on lit muscles, which are plain red until this is called. */
@@ -212,23 +230,35 @@ export class BodyStage {
   /** Moves the glide on by this share of the way. */
   glideShape(share: number) { for (const own of this.owns) if (own) own.along = Math.min(1, own.along + share); }
 
-  private program(vertex: string, fragment: string): Program {
-    const gl = this.gl, program = gl.createProgram();
+  /** Asks nothing of the chip, because every question waits until it is done. */
+  private started(name: ProgramName): Program {
+    const known = this.programs[name];
+    if (known) return known;
+    const gl = this.gl, program = gl.createProgram(), [vertex, fragment] = PROGRAMS[name];
     for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const shader = gl.createShader(kind);
       if (!shader) throw new Error('The graphics chip stopped.');
       gl.shaderSource(shader, source); gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'A drawing program failed.');
       gl.attachShader(program, shader); gl.deleteShader(shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'A drawing program failed.');
-    const uniforms: Program['uniforms'] = [];
+    return this.programs[name] = { program };
+  }
+
+  private finished(name: ProgramName): Required<Program> {
+    const gl = this.gl, started = this.started(name), { program } = started;
+    if (started.uniforms) return started as Required<Program>;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+      const notes = [gl.getProgramInfoLog(program), ...(gl.getAttachedShaders(program) ?? []).map(shader => gl.getShaderInfoLog(shader))];
+      throw new Error(notes.filter(Boolean).join('\n') || 'A drawing program failed.');
+    }
+    const uniforms: Required<Program>['uniforms'] = [];
     for (let i = 0; i < (gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number); i++) {
       const info = gl.getActiveUniform(program, i), at = info && gl.getUniformLocation(program, info.name);
       if (info && at) uniforms.push({ name: info.name.replace('[0]', ''), at, type: info.type, size: info.size });
     }
-    return { program, uniforms };
+    started.uniforms = uniforms;
+    return started as Required<Program>;
   }
 
   private solid(o: Solid): Mesh {
@@ -243,8 +273,8 @@ export class BodyStage {
     return { array, count: o.corners.length };
   }
 
-  private use({ program, uniforms }: Program, values: Uniforms) {
-    const gl = this.gl;
+  private use(name: ProgramName, values: Uniforms) {
+    const gl = this.gl, { program, uniforms } = this.finished(name);
     gl.useProgram(program);
     for (const { name, at, type, size } of uniforms) {
       const value = values[name];
@@ -286,7 +316,7 @@ export class BodyStage {
     // Set after the shadow map, which is always drawn whole.
     if (this.clip) { gl.enable(gl.SCISSOR_TEST); gl.scissor(...this.clip); }
     gl.viewport(left, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST);
-    this.use(this.programs.back, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+    this.use('back', values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
   }
 
   /** The figure standing, or waking up while time runs from 0 to WAKE_LENGTH. beat is the heart's pulse and organs how strongly each shows, 0 to 1. */
@@ -329,12 +359,12 @@ export class BodyStage {
     };
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     const figure = own?.mesh ?? this.standing;
-    this.intoShadowMap(() => { this.use(own ? this.programs.shapeShadow : this.programs.shadow, { ...values, VP: LVP }); gl.bindVertexArray(figure.array); this.triangles('shadow'); });
+    this.intoShadowMap(() => { this.use(own ? 'shapeShadow' : 'shadow', { ...values, VP: LVP }); gl.bindVertexArray(figure.array); this.triangles('shadow'); });
     this.backdrop(w, h, values);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
-    this.use(this.programs.pool, values); gl.bindVertexArray(this.gym.room.array); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    this.use('pool', values); gl.bindVertexArray(this.gym.room.array); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     gl.depthMask(true); gl.disable(gl.BLEND);
-    this.use(own ? this.programs.shape : this.programs.body, values); gl.bindVertexArray(figure.array); this.triangles(this.listFor(camera));
+    this.use(own ? 'shape' : 'body', values); gl.bindVertexArray(figure.array); this.triangles(this.listFor(camera));
     // The heart shows through the chest from the front only; the brain fills the head, so it shows from every side.
     const facing = clamp(Math.cos(camera.angle) * 2.2 - .1);
     this.organ('heart', values, this.organPlace('heart'), tall / 1.72 * (1 + .09 * beat), organs.heart * facing * (.62 + .3 * beat), HEART);
@@ -352,9 +382,9 @@ export class BodyStage {
     if (strength < .01) return;
     const gl = this.gl, mesh = this.organs[name], values = { ...shared, hc: place, hs: mesh.scale * size, ha: strength, ...colours };
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO);
-    this.use(this.programs.halo, values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    this.use('halo', values); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
-    this.use(this.programs.organ, values); gl.bindVertexArray(mesh.array); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    this.use('organ', values); gl.bindVertexArray(mesh.array); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.BLEND);
   }
 
@@ -363,7 +393,7 @@ export class BodyStage {
     const size = this.fit();
     if (!size) return;
     const gl = this.gl, b = this.head, lift = b.squat, { h } = size, w = half === undefined ? size.w : Math.floor(size.w / 2), left = half ? size.w - w : 0, aspect = w / h;
-    const at = Math.min(.9999, Math.max(0, depth)) * (lift.poses - 1), i = Math.floor(at), pose = at - i, mesh = this.poses[i], up = camera.up ?? 0;
+    const at = Math.min(.9999, Math.max(0, depth)) * (lift.poses - 1), i = Math.floor(at), pose = at - i, mesh = (this.poses ??= this.posesMade())[i], up = camera.up ?? 0;
     const distance = camera.half / Math.tan(FIELD_OF_VIEW / 2), eye: Vec3 = [0, camera.cy + Math.sin(up) * distance, Math.cos(up) * distance];
     const lens = perspective(FIELD_OF_VIEW, aspect, .25, distance + 5);
     lens[8] = -camera.x; lens[9] = -camera.y;
@@ -376,20 +406,20 @@ export class BodyStage {
       front: 2, settle: 1, ho: [0, -9, 0], hx: [0, 0, 0], move: [0, 0, 0], b0: DARK, b1: [.100, .096, .088], spot: [.5, .62, 1],
     };
     const bar = [0, mix(lift.bar[i][0], lift.bar[i + 1][0], pose), mix(lift.bar[i][1], lift.bar[i + 1][1], pose)];
-    const part = (program: Program, shared: Uniforms, name: 'room' | 'bar') => {
+    const part = (program: ProgramName, shared: Uniforms, name: 'room' | 'bar') => {
       this.use(program, name === 'bar' ? { ...shared, move: bar } : shared);
       gl.bindVertexArray(this.gym[name].array); gl.drawElements(gl.TRIANGLES, this.gym[name].count, gl.UNSIGNED_SHORT, 0);
     };
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     this.intoShadowMap(() => {
       const lit = { ...values, VP: LVP };
-      this.use(this.programs.liftShadow, lit); gl.bindVertexArray(mesh.array); this.triangles('shadow');
-      part(this.programs.propShadow, lit, 'bar');
+      this.use('liftShadow', lit); gl.bindVertexArray(mesh.array); this.triangles('shadow');
+      part('propShadow', lit, 'bar');
     });
     if (half !== undefined) { gl.enable(gl.SCISSOR_TEST); gl.scissor(left, 0, w, h); }
     this.backdrop(w, h, values, left);
-    part(this.programs.prop, values, 'room'); part(this.programs.prop, values, 'bar');
-    this.use(this.programs.lift, values); gl.bindVertexArray(mesh.array); this.triangles(this.listFor(camera));
+    part('prop', values, 'room'); part('prop', values, 'bar');
+    this.use('lift', values); gl.bindVertexArray(mesh.array); this.triangles(this.listFor(camera));
     gl.disable(gl.SCISSOR_TEST);
     this.bones.style.display = 'none';
   }
@@ -498,6 +528,22 @@ export class BodyStage {
       if (k < 1) { c.strokeStyle = `rgba(255,238,208,${(1 - k) * .8 * fade})`; c.lineWidth = 1.2 * unit; c.beginPath(); c.arc(x, y, (4 + 13 * easeOut(k)) * unit, 0, 7); c.stroke(); }
     }
   }
+}
+
+/** A stage that can draw these kinds of pictures at once. It gives the memory back when the signal stops it halfway. */
+export async function openStage(canvas: HTMLCanvasElement, bones: HTMLCanvasElement, figure: Figure, body: Opened<FigureHead>, organs: Opened<OrganHead>,
+  kinds: readonly (keyof typeof NEEDS)[], signal: AbortSignal, onLost: () => void): Promise<BodyStage> {
+  const stage = new BodyStage(canvas, bones, figure, body, organs);
+  let lost = false;
+  stage.onLost = () => { lost = true; };
+  try {
+    await Promise.all(kinds.map(kind => stage.prepare(kind, signal)));
+    if (signal.aborted) throw new DOMException('Closed before it opened.', 'AbortError');
+    if (lost) throw new Error('The graphics chip stopped.');
+    if (kinds.includes('squat')) stage.warmSquat();
+  } catch (error) { stage.dispose(); throw error; }
+  stage.onLost = onLost;
+  return stage;
 }
 
 /** Triples padded to fours. */

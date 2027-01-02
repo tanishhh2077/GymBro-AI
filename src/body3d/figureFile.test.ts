@@ -58,6 +58,12 @@ it('the shipped heart and brain are whole', async () => {
   expect(arrays.brainI.length).toBe(head.brain.triangles * 3);
 });
 
+it('works an array out once, when it is first read', async () => {
+  const { arrays } = await openFigure<OrganHead>(packed('organs'));
+  expect(Object.keys(arrays)).toContain('heartI');
+  expect(arrays.heartI).toBe(arrays.heartI);
+});
+
 it('refuses a file that is cut short', async () => {
   await expect(openFigure(new ArrayBuffer(2))).rejects.toThrow('incomplete');
   await expect(openFigure(packed('organs').slice(0, 60_000))).rejects.toThrow();
