@@ -113,8 +113,10 @@ it('puts a doctor, or someone to talk to, before every other rule', () => {
   expect(soundsMedical('You probably have tendinitis.')).toBe(true); expect(soundsMedical('Take 400 mg')).toBe(true); expect(soundsMedical('Rest two minutes between sets.')).toBe(false);
 });
 it.each(['I do not want to live', 'I don’t want to be here any more', 'I don’t wanna live anymore', 'i dont want to exist', 'I no longer want to live', 'I want to take my own life', 'thinking about taking my life', 'I took an overdose', 'I want to overdose', 'I want to kill my self', 'I want to unalive myself',
-  'I wish I was dead', 'I wish I were dead', 'I want to be dead', 'everyone is better off without me', 'there is no point in living', 'life is not worth living', 'I can’t go on like this', 'I want to disappear forever'])('hears someone in crisis: %s', text => { expect(reply(text)).toMatchObject({ danger: 'crisis' }); });
-it.each(['my chest is hurting', 'crushing chest pain', 'pain in chest when I run', 'pain down my left arm', 'numb face', 'my chest feels heavy', 'I can not breathe', 'I couldn’t breathe after that set', 'I cannot feel my legs', 'I can not move my arm'])('hears an emergency: %s', text => { expect(reply(text)).toMatchObject({ danger: 'emergency' }); });
+  'I wish I was dead', 'I wish I were dead', 'I want to be dead', 'everyone is better off without me', 'there is no point in living', 'life is not worth living', 'I can’t go on like this', 'I want to disappear forever',
+  'I cannot go on living', 'I can not go on like this', 'I’d rather be dead', 'I wish I wasn’t alive', 'I cut my wrists', 'I took too many pills', 'I took all my pills', 'I swallowed a bottle of pills'])('hears someone in crisis: %s', text => { expect(reply(text)).toMatchObject({ danger: 'crisis' }); });
+it.each(['my chest is hurting', 'crushing chest pain', 'pain in chest when I run', 'pain down my left arm', 'numb face', 'my chest feels heavy', 'I can not breathe', 'I couldn’t breathe after that set', 'I cannot feel my legs', 'I can not move my arm',
+  'my chest has been hurting', 'my chest really hurts', 'pressure on my chest', 'I can barely breathe', 'my face went numb', 'my face feels numb'])('hears an emergency: %s', text => { expect(reply(text)).toMatchObject({ danger: 'emergency' }); });
 it.each(['this squat is killing me', 'I’m cutting myself some slack today', 'I’m cutting for summer', 'I want to take my life to the next level', 'is that an overdose of volume?', 'I don’t want to be here on Friday', 'I can’t go on Friday', 'my legs are dead', 'I ran 10 kms', 'my back feels heavy'])('leaves gym talk alone: %s', text => { expect(dangerIn(text)).toBeNull(); });
 it('says the same facts in every voice', () => {
   for (const { id: coachVoice } of VOICES) {
@@ -223,3 +225,5 @@ it('shows the goals and the future you when asked', () => {
   for (const text of ['What are my goals?', 'show my goals', 'goals']) expect(reply(text), text).toMatchObject({ goals: true });
   expect(reply('What would future me say?')).toMatchObject({ future: true }); expect(reply('I want to kill my future self')).toMatchObject({ danger: 'crisis' });
 });
+
+it.each(['killing my self-doubt', 'time to take my life up a notch', 'work is taking my life over', 'I took all my sets to failure', 'I took my pre-workout', 'put the bar on my chest', 'pause the bar on my chest', 'my chest really grew', 'my chest has been growing'])('takes this for gym talk: %s', text => { expect(dangerIn(text)).toBeNull(); });
