@@ -16,6 +16,8 @@ Inherit [root guidance](../AGENTS.md); scope is D-022 and the mobile design/plan
   keychain. What the AI is told and what its answer may do is in `src/core/mitraMind.ts`;
   the fields of `MitraAnswer` and `ANSWER_SCHEMA` must match. Keep Capacitor's log off:
   it would print the key and Health records.
+- `App/App/SignInPlugin.swift` keeps the sign-in in the keychain; when it is read, written
+  and removed is in `src/mobile/signInStorage.ts`. Keychain entries stay "ThisDeviceOnly".
 - Capacitor manages `App/CapApp-SPM/Package.swift`; change plugin dependencies
   through the root package manifest and sync, not by hand-editing that package.
 - This top-level guidance covers generated native subdirectories. Do not add

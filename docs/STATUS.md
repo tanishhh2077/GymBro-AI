@@ -10,6 +10,20 @@ usage, and these documents are the only handoff; see D-016 in
 
 ## Current stage
 
+### 2027-01-02 - The sign-in moves to the iPhone's keychain (D-next, keychain)
+
+Claude Code (Opus 5.6), with a fresh review. On the iPhone the sign-in is kept in the
+keychain, for that iPhone only, and an existing one moves over at the first opening. The
+AI key was already there. The web version and Android are unchanged.
+
+- Checks in a cloud session on Node 22: see the pull request. A made-up keychain stood
+  in for the real one, under the real Supabase client.
+- Only an iPhone can show: an update keeps the person signed in; closing the app and
+  restarting the phone do too; signing out and deleting the account last; deleting and
+  reinstalling the app opens signed out; a renewal while the phone is locked works; and a
+  backup restored to another iPhone asks to sign in.
+- Backups made before the update may still hold an older sign-in.
+
 ### 2027-01-02 - Bug, privacy and security pass over the whole app
 
 Claude Code (Opus 5.6), with a fresh review of the fixes. Mitra now hears more plain

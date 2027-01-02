@@ -4,6 +4,9 @@ The app has one black look, so `useNativeAppearance` only asks Android for light
 icons on its system bars. The Android plugin still holds the read and write
 methods of the earlier Light/Dark choice; nothing calls them.
 
+`signInStorage.ts` keeps the sign-in in the iPhone's keychain and moves an older one
+over. The web version and Android keep it in web storage, where Supabase puts it.
+
 `workoutBackupExport.ts` handles Task18's manual JSON downloads and native
 cache/share-sheet export. Filesystem 8.1.5 and Share 8.0.3 are pinned. Successful
 native handoff files stay in OS-managed cache for recipient access. Failed exports
