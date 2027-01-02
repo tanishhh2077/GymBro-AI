@@ -5,6 +5,8 @@
 .home-next-2 { --home-sheet: min(19.5rem, 60dvh); }
 .home-next-3 { --home-sheet: min(22.5rem, 60dvh); }
 .home-next-4 { --home-sheet: min(25.5rem, 60dvh); }
+.home-next-5 { --home-sheet: min(28rem, 60dvh); }
+.home-next-6 { --home-sheet: min(31rem, 60dvh); }
 /* The clip is for the fade behind the buttons, which reaches past both sides. */
 .app-home { display: flex; flex-direction: column; min-height: 100dvh; overflow-x: clip; }
 .app-home main { display: flex; flex: 1; flex-direction: column; width: 100%; padding: 0 var(--home-side) calc(var(--app-safe-bottom) + 1.25rem); }

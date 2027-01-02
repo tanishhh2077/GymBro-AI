@@ -1,7 +1,7 @@
 # Meet the future you
 
 Inherit [source guidance](../AGENTS.md). Two likely versions of the person on a date,
-from their own workout log (D-next future-you). The numbers and their assumptions are
+from their own workout log (D-095). The numbers and their assumptions are
 in [FORECAST.md](../../docs/FORECAST.md); change both together.
 
 - Always a range, always called an estimate, with the past checks on the same screen.

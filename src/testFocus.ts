@@ -2,6 +2,8 @@ import { vi } from 'vitest';
 
 interface Emulation {
   engine: 'chromium' | 'webkit';
+  /** Kept, because a step can outlive the test file, and Vitest then takes the Element global away. */
+  prototype: Element;
   setAttribute: Element['setAttribute'];
   spy: unknown;
   frame?: number;
@@ -34,7 +36,7 @@ export function emulateWebKitDisabledBlur() { install('webkit'); }
 
 function install(engine: Emulation['engine']) {
   const setAttribute = Element.prototype.setAttribute;
-  const emulation: Emulation = { engine, setAttribute, spy: null, waiters: [] };
+  const emulation: Emulation = { engine, prototype: Element.prototype, setAttribute, spy: null, waiters: [] };
   emulation.spy = vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (this: Element, name: string, value: string) {
     setAttribute.call(this, name, value);
     if (name !== 'disabled' && name !== 'hidden') return;
@@ -65,7 +67,7 @@ function schedule(emulation: Emulation) {
 
 function fixup(emulation: Emulation) {
   // After vi.restoreAllMocks() the emulation is gone, and so is any step it left pending.
-  if (current === emulation && Element.prototype.setAttribute === emulation.spy) {
+  if (current === emulation && emulation.prototype.setAttribute === emulation.spy) {
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && focused !== document.body && (focused.matches(':disabled') || focused.closest('[hidden]'))) drop(emulation, focused);
   }

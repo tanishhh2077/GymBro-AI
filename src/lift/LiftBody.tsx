@@ -39,6 +39,9 @@ class Room {
     const tight = box.width < 40 || box.height < 40;
     this.canvas.parentElement?.toggleAttribute('data-empty', tight);
     if (tight) return;
+    // The room's own light would mean drawing every picture again, so the finished one is dimmed instead.
+    const { light } = this.scene;
+    this.canvas.style.filter = light === undefined ? '' : `brightness(${(.4 + .8 * light).toFixed(3)})`;
     const place: Place = { left: box.left - whole.left, top: box.top - whole.top, width: box.width, height: box.height };
     this.view.stand(this.scene.frame, this.scene.lights, place, this.scene.marks, this.scene.organs, this.scene.pair);
   }

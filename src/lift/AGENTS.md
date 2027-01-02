@@ -13,4 +13,5 @@ workout, arrange its list, log one set at a time, rest, summary.
   `BodySlot` and never opens a second one.
 - The screens must work without the 3D figure: no WebGL, a failed load, jsdom.
 - Rules that suggest weights, days or exercises are plain arithmetic in
-  `core/liftPlan.ts`. Do not sign them as Mitra's.
+  `core/liftPlan.ts`. Do not sign them as Mitra's. What the person told Mitra
+  changes a suggestion only through `core/mitraPlan.ts`.

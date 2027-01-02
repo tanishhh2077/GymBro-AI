@@ -12,6 +12,10 @@ Inherit [root guidance](../AGENTS.md); scope is D-022 and the mobile design/plan
 - `App/App/HealthPlugin.swift` only reads Apple Health and hands the records to the
   web code; what they mean is worked out in `src/core/health.ts`. Asking for another
   kind of record needs the purpose text in `Info.plist` to stay true.
+- `App/App/MitraPlugin.swift` asks Apple's on-device AI and keeps a pasted key in the
+  keychain. What the AI is told and what its answer may do is in `src/core/mitraMind.ts`;
+  the fields of `MitraAnswer` and `ANSWER_SCHEMA` must match. Keep Capacitor's log off:
+  it would print the key and Health records.
 - Capacitor manages `App/CapApp-SPM/Package.swift`; change plugin dependencies
   through the root package manifest and sync, not by hand-editing that package.
 - This top-level guidance covers generated native subdirectories. Do not add

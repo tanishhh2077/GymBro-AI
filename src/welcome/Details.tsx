@@ -7,6 +7,11 @@ import type { PersonalDetails, TrainingSetup } from '@/types/training';
 import type { WorkoutStore } from '@/store/useWorkoutStore';
 import { LiftSheet } from '@/lift/LiftSheet';
 import { BodySlot } from '@/lift/LiftBody';
+import { voiceOf, VOICES } from '@/core/mitraCoach';
+import { COACH_NAME } from '@/core/names';
+import { AISheet, MemorySheet } from '@/mitra/MitraSettings';
+import { aiText, memoryText } from '@/mitra/mitraText';
+import type { MitraStore } from '@/store/mitraStore';
 import { Setup } from './Setup';
 import { saveAnswers, type Topic } from './setupAnswers';
 import '@/lift/lift.css';
@@ -23,11 +28,12 @@ function aboutText({ name, height, lengthUnit, weight, unit, birthYear }: Person
 const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1);
 
 /** The setup answers in one place, each changed on its own. */
-export function Details({ store, onFigure, onClose }: { store: WorkoutStore; /** Shows the man or the woman while one is being chosen; null goes back to the saved one. */ onFigure: (figure: 'man' | 'woman' | null) => void; onClose: () => void }) {
+export function Details({ store, mitra, onFigure, onClose }: { store: WorkoutStore; mitra: MitraStore; /** Shows the man or the woman while one is being chosen; null goes back to the saved one. */ onFigure: (figure: 'man' | 'woman' | null) => void; onClose: () => void }) {
   const { data, loaded, busy, needsReload } = useStore(store), training = data.training ?? {}, about = data.about ?? {};
   const [open, setOpen] = useState<readonly [Topic, ...Topic[]] | null>(null);
   const [chosen, setChosen] = useState<'man' | 'woman' | null>(null);
   const [unsuggested, setUnsuggested] = useState(false), avoid = training.avoid ?? [], error = useStore(store, state => state.error);
+  const coach = useStore(mitra), [sheet, setSheet] = useState<'memory' | 'ai' | null>(null);
   const heading = useRef<HTMLHeadingElement>(null), from = useRef<Topic | null>(null);
   const figure = chosen ?? about.figure ?? 'man';
   useLayoutEffect(() => {
@@ -54,8 +60,13 @@ export function Details({ store, onFigure, onClose }: { store: WorkoutStore; /**
           <li><button type="button" className="lift-option" disabled={!loaded || busy || needsReload} onClick={() => setUnsuggested(true)}>
             <span><b>Not suggested</b><small>{avoid.join(', ') || 'Nothing'}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>
           {row(['about'], 'About you', aboutText(about))}
+          {row(['voice'], `How ${COACH_NAME} talks`, VOICES.find(voice => voice.id === voiceOf(data))!.name)}
+          <li><button type="button" className="lift-option" onClick={() => setSheet('memory')}><span><b>What {COACH_NAME} remembers</b><small>{memoryText(coach.memory)}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>
+          <li><button type="button" className="lift-option" onClick={() => setSheet('ai')}><span><b>{COACH_NAME}’s AI</b><small>{aiText(coach)}</small></span><ChevronRightIcon aria-hidden="true" width="22" height="22" /></button></li>
         </ul>
       </div>
+      {sheet === 'memory' && <MemorySheet store={mitra} onClose={() => setSheet(null)} />}
+      {sheet === 'ai' && <AISheet store={mitra} onClose={() => setSheet(null)} />}
       {unsuggested && <LiftSheet title="Not suggested" onClose={() => setUnsuggested(false)}
         note={avoid.length ? 'Lift leaves these out of the workouts it builds. You can still add them yourself.' : 'To leave an exercise out, tap it in a workout you’re about to start and choose “Don’t suggest this”.'}>
         {error && <p role="alert" className="lift-problem">{error}</p>}
