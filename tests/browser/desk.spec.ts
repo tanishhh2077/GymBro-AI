@@ -36,12 +36,13 @@ for (const [width, height, figure] of [[1440, 900, 'man'], [1024, 600, 'woman']]
     await page.getByRole('button', { name: 'Back to Home', exact: true }).click();
     await expect(page.locator('.desk')).toBeVisible();
 
-    // Settle first: the figure glides back from the close view of the legs.
+    // Settle first: the figure glides back from the close view of the legs. The name follows a drawn frame or two,
+    // which can take over a second on a slow machine, and moving again sooner would start it over.
     const slot = (await page.locator('.desk-body .lift-slot').boundingBox())!;
     await expect(async () => {
       await page.mouse.move(slot.x + 5, slot.y + 5); await page.mouse.move(slot.x + slot.width * .5, slot.y + slot.height * .28, { steps: 2 });
-      await expect(page.locator('.desk-tag')).toContainText(/^(Chest|Core)/, { timeout: 1_000 });
-    }).toPass({ timeout: 20_000 });
+      await expect(page.locator('.desk-tag')).toContainText(/^(Chest|Core)/, { timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
     await page.mouse.down(); await page.mouse.up();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(Chest|Core)$/);
   });
