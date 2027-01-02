@@ -1,29 +1,19 @@
 name: Mobile prototypes
 
 on:
-  push:
-    branches: [feat/task6-mobile-app, feat/task14-workout-logging, feat/task15-rest-timer, feat/task16-saved-routines, feat/task17-workout-progress, feat/task18-workout-backup, feat/task19-set-linked-analysis, master]
-    paths:
-      - .github/workflows/mobile-builds.yml
-      - src/**
-      - public/**
-      - ios/**
-      - android/**
-      - resources/**
-      - scripts/**
-      - package*.json
-      - '*config*'
-      - index.html
-      - .nvmrc
-      - .gitattributes
-      - '!**/*.md'
   workflow_dispatch:
+    inputs:
+      build:
+        description: What to build
+        type: choice
+        default: iphone
+        options: [iphone, simulator, android, all]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.build }}
   cancel-in-progress: true
 
 defaults:
@@ -51,6 +41,7 @@ jobs:
       - run: npm run mobile:sync
 
   android:
+    if: inputs.build == 'all' || inputs.build == 'android'
     name: Android debug APK
     needs: shared
     runs-on: ubuntu-24.04
@@ -85,6 +76,7 @@ jobs:
           if-no-files-found: error
 
   ios:
+    if: inputs.build == 'all' || inputs.build == 'simulator'
     name: iOS simulator build and startup
     needs: shared
     runs-on: macos-26
@@ -215,6 +207,7 @@ jobs:
           if-no-files-found: error
 
   ios-device:
+    if: inputs.build == 'all' || inputs.build == 'iphone'
     name: iOS unsigned device package
     needs: shared
     runs-on: macos-26
