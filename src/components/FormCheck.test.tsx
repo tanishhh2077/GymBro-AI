@@ -10,7 +10,7 @@ let root: Root; let container: HTMLDivElement;
 const seek = vi.fn();
 const reps = Array.from({ length: 8 }, (_, i) => ({ start: i * 2, bottom: i * 2 + 1, end: i * 2 + 2 }));
 const counted = (over: Partial<Extract<RepFindings, { status: 'counted' }>> = {}): RepFindings =>
-  ({ status: 'counted', version: 'squat-rep-findings-v5', side: 'left', reps, movementLeftOut: false, standouts: [], ...over });
+  ({ status: 'counted', version: 'squat-rep-findings-v5', side: 'left', reps, movementLeftOut: false, standouts: [], notCompared: [], ...over });
 function show(findings: RepFindings, over: { findingsOn?: boolean } = {}) { act(() => root.render(<FormCheck findings={findings} time={5} onSeek={seek} {...over} />)); }
 beforeEach(() => { seek.mockClear(); container = document.createElement('div'); document.body.append(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
@@ -48,6 +48,11 @@ it('does not call a set even when its depths were not compared', () => {
   expect(container.querySelector('h3')?.textContent).toBe('8 reps. Their depth couldn\u2019t be compared.');
   show(counted({ reps: reps.slice(0, 3), standouts: null }));
   expect(container.querySelector('h3')?.textContent).toBe('3 reps');
+});
+it('says which rep could not be compared instead of calling the set even', () => {
+  show(counted({ notCompared: [3] }));
+  expect(container.querySelector('h3')?.textContent).toBe('8 reps');
+  expect(container.textContent).toContain('Rep 3 couldn\u2019t be compared.');
 });
 it('marks the rep the video is at', () => {
   show(counted());

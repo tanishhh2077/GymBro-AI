@@ -86,7 +86,9 @@ export function AnalysisWorkspace({
   const selectedId = pendingAnalysis && clips.length === 0 ? pendingChoice : exerciseId;
   // Named from the video only while nobody has chosen; a choice always wins.
   const recognizedId = useMemo(() => clips[0]?.pose ? recognizeExercise(clips[0].pose) : null, [clips]);
-  const recognized = !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
+  // Someone labeling reps without the model's answers must not see its guess either.
+  const [blind, setBlind] = useState(false);
+  const recognized = !blind && !selectedId && !pendingAnalysis && recognizedId ? analysisExercise(recognizedId) : null;
   const selected = selectedId ? analysisExercise(selectedId) : recognized;
   const exerciseName = selected?.name ?? 'Choose an exercise';
   const accent = '#f1ece2';
@@ -176,6 +178,7 @@ export function AnalysisWorkspace({
                         exercise={selected}
                         figure={data.about?.figure === "woman" ? "female" : "male"}
                         accent={accent}
+                        onBlind={setBlind}
                         retainMedia={retainClipMedia}
                       />
                     </motion.div>

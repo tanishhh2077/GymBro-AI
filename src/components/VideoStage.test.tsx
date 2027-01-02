@@ -80,7 +80,7 @@ const squat = vi.hoisted(() => ({ counted: false }));
 vi.mock("@/core/repFindings", async original => {
   const real = await original<typeof import("@/core/repFindings")>();
   return { ...real, findSquatReps: (pose: Parameters<typeof real.findSquatReps>[0]) => squat.counted
-    ? { status: "counted", version: real.REP_FINDINGS_VERSION, side: "left", reps: [{ start: 0, bottom: 1, end: 2 }], movementLeftOut: false, standouts: null } : real.findSquatReps(pose) };
+    ? { status: "counted", version: real.REP_FINDINGS_VERSION, side: "left", reps: [{ start: 0, bottom: 1, end: 2 }], movementLeftOut: false, standouts: null, notCompared: [] } : real.findSquatReps(pose) };
 });
 
 describe("VideoStage", () => {

@@ -14,14 +14,14 @@ const BUTTON = 'min-h-11 min-w-11 rounded-md border border-transparent bg-white/
 
 const list = (reps: readonly number[]) => reps.length === 1 ? `Rep ${reps[0]}` : `Reps ${reps.slice(0, -1).join(', ')} and ${reps[reps.length - 1]}`;
 /** What stood out, in a few words. A set that could not be compared is never called even. */
-function takeawayFor(reps: number, standouts: readonly RepStandout[] | null): string {
+function takeawayFor(reps: number, standouts: readonly RepStandout[] | null, unsure: boolean): string {
   if (!standouts) return reps < REP_FINDINGS_PARAMS.minRepsToCompare ? `${reps} ${reps === 1 ? 'rep' : 'reps'}` : `${reps} reps. Their depth couldn\u2019t be compared.`;
   const of = (direction: RepStandout['direction']) => standouts.filter(s => s.direction === direction).map(s => s.rep);
   const higher = of('shallower'), deeper = of('deeper'), was = (found: number[]) => found.length === 1 ? 'was' : 'were';
   if (higher.length && deeper.length) return `${list(higher)} ${was(higher)} higher. ${list(deeper)} ${was(deeper)} deeper.`;
   if (higher.length) return `${list(higher)} ${was(higher)} higher`;
   if (deeper.length) return `${list(deeper)} ${was(deeper)} deeper`;
-  return 'No rep clearly stood out';
+  return unsure ? `${reps} reps` : 'No rep clearly stood out';
 }
 
 interface FormCheckProps { findings: RepFindings; time: number; onSeek: (time: number) => void; /** Count and takeaway: off in released builds until they pass a test agreed with the user (D-081). */ findingsOn?: boolean }
@@ -32,12 +32,13 @@ export function FormCheck({ findings, time, onSeek, findingsOn = import.meta.env
     <h3 className="text-sm font-semibold text-white">Couldn&rsquo;t replay this one</h3>
     <p className="mt-1 text-sm text-slate-300">{REASONS[findings.reason]}</p>
   </section>;
-  const { reps, standouts, movementLeftOut } = findings;
+  const { reps, standouts, notCompared, movementLeftOut } = findings;
   const now = reps.findIndex(rep => time >= rep.start && time < rep.end), marked = new Map(standouts?.map(s => [s.rep, s.direction]));
   return <section aria-label="Your squat" className="border-t border-white/10">
     {findingsOn && <div className="px-4 pt-4">
-      <h3 className="figure text-2xl text-white">{takeawayFor(reps.length, standouts)}</h3>
-      {standouts && <p className="mt-1 text-sm text-slate-300">{standouts.length ? `Compared with your other reps in this set of ${reps.length}.` : `${reps.length} reps, with no big difference in depth.`}</p>}
+      <h3 className="figure text-2xl text-white">{takeawayFor(reps.length, standouts, notCompared.length > 0)}</h3>
+      {standouts && <p className="mt-1 text-sm text-slate-300">{standouts.length ? `Compared with your other reps in this set of ${reps.length}.` : notCompared.length ? 'No big difference in depth in the reps that could be compared.' : `${reps.length} reps, with no big difference in depth.`}
+        {notCompared.length > 0 && ` ${list(notCompared)} couldn\u2019t be compared.`}</p>}
     </div>}
     {findingsOn && <div className="px-4 pb-4">
       <div role="group" aria-label="Go to a rep" className="mt-3 flex flex-wrap gap-2">
