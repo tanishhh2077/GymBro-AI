@@ -34,6 +34,36 @@ in the app under Help, and must stay there while the files ship.
 Do not take muscle areas from another atlas or from an older copy of these files.
 To change one, edit the outlines and repack.
 
+## The landing page's copies
+
+`site/public/figures/` holds the same man and woman for the landing page, packed
+differently: one file for each body, one for how its skin follows the joints, and
+one for each of the squat, bench press and deadlift. The joint weights come from
+MakeHuman (CC0). Their muscle areas are the same ones drawn for the app, and the
+page's footer names the sources. They are not in the app.
+
+Their hands come from the app's files. The page's skin has about six times as many
+points, so the original sculpted hand was bent onto the approved one: no approved
+point is more than 6 mm from a point of the page's skin, standing or in the squat.
+The app has no bench press or deadlift, so there the closed hand from the squat is
+set on the bar and the arm follows it. The deadlift was posed again on 2026-12-31:
+the bar used to pass through the legs. `site/figure/sameBody.test.ts` checks all of
+this. Both hands were looked at up close, standing and in every lift, on both
+figures. SHA-256 of the files that were looked at:
+
+| File | SHA-256 |
+| --- | --- |
+| `female-bench.figure` | `6de9ceaa69c216d5d011b5751b744e79eea21ca686979efd75b2acead856d33d` |
+| `female-deadlift.figure` | `58f3869ef9675c66bdbb9f22b4048a3191b76c336f3adb7bd33437a4275c3c14` |
+| `female-rig.figure` | `000424823b11a4794bb71681405dcf9a69c0c438113a47b0c3f3205c9d4dde94` |
+| `female-squat.figure` | `76cf0496d6a12ac6973f7aa3477223294b7deff41ad7e1b2726e0239c9ab71c7` |
+| `female.figure` | `4445f8285bb28c41ba533bdd56df0488a57f506acdff7eac11a106d5c925b746` |
+| `male-bench.figure` | `ec2e0eb2512a5c12a8a62c752abef74cf4f7ffb01efc7a4a9a20eba30292b3c5` |
+| `male-deadlift.figure` | `ffe363962ed749be32e8e8e89f61d9e80b3457a683e818c28fdd66e449f0eedd` |
+| `male-rig.figure` | `aaaed4856837bbb721952ee27712f4cfbcbd9f50ad325ae0389b96eb56e8c55b` |
+| `male-squat.figure` | `8a091f6472aaea590140c7c9e905d071fb10d7b6699b6dcf54143305904b9513` |
+| `male.figure` | `c3c47341859713ae3c9557888c354e6bd12122205005c2b417686b056b434569` |
+
 ## File format
 
 A 4-byte length, a JSON description, then deflated numbers.

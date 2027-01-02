@@ -314,6 +314,8 @@ it only when the identity itself changes.
   it is not native compilation. Branding: `npm run mobile:assets`.
 - `ios/` and `android/` have scoped guidance covering their generated native
   subdirectories; do not add Markdown to asset catalogs or copied public assets.
+- Landing page: `npm run site:dev` and `npm run site:build`; it is a separate site that
+  is not public. Read `site/AGENTS.md` first.
 - Lint: `npm run lint` runs ESLint (a checker that flags suspicious code) over
   the repository; it must pass before integration.
 - Unit tests: `npm test` runs Vitest with the app's Vite settings on `src/`,
